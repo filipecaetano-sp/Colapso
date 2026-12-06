@@ -39,6 +39,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Token por três ondas concluídas; opção de reviver uma vez por partida, com consumo persistente. Recorde de ondas e menu de modos.
 - Infectados protegido e inchado, com sprites provisórios derivados de arte própria. Som de abertura e loop interior CC0, transição sonora com exterior.
 - Regressão de projéteis 0.5.0 corrigida e build 45 aprovado. Novos testes de objetivos, portas, ondas e tokens; 0.6.0 pendente de CI.
+## Entrega 0.7.0
+- 0.6.0 validada no build 48 após corrigir nome da amostra interna e variável duplicada do teste; 22 clipes importados e todos os testes aprovados. Aviso gráfico de dois recursos ainda em uso ao sair permanece aberto.
+- Importação de asfalto raster CC0 e animações CC0 de infectados em 3 estados, até 24 quadros, com validação, fallback original e proveniência. Importação e orientação ainda pendentes de verificação visual/CI.
+- Restabelecimento de energia: eliminação de inimigos e interação com gerador para liberar cada setor. Recuperação de vacina: coleta obrigatória e extração antes de prazo de 90s. Menu com cinco modos e mapa tático de objetivos.
+- Chuva em duas missões, mistura de 3 loops ambientais, gemidos posicionais durante combate, fade ao entrar em interiores e pausa integrada.
+- Testes de objetivos, prazo, chuva, pausa e regressão. Sem novas regiões; mesma geometria de 3600×1440.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
