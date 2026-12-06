@@ -103,17 +103,18 @@ func _ready() -> void:
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.56,0.60,0.60)
+	env.background_color = Color(0.46,0.50,0.50)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75,0.78,0.78)
-	env.ambient_light_energy = 0.65
+	env.ambient_light_color = Color(0.73,0.77,0.82)
+	env.ambient_light_energy = 0.60
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.53,0.57,0.55)
-	env.fog_density = 0.009
+	env.fog_light_color = Color(0.48,0.52,0.51)
+	env.fog_density = 0.012
 	environment.environment = env
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52,-30,0)
+	sun.rotation_degrees = Vector3(-40,-35,0)
+	sun.light_color = Color(1.0,0.94,0.83)
 	sun.light_energy = 1.15
 	var preferences := Preferences.read()
 	Preferences.apply_audio(float(preferences["volume"]))
