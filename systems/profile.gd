@@ -1,4 +1,5 @@
 extends RefCounted
+const Weapons = preload("res://systems/weapons.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
@@ -7,13 +8,17 @@ static func read(path: String = PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var data := {}
-	for key in ["runs","wins","kills","cash","xp"]:
+	for key in ["runs","wins","kills","cash","xp","parts"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	for slot in SLOTS:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
 		data["equip_"+slot] = data["owned_"+slot] and bool(cfg.get_value("equipment","equip_"+slot,true))
+	data["weapon_start"] = clampi(int(cfg.get_value("weapons","weapon_start",0)),0,Weapons.DATA.size()-1)
+	for i in range(Weapons.DATA.size()):
+		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
+		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
 	return data
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = []) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = []) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
@@ -25,6 +30,41 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 			if slot in SLOTS and not data["owned_"+slot]:
 				data["owned_"+slot] = true
 				data["equip_"+slot] = true
+	if won:
+		data["parts"] += maxi(0,floori(float(kills)/8.0))
+		for item in weapon_loot:
+			if not item is Dictionary:
+				continue
+			var index := int(item.get("weapon",-1))
+			var tier := int(item.get("tier",-1))
+			if index<0 or index>=Weapons.DATA.size() or tier<1 or tier>4:
+				continue
+			var key := "weapon_tier_"+str(index)
+			if tier>int(data[key]):
+				data[key] = tier
+			else:
+				data["parts"] += 1+tier
+	return _save(data,path)
+static func set_start_weapon(index: int,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size():
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	data["weapon_start"] = index
+	return _save(data,path)
+static func upgrade_weapon(index: int,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size():
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	var key := "weapon_rank_"+str(index)
+	var rank: int = data[key]
+	if rank>=Weapons.MAX_UPGRADE:
+		return ERR_UNAVAILABLE
+	var cost := Weapons.upgrade_cost(rank)
+	if data["cash"]<cost["cash"] or data["parts"]<cost["parts"]:
+		return ERR_UNAVAILABLE
+	data["cash"] -= cost["cash"]
+	data["parts"] -= cost["parts"]
+	data[key] = rank+1
 	return _save(data,path)
 static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Error:
 	if slot not in SLOTS:
@@ -37,7 +77,8 @@ static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Erro
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
-		cfg.set_value("equipment" if key.begins_with("owned_") or key.begins_with("equip_") else "career",key,data[key])
+		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") else "career")
+		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:
 	var total := 0.0
