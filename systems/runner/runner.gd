@@ -389,10 +389,12 @@ func _spawn_enemy(kind: String = "") -> void:
 	zombie.position = Vector3(0.0 if kind == "boss" else rng.randf_range(-3.8,3.8),0,player.position.z-(16.0 if kind == "boss" else 36.0))
 	zombie.scale = profile["size"]
 	var rig: Dictionary = Visual.build_crawler(zombie) if kind == "crawler" else Visual.build(zombie,true,int(profile["variant"]))
-	if kind == "brute" or kind == "boss":
+	if kind in ["brute","boss","armored"]:
 		var torso: Node3D = rig["torso"]
 		Visual.part(torso,Vector3(0,0.29,0.22),Vector3(0.47,0.36,0.12),Color(0.19,0.21,0.19))
-		if kind == "boss":
+		if kind == "armored":
+			Visual.part(torso,Vector3(0,0.28,-0.22),Vector3(0.48,0.35,0.12),Color(0.26,0.29,0.23))
+		if kind == "boss" or kind == "armored":
 			for side in [-1,1]:
 				Visual.part(torso,Vector3(float(side)*0.30,0.39,0.01),Vector3(0.28,0.26,0.32),Color(0.32,0.25,0.18),true)
 	var entry: Dictionary = profile.duplicate()
@@ -442,7 +444,11 @@ func _build_obstacles() -> void:
 		var wreck := Node3D.new()
 		add_child(wreck)
 		wreck.position = Vector3(x,0,-distance)
-		if Campaign.map_index(stage) == 4:
+		if Campaign.map_index(stage) == 5:
+			_box(wreck,Vector3(0,0.26,0),Vector3(1.72,0.52,0.90),Color(0.22,0.23,0.22))
+			for side in [-1,1]:
+				_box(wreck,Vector3(float(side)*0.55,0.62,0),Vector3(0.48,0.32,0.68),Color(0.37,0.34,0.28))
+		elif Campaign.map_index(stage) == 4:
 			_box(wreck,Vector3(0,0.35,0),Vector3(1.72,0.70,0.64),Color(0.46,0.45,0.41))
 			for side in [-1,1]:
 				_box(wreck,Vector3(float(side)*0.57,0.87,0),Vector3(0.09,0.36,0.10),Color(0.28,0.29,0.25))
