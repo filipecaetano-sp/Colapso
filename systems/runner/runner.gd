@@ -8,6 +8,8 @@ const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 const CombatHUD = preload("res://systems/runner/combat_hud.gd")
 const CombatAudio = preload("res://systems/runner/combat_audio.gd")
 const Preferences = preload("res://systems/preferences.gd")
+const Career = preload("res://systems/career.gd")
+const RunOverlay = preload("res://systems/runner/run_overlay.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -63,6 +65,9 @@ var obstacles: Array[Dictionary] = []
 var hit_flash := 0.0
 var combat_fx: CombatFX
 var combat_audio: CombatAudio
+var overlay: RunOverlay
+var paused_run := false
+var career_path := Career.FILE
 
 func _ready() -> void:
 	rng.randomize()
@@ -133,22 +138,61 @@ func _build_hud() -> void:
 	notice = hud.notice
 	dash_button = hud.dodge
 	hud.dodge_requested.connect(_dash)
+	hud.pause_requested.connect(_pause_run)
+	overlay = RunOverlay.new()
+	canvas.add_child(overlay)
+	overlay.resume_requested.connect(_resume_run)
+	overlay.retry_requested.connect(_retry_run)
+	overlay.menu_requested.connect(_return_menu)
 	_update_hud()
 
 func _dash() -> void:
-	if cooldown <= 0.0 and not finished:
+	if cooldown <= 0.0 and not finished and not paused_run:
 		dash_time = 0.28
 		cooldown = 2.6
 		target_x = clampf(player.position.x + move_dir*2.0,-4.0,4.0)
 
-func _unhandled_input(event: InputEvent) -> void:
+func _pause_run() -> void:
+	if finished or paused_run:
+		return
+	paused_run = true
+	touch_id = -1
+	mouse_drag = false
+	target_x = player.position.x
+	overlay.show_pause()
+	get_tree().paused = true
+
+func _resume_run() -> void:
+	if not paused_run:
+		return
+	paused_run = false
+	overlay.hide()
+	get_tree().paused = false
+
+func _retry_run() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func _return_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+func _finish_run() -> void:
 	if finished:
-		if event is InputEventScreenTouch and event.pressed:
-			get_tree().reload_current_scene()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			get_tree().reload_current_scene()
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
-			get_tree().reload_current_scene()
+		return
+	finished = true
+	combat_audio.stop_run()
+	notice.text = ""
+	var won: bool = hp > 0.0
+	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,DURATION),career_path)
+	overlay.show_results(won,kills,collected,minf(elapsed,DURATION),hp,result)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if finished or paused_run:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_pause_run()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_id == -1:
@@ -302,7 +346,7 @@ func _shoot() -> void:
 	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
 	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tracer.look_at(end)
-	get_tree().create_timer(0.06).timeout.connect(tracer.queue_free)
+	get_tree().create_timer(0.06,false).timeout.connect(tracer.queue_free)
 	enemies[best]["hp"] = float(enemies[best]["hp"])-damage
 	var lethal: bool = float(enemies[best]["hp"]) <= 0
 	var direction: Vector3 = (end-origin).normalized()
@@ -316,6 +360,8 @@ func _shoot() -> void:
 		combat_audio.reload_weapon()
 
 func _physics_process(delta: float) -> void:
+	if paused_run:
+		return
 	if finished:
 		combat_fx.advance(delta,player.position.z)
 		return
@@ -391,9 +437,7 @@ func _physics_process(delta: float) -> void:
 	if flash_left <= 0:
 		notice.text = ""
 	if elapsed >= DURATION or hp <= 0:
-		finished = true
-		combat_audio.stop_run()
-		notice.text = ("EXTRAÇÃO CONCLUÍDA" if hp > 0 else "VOCÊ FOI INFECTADO")+"\nToque para reiniciar"
+		_finish_run()
 	_update_hud()
 
 func _update_hud() -> void:
