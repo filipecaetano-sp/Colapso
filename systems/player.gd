@@ -27,6 +27,11 @@ var facing := Vector2.RIGHT
 var step_timer := 0.0
 var grenades := 3
 var equipment: Dictionary = {"helmet":false,"vest":false,"boots":false}
+var armor_ranks: Dictionary = {"helmet":0,"vest":0,"boots":0}
+
+func configure_armor(data: Dictionary) -> void:
+	for slot in Profile.SLOTS:
+		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
 func configure_class(data: Dictionary) -> void:
 	class_id = Classes.valid(str(data.get("class_id","assault")))
 	passive_rank = Classes.rank(data,class_id,"passive")
@@ -51,7 +56,10 @@ func activate_ability() -> bool:
 	return true
 
 func damage_reduction() -> float:
-	var armor := Profile.protection(equipment)
+	var armor := 0.0
+	for slot in Profile.SLOTS:
+		if equipment.get(slot,false):
+			armor += Profile.armor_protection(slot,int(armor_ranks[slot]))
 	if class_id=="heavy":
 		armor += 0.03*passive_rank
 		if ability_left>0.0:

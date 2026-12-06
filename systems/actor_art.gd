@@ -10,11 +10,13 @@ const SOLDIER = preload("res://assets/art/soldier.svg")
 const WALKER = preload("res://assets/art/infected.svg")
 const RUNNER = preload("res://assets/art/runner.svg")
 const BRUTE = preload("res://assets/art/brute.svg")
+const WARDEN = preload("res://assets/art/warden.svg")
 const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
 const ACTORS = {"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":CHARGER,"bloater":BRUTE}
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
+var boss_skin := false
 var facing := 0.0
 var motion := Vector2.ZERO
 var time := 0.0
@@ -94,7 +96,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	flash = maxf(0.0,flash-delta)
 	queue_redraw()
 func _draw() -> void:
-	var scale_value := 1.28 if kind in ["brute","bloater"] else (1.15 if kind=="charger" else 1.0)
+	var scale_value := 1.65 if boss_skin else (1.28 if kind in ["brute","bloater"] else (1.15 if kind=="charger" else 1.0))
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
@@ -140,7 +142,7 @@ func _draw() -> void:
 			draw_set_transform(shoulder,facing+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+fall*0.65,Vector2.ONE*scale_value)
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
-	var texture: Texture2D = ACTORS.get(kind,WALKER)
+	var texture: Texture2D = WARDEN if boss_skin else ACTORS.get(kind,WALKER)
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
 	if kind=="shielded" and not dead:
 		draw_rect(Rect2(18,-21,7,42),Color("#343f39"))

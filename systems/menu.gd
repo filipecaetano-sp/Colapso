@@ -49,7 +49,7 @@ func _ready() -> void:
 		choice.add_theme_font_size_override("font_size",21)
 		list.add_child(choice)
 		choice.pressed.connect(_start.bind(str(mode[1])))
-	_label(list,"Recorde de ondas: %d  •  Tokens: %d" % [career["best_wave"],career["tokens"]],16)
+	_label(list,"Ondas: %d  •  Tokens: %d  •  Chefes extraídos: %d" % [career["best_wave"],career["tokens"],career["boss_kills"]],16)
 	var inventory := Button.new()
 	inventory.text = "ARSENAL E EQUIPAMENTOS"
 	inventory.custom_minimum_size.y = 48

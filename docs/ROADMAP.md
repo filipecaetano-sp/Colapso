@@ -101,6 +101,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Testes de catálogo, migração de saves, desbloqueio apenas com extração, munição, seleção e caches. CI pendente.
 - Três novos objetos originais detalhados: contêiner de carga, barreira de quarentena e furgão danificado, aplicados aos ambientes sem alterar a geometria de colisão. 
 - Benchmark headless: 180 amostras após aquecimento em cenários com 8 e 32 infectados, média/p50/p95/máximo por tick e verificação do orçamento de partículas. JSON publicado junto ao APK. Medição de CPU Linux, não FPS real de Android.
+## Entrega 0.16.0 — confronto final e progressão defensiva
+- 0.15.0 build #61 aprovado: artefato 16014173062 e release dev-0.15.0-47713990678 publicados. CPU tick médio 0,521/0,976 ms para 8/32 inimigos; P95 0,704/1,532 ms (Linux headless).
+- Carcereiro: 950 HP, 3 fases a 66%/33%, aceleração conforme fase, ataques especiais com preparação visível (pulso de 145 px ou leque de 3/5/7 projéteis), recuperação e intervalo entre ataques. Dano do pulso respeita cobertura e distância; projéteis usam colisão existente. Resistência a stun contínuo. Substitui último bruto da quarentena, sem ampliar quota; portão continua dependente de eliminar todos os inimigos e ativar terminal.
+- Sprite vetorial original, barra de vida/fase e marcador no minimapa. Recompensa: rifle de precisão épico durante missão; extração concede +150 dinheiro, +150 XP, +5 peças e registra chefe. Persistência somente em sucesso, sem duplicação por chamada repetida de finish.
+- Capacete, colete e botas com cinco níveis de aprimoramento. Custos crescentes em peças e dinheiro, proteção efetiva aumenta 1/2/1 ponto percentual por nível; mantém base e dados antigos. Interface permite aprimorar apenas equipamentos obtidos.
+- Testes de fases, esquiva, leque, bloqueio de terminal, recompensa única, armadura e conservação de moeda; captura dedicada. CI pendente, balanceamento e teste físico ainda necessários. Uma luta de chefe, não campanha ou paridade artística completa.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

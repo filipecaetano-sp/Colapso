@@ -844,6 +844,91 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(arsenal_path)
 	print("PASS 0.15 six weapons, extraction unlocks and save migration")
+	var boss_path := "user://boss_armor_test.cfg"
+	if FileAccess.file_exists(boss_path):
+		DirAccess.remove_absolute(boss_path)
+	if Profile.upgrade_armor("vest",boss_path)==OK:
+		fail("locked armor upgrade")
+		return
+	if Profile.record(true,32,500,boss_path,["vest"])!=OK or Profile.upgrade_armor("vest",boss_path)!=OK:
+		fail("armor upgrade purchase")
+		return
+	var armor_data := Profile.read(boss_path)
+	if armor_data["armor_rank_vest"]!=1 or armor_data["cash"]!=420 or armor_data["parts"]!=1:
+		fail("armor rank and currency conservation")
+		return
+	var finale = load("res://scenes/operation.tscn").instantiate()
+	finale.profile_path = boss_path
+	root.add_child(finale)
+	finale.set_physics_process(false)
+	await physics_frame
+	if not is_equal_approx(finale.player.damage_reduction(),0.18):
+		fail("upgraded armor applied")
+		return
+	finale.sector = 2
+	finale.player.position = Vector2(2910,640)
+	finale.operation.activated[2] = true
+	finale.sector_spawned = finale._quota()-1
+	finale.sector_kills = finale._quota()-1
+	finale.spawn_timer = 0.0
+	finale._advance_operation(0.016)
+	if not is_instance_valid(finale.active_boss) or finale.enemies.size()!=1:
+		fail("authored boss spawns as final encounter")
+		return
+	var warden = finale.active_boss
+	warden.position = Vector2(3000,640)
+	await physics_frame
+	finale._update_hud()
+	if not finale.boss_panel.visible or finale.boss_health.max_value!=950.0:
+		fail("boss health HUD")
+		return
+	warden.hit(340.0,Vector2.RIGHT*100.0)
+	if warden.phase!=2:
+		fail("boss phase two")
+		return
+	warden.hit(320.0,Vector2.RIGHT*100.0)
+	if warden.phase!=3:
+		fail("boss phase three")
+		return
+	warden.begin_special("pulse")
+	finale.player.position = Vector2(3200,640)
+	warden.advance(1.2)
+	if finale.player.health!=100.0:
+		fail("telegraphed pulse is dodgeable")
+		return
+	finale.player.position = Vector2(2910,640)
+	await physics_frame
+	warden.begin_special("fan")
+	var shots_before: int = finale.projectiles.shots.size()
+	warden.advance(1.0)
+	if finale.projectiles.shots.size()!=shots_before+7:
+		fail("boss third phase fan")
+		return
+	if finale.interact():
+		fail("boss gates terminal until defeated")
+		return
+	finale._damage(warden,1000.0)
+	finale._advance_operation(0.016)
+	if finale.boss_defeated!=1 or not finale.operation.secured[2] or finale.recovered_weapons.size()!=1 or finale.boss_panel.visible:
+		fail("boss defeat and unique reward")
+		return
+	if not finale.interact():
+		fail("boss defeat unlocks terminal")
+		return
+	finale.player.position = Vector2(3480,640)
+	finale._advance_operation(0.016)
+	var boss_saved := Profile.read(boss_path)
+	if finale.state!="finished" or boss_saved["boss_kills"]!=1 or boss_saved["weapon_tier_5"]!=3 or boss_saved["cash"]!=570 or boss_saved["parts"]<6:
+		fail("boss reward banked on extraction")
+		return
+	finale.finish(true)
+	if Profile.read(boss_path)["boss_kills"]!=1:
+		fail("boss reward cannot duplicate")
+		return
+	finale.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(boss_path)
+	print("PASS 0.16 three-phase boss, extraction reward and armor upgrades")
 
 
 

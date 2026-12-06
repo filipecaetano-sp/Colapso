@@ -1,5 +1,11 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
+const Boss = preload("res://systems/boss.gd")
+var active_boss
+var boss_defeated := 0
+var boss_panel: VBoxContainer
+var boss_title: Label
+var boss_health: ProgressBar
 const Horde = preload("res://systems/horde.gd")
 var horde := Horde.new()
 var next_horde_slot := 0
@@ -119,6 +125,7 @@ func _ready() -> void:
 		add_child(vip)
 	var career := Profile.read(profile_path)
 	player.configure_class(career)
+	player.configure_armor(career)
 	player.configure_weaponry(career)
 	for slot in Profile.SLOTS:
 		player.set_equipment(slot,career["equip_"+slot])
@@ -326,8 +333,8 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "brute"
 		else:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
-	var enemy := Enemy.new()
-	enemy.kind = kind
+	var enemy: CharacterBody2D = Boss.new() if kind=="warden" else Enemy.new()
+	enemy.kind = "brute" if kind=="warden" else kind
 	enemy.horde_slot = next_horde_slot
 	next_horde_slot += 1
 	enemy.position = chosen if mission_mode=="operation" else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
@@ -336,12 +343,22 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.z_index = 2
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
+	if kind=="warden":
+		active_boss = enemy
+		enemy.shockwave.connect(_boss_shockwave)
+		tactical_map.boss = enemy
+		gear_notice = "AMEAÇA CRÍTICA · CARCEREIRO"
+		gear_notice_left = 3.0
 	if mission_mode=="endless":
 		enemy.health *= minf(2.4,1.0+0.055*float(director.wave-1))
 		enemy.damage *= minf(1.65,1.0+0.025*float(director.wave-1))
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
+func _boss_shockwave(at: Vector2) -> void:
+	fx.blast(at)
+	sound.play_at("explosion",at,-8)
+
 func _quota() -> int:
 	if mission_mode=="operation":
 		return Operation.SIZES[sector]
@@ -475,6 +492,19 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
+		if enemy==active_boss:
+			active_boss = null
+			tactical_map.boss = null
+			boss_defeated += 1
+			# The rare reward is usable now, but only extraction banks it.
+			var reward_index := 5
+			var reward_tier := 3
+			player.set_rarity(reward_index,reward_tier)
+			recovered_weapons.append({"weapon":reward_index,"tier":reward_tier})
+			gear_notice = "CARCEREIRO ABATIDO · RIFLE ÉPICO"
+			gear_notice_left = 5.0
+			player.resupply(2)
+			_update_hud()
 		if enemy.kind=="bloater":
 			fx.blast(pos)
 			sound.play_at("explosion",pos,-11)
@@ -674,12 +704,14 @@ func finish(won: bool) -> void:
 	decline_revive.hide()
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
 	if not recovered_weapons.is_empty():
 		result_text.text += "\n%d ARMA(S) %s" % [recovered_weapons.size(),"EXTRAÍDA(S)" if won else "PERDIDA(S)"]
+	if won and boss_defeated>0:
+		result_text.text += "\nBÔNUS CARCEREIRO: +$150 · +150 XP · +5 PEÇAS"
 	if mission_mode=="endless":
 		result_text.text = "SOBREVIVÊNCIA ENCERRADA\n%d ONDAS · %d ABATES · %d TOKENS" % [director.completed,kills,earned_tokens]+("" if saved else "\nFalha ao salvar")
 	action.text = "JOGAR NOVAMENTE"
@@ -742,6 +774,25 @@ func _build_hud() -> void:
 	tactical_map.offset_right = 120
 	tactical_map.offset_top = 14
 	tactical_map.offset_bottom = 104
+	boss_panel = VBoxContainer.new()
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(boss_panel)
+	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_panel.offset_left = -230
+	boss_panel.offset_right = 230
+	boss_panel.offset_top = 115
+	boss_title = Label.new()
+	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_title.add_theme_color_override("font_color",Color("#ffad92"))
+	boss_title.add_theme_font_size_override("font_size",18)
+	boss_panel.add_child(boss_title)
+	boss_health = ProgressBar.new()
+	boss_health.custom_minimum_size = Vector2(460,12)
+	boss_health.show_percentage = false
+	boss_health.add_theme_stylebox_override("background",bar_bg.duplicate())
+	boss_health.add_theme_stylebox_override("fill",health_fill.duplicate())
+	boss_panel.add_child(boss_health)
+	boss_panel.hide()
 	var right := VBoxContainer.new()
 	canvas.add_child(right)
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -826,6 +877,11 @@ func _button(parent: Control,value: String,callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	return button
 func _update_hud() -> void:
+	boss_panel.visible = is_instance_valid(active_boss) and not active_boss.dead
+	if boss_panel.visible:
+		boss_title.text = "%s · FASE %d/3" % [Boss.TITLE,active_boss.phase]
+		boss_health.max_value = active_boss.max_health
+		boss_health.value = active_boss.health
 	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
 	if mission_mode=="operation":
 		stats.text = "%s  %d/3  |  $%d  |  %d ABATES" % [["RESIDENCIAL","DEPÓSITO","QUARENTENA"][sector],sector+1,cash,kills]

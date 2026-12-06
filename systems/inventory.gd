@@ -128,13 +128,21 @@ func _refresh() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		_label(info,str(Profile.LABELS[slot]),18)
-		_label(info,"Proteção %d%%" % roundi(float(Profile.PROTECTION[slot])*100.0),16,Color("#b2c3a5"))
+		var armor_rank: int = data["armor_rank_"+slot]
+		_label(info,"Proteção %d%% · +%d" % [roundi(Profile.armor_protection(slot,armor_rank)*100.0),armor_rank],16,Color("#b2c3a5"))
 		var toggle := CheckButton.new()
 		toggle.text = "Equipar" if data["owned_"+slot] else "Não encontrado"
 		toggle.disabled = not data["owned_"+slot]
 		toggle.button_pressed = data["equip_"+slot]
 		card.add_child(toggle)
 		toggle.toggled.connect(_equip_armor.bind(slot))
+		var armor_cost := Profile.armor_cost(armor_rank)
+		var enhance := _button(card,"MÁXIMO" if armor_rank>=Profile.ARMOR_MAX_RANK else "+1 · $%d / %d peças" % [armor_cost["cash"],armor_cost["parts"]],Vector2(205,42))
+		enhance.disabled = not data["owned_"+slot] or armor_rank>=Profile.ARMOR_MAX_RANK or data["cash"]<armor_cost["cash"] or data["parts"]<armor_cost["parts"]
+		enhance.pressed.connect(_upgrade_armor.bind(slot))
+func _upgrade_armor(slot: String) -> void:
+	feedback.text = "Armadura reforçada." if Profile.upgrade_armor(slot,profile_path)==OK else "Melhoria indisponível."
+	_refresh()
 func _equip_weapon(index: int) -> void:
 	feedback.text = "Arma inicial atualizada." if Profile.set_start_weapon(index,profile_path)==OK else "Não foi possível salvar."
 	_refresh()

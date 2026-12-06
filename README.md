@@ -37,3 +37,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 0.15.0: seis armas, desbloqueio por extração, compatibilidade com saves anteriores, estatísticas em cache, HUD a 15 Hz e fallback de publicação por artefato de CI. O build #58 passou nos testes e exportação, mas falhou na publicação (HTTP 403); build #59 ainda em validação. Novas armas reutilizam famílias de animação e gravações existentes. CI pendente.
 
 A 0.15.0 também incorpora três assets originais de cenário (contêiner, barreira e furgão danificado) e benchmark headless de 8/32 infectados, com métricas de tempo de CPU por tick e orçamento de efeitos. Benchmark não mede FPS de Android.
+
+0.15.0: build #61 aprovado, APK e artefato publicados; benchmark CPU headless 8/32 infectados: média 0,521/0,976 ms, P95 0,704/1,532 ms. 0.16.0 adiciona Carcereiro (três fases, onda de choque e leque de projéteis), recompensa de extração, armaduras aprimoráveis, HUD e captura do chefe. CI pendente; arte original ainda provisória, sem paridade com SAS 4.

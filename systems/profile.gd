@@ -5,15 +5,18 @@ const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
 const PROTECTION := {"helmet":0.06,"vest":0.16,"boots":0.04}
+const ARMOR_MAX_RANK := 5
+const ARMOR_STEP := {"helmet":0.01,"vest":0.02,"boots":0.01}
 static func read(path: String = PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var data := {}
-	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave"]:
+	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave","boss_kills"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	for slot in SLOTS:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
 		data["equip_"+slot] = data["owned_"+slot] and bool(cfg.get_value("equipment","equip_"+slot,true))
+		data["armor_rank_"+slot] = clampi(int(cfg.get_value("equipment","armor_rank_"+slot,0)),0,ARMOR_MAX_RANK) if data["owned_"+slot] else 0
 	data["weapon_start"] = clampi(int(cfg.get_value("weapons","weapon_start",0)),0,Weapons.DATA.size()-1)
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
@@ -41,13 +44,19 @@ static func train(id: String,skill: String,path: String=PATH) -> Error:
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
 	data["kills"] += maxi(0,kills)
 	data["cash"] += maxi(0,cash)
 	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
+	if won and bosses>0:
+		# One authored boss per successful operation.
+		data["boss_kills"] += 1
+		data["cash"] += 150
+		data["xp"] += 150
+		data["parts"] += 5
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
 	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))
 	if won:
@@ -110,6 +119,28 @@ static func upgrade_weapon(index: int,path: String=PATH) -> Error:
 	data["parts"] -= cost["parts"]
 	data[key] = rank+1
 	return _save(data,path)
+static func armor_protection(slot: String,rank: int=0) -> float:
+	if slot not in SLOTS:
+		return 0.0
+	return float(PROTECTION[slot])+float(ARMOR_STEP[slot])*clampi(rank,0,ARMOR_MAX_RANK)
+static func armor_cost(rank: int) -> Dictionary:
+	var next_rank := clampi(rank,0,ARMOR_MAX_RANK)+1
+	return {"cash":80*next_rank,"parts":3*next_rank}
+static func upgrade_armor(slot: String,path: String=PATH) -> Error:
+	if slot not in SLOTS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	var key := "armor_rank_"+slot
+	var rank: int = data[key]
+	if not data["owned_"+slot] or rank>=ARMOR_MAX_RANK:
+		return ERR_UNAVAILABLE
+	var cost := armor_cost(rank)
+	if data["cash"]<cost["cash"] or data["parts"]<cost["parts"]:
+		return ERR_UNAVAILABLE
+	data["cash"] -= cost["cash"]
+	data["parts"] -= cost["parts"]
+	data[key] = rank+1
+	return _save(data,path)
 static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Error:
 	if slot not in SLOTS:
 		return ERR_INVALID_PARAMETER
@@ -121,7 +152,7 @@ static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Erro
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
-		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") else "career")
+		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") else "career")
 		if key=="class_id" or key.begins_with("skill_"):
 			section = "training"
 		cfg.set_value(section,key,data[key])

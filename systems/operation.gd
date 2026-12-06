@@ -5,7 +5,7 @@ const SIZES := [8,12,16]
 const ORDERS := [
 	["walker","runner","walker","walker","runner","walker","walker","runner"],
 	["walker","runner","spitter","walker","brute","runner","walker","bloater","runner","walker","spitter","brute"],
-	["walker","shielded","runner","charger","walker","spitter","brute","runner","bloater","walker","shielded","charger","spitter","walker","runner","brute"]
+	["walker","shielded","runner","charger","walker","spitter","brute","runner","bloater","walker","shielded","charger","spitter","walker","runner","warden"]
 ]
 var activated := [false,false,false]
 var secured := [false,false,false]

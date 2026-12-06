@@ -59,6 +59,24 @@ func _run() -> void:
 			quit(1)
 			return
 	print("PASS 0.10 capture three operation environments")
+	scene.sector_spawned = 0
+	scene.spawn_enemy("warden")
+	if not is_instance_valid(scene.active_boss):
+		push_error("CAPTURE FAILED boss spawn")
+		quit(1)
+		return
+	scene.active_boss.position = Vector2(3120,640)
+	scene.active_boss.begin_special("fan")
+	scene.active_boss.art.update_art(0.1,Vector2.ZERO,Vector2.LEFT)
+	scene._update_hud()
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var boss_image := root.get_texture().get_image()
+	if boss_image.is_empty() or boss_image.save_png(out.path_join("boss_encounter.png"))!=OK:
+		push_error("CAPTURE FAILED boss")
+		quit(1)
+		return
+	print("PASS 0.16 boss encounter render")
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
