@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.4.0 — arsenal e equipamentos persistentes, cinco raridades de armas, seis caixas de armas recuperáveis, conversão de duplicatas em peças, cinco aprimoramentos por arma, seleção de arma inicial, sprites originais de infectados com braços animados e sons distintos de recarga. Uma única missão permanece em refinamento; arte vetorial, balanceamento e desempenho real no Android ainda não atingiram validação final.
+0.5.0 — cinco arquétipos de infectados, ataque à distância com projéteis e cobertura, investidas antecipadas, câmera com antecipação limitada, HUD de munição e recarga, mapa tático, novos sprites originais de soldado e armas, detalhes de rua e controles táteis revisados. Uma missão em três setores; arte vetorial e balanceamento continuam provisórios, FPS no Android não medido.
