@@ -1,0 +1,29 @@
+extends SceneTree
+func _initialize() -> void:
+	call_deferred("_run")
+func _run() -> void:
+	root.size = Vector2i(1280,720)
+	var scene = load("res://scenes/mission.tscn").instantiate()
+	root.add_child(scene)
+	scene.set_physics_process(false)
+	scene.player.position = Vector2(650,650)
+	scene.camera.reset_smoothing()
+	for i in range(6):
+		scene.spawn_enemy(["walker","runner","brute"][i%3])
+		var enemy = scene.enemies.back()
+		enemy.position = Vector2(860+90*(i%3),550+100*(i/3))
+		enemy.art.update_art(0.1,Vector2.LEFT,Vector2.LEFT)
+	scene.fx.trace(Vector2(675,650),Vector2(880,650))
+	scene.fx.blood(Vector2(880,650),true)
+	await create_timer(0.5).timeout
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var out := OS.get_environment("COLAPSO_CAPTURE_DIR")
+	if out.is_empty():
+		out = "user://"
+	if image.is_empty() or image.save_png(out.path_join("gameplay.png"))!=OK:
+		push_error("CAPTURE FAILED")
+		quit(1)
+		return
+	print("PASS real 2D render ",image.get_size())
+	quit(0)
