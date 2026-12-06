@@ -218,11 +218,15 @@ func spawn_enemy(kind: String = "") -> void:
 		kind = director.choose(rng)
 	if kind.is_empty():
 		var roll: float = rng.randf()
-		if sector>=2 and roll<0.12:
+		if sector>=2 and roll<0.07:
+			kind = "shielded"
+		elif sector>=1 and roll<0.14:
+			kind = "bloater"
+		elif sector>=2 and roll<0.23:
 			kind = "charger"
-		elif sector>=1 and roll<0.25:
+		elif sector>=1 and roll<0.34:
 			kind = "spitter"
-		elif sector>=1 and roll<0.39:
+		elif sector>=1 and roll<0.46:
 			kind = "brute"
 		else:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
@@ -314,6 +318,11 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
+		if enemy.kind=="bloater":
+			fx.blast(pos)
+			sound.play_at("explosion",pos,-11)
+			if player.position.distance_to(pos)<105.0 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(pos,player.position,1)).is_empty():
+				player.take_damage(18.0)
 		if drops.size()<64:
 			drops.append({"at":pos,"amount":10 if enemy.kind in ["brute","charger"] else (7 if enemy.kind=="spitter" else 4)})
 			queue_redraw()
