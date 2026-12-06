@@ -45,6 +45,14 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Restabelecimento de energia: eliminação de inimigos e interação com gerador para liberar cada setor. Recuperação de vacina: coleta obrigatória e extração antes de prazo de 90s. Menu com cinco modos e mapa tático de objetivos.
 - Chuva em duas missões, mistura de 3 loops ambientais, gemidos posicionais durante combate, fade ao entrar em interiores e pausa integrada.
 - Testes de objetivos, prazo, chuva, pausa e regressão. Sem novas regiões; mesma geometria de 3600×1440.
+## Entrega 0.8.0
+- 0.7.0 aprovada no build 49; 25 recursos raster e 22 clipes importados, todos os testes e renderização aprovados, sem aviso de recursos em uso nos registros filtrados.
+- Pipeline opcional de 118 quadros do Animated Top Down Survivor Player (Riley Gombart, CC BY 3.0): 3 categorias de arma × idle/move/shoot/reload, pés walk/run. Integração com animações e armaduras; rifle visual é aproximação do SMG. Verificar pivôs, orientação, escala e estética. Créditos no jogo; alterações registradas.
+- Materiais Concrete007 e Concrete031 de ambientCG e previews de perfil do pacote 2D Guns (Kay Lousberg, CC0), com fallback; validação de importação pendente.
+- Sons opcionais de clique vazio e gravação alternativa de arma longa CC0. Não representam gravação específica de SMG; mixagem ainda provisória.
+- Operação principal: gatilhos por proximidade, 3 emboscadas com composição e cadência definidas, terminais interativos após combate, mapa tático e extração. Mantém os cinco modos anteriores e mesma geometria.
+- Teste de gatilho, composição, terminal e troca de setor, sem simular aprovação de playthrough real. Testes anteriores preservados.
+- Pacotes Sova Digital e Sonniss permanecem candidatos não importados: verificar arquivos, licença e aquisição; não redistribuir brutos. Poly Haven é alternativa a ambientCG. Quiver MIT permanece referência técnica, não foi copiado código. Modelos Flat Guns West ainda exigem renderização e comparação visual.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
