@@ -1,4 +1,6 @@
 extends Node2D
+const Devices = preload("res://systems/objective_devices.gd")
+var devices
 const VIP = preload("res://systems/vip.gd")
 const Director = preload("res://systems/survival_director.gd")
 @export var mission_mode := "extraction"
@@ -72,6 +74,10 @@ func _ready() -> void:
 	level = Level.new()
 	level.z_index = -2
 	add_child(level)
+	devices = Devices.new()
+	devices.mode = mission_mode
+	devices.z_index = -1
+	add_child(devices)
 	if mission_mode=="endless":
 		director = Director.new()
 		for i in range(2):
@@ -136,6 +142,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			shoot()
 	level.advance_doors(delta)
+	devices.advance(delta)
+	if devices.failed:
+		finish(false)
+		return
 	if is_instance_valid(vip):
 		vip.advance(delta)
 	for enemy in enemies.duplicate():
@@ -166,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
 		spawn_enemy()
 		spawn_timer = maxf(0.36,0.85-sector*0.17)
-	if not sector_clear and sector_kills>=QUOTAS[sector]:
+	if not sector_clear and sector_kills>=QUOTAS[sector] and devices.can_clear(sector):
 		sector_clear = true
 		if sector<2:
 			level.open_door(sector)
@@ -185,7 +195,7 @@ func _physics_process(delta: float) -> void:
 	elif player.health<=0.0:
 		_offer_revive()
 	elif sector==2 and sector_clear and player.position.x>3430 and absf(player.position.y-640)<85:
-		if not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0):
+		if devices.can_extract() and (not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0)):
 			finish(true)
 	_update_hud()
 func _unhandled_input(event: InputEvent) -> void:
@@ -266,6 +276,11 @@ func _advance_endless(delta: float) -> void:
 func interact() -> bool:
 	if state!="active":
 		return false
+	if devices.interact(player.position,sector):
+		gear_notice = "GERADOR ATIVADO" if mission_mode=="power" else "VACINA RECUPERADA · EXTRAIA"
+		gear_notice_left = 4.0
+		sound.play_at("cash",player.position,-8)
+		return true
 	if is_instance_valid(vip) and not vip.released and player.position.distance_to(vip.position)<75.0:
 		vip.released = true
 		gear_notice = "VIP LIBERADO · PROTEJA-O"
@@ -630,6 +645,9 @@ func _update_hud() -> void:
 			objective.text = "Localize e libere o VIP" if sector==2 else objective.text
 		else:
 			objective.text = "Proteja o VIP · Vida %d%%" % ceili(vip.health)
+	var device_instruction: String = devices.instruction(sector,sector_clear,sector_kills,QUOTAS[sector])
+	if not device_instruction.is_empty():
+		objective.text = device_instruction
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
