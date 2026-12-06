@@ -74,6 +74,39 @@ func _run() -> void:
 	plaza.queue_free()
 	await process_frame
 	print("PASS second campaign map unlock, geometry and phase progression")
+	for phase in range(6,10):
+		Career.record(true,0,0,100,PATH,phase)
+	Career.record(false,0,0,100,PATH,10)
+	if Career.read(PATH)["unlocked_stage"] != 10:
+		fail("market remains locked on failed extraction")
+		return
+	Career.record(true,0,0,120,PATH,10)
+	if Career.read(PATH)["unlocked_stage"] != 11 or Campaign.MAX_STAGE != 15 or Campaign.phase(11) != 1 or not Campaign.boss_stage(15):
+		fail("market campaign progression")
+		return
+	set_meta("colapso_stage",15)
+	var market = load("res://scenes/runner.tscn").instantiate()
+	market.career_path = PATH
+	root.add_child(market)
+	market.set_physics_process(false)
+	if market.stage != 11 or market.run_duration != 125.0 or not market.has_node("AbandonedMarket") or market.has_node("AbandonedSquare"):
+		fail("market scene or locked-stage guard")
+		return
+	var market_world: Node3D = market.get_node("AbandonedMarket")
+	var market_batches := 0
+	var market_signs := 0
+	for chunk in market_world.get_children():
+		for node in chunk.get_children():
+			if node is MultiMeshInstance3D:
+				market_batches += 1
+			elif node is Label3D:
+				market_signs += 1
+	if market_batches < 100 or market_signs < 3 or market.obstacles.is_empty():
+		fail("market visual geometry and obstacles")
+		return
+	market.queue_free()
+	await process_frame
+	print("PASS third map unlock, market geometry and mission progression")
 	remove_meta("colapso_stage")
 	DirAccess.remove_absolute(PATH)
 	var shop = load("res://scenes/upgrades.tscn").instantiate()
