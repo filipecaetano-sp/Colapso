@@ -87,6 +87,8 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 		detail.text += "\n+%d XP DE MAESTRIA" % total_xp
 	if not levels.is_empty():
 		detail.text += "\nMAESTRIA: %d ARMA(S) SUBIRAM DE NÍVEL" % levels.size()
+	if result.get("project_bonus",false):
+		detail.text += "\nPROJETO GARANTIDO: +1 FRAGMENTO"
 	if result.get("unlocked",false):
 		detail.text += "\nFASE %02d DESBLOQUEADA" % int(result["career"]["unlocked_stage"])
 	if not result["saved"]:
