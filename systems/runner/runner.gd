@@ -1,6 +1,7 @@
 extends Node3D
 
 const Generator = preload("res://systems/gates/gate_generator.gd")
+const Visual = preload("res://systems/runner/actor_visual.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 7.0
@@ -37,7 +38,9 @@ var kills := 0
 var collected := 0
 var finished := false
 var flash_left := 0.0
-var weapon_mesh: MeshInstance3D
+var player_rig: Dictionary = {}
+var obstacles: Array[Dictionary] = []
+var hit_flash := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -59,17 +62,13 @@ func _ready() -> void:
 	_build_track()
 	player = Node3D.new()
 	add_child(player)
-	_box(player,Vector3(0,0.90,0),Vector3(0.55,0.65,0.30),Color(0.26,0.34,0.20))
-	_box(player,Vector3(0,1.39,0),Vector3(0.28,0.30,0.27),Color(0.62,0.49,0.36))
-	_box(player,Vector3(0,0.95,0.22),Vector3(0.38,0.48,0.20),Color(0.34,0.29,0.20))
-	_box(player,Vector3(-0.16,0.39,0),Vector3(0.22,0.65,0.24),Color(0.20,0.22,0.19))
-	_box(player,Vector3(0.16,0.39,0),Vector3(0.22,0.65,0.24),Color(0.20,0.22,0.19))
-	weapon_mesh = _box(player,Vector3(0.35,1.04,-0.32),Vector3(0.13,0.14,0.54),Color(0.12,0.13,0.13))
+	player_rig = Visual.build(player,false)
 	camera = Camera3D.new()
-	camera.fov = 58
+	camera.fov = 64
 	add_child(camera)
 	camera.make_current()
 	_build_hud()
+	_build_obstacles()
 	_camera_follow()
 	_spawn_gate(next_gate)
 	next_gate += 70.0
@@ -117,10 +116,14 @@ func _build_hud() -> void:
 	hud.add_theme_color_override("font_shadow_color",Color.BLACK)
 	hud.add_theme_constant_override("shadow_offset_x",2)
 	hud.add_theme_constant_override("shadow_offset_y",2)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud)
 	notice = Label.new()
-	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	notice.position = Vector2(20,155)
+	notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	notice.offset_top = 165
+	notice.offset_bottom = 235
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.add_theme_font_size_override("font_size",25)
 	root.add_child(notice)
 	dash_button = Button.new()
@@ -136,13 +139,15 @@ func _build_hud() -> void:
 
 func _dash() -> void:
 	if cooldown <= 0.0 and not finished:
-		dash_time = 0.20
+		dash_time = 0.28
 		cooldown = 2.6
 		target_x = clampf(player.position.x + move_dir*2.0,-4.0,4.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if finished:
 		if event is InputEventScreenTouch and event.pressed:
+			get_tree().reload_current_scene()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			get_tree().reload_current_scene()
 		elif event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
 			get_tree().reload_current_scene()
@@ -167,8 +172,9 @@ func _move_target(dx: float) -> void:
 	target_x = clampf(target_x + dx / maxf(get_viewport().get_visible_rect().size.x,1.0)*10.5,-4.0,4.0)
 
 func _camera_follow() -> void:
-	camera.position = player.position + Vector3(0,12,6)
-	camera.look_at(player.position + Vector3(0,0,-2.4))
+	var center := Vector3(player.position.x * 0.15,0,player.position.z)
+	camera.position = center + Vector3(0,14,7.4)
+	camera.look_at(center + Vector3(0,0,-2.4))
 
 func _spawn_gate(distance: float) -> void:
 	var gates: Array[Dictionary] = generator.generate(1,1,elapsed/DURATION,ROAD_WIDTH,0.65)
@@ -191,16 +197,17 @@ func _spawn_gate(distance: float) -> void:
 		label.font_size = 42
 		label.pixel_size = minf(0.009,width/(float(maxi(9,label.text.length()))*26.0))
 		label.outline_size = 6
-		label.no_depth_test = true
+		label.no_depth_test = false
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		group.add_child(label)
-		label.position = Vector3(x,2.19,0.115)
+		label.position = Vector3(x,2.30,0.22)
 	groups.append({"node":group,"gates":gates,"distance":distance})
 
 func _gate_text(gate: Dictionary) -> String:
 	var category: int = int(gate["category"])
 	var amount: int = int(gate["amount"])
 	if category == 1:
-		return str(gate["label"])
+		return str(gate["label"]).replace("SUBMETRALHADORA","SMG").replace("PISTOLA DUPLA","PISTOLA\nDUPLA")
 	if category == 2:
 		return "+%d%% %s\n-%d%% VIDA" % [amount, str(gate["label"]).split(" /")[0], int(gate["cost"])]
 	return "%+d%% %s" % [amount,gate["label"]]
@@ -232,6 +239,8 @@ func _apply_gate(gate: Dictionary) -> void:
 			rate = maxf(rate,4)
 			ammo = capacity
 			reload_left = 0.0
+	if int(gate["category"]) == 1:
+		Visual.weapon(player_rig["gun"],weapon)
 	if int(gate["cost"]) > 0:
 		hp *= 1.0 - float(gate["cost"])/100.0
 	collected += 1
@@ -243,13 +252,22 @@ func _spawn_enemy() -> void:
 	add_child(zombie)
 	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-30)
 	var fast: bool = rng.randf() < 0.25
-	_box(zombie,Vector3(0,0.95,0),Vector3(0.52,0.75,0.34),Color(0.36,0.29,0.25) if fast else Color(0.43,0.44,0.32))
-	_box(zombie,Vector3(0,1.47,0),Vector3(0.29,0.31,0.28),Color(0.53,0.59,0.42))
-	_box(zombie,Vector3(-0.31,0.98,0.17),Vector3(0.17,0.52,0.18),Color(0.53,0.59,0.42))
-	_box(zombie,Vector3(0.31,0.98,0.17),Vector3(0.17,0.52,0.18),Color(0.53,0.59,0.42))
-	_box(zombie,Vector3(-0.15,0.35,0),Vector3(0.22,0.65,0.22),Color(0.27,0.25,0.22))
-	_box(zombie,Vector3(0.15,0.35,0),Vector3(0.22,0.65,0.22),Color(0.27,0.25,0.22))
-	enemies.append({"node":zombie,"hp":32.0 if fast else 45.0,"speed":3.3 if fast else 1.5})
+	var rig: Dictionary = Visual.build(zombie,true,rng.randi_range(0,2))
+	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":32.0 if fast else 45.0,"speed":3.3 if fast else 1.5})
+
+func _build_obstacles() -> void:
+	# One modest obstruction per interval, deliberately outside gate approach zones.
+	for distance in [54.0,124.0,194.0,264.0,334.0,404.0,474.0]:
+		var x: float = rng.randf_range(-2.8,2.8)
+		var wreck := Node3D.new()
+		add_child(wreck)
+		wreck.position = Vector3(x,0,-distance)
+		_box(wreck,Vector3(0,0.45,0),Vector3(1.7,0.9,0.75),Color(0.39,0.30,0.19))
+		_box(wreck,Vector3(0,0.52,0.39),Vector3(1.72,0.13,0.04),Color(0.72,0.57,0.25))
+		for side in [-1,1]:
+			_box(wreck,Vector3(float(side)*0.68,0.08,0),Vector3(0.12,0.16,1.15),Color(0.20,0.21,0.18))
+		obstacles.append({"node":wreck,"distance":distance,"x":x})
+
 
 func _shoot() -> void:
 	if ammo <= 0 or reload_left > 0:
@@ -265,6 +283,7 @@ func _shoot() -> void:
 	if best < 0:
 		return
 	ammo -= 1
+	hit_flash = 0.08
 	var target: Node3D = enemies[best]["node"]
 	var origin: Vector3 = player.position + Vector3(0.34,1.03,-0.5)
 	var end: Vector3 = target.position + Vector3(0,1.1,0)
@@ -291,7 +310,20 @@ func _physics_process(delta: float) -> void:
 		target_x = clampf(target_x+key_move*6.0*delta,-4.0,4.0)
 	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
 	player.position.z -= SPEED*delta
+	Visual.animate(player_rig,elapsed,false,SPEED,(target_x-player.position.x))
+	hit_flash = maxf(0.0,hit_flash-delta)
+	var gun: Node3D = player_rig["gun"]
+	gun.position.z = -0.32 + (0.08 if hit_flash > 0.0 else 0.0)
+	gun.rotation.x = -0.45 if reload_left > 0 else 0.0
 	_camera_follow()
+	for i in range(obstacles.size()-1,-1,-1):
+		var obstacle: Dictionary = obstacles[i]
+		if -player.position.z >= float(obstacle["distance"])-0.65:
+			if absf(player.position.x-float(obstacle["x"])) < 1.18 and dash_time <= 0:
+				hp = maxf(0,hp-14.0)
+				notice.text = "COLISÃO −14 VIDA"
+				flash_left = 1.5
+			obstacles.remove_at(i)
 	if -player.position.z+55.0 >= next_gate and next_gate < DURATION*SPEED-10:
 		_spawn_gate(next_gate)
 		next_gate += 70.0
@@ -314,8 +346,10 @@ func _physics_process(delta: float) -> void:
 		var enemy: Node3D = enemies[i]["node"]
 		enemy.position.z += float(enemies[i]["speed"])*delta
 		enemy.position.x = move_toward(enemy.position.x,player.position.x,0.65*delta)
+		Visual.animate(enemies[i]["rig"],elapsed+float(enemies[i]["phase"]),true,float(enemies[i]["speed"]))
 		if enemy.position.distance_to(player.position)<0.8:
-			hp = maxf(0,hp-12.0)
+			if dash_time <= 0:
+				hp = maxf(0,hp-12.0)
 			enemy.queue_free()
 			enemies.remove_at(i)
 		elif enemy.position.z > player.position.z+8:
