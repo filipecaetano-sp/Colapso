@@ -1,0 +1,17 @@
+# Auditoria de fidelidade — APK SAS 4 2.2.2
+Fonte: arquivo APK fornecido pelo usuário, 156.160.174 bytes, 2.815 entradas ZIP. Inspeção de nomes de arquivos, XML de atlas e CSV de localização, sem execução do APK, sem contornar proteção e sem incorporar seus assets ou código.
+## Evidência
+- 395 WAV e 18 MP3; 68 arquivos com prefixo fire, 42 reload, 13 door, 15 loop, 18 mission, 3 rescue. Loops incluem interior, exterior, porão, pequena sala, trem, nave e chefe. Contagem de arquivos, não de variantes sonoras únicas verificadas.
+- Atlas player: 848×652, 485 células; faster_zombie: 143; fat_zombie: 116; shielded_zombie: 122; vip_character: 42. Células não equivalem necessariamente a quadros completos. Atlas incluem pivôs e retângulos lógicos. Coleções de previews de armas e sprites separados de vista superior.
+- MapData contém 13 pastas com map: Compound, Crash_Site, Epsilon, Last_Stand, Onslaught, Power_Out, Roadblock, Sea_Lab, Survivors, Uranium_Mine, Vaccine, VIP, Zombie_Pods. Há arquivos arena/nightmare em parte das pastas. Dimensões jogáveis e scripts exatos não foram decodificados.
+- CSV de localização confirma escolta de VIP, busca de civis, recuperação de vacina sob prazo, portas vinculadas a inimigos, trens, extração, contratos de defesa, chaves, caixas, núcleos e tokens de reviver multiplayer. Regras exatas e serviços online não foram recuperados.
+## Direção
+Manter referência superior 2D/twin-stick, proporções, leitura visual, animações em camadas, variedade de comportamentos e objetivos, áudio contextual, progressão e conteúdo. Implementar de forma original/licenciada, sem redistribuir recursos proprietários sem autorização. Comparar capturas reais e gameplay, não apenas resolução ou número de assets.
+## Lacunas após 0.6.0 (implementação a validar)
+- Visual: SVG provisórios, não sprites raster pré-renderizados nem animações completas equivalentes. Prioridade: pipeline consistente de personagens, armas em vista superior e perfil, cenários com texturas/objetos e atlas direcionais, avaliação visual no aparelho.
+- Áudio: 22 amostras previstas, duas ambiências em crossfade, som dedicado de porta. Muito abaixo da variedade da referência; mais gravações e mixagem contextual necessárias.
+- Missões: extração, resgate de VIP e modo infinito na mesma geometria ampliada 12,5%. Não significa que os mapas originais foram reproduzidos. Próximos objetivos: resgatar múltiplos civis, gerar energia, defesa, recuperar item com prazo, transporte, destruir ninhos e chefes, gatilhos e diálogos próprios.
+- Inimigos: sete arquétipos, sendo protegido e inchado com variantes visuais provisórias. Chefes, robôs, vermes, mutações e elites ainda pendentes.
+- Progressão: raridades, armaduras, melhorias e tokens locais de reviver; contratos, classes, habilidades, chaves/caixas e núcleos especiais pendentes. Offline sem compras nem servidores.
+- Campanha pretendida: 10 regiões × 10 fases × 3 trechos, expansão após qualidade do primeiro conjunto.
+- Testes da 0.5.0 aprovados após correção do projétil (run 45); aviso de 3 recursos em uso no encerramento gráfico continua aberto. FPS, equivalência audiovisual e experiência Android real não foram medidos.
