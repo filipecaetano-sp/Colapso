@@ -1,6 +1,7 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
 const Weapons = preload("res://systems/weapons.gd")
+const Profile = preload("res://systems/profile.gd")
 var art
 var health := 100.0
 var speed := 230.0
@@ -14,6 +15,14 @@ var kick := Vector2.ZERO
 var facing := Vector2.RIGHT
 var step_timer := 0.0
 var grenades := 3
+var equipment: Dictionary = {"helmet":false,"vest":false,"boots":false}
+func set_equipment(slot: String,enabled: bool) -> void:
+	if slot not in Profile.SLOTS:
+		return
+	equipment[slot] = enabled
+	if is_instance_valid(art):
+		art.equipment = equipment.duplicate()
+		art.queue_redraw()
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1|4
@@ -25,9 +34,10 @@ func _ready() -> void:
 	add_child(shape)
 	art = Art.new()
 	add_child(art)
+	art.equipment = equipment.duplicate()
 func take_damage(amount: float) -> void:
 	if hit_guard<=0.0:
-		health = maxf(0.0,health-amount)
+		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-Profile.protection(equipment)))
 		hit_guard = 0.16
 		art.hurt = 0.16
 func reload() -> bool:
@@ -44,7 +54,7 @@ func switch_weapon() -> void:
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
-	velocity = movement.limit_length()*speed+kick
+	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)+kick
 	kick = kick.move_toward(Vector2.ZERO,delta*520.0)
 	move_and_slide()
 	if aim.length_squared()>0.025:
