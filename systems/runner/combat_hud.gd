@@ -1,4 +1,5 @@
 extends Control
+const Campaign = preload("res://systems/campaign.gd")
 # Compact portrait overlay. Input passes through everything except the dodge button.
 signal dodge_requested
 signal pause_requested
@@ -59,7 +60,7 @@ func _ready() -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_theme_constant_override("separation",4)
-	_label(left,"SUBÚRBIO  /  FASE %02d" % stage,20,MUTED)
+	_label(left,Campaign.title(stage),20,MUTED)
 	health_label = _label(left,"VIDA 100%",24,INK)
 	health_bar = _bar(left,GREEN,10)
 	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
