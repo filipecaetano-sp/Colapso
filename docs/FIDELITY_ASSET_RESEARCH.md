@@ -1,0 +1,38 @@
+# COLAPSO — pesquisa de fidelidade visual, sonora e de gameplay (06/12/2026)
+
+## Evidências
+APK SAS 4 2.2.2 fornecido pelo usuário: 156160174 bytes, 2815 entradas ZIP, 743 PNG, 395 WAV, 18 MP3; 13 mapas-base. Inspeção de atlas confirma montagem modular de jogador e previews de armas em perfil lateral com silhuetas distintas, metal, detalhes, acessórios e variantes. Não copiar arquivos do APK para o projeto. Nenhuma licença livre dos assets originais foi encontrada. A equivalência visual ou sonora não foi demonstrada.
+
+Fonte oficial: https://store.steampowered.com/app/678800/SAS_Zombie_Assault_4/ e https://play.google.com/store/apps/details?id=com.ninjakiwi.sasza4 — três classes (Assault, Medic, Heavy Gunner), 19 habilidades por classe, pistola + duas armas principais, mais de 160 armas/armaduras em caixas, aprimoramentos configuráveis, missões dinâmicas. Não inferir valores exatos de física ou IA.
+
+## Estado verificável
+0.7.0, commit fdbfe8380d2c867ecca0aceb42fb31b7b8dbb71b, workflow 49 / 47707231178 concluído com sucesso. 22 amostras de áudio CC0, 24 quadros de infectado importados (idle/walk/attack), 1 textura raster de asfalto, três estados carregados no motor, render 1280×720 e regressões 0.1–0.7 aprovadas. APK: https://github.com/filipecaetano-sp/Colapso/releases/download/dev-0.7.0-47707231178/Colapso-debug.apk . Não confundir testes de integração com experiência no aparelho ou fidelidade. Cinco modos ainda usam uma única geometria.
+
+## Curadoria — candidatos e licenças
+| Fonte | Utilidade | Licença e restrição | Estado |
+|---|---|---|---|
+| https://opengameart.org/content/animated-top-down-survivor-player | Riley Gombart: torso em vista superior, pistola/rifle/escopeta (cada: 20 idle, 20 move, 3 shoot, 15 reload, 15 melee); pernas walk/run/strafe em separado | CC-BY 3.0; creditar autor, título, fonte, licença https://creativecommons.org/licenses/by/3.0/ e mudanças | Prioridade de aquisição e teste, sem integração ainda |
+| https://opengameart.org/content/animated-top-down-zombie | Riley Gombart: infectado compatível com câmera superior | CC0 | Importado em 0.7.0; validar orientação e pivô |
+| https://sovdigital.itch.io/free-footsoldier | Soldado 232×222 px, 8 direções, PNG/JSON/SpriteFrames | Licença própria; comercial permitido; proíbe distribuição como assets, conferir LICENSE.txt antes de uso em repo público | Alternativa visual, não importar automaticamente |
+| https://sovdigital.itch.io/free-zombie-office-worker | 8 direções, ataque, dano, morte, caminhada, corrida | Mesma restrição de redistribuição | Alternativa visual |
+| https://sovdigital.itch.io/free-top-down-asset-pack | Recursos gratuitos relacionados | Conferir cada LICENSE.txt; não tratar como CC0 | Candidato |
+| https://polyhaven.com/license e https://docs.ambientcg.com/license/ | Materiais fotográficos de asfalto, concreto, metal, tijolo, piso, tecido | CC0 | Prioridade para cenário raster e renderizações originais |
+| https://opengameart.org/content/2d-guns | Seis categorias de armas 2D | CC0; estilo requer comparação, não assumir equivalência | Candidato |
+| https://opengameart.org/content/cc0-flat-guns-west | 10 modelos de armas para renderizações originais em perfil/superior | CC0; conferir arquivos individuais | Candidato |
+| https://gdc.sonniss.com/ e https://sonniss.com/gdc-bundle-license/ | Biblioteca profissional de áudio gratuita, >200 GB disponíveis no arquivo histórico | Licença royalty-free de sincronização em jogos, não CC0; não redistribuir samples avulsos nem usar em treinamento de IA/ML; revisar licença vigente antes de adquirir | Candidato; aquisição/importação seletiva pendente |
+| https://github.com/quiver-dev/top-down-shooter-core | Godot 4, personagens, projéteis, inventário, objetos interativos | MIT para código, preservar aviso e conferir assets dependentes | Referência técnica, não substituir projeto inteiro |
+
+Excluir pixel art, perspectiva lateral, sprites sem licença, assets copiados de SAS 4 ou pacotes sem direito de redistribuição adequado. Gratuito não equivale a domínio público. Não comprar pacotes sem autorização. Para licenças restritivas, não publicar os arquivos brutos em main público. Manter manifesto de autor, URL, licença, transformação, SHA256 e atribuição dentro do jogo. 
+
+## Próxima etapa: vertical slice de fidelidade, não expansão por contagem
+1. Importar/testar sobrevivente raster da mesma família do infectado; confirmar direção da arma e pés, pivôs consistentes, recorte, alinhamento de muzzle, transições. Mapear idle/move/fire/reload e stride; preservar mira independente e armaduras, não trocar armaduras por sprites incompatíveis sem solução visual. Comparar capturas reais com referência. 60 FPS é meta, não resultado.
+2. Armas: previews de perfil separados das vistas superiores; silhueta e comprimento coerentes, corpo metálico, iluminação consistente, carregadores e acessórios. Arsenal inicial deve representar pistola + duas armas principais; ampliar classes de armas só depois da sensação de disparo.
+3. Gameplay: remover dependência de limpar uma quota genérica em todos os setores. Criar regiões de gatilho por proximidade, salas e corredores conectados, portas que abrem por interação/condição de missão, emboscadas e ondas dirigidas por eventos, zonas de exploração opcional, objetivos e avisos diegéticos, extração condicionada ao objetivo real. Usar dados originais, não mapas/scripts proprietários. Manter modo infinito independente. 
+4. Combate: resposta imediata ao toque, velocidade de deslocamento relativa à câmera ajustada por playtest, movimento e mira simultâneos, armas distintas por cadência/recuo/dispersão/penetração, animação e áudio sincronizados, som de carregador vazio, interrupção de recarga coerente. Inimigos por papéis, aproximação por lados distintos, ameaças com antecipação legível e densidade crescente, sem spawns injustos ou bloqueios de navegação.
+5. Arte: top-down coerente, câmera, escala aparente e iluminação consistentes; paredes com altura visual sem esconder o jogador, portas e obstáculos legíveis, interiores mobiliados, texturas naturais, detalhes ambientais em camadas, cadáveres/sangue com orçamento de desempenho. Um cenário completo, com rotas e salas distintas, antes das outras regiões.
+6. Áudio: amostras próprias/licenciadas de tiros por categoria, várias recargas, passos por superfície, ataques, dano e morte de infectados, portas, alarmes, ambiente interno/externo, chuva, música original/licenciada. Evitar pitch de uma pistola como substituto definitivo de SMG; controle de volume, prioridade de vozes, transições, filtros contextuais e limitação de picos. 
+7. RPG: três classes funcionais e árvore de habilidades própria; caixas de equipamento com raridades e chaves, armas e armaduras com atributos distintos, melhorias em slots e núcleos, evolução e maestria, contratos e dificuldade especial. Não implementar compras reais ou depender de servidor (produto offline). 
+8. Validação obrigatória: teste de missão jogada do início ao fim sem teleporte/forçar contadores; testes de regressão de persistência, objetivos e toque; capturas de menu, arsenal, interior, horda e chefe; medição de frame time em dispositivo antes de declarar fluidez. Comparar ao SAS 4 por escala do personagem, campo visível, ritmo de combate, resposta, animação, áudio e variedade de eventos. Registrar lacunas sem inventar porcentagem de fidelidade.
+
+## Decisão
+Prioridade absoluta: primeira missão densa, detalhada e divertida, com pipeline de assets consistente e sons convincentes. A campanha de 100 fases/300 trechos fica planejada, não expandir antes da validação do recorte. Não declarar que assets candidatos foram baixados ou testados até efetiva verificação.
