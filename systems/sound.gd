@@ -31,3 +31,10 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 func stop_all() -> void:
 	for voice in voices:
 		voice.stop()
+
+func _exit_tree() -> void:
+	stop_all()
+	for voice in voices:
+		voice.stream = null
+	streams.clear()
+	voices.clear()
