@@ -554,6 +554,7 @@ func _build_hud() -> void:
 	tactical_map.player = player
 	tactical_map.mission_mode = mission_mode
 	tactical_map.vip = vip
+	tactical_map.devices = devices
 	canvas.add_child(tactical_map)
 	tactical_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tactical_map.offset_left = -120
