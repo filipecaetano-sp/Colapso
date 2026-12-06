@@ -37,12 +37,13 @@ func _ready() -> void:
 	list.add_child(training)
 	training.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/training.tscn"))
 	var play := Button.new()
-	play.text = "INICIAR OPERAÇÃO"
+	play.text = "CAMPANHA · 5 CAPÍTULOS"
 	play.custom_minimum_size.y = 50
 	play.add_theme_font_size_override("font_size",25)
 	list.add_child(play)
-	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/operation.tscn"))
-	for mode in [["EXTRAÇÃO CLÁSSICA","mission"],["RESGATAR VIP","rescue"],["RESTABELECER ENERGIA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA INFINITA","endless"]]:
+	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
+	_label(list,"MISSÕES LIVRES",17)
+	for mode in [["OPERAÇÃO DE CONTENÇÃO","operation"],["EXTRAÇÃO CLÁSSICA","mission"],["RESGATAR VIP","rescue"],["RESTABELECER ENERGIA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA INFINITA","endless"]]:
 		var choice := Button.new()
 		choice.text = mode[0]
 		choice.custom_minimum_size.y = 44

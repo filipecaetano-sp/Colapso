@@ -1041,6 +1041,51 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(elemental_path)
 	print("PASS 0.18 mastery, elemental modules, regeneration and resistance")
+	var campaign_path := "user://campaign_progress_test.cfg"
+	if FileAccess.file_exists(campaign_path):
+		DirAccess.remove_absolute(campaign_path)
+	var campaign = preload("res://systems/campaign.gd")
+	if not campaign.unlocked(Profile.read(campaign_path),0) or campaign.unlocked(Profile.read(campaign_path),1):
+		fail("campaign initial unlock")
+		return
+	if Profile.record(false,0,0,campaign_path,[],[],0,0,0,0,0,100.0,90.0)!=OK or campaign.unlocked(Profile.read(campaign_path),1):
+		fail("failed mission cannot unlock campaign")
+		return
+	if Profile.record(true,0,0,campaign_path,[],[],0,0,0,0,0,300.0,85.0)!=OK:
+		fail("campaign first completion")
+		return
+	var progress := Profile.read(campaign_path)
+	if progress["campaign_stars_0"]!=3 or progress["cash"]!=80 or progress["parts"]!=2 or not campaign.unlocked(progress,1):
+		fail("campaign first reward and unlock")
+		return
+	Profile.record(true,0,0,campaign_path,[],[],0,0,0,0,0,250.0,60.0)
+	progress = Profile.read(campaign_path)
+	if progress["cash"]!=80 or progress["campaign_stars_0"]!=3 or progress["campaign_time_0"]!=250.0:
+		fail("campaign replay reward and personal record")
+		return
+	for index in range(campaign.STAGES.size()):
+		var chapter = load(campaign.scene_path(index)).instantiate()
+		chapter.profile_path = campaign_path
+		root.add_child(chapter)
+		chapter.set_physics_process(false)
+		await physics_frame
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=6:
+			fail("campaign chapter configuration")
+			return
+		for s in range(3):
+			var x := float(s)*1200.0
+			var start := Vector2(x+115,640)
+			var goal := Vector2(x+1080,640)
+			if not chapter.level.spawn_cell_clear(start) or not chapter.level.spawn_cell_clear(goal) or chapter.level.path_between(start,goal).is_empty():
+				fail("campaign local traversal")
+				return
+			if index in [1,3] and not chapter.level.spawn_cell_clear(Vector2(x+590,800)):
+				fail("campaign objective blocked")
+				return
+		chapter.queue_free()
+		await process_frame
+	DirAccess.remove_absolute(campaign_path)
+	print("PASS 0.19 campaign progression, rewards and chapter routes")
 
 
 

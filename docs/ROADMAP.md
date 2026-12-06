@@ -117,6 +117,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Dois novos módulos por arma, mutuamente exclusivos com os anteriores: fogo (5/7/9 DPS por 3 s), gelo (12/18/24% lentidão por 2 s). Reaplicação mantém força máxima e renova duração, sem soma ilimitada. Dano periódico contabilizado no fluxo normal de abates; efeitos limitados e sem partículas repetidas por tick.
 - Regenerador recupera 7 HP/s após 2,5 s sem dano, bloqueado por queimadura, respeitando vida inicial/escalada. Guarda glacial tem 65% resistência à lentidão; chefes 50%. Dois sprites originais vetoriais, novos encontros em operação e ondas.
 - Oficina adaptada para cinco módulos em grade rolável; indicação de munição elemental no HUD. Testes de pré-requisito, persistência, dano periódico, resistência, expiração e abates. CI pendente; valores provisórios, sem paridade artística.
+## Entrega 0.19.0 — campanha inicial
+- Cinco capítulos da região 01: rota de fuga, rede em colapso, último sobrevivente, amostra zero, protocolo final. Reutilizam sistemas de objetivos existentes, quatro novos layouts derivados e operação final preservada. Cada capítulo tem três setores; não são cinco mapas inteiramente inéditos.
+- Tela de campanha com desbloqueio sequencial, objetivos, estrelas, recordes e bônus inicial; modos livres disponíveis sem bloqueio. Saves antigos preservados, sem inferir progresso específico a partir de vitórias agregadas.
+- Uma estrela por conclusão, outra por tempo, outra por vida >=70; recordes melhoram independentemente. Bônus de primeira conclusão guardado junto ao resultado para não duplicar em replay.
+- Testes de desbloqueio, derrota, recompensa única, recorde e rotas locais dos cinco capítulos. Ajuste da faixa de sorteio de bloater na missão comum. CI e validação de jogabilidade Android pendentes.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
@@ -124,4 +129,4 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Melhorar gravações distintas por arma, granadas, impactos, ambientação e mixagem.
 - Verificar desempenho real em dispositivo.
 ## Campanha
-10 regiões, 10 fases por região, 3 trechos por fase. Apenas uma missão no primeiro protótipo. Não declarar conteúdo futuro implementado.
+10 regiões, 10 fases por região, 3 trechos por fase. Campanha inicial de cinco capítulos na região 01, com layouts derivados e sistemas de missão existentes; não declarar as demais regiões ou fases implementadas.

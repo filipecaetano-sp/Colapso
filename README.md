@@ -43,3 +43,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.17.0: oficina com três módulos por arma, três níveis, um ativo por vez; escolha persistente e efeitos no combate. Sobrevivência ganha Arauto a cada quinta onda, ataque radial e recompensa por onda completada. CI pendente. Arauto reaproveita silhueta do Carcereiro com cor própria; arte provisória.
 
 0.18.0: terceira habilidade por classe com pré-requisito, módulos incendiário/criogênico, efeitos temporários não cumulativos, regenerador e guarda glacial com sprites originais. Oficina em grade. Testes automatizados adicionados; CI e avaliação Android pendentes.
+
+0.19.0 introduz campanha inicial de cinco capítulos, desbloqueio sequencial, até três estrelas, recorde de tempo e recompensa de primeira conclusão. Quatro layouts derivados com obstáculos e marcações específicos, quinto preserva a operação. Modos livres mantidos. CI pendente; não representa as dez regiões completas.

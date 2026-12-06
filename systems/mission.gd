@@ -1,5 +1,7 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
+const Campaign = preload("res://systems/campaign.gd")
+@export var campaign_stage := -1
 const Boss = preload("res://systems/boss.gd")
 var active_boss
 var boss_defeated := 0
@@ -94,6 +96,7 @@ func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
 	level.authored_operation = mission_mode=="operation"
+	level.campaign_stage = campaign_stage
 	level.z_index = -2
 	add_child(level)
 	devices = Devices.new()
@@ -145,6 +148,8 @@ func _ready() -> void:
 	weather = Weather.new()
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
+	if Campaign.valid(campaign_stage):
+		weather.target_intensity = float(Campaign.STAGES[campaign_stage]["rain"])
 	player.add_child(weather)
 	_build_lighting()
 	_build_hud()
@@ -332,11 +337,11 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "regenerator"
 		elif sector>=2 and roll<0.16:
 			kind = "shielded"
-		elif sector>=1 and roll<0.14:
+		elif sector>=1 and roll<0.21:
 			kind = "bloater"
-		elif sector>=2 and roll<0.23:
+		elif sector>=2 and roll<0.29:
 			kind = "charger"
-		elif sector>=1 and roll<0.34:
+		elif sector>=1 and roll<0.38:
 			kind = "spitter"
 		elif sector>=1 and roll<0.46:
 			kind = "brute"
@@ -730,12 +735,19 @@ func finish(won: bool) -> void:
 	decline_revive.hide()
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses)==OK
+	var previous := Profile.read(profile_path)
+	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
 	if not recovered_weapons.is_empty():
 		result_text.text += "\n%d ARMA(S) %s" % [recovered_weapons.size(),"EXTRAÍDA(S)" if won else "PERDIDA(S)"]
+	if won and Campaign.valid(campaign_stage):
+		result_text.text += "\nCAPÍTULO %02d · %d/3 ESTRELAS" % [campaign_stage+1,Campaign.stars(campaign_stage,elapsed,player.health)]
+		if first_clear and saved:
+			var reward: Dictionary = Campaign.STAGES[campaign_stage]
+			result_text.text += "\nPRIMEIRA CONCLUSÃO · +$%d · +%d XP · +%d PEÇAS" % [reward["cash"],reward["xp"],reward["parts"]]
 	if won and boss_defeated>0:
 		result_text.text += "\nBÔNUS CARCEREIRO: +$150 · +150 XP · +5 PEÇAS"
 	if mission_mode=="endless":
@@ -883,10 +895,10 @@ func _build_hud() -> void:
 			get_tree().reload_current_scene())
 	decline_revive = _button(list,"ENCERRAR PARTIDA",func(): finish(false))
 	decline_revive.hide()
-	_button(list,"MENU",func():
+	_button(list,"MAPA DA CAMPANHA" if Campaign.valid(campaign_stage) else "MENU",func():
 		if state=="revive_offer" or (state=="paused" and mission_mode=="endless"):
 			finish(false)
-		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else "res://scenes/menu.tscn"))
 	overlay.hide()
 func _button(parent: Control,value: String,callback: Callable) -> Button:
 	var button := Button.new()
@@ -914,6 +926,8 @@ func _update_hud() -> void:
 	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
 	if mission_mode=="operation":
 		stats.text = "%s  %d/3  |  $%d  |  %d ABATES" % [["RESIDENCIAL","DEPÓSITO","QUARENTENA"][sector],sector+1,cash,kills]
+	if Campaign.valid(campaign_stage):
+		stats.text = "CAP %02d · SETOR %d/3 · $%d · %d ABATES" % [campaign_stage+1,sector+1,cash,kills]
 	health_label.text = "VIDA  %d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health

@@ -17,6 +17,8 @@ const WIDTH := 3600
 const HEIGHT := 1440
 var nav := AStarGrid2D.new()
 var authored_operation := false
+var campaign_stage := -1
+const Campaign = preload("res://systems/campaign.gd")
 var road_texture: Texture2D = FLOOR
 var pavement_texture: Texture2D = CONCRETE
 var interior_texture: Texture2D = TILE
@@ -56,6 +58,8 @@ func _ready() -> void:
 		var shift: float = 0.0 if sector==0 else (70.0 if sector==1 else -60.0)
 		if authored_operation:
 			_build_operation_sector(sector)
+		elif campaign_stage>=0 and campaign_stage<4:
+			_build_campaign_sector(sector)
 		else:
 			_house(Rect2(x+190+shift,70,370,330),sector)
 			_wall(Rect2(x+650,70,380,280))
@@ -75,6 +79,43 @@ func _ready() -> void:
 			doors[sector] = _body(rect)
 			_mark(rect,true)
 	queue_redraw()
+func _build_campaign_sector(index: int) -> void:
+	# Keep the central route, existing gates and objective coordinates.
+	# Authored chapter footprints vary the northern/southern approaches.
+	var x := float(index)*1200.0
+	var shift: float = [0.0,48.0,-32.0][index]
+	match campaign_stage:
+		0:
+			_house(Rect2(x+140+shift,75,410,320),index)
+			_wall(Rect2(x+690,80,350,280))
+			_wall(Rect2(x+100,960,370,285))
+			_house(Rect2(x+730,910,340,330),index+3)
+			_prop(Rect2(x+350,470,112,52),"wreck")
+			_prop(Rect2(x+800,765,85,62),"crate")
+		1:
+			_house(Rect2(x+80,80,490,310),index)
+			_wall(Rect2(x+720,80,390,285))
+			_wall(Rect2(x+105,1020,410,230))
+			_house(Rect2(x+690,930,420,335),index+3)
+			_prop(Rect2(x+275,465,62,145),"cargo")
+			_prop(Rect2(x+790,455,170,58),"cargo")
+		2:
+			_house(Rect2(x+155,95,405,305),index)
+			_wall(Rect2(x+700,80,375,290))
+			_wall(Rect2(x+125,980,350,270))
+			_house(Rect2(x+705,900,380,350),index+3)
+			_prop(Rect2(x+260,450,140,58),"wreck")
+			_prop(Rect2(x+850,760,58,110),"barrier")
+		3:
+			_house(Rect2(x+95,80,420,320),index)
+			_wall(Rect2(x+700,80,415,265))
+			_wall(Rect2(x+100,1000,365,270))
+			_house(Rect2(x+710,920,390,335),index+3)
+			_prop(Rect2(x+310,460,58,115),"barrier")
+			_prop(Rect2(x+820,455,185,55),"cargo")
+	_prop(Rect2(x+1040,820,44,44),"barrel")
+	_prop(Rect2(x+620,720,44,44),"barrel")
+
 func _build_operation_sector(index: int) -> void:
 	# Three original environments connected by the existing mission gates.
 	var x := float(index)*1200.0
@@ -310,6 +351,8 @@ func _draw() -> void:
 			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
 	if authored_operation:
 		_draw_operation_details()
+	elif Campaign.valid(campaign_stage):
+		_draw_campaign_details()
 	for rect in interiors:
 		draw_texture_rect(interior_texture,rect,true,Color(0.79,0.81,0.78))
 		for side in [0,1]:
@@ -405,3 +448,27 @@ func _draw_operation_details() -> void:
 			var p := Vector2(x+80.0+float((i*193+s*83)%1040),475.0+float((i*97+s*71)%335))
 			draw_circle(p,3.0+float(i%7),Color(0.11,0.09,0.07,0.13))
 			draw_line(p,p+Vector2(11+i%19,-3+i%7),Color(0.10,0.11,0.10,0.22),1.5,true)
+
+func _draw_campaign_details() -> void:
+	var accent: Color = Campaign.STAGES[campaign_stage]["tint"]
+	for s in range(3):
+		var x := float(s)*1200.0
+		if campaign_stage>0:
+			draw_texture_rect(pavement_texture,Rect2(x+45,435,1110,420),true,Color(0.62,0.65,0.63,0.73))
+		for i in range(6):
+			var bay := Rect2(x+70+i*180,440,145,62)
+			draw_rect(bay,accent.darkened(0.45),false,2.0)
+			draw_line(bay.position,bay.position+Vector2(18,18),accent,3.0,true)
+		for i in range(10):
+			var px := x+65+i*110
+			draw_line(Vector2(px,845),Vector2(px+55,845),accent.darkened(0.25),3.0,true)
+		if campaign_stage==1:
+			for i in range(3):
+				var at := Vector2(x+145+i*350,900)
+				draw_rect(Rect2(at,Vector2(150,20)),Color(0.21,0.24,0.22,0.8))
+				draw_line(at+Vector2(6,10),at+Vector2(144,10),Color("#ba9d56"),3.0,true)
+		elif campaign_stage==3:
+			var mark := Vector2(x+590,800)
+			draw_arc(mark,62.0,0.0,TAU,36,accent,2.0,true)
+			draw_line(mark-Vector2(18,0),mark+Vector2(18,0),accent,4.0,true)
+			draw_line(mark-Vector2(0,18),mark+Vector2(0,18),accent,4.0,true)

@@ -1,6 +1,7 @@
 extends RefCounted
 const Weapons = preload("res://systems/weapons.gd")
 const Classes = preload("res://systems/classes.gd")
+const Campaign = preload("res://systems/campaign.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
@@ -34,6 +35,11 @@ static func read(path: String = PATH) -> Dictionary:
 		for skill in Classes.SKILLS:
 			var key: String = "skill_"+id+"_"+skill
 			data[key] = clampi(int(cfg.get_value("training",key,0)),0,Classes.MAX_RANK)
+	for i in range(Campaign.STAGES.size()):
+		var stars_key := "campaign_stars_"+str(i)
+		var time_key := "campaign_time_"+str(i)
+		data[stars_key] = clampi(int(cfg.get_value("campaign",stars_key,0)),0,3)
+		data[time_key] = maxf(0.0,float(cfg.get_value("campaign",time_key,0.0)))
 	return data
 static func select_class(id: String,path: String=PATH) -> Error:
 	if id not in Classes.IDS:
@@ -50,13 +56,24 @@ static func train(id: String,skill: String,path: String=PATH) -> Error:
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
 	data["kills"] += maxi(0,kills)
 	data["cash"] += maxi(0,cash)
 	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
+	if won and Campaign.unlocked(data,campaign_stage):
+		var stars_key := "campaign_stars_"+str(campaign_stage)
+		var time_key := "campaign_time_"+str(campaign_stage)
+		var spec: Dictionary = Campaign.STAGES[campaign_stage]
+		if int(data[stars_key])==0:
+			data["cash"] += int(spec["cash"])
+			data["xp"] += int(spec["xp"])
+			data["parts"] += int(spec["parts"])
+		data[stars_key] = maxi(int(data[stars_key]),Campaign.stars(campaign_stage,mission_seconds,remaining_health))
+		if mission_seconds>0.0 and (float(data[time_key])<=0.0 or mission_seconds<float(data[time_key])):
+			data[time_key] = mission_seconds
 	if won and bosses>0:
 		# One authored boss per successful operation.
 		data["boss_kills"] += 1
@@ -187,6 +204,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") else "career")
 		if key=="class_id" or key.begins_with("skill_"):
 			section = "training"
+		if key.begins_with("campaign_"):
+			section = "campaign"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:
