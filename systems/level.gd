@@ -10,7 +10,7 @@ const TILE = preload("res://assets/art/interior_tile.svg")
 const FURNITURE = preload("res://assets/art/furniture.svg")
 const CELL := 40
 const WIDTH := 3600
-const HEIGHT := 1280
+const HEIGHT := 1440
 var nav := AStarGrid2D.new()
 var walls: Array[Rect2] = []
 var props: Array[Dictionary] = []
@@ -22,8 +22,10 @@ var interiors: Array[Rect2] = []
 var caches: Array[Dictionary] = []
 var interior_doors: Dictionary = {}
 var weapon_caches: Array[Dictionary] = []
+var opening_doors: Dictionary = {}
+const OPEN_TIME := 0.55
 func _ready() -> void:
-	nav.region = Rect2i(0,0,90,32)
+	nav.region = Rect2i(0,0,90,36)
 	nav.cell_size = Vector2(CELL,CELL)
 	nav.offset = Vector2(CELL/2.0,CELL/2.0)
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -47,7 +49,7 @@ func _ready() -> void:
 		if sector < 2:
 			var boundary: float = x+1200.0
 			_wall(Rect2(boundary-20,40,40,460))
-			_wall(Rect2(boundary-20,780,40,460))
+			_wall(Rect2(boundary-20,780,40,HEIGHT-820))
 			var rect := Rect2(boundary-20,500,40,280)
 			door_rects[sector] = rect
 			doors[sector] = _body(rect)
@@ -67,7 +69,7 @@ func _body(rect: Rect2) -> StaticBody2D:
 	return body
 func _mark(rect: Rect2,solid: bool) -> void:
 	var expanded := rect.grow(22.0)
-	for y in range(maxi(0,floori(expanded.position.y/CELL)),mini(32,ceili(expanded.end.y/CELL))):
+	for y in range(maxi(0,floori(expanded.position.y/CELL)),mini(36,ceili(expanded.end.y/CELL))):
 		for x in range(maxi(0,floori(expanded.position.x/CELL)),mini(90,ceili(expanded.end.x/CELL))):
 			var p := Vector2i(x,y)
 			if expanded.has_point(Vector2(x*CELL+CELL/2.0,y*CELL+CELL/2.0)):
@@ -123,6 +125,41 @@ func is_inside(at: Vector2) -> bool:
 		if rect.has_point(at):
 			return true
 	return false
+func request_nearby_door(at: Vector2) -> bool:
+	var closest = null
+	var distance := 85.0
+	for body in interior_doors.values():
+		if not is_instance_valid(body) or opening_doors.has(body):
+			continue
+		var d: float = at.distance_to(body.position)
+		if d<distance:
+			closest = body
+			distance = d
+	if closest==null:
+		return false
+	opening_doors[closest] = OPEN_TIME
+	return true
+func advance_doors(delta: float) -> void:
+	for body in opening_doors.keys():
+		if not is_instance_valid(body) or not damageables.has(body):
+			opening_doors.erase(body)
+			continue
+		opening_doors[body] = float(opening_doors[body])-delta
+		if float(opening_doors[body])<=0.0:
+			# Reuse collider/nav removal without creating debris or loot.
+			var item: Dictionary = damageables[body]
+			var rect: Rect2 = item["rect"]
+			opening_doors.erase(body)
+			damageables.erase(body)
+			for id in interior_doors.keys():
+				if interior_doors[id]==body:
+					interior_doors.erase(id)
+			props.erase(item)
+			body.collision_layer = 0
+			body.queue_free()
+			_mark(rect,false)
+			_rebuild_obstacles()
+		queue_redraw()
 func open_door(sector: int) -> void:
 	if not doors.has(sector):
 		return
@@ -152,6 +189,7 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	var rect: Rect2 = item["rect"]
 	var kind: String = item["kind"]
 	damageables.erase(body)
+	opening_doors.erase(body)
 	for id in interior_doors.keys():
 		if interior_doors[id]==body:
 			interior_doors.erase(id)
@@ -183,6 +221,10 @@ func _draw() -> void:
 	draw_texture_rect(FLOOR,Rect2(0,0,WIDTH,HEIGHT),true)
 	for sector in range(3):
 		var x: float = 1200.0*sector
+		draw_texture_rect(CONCRETE,Rect2(x+44,1245,1112,150),true)
+		for i in range(8):
+			var at := Vector2(x+80.0+i*135.0,1375.0)
+			draw_rect(Rect2(at,Vector2(80,8)),Color(0.63,0.62,0.47,0.25))
 		for y in [44,875]:
 			draw_texture_rect(GRASS,Rect2(x+45,y,1110,350),true)
 		for y in [400,855]:
@@ -221,7 +263,11 @@ func _draw() -> void:
 			draw_rect(Rect2(at,Vector2(9,5)),Color(0.32,0.28,0.22))
 	for p in props:
 		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
-		draw_texture_rect(tex,p["rect"],false)
+		var rect: Rect2 = p["rect"]
+		if p["kind"]=="door" and opening_doors.has(p["body"]):
+			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
+			rect.size.x *= fraction
+		draw_texture_rect(tex,rect,false)
 	for item in caches:
 		if not item["taken"]:
 			var at: Vector2 = item["at"]
