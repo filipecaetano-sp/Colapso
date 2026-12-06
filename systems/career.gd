@@ -1,6 +1,7 @@
 extends RefCounted
 const Loot = preload("res://systems/loot_catalog.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
+const Mastery = preload("res://systems/mastery.gd")
 const FILE := "user://career.cfg"
 const MAX_STAGE := 5
 const MAX_LEVEL := 5
@@ -24,6 +25,7 @@ static func read(path: String = FILE) -> Dictionary:
 		result["loot_"+key] = maxi(0,int(cfg.get_value("career","loot_"+key,0)))
 	for kind in Arsenal.RECIPES:
 		result[Arsenal.ownership_key(kind)] = kind == Arsenal.STARTER or bool(cfg.get_value("career",Arsenal.ownership_key(kind),false))
+		result[Mastery.key(kind)] = clampi(int(cfg.get_value("career",Mastery.key(kind),0)),0,Mastery.threshold(Mastery.MAX_LEVEL))
 	result["selected_weapon"] = str(cfg.get_value("career","selected_weapon",Arsenal.STARTER))
 	result["selected_weapon"] = Arsenal.selected(result)
 	return result
@@ -63,7 +65,7 @@ static func stage_profile(stage: int) -> Dictionary:
 static func reward(won: bool, kills: int, plates: int, seconds: float) -> int:
 	return (50 if won else 0)+maxi(0,kills)*2+maxi(0,plates)*3+floori(maxf(seconds,0)/5)
 
-static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1, cash: int = 0, bag: Dictionary = {}) -> Dictionary:
+static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1, cash: int = 0, bag: Dictionary = {}, mastery_xp: Dictionary = {}) -> Dictionary:
 	var career: Dictionary = read(path)
 	var earned: int = reward(won,kills,plates,seconds)
 	career["runs"] += 1
@@ -79,8 +81,21 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	var unlocked: bool = won and stage == int(career["unlocked_stage"]) and stage < MAX_STAGE
 	if unlocked:
 		career["unlocked_stage"] = stage+1
+	var gained: Dictionary = {}
+	var level_ups: Dictionary = {}
+	for kind in Arsenal.RECIPES:
+		if not Arsenal.owned(career,kind):
+			continue
+		var field: String = Mastery.key(kind)
+		var before: int = int(career[field])
+		var after: int = mini(Mastery.threshold(Mastery.MAX_LEVEL),before+clampi(int(mastery_xp.get(kind,0)),0,Mastery.threshold(Mastery.MAX_LEVEL)))
+		career[field] = after
+		if after > before:
+			gained[kind] = after-before
+			if Mastery.level(after) > Mastery.level(before):
+				level_ups[kind] = Mastery.level(after)
 	var error := _save(career,path)
-	return {"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+	return {"mastery_earned":gained if error == OK else {},"mastery_levels":level_ups if error == OK else {},"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
 
 static func craft_weapon(kind: String,path: String = FILE) -> Dictionary:
 	var career := read(path)
