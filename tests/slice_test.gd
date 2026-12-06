@@ -303,6 +303,85 @@ func _run() -> void:
 		fail("rarity distribution")
 		return
 	print("PASS 0.4 weapon rarity, loot, upgrades, arsenal and persistent loadout")
+	# Special enemies must telegraph attacks, respect cover and remain dodgeable.
+	var threat = load("res://scenes/mission.tscn").instantiate()
+	threat.profile_path = PATH
+	root.add_child(threat)
+	threat.set_physics_process(false)
+	threat.player.position = Vector2(400,640)
+	threat.spawn_enemy("spitter")
+	var spitter = threat.enemies.back()
+	spitter.position = Vector2(200,640)
+	await physics_frame
+	spitter.advance(0.016)
+	if spitter.windup<=0.0 or not threat.projectiles.shots.is_empty():
+		fail("ranged attack anticipation")
+		return
+	spitter.advance(0.60)
+	if threat.projectiles.shots.size()!=1 or threat.player.health!=100.0:
+		fail("ranged shot is a projectile, not instant damage")
+		return
+	threat.projectiles.advance(0.80,threat.player)
+	if not is_equal_approx(threat.player.health,89.0) or not threat.projectiles.shots.is_empty():
+		fail("swept projectile hits player once")
+		return
+	threat.player.hit_guard = 0.0
+	threat.player.position = Vector2(1080,200)
+	await physics_frame
+	threat.projectiles.launch(Vector2(600,200),Vector2.RIGHT,11.0)
+	threat.projectiles.advance(1.6,threat.player)
+	if not threat.projectiles.shots.is_empty() or not is_equal_approx(threat.player.health,89.0):
+		fail("wall blocks ranged shot")
+		return
+	threat.player.position = Vector2(400,640)
+	threat.spawn_enemy("charger")
+	var charger = threat.enemies.back()
+	charger.position = Vector2(260,640)
+	await physics_frame
+	charger.advance(0.016)
+	if charger.windup<=0.0 or charger.charge_left>0.0:
+		fail("charger telegraph")
+		return
+	charger.advance(0.8)
+	if charger.charge_left<=0.0:
+		fail("charger starts committed dash")
+		return
+	charger.hit(26.0,Vector2.LEFT*100.0)
+	if charger.charge_left>0.0 or charger.stagger<=0.0:
+		fail("charger attack can be interrupted")
+		return
+	for i in range(70):
+		threat.projectiles.launch(Vector2(130,680),Vector2.RIGHT,1.0)
+	if threat.projectiles.shots.size()!=threat.projectiles.LIMIT:
+		fail("hostile projectile budget")
+		return
+	threat.projectiles.advance(2.0,threat.player)
+	if not threat.projectiles.shots.is_empty():
+		fail("hostile projectile cleanup")
+		return
+	threat._update_camera(1.0,Vector2.RIGHT,Vector2.RIGHT)
+	if threat.camera_lead.length()>86.01 or threat.camera_lead.x<70.0:
+		fail("bounded camera lead")
+		return
+	threat._update_camera(1.0,Vector2.ZERO,Vector2.ZERO)
+	if threat.camera_lead.length()>0.01:
+		fail("camera recenters")
+		return
+	threat.player.magazines[0] = 8
+	threat.player.reload()
+	threat._update_hud()
+	if not threat.reload_bar.visible or not threat.reload_button.disabled or not threat.ammo_text.text.contains("08"):
+		fail("reload status HUD")
+		return
+	threat.player.advance(0.5,Vector2.ZERO,Vector2.RIGHT)
+	threat._update_hud()
+	if threat.reload_bar.value<=0.0 or threat.reload_bar.value>=1.0:
+		fail("reload progress HUD")
+		return
+	threat.queue_free()
+	await process_frame
+	print("PASS 0.5 special attacks, projectile cover, bounded camera and reload HUD")
+
 
 
 
