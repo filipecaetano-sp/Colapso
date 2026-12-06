@@ -6,6 +6,7 @@ var cleared := false
 var mission_mode := "extraction"
 var vip
 var devices
+var operation
 var tick := 0.0
 const MAP_SIZE := Vector2(3600,1440)
 func _ready() -> void:
@@ -35,6 +36,9 @@ func _draw() -> void:
 	var goal := Vector2((active_sector+1)*1200.0-55.0,640.0) if active_sector<2 else Vector2(3480,640)
 	if cleared and mission_mode!="endless":
 		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
+	if is_instance_valid(operation) and not operation.armed[active_sector]:
+		var beacon: Vector2 = operation.BEACONS[active_sector]
+		draw_circle(area.position+beacon*factor,3.2,Color("#e2bd78"))
 	if is_instance_valid(devices):
 		var point_of_interest: Vector2 = devices.target(active_sector)
 		if point_of_interest.is_finite():
