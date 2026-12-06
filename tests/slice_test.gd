@@ -398,9 +398,9 @@ func _run() -> void:
 	if rescue.mission_mode!="rescue" or rescue.level.HEIGHT!=1440 or not is_instance_valid(rescue.vip):
 		fail("rescue scene and expanded map")
 		return
-	var door = rescue.level.interior_doors[0]
-	rescue.player.position = door.position+Vector2(0,55)
-	if not rescue.interact() or not rescue.level.opening_doors.has(door):
+	var rescue_door = rescue.level.interior_doors[0]
+	rescue.player.position = rescue_door.position+Vector2(0,55)
+	if not rescue.interact() or not rescue.level.opening_doors.has(rescue_door):
 		fail("nearby door interaction")
 		return
 	rescue.level.advance_doors(0.2)
