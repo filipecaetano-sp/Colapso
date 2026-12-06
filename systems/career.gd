@@ -23,7 +23,7 @@ static func read(path: String = FILE) -> Dictionary:
 	for key in Loot.ITEMS:
 		result["loot_"+key] = maxi(0,int(cfg.get_value("career","loot_"+key,0)))
 	for kind in Arsenal.RECIPES:
-		result["weapon_"+kind] = kind == Arsenal.STARTER or bool(cfg.get_value("career","weapon_"+kind,false))
+		result[Arsenal.ownership_key(kind)] = kind == Arsenal.STARTER or bool(cfg.get_value("career",Arsenal.ownership_key(kind),false))
 	result["selected_weapon"] = str(cfg.get_value("career","selected_weapon",Arsenal.STARTER))
 	result["selected_weapon"] = Arsenal.selected(result)
 	return result
@@ -90,7 +90,7 @@ static func craft_weapon(kind: String,path: String = FILE) -> Dictionary:
 	career["cash"] -= int(recipe["cash"])
 	for key in recipe["materials"]:
 		career["loot_"+key] -= int(recipe["materials"][key])
-	career["weapon_"+kind] = true
+	career[Arsenal.ownership_key(kind)] = true
 	if _save(career,path) != OK:
 		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
 	return {"ok":true,"message":"Arma fabricada permanentemente.","career":career}
