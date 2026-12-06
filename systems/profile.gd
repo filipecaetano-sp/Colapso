@@ -21,7 +21,7 @@ static func read(path: String = PATH) -> Dictionary:
 	data["class_id"] = Classes.valid(str(cfg.get_value("training","class_id","assault")))
 	for id in Classes.IDS:
 		for skill in ["passive","active"]:
-			var key := "skill_"+id+"_"+skill
+			var key: String = "skill_"+id+"_"+skill
 			data[key] = clampi(int(cfg.get_value("training",key,0)),0,Classes.MAX_RANK)
 	return data
 static func select_class(id: String,path: String=PATH) -> Error:
