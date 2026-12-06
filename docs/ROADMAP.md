@@ -18,6 +18,13 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Variações de passada por arquétipo e transição de iluminação interior/exterior.
 - Testes adicionais de acesso, coleta única, defesa, derrota e seleção de equipamento.
 - Substituição de texturas de luz geradas em runtime por recurso compartilhado importado; verificar limpeza na compilação.
+## Entrega 0.4.0
+- Arsenal dedicado com cartões, ícones, raridade, estatísticas efetivas, arma inicial, melhoria e seleção de armaduras.
+- Seis caixas de armas na missão; raridades comum a lendária, com armas recuperadas a partir de incomum. Guardar melhor raridade após extração; converter outras em peças independentemente da ordem de coleta.
+- Cinco níveis de aprimoramento por arma, com débito de dinheiro e peças, validação de índices e limite de nível. Derrota mantém recursos já possuídos, mas não guarda novos equipamentos.
+- Sprites de corpo e cabeça de infectados a 512 px, braços modulares animados, clarão de disparo texturizado e interrupção da pose ao receber stagger. Arte original vetorial provisória, não raster pré-renderizada.
+- Duas amostras adicionais CC0 de manuseio de airsoft (SpringySpringo, OpenGameArt), como aproximações de recarga de SMG e escopeta, com proveniência registrada no build.
+- Testes de raridade, coleta única, proteção contra melhorias sem recursos, conversão de duplicatas e persistência entre missões.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
