@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 config/name="COLAPSO"
-config/version="0.01.0"
-run/main_scene="res://scenes/bootstrap.tscn"
+config/version="0.02.0"
+run/main_scene="res://scenes/runner.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
 [display]
@@ -16,3 +16,4 @@ window/handheld/orientation=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.07, 0.09, 0.08, 1)
+textures/vram_compression/import_etc2_astc=true
