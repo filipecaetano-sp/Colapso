@@ -32,6 +32,7 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 				data["equip_"+slot] = true
 	if won:
 		data["parts"] += maxi(0,floori(float(kills)/8.0))
+		var valid: Array[Array] = [[],[],[]]
 		for item in weapon_loot:
 			if not item is Dictionary:
 				continue
@@ -39,11 +40,17 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 			var tier := int(item.get("tier",-1))
 			if index<0 or index>=Weapons.DATA.size() or tier<1 or tier>4:
 				continue
-			var key := "weapon_tier_"+str(index)
-			if tier>int(data[key]):
-				data[key] = tier
-			else:
-				data["parts"] += 1+tier
+			valid[index].append(tier)
+		for i in range(Weapons.DATA.size()):
+			var found: Array = valid[i]
+			found.sort()
+			found.reverse()
+			var key := "weapon_tier_"+str(i)
+			for tier in found:
+				if tier>int(data[key]):
+					data[key] = tier
+				else:
+					data["parts"] += 1+int(tier)
 	return _save(data,path)
 static func set_start_weapon(index: int,path: String=PATH) -> Error:
 	if index<0 or index>=Weapons.DATA.size():
