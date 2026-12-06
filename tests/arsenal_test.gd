@@ -17,7 +17,7 @@ func _run() -> void:
 	var bench = load("res://scenes/arsenal.tscn").instantiate()
 	bench.career_path = PATH
 	root.add_child(bench)
-	if bench.cards.size() != 4 or bench.cards["ESCOPETA"]["action"].disabled or not bench.cards["SMG"]["action"].disabled:
+	if bench.cards.size() != Arsenal.RECIPES.size() or bench.cards["ESCOPETA"]["action"].disabled or not bench.cards["SMG"]["action"].disabled:
 		fail("crafting view eligibility")
 		return
 	bench.cards["ESCOPETA"]["action"].pressed.emit()
