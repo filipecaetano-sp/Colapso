@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.7.0 — importador de recursos raster licenciados, animações por quadros com fallback, missões de geradores e vacina, chuva com ambiência contextual e cinco modos na primeira geometria. Arte final, fidelidade visual/sonora e FPS em aparelho ainda não validados.
+0.8.0 — operação principal com emboscadas por proximidade, terminais de segurança e seis modos selecionáveis. Pipeline de sprites licenciados do sobrevivente com 14 sequências, materiais fotográficos, previews de armas e sons adicionais opcionais; créditos no jogo. Importações externas e build aguardam validação. Arte, som e gameplay ainda não equivalem ao SAS 4.
