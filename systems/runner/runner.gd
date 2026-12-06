@@ -10,6 +10,7 @@ const CombatHUD = preload("res://systems/runner/combat_hud.gd")
 const CombatAudio = preload("res://systems/runner/combat_audio.gd")
 const Preferences = preload("res://systems/preferences.gd")
 const Career = preload("res://systems/career.gd")
+const Campaign = preload("res://systems/campaign.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
 const Mastery = preload("res://systems/mastery.gd")
 const RunOverlay = preload("res://systems/runner/run_overlay.gd")
@@ -180,7 +181,8 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInsta
 
 func _build_track() -> void:
 	var suburb = Suburb.new()
-	suburb.build(self,run_duration*SPEED+80.0,20261206+stage-1)
+	var spec: Dictionary = Campaign.map_spec(stage)
+	suburb.build(self,run_duration*SPEED+80.0,int(spec["seed"])+Campaign.phase(stage)-1,str(spec["theme"]))
 
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
@@ -255,10 +257,10 @@ func _finish_run() -> void:
 	combat_audio.stop_run()
 	_clear_boss_warning()
 	notice.text = ""
-	var won: bool = hp > 0.0 and elapsed >= run_duration and (stage != 5 or boss_defeated)
+	var won: bool = hp > 0.0 and elapsed >= run_duration and (not Campaign.boss_stage(stage) or boss_defeated)
 	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected,loot.bag,mastery_earned)
 	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
-	if hp > 0.0 and stage == 5 and not boss_defeated:
+	if hp > 0.0 and Campaign.boss_stage(stage) and not boss_defeated:
 		overlay.heading.text = "EXTRAÇÃO BLOQUEADA"
 		overlay.detail.text += "\nDerrote o Colosso antes do fim."
 
@@ -297,7 +299,7 @@ func _camera_follow() -> void:
 	camera.look_at(center + Vector3(0,0,-CAMERA_LOOKAHEAD))
 
 func _spawn_gate(distance: float) -> void:
-	var gates: Array[Dictionary] = generator.generate(1,stage,elapsed/run_duration,ROAD_WIDTH,0.65)
+	var gates: Array[Dictionary] = generator.generate(Campaign.map_index(stage),Campaign.phase(stage),elapsed/run_duration,ROAD_WIDTH,0.65)
 	if gates.size() != 3:
 		return
 	var group := Node3D.new()
@@ -440,7 +442,11 @@ func _build_obstacles() -> void:
 		var wreck := Node3D.new()
 		add_child(wreck)
 		wreck.position = Vector3(x,0,-distance)
-		_box(wreck,Vector3(0,0.45,0),Vector3(1.7,0.9,0.75),Color(0.39,0.30,0.19))
+		if Campaign.map_index(stage) == 2:
+			_box(wreck,Vector3(0,0.35,0),Vector3(1.7,0.7,0.75),Color(0.48,0.47,0.42))
+			_box(wreck,Vector3(0,0.78,0),Vector3(1.55,0.20,0.22),Color(0.35,0.26,0.19))
+		else:
+			_box(wreck,Vector3(0,0.45,0),Vector3(1.7,0.9,0.75),Color(0.39,0.30,0.19))
 		_box(wreck,Vector3(0,0.52,0.39),Vector3(1.72,0.13,0.04),Color(0.72,0.57,0.25))
 		for side in [-1,1]:
 			_box(wreck,Vector3(float(side)*0.68,0.08,0),Vector3(0.12,0.16,1.15),Color(0.20,0.21,0.18))
@@ -589,9 +595,9 @@ func _physics_process(delta: float) -> void:
 		notice.text = "HORDA SE APROXIMANDO"
 		flash_left = 2.0
 	horde_active = horde_now
-	if stage == 5 and not boss_spawned and elapsed >= run_duration-24.0:
+	if Campaign.boss_stage(stage) and not boss_spawned and elapsed >= run_duration-24.0:
 		_spawn_enemy("boss")
-	if elapsed >= next_enemy and elapsed < run_duration-4 and enemies.size() < EnemyProfiles.MAX_ENEMIES-(1 if stage == 5 and not boss_spawned else 0):
+	if elapsed >= next_enemy and elapsed < run_duration-4 and enemies.size() < EnemyProfiles.MAX_ENEMIES-(1 if Campaign.boss_stage(stage) and not boss_spawned else 0):
 		_spawn_enemy()
 		var interval: float = maxf(0.65,maxf(0.85,1.4-elapsed/135.0)*float(difficulty_profile["spawn_scale"]))
 		next_enemy = elapsed + interval*(0.65 if horde_active else 1.0)
