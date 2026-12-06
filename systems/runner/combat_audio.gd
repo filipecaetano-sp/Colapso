@@ -85,7 +85,10 @@ func shot(kind: String) -> void:
 	match kind:
 		"ESCOPETA": name = "shotgun"
 		"SMG": name = "smg"
-	cue(name,-12.0 if name == "smg" else -9.0,rng.randf_range(0.96,1.04))
+		"FUZIL": name = "pistol"
+		"RIFLE DE PRECISÃO": name = "shotgun"
+	var pitch: float = 0.84 if kind == "FUZIL" else (0.78 if kind == "RIFLE DE PRECISÃO" else 1.0)
+	cue(name,-12.0 if name == "smg" else -9.0,pitch*rng.randf_range(0.96,1.04))
 
 func reload_weapon() -> void:
 	cue("reload",-15.0)
