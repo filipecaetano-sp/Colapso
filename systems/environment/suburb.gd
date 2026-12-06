@@ -9,7 +9,7 @@ var batches: Dictionary = {}
 var chunk: Node3D
 var grain: NoiseTexture2D
 
-func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
+func build(parent: Node3D, length: float, seed_value: int, theme: String = "residential") -> Node3D:
 	rng.seed = seed_value
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
@@ -22,7 +22,7 @@ func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
 	grain.generate_mipmaps = true
 	grain.noise = noise
 	var world := Node3D.new()
-	world.name = "WeatheredSuburb"
+	world.name = "AbandonedSquare" if theme == "square" else "WeatheredSuburb"
 	parent.add_child(world)
 	var asphalt := Color(0.25,0.26,0.25)
 	var grass := Color(0.30,0.34,0.23)
@@ -49,8 +49,11 @@ func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
 			_add(Vector3(sign_x*4.69,0.045,-4),Vector3(0.32,0.25,23.7),pavement)
 			_add(Vector3(sign_x*5.37,-0.01,-4),Vector3(1.0,0.16,23.7),Color(0.38,0.39,0.35))
 			_add(Vector3(sign_x*6.0,-0.05,-4),Vector3(0.4,0.08,23.6),dirt)
-			_house(sign_x,8.0 if i%2==0 else 9.0,-4.0)
-			_yard(sign_x,i)
+			if theme == "square":
+				_square(sign_x,i)
+			else:
+				_house(sign_x,8.0 if i%2==0 else 9.0,-4.0)
+				_yard(sign_x,i)
 			if i%2==int(side>0):
 				_car(Vector3(sign_x*6.6,0.04,-11.0),rng.randf_range(-0.32,0.32))
 			_tree(Vector3(sign_x*7.2,0,5.8),rng.randf_range(0.8,1.2))
@@ -222,3 +225,44 @@ func _yard(side: float,index: int) -> void:
 	if index%3 == 1:
 		_add(Vector3(side*6.2,0.35,1.1),Vector3(0.48,0.70,0.48),Color(0.30,0.27,0.21),Vector3(0,0,0.12),"cylinder")
 		_add(Vector3(side*6.2,0.70,1.1),Vector3(0.52,0.07,0.52),Color(0.23,0.24,0.22),Vector3(0,0,0.12),"cylinder")
+
+func _square(side: float,index: int) -> void:
+	var paving := Color(0.44,0.43,0.39)
+	var concrete := Color(0.52,0.51,0.46)
+	var rust := Color(0.34,0.26,0.18)
+	var metal := Color(0.23,0.26,0.23)
+	# All decorative geometry stays outside the 9 m playable roadway.
+	_add(Vector3(side*9.6,0.015,-4),Vector3(7.0,0.12,23.2),paving)
+	for j in range(5):
+		var z: float = -13.0+j*4.5
+		_add(Vector3(side*9.6,0.085,z),Vector3(6.8,0.018,0.06),metal)
+		_add(Vector3(side*6.8,0.35,z),Vector3(0.75,0.68,0.75),concrete)
+		_add(Vector3(side*6.8,0.68,z),Vector3(0.86,0.09,0.86),rust)
+		if j%2 == 0:
+			_add(Vector3(side*8.3,0.54,z),Vector3(0.56,0.13,1.95),rust)
+			_add(Vector3(side*8.62,0.86,z),Vector3(0.12,0.49,1.95),rust)
+			for end in [-1,1]:
+				_add(Vector3(side*8.3,0.25,z+float(end)*0.7),Vector3(0.35,0.50,0.12),metal)
+	if index%3 == 0:
+		# Dry fountain, fractured rim and central stone pedestal.
+		var center := Vector3(side*10.5,0,-4)
+		_add(center+Vector3(0,0.10,0),Vector3(4.6,0.20,4.6),concrete,Vector3.ZERO,"cylinder")
+		_add(center+Vector3(0,0.22,0),Vector3(3.9,0.05,3.9),Color(0.29,0.32,0.27),Vector3.ZERO,"cylinder")
+		for i in range(10):
+			if i == 3 or i == 7:
+				continue
+			var angle: float = TAU*float(i)/10.0
+			_add(center+Vector3(cos(angle)*2.05,0.40,sin(angle)*2.05),Vector3(0.38,0.42,1.25),concrete,Vector3(0,-angle,0))
+		_add(center+Vector3(0,0.64,0),Vector3(0.65,1.0,0.65),concrete,Vector3.ZERO,"cylinder")
+		_add(center+Vector3(0,1.18,0),Vector3(1.6,0.23,1.6),concrete,Vector3.ZERO,"cylinder")
+	elif index%3 == 1:
+		var center := Vector3(side*10.6,0,-5)
+		_add(center+Vector3(0,1.15,0),Vector3(2.9,2.3,3.5),Color(0.43,0.39,0.30))
+		_add(center+Vector3(0,2.38,0),Vector3(3.3,0.20,3.9),rust)
+		_add(center+Vector3(-side*1.49,1.45,0),Vector3(0.08,0.92,2.6),metal)
+		for j in range(6):
+			_add(center+Vector3(-side*1.55,1.03+j*0.16,0),Vector3(0.09,0.08,2.65),rust)
+	else:
+		for j in range(3):
+			_tree(Vector3(side*(10.0+j%2*1.3),0,-9+j*4.0),1.0)
+		_add(Vector3(side*10.8,0.20,-4),Vector3(4.8,0.38,6.0),Color(0.32,0.36,0.25))
