@@ -2,9 +2,17 @@ name: Android smoke build
 on:
   push:
     branches: [main]
+    paths:
+      - '**.gd'
+      - '**.tscn'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/android.yml'
+      - 'assets/**'
+      - 'tools/**'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: colapso-android
   cancel-in-progress: true
@@ -65,6 +73,9 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log; then exit 1; fi
           godot --headless --path . --script res://tests/gate_generator_test.gd 2>&1 | tee /tmp/godot-gates.log
           grep -F "PASS gate generator: 4000 sets" /tmp/godot-gates.log
+          godot --headless --path . --script res://tests/runner_smoke.gd 2>&1 | tee /tmp/godot-runner.log
+          grep -F "PASS runner movement and single gate crossing" /tmp/godot-runner.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-runner.log; then exit 1; fi
           godot --headless --path . --quit-after 10
       - name: Export and verify debug APK
         shell: bash
@@ -78,16 +89,16 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v6
-        with:
-          name: Colapso-debug
-          path: |
-            build/Colapso-debug.apk
-            build/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 7
+      - name: Publish verified development APK to private repository release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="dev-0.02.0-${GITHUB_RUN_ID}"
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt --target "$GITHUB_SHA" --title "COLAPSO 0.02.0 - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
       - uses: actions/upload-artifact@v6
         if: always()
+        continue-on-error: true
         with:
           name: Colapso-diagnostics
           path: /tmp/godot-*.log
