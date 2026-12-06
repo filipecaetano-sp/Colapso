@@ -7,6 +7,8 @@ func _run() -> void:
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	scene.player.position = Vector2(650,650)
+	for slot in ["helmet","vest","boots"]:
+		scene.player.set_equipment(slot,true)
 	scene.camera.reset_smoothing()
 	for i in range(6):
 		scene.spawn_enemy(["walker","runner","brute"][i%3])
@@ -30,6 +32,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real 2D render ",image.get_size())
+	image = null
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
