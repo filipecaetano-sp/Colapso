@@ -11,11 +11,15 @@ func interval() -> float:
 	return clampf(0.9-float(wave-1)*0.035,0.32,0.9)/pressure
 func choose(rng: RandomNumberGenerator) -> String:
 	var roll := rng.randf()
-	if wave>=5 and roll<0.12:
+	if wave>=7 and roll<0.08:
+		return "shielded"
+	if wave>=4 and roll<0.16:
+		return "bloater"
+	if wave>=5 and roll<0.25:
 		return "charger"
-	if wave>=3 and roll<0.24:
+	if wave>=3 and roll<0.36:
 		return "spitter"
-	if wave>=2 and roll<0.38:
+	if wave>=2 and roll<0.46:
 		return "brute"
 	return "runner" if roll<0.57 else "walker"
 func next_wave(health: float,elapsed: float) -> void:
