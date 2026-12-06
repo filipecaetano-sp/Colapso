@@ -191,6 +191,20 @@ func _draw() -> void:
 			draw_rect(Rect2(x+45+j*95,634,45,5),Color(0.63,0.59,0.43,0.44))
 		for y in [420,852]:
 			draw_line(Vector2(x+40,y),Vector2(x+1160,y),Color(0.55,0.54,0.45,0.5),3)
+		# Deterministic wear, drains and skid marks on the existing street.
+		for i in range(14):
+			var at := Vector2(x+85.0+float((i*173+sector*97)%1020),470.0+float((i*67+sector*53)%345))
+			draw_line(at,at+Vector2(17+i%8,-9+i%7),Color(0.08,0.13,0.10,0.22),1.6,true)
+		for i in range(2):
+			var at := Vector2(x+180.0+i*690.0,560.0+sector*34.0)
+			draw_circle(at,16.0,Color(0.15,0.19,0.17))
+			draw_arc(at,13.0,0,TAU,24,Color(0.43,0.46,0.39),1.5,true)
+			for j in range(-2,3):
+				draw_line(at+Vector2(-9,j*4),at+Vector2(9,j*4),Color(0.30,0.34,0.30),1.2)
+		for i in range(3):
+			var at := Vector2(x+300.0+i*210.0,790.0-45.0*i)
+			draw_line(at,at+Vector2(95,-20),Color(0.11,0.14,0.11,0.20),4.0,true)
+			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
 	for rect in interiors:
 		draw_texture_rect(TILE,rect,true)
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
