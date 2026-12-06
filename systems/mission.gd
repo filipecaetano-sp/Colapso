@@ -1,4 +1,7 @@
 extends Node2D
+const Operation = preload("res://systems/operation.gd")
+var operation
+var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
 var weather
 var groan_timer := 1.0
@@ -81,6 +84,10 @@ func _ready() -> void:
 	devices.mode = mission_mode
 	devices.z_index = -1
 	add_child(devices)
+	if mission_mode=="operation":
+		operation = Operation.new()
+		operation.z_index = -1
+		add_child(operation)
 	if mission_mode=="endless":
 		director = Director.new()
 		for i in range(2):
@@ -127,6 +134,7 @@ func _physics_process(delta: float) -> void:
 	if state!="active":
 		return
 	elapsed += delta
+	dry_fire_left = maxf(0.0,dry_fire_left-delta)
 	var movement: Vector2 = controls.movement
 	if controls.left_id < 0:
 		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).limit_length()
@@ -145,6 +153,9 @@ func _physics_process(delta: float) -> void:
 			player.step_timer = 0.31
 	if fire:
 		if player.magazines[player.weapon]<=0:
+			if player.reserves[player.weapon]<=0 and dry_fire_left<=0.0:
+				sound.play_at("dry_fire",player.position,-12)
+				dry_fire_left = 0.35
 			_reload()
 		else:
 			shoot()
@@ -188,6 +199,12 @@ func _physics_process(delta: float) -> void:
 	fx.advance(delta)
 	if mission_mode=="endless":
 		_advance_endless(delta)
+		if player.health<=0.0:
+			_offer_revive()
+		_update_hud()
+		return
+	if mission_mode=="operation":
+		_advance_operation(delta)
 		if player.health<=0.0:
 			_offer_revive()
 		_update_hud()
@@ -275,7 +292,29 @@ func spawn_enemy(kind: String = "") -> void:
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
 func _quota() -> int:
+	if mission_mode=="operation":
+		return Operation.SIZES[sector]
 	return director.quota() if mission_mode=="endless" else QUOTAS[sector]
+func _advance_operation(delta: float) -> void:
+	if operation.trigger(player.position,sector):
+		gear_notice = "SINAL DETECTADO · EMBOSCADA"
+		gear_notice_left = 3.0
+		spawn_timer = 0.12
+	if operation.activated[sector] and not operation.secured[sector]:
+		spawn_timer -= delta
+		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
+			spawn_enemy(Operation.ORDERS[sector][sector_spawned])
+			spawn_timer = 0.32 if sector_spawned%4!=0 else 2.1
+		if sector_kills>=_quota() and enemies.is_empty():
+			operation.secured[sector] = true
+			operation.queue_redraw()
+	if operation.armed[sector] and sector<2 and player.position.x>(sector+1)*1200+35:
+		sector += 1
+		sector_spawned = 0
+		sector_kills = 0
+		sector_clear = false
+	if sector==2 and operation.armed[2] and player.health>0.0 and player.position.x>3430 and absf(player.position.y-640)<85:
+		finish(true)
 func _advance_endless(delta: float) -> void:
 	if director.rest>0.0:
 		director.rest = maxf(0.0,director.rest-delta)
@@ -296,6 +335,15 @@ func _advance_endless(delta: float) -> void:
 func interact() -> bool:
 	if state!="active":
 		return false
+	if mission_mode=="operation" and operation.arm(player.position,sector):
+		sector_clear = true
+		if sector<2:
+			level.open_door(sector)
+		player.health = minf(100.0,player.health+15.0)
+		for i in range(Weapons.DATA.size()):
+			player.reserves[i] += int(Weapons.DATA[i]["capacity"])*2
+		sound.play_at("door_open",player.position,-10)
+		return true
 	if devices.interact(player.position,sector):
 		gear_notice = "GERADOR ATIVADO" if mission_mode=="power" else "VACINA RECUPERADA · EXTRAIA"
 		gear_notice_left = 4.0
@@ -575,6 +623,7 @@ func _build_hud() -> void:
 	tactical_map.mission_mode = mission_mode
 	tactical_map.vip = vip
 	tactical_map.devices = devices
+	tactical_map.operation = operation
 	canvas.add_child(tactical_map)
 	tactical_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tactical_map.offset_left = -120
@@ -666,6 +715,8 @@ func _update_hud() -> void:
 			objective.text = "Localize e libere o VIP" if sector==2 else objective.text
 		else:
 			objective.text = "Proteja o VIP · Vida %d%%" % ceili(vip.health)
+	if mission_mode=="operation":
+		objective.text = operation.instruction(sector)
 	var device_instruction: String = devices.instruction(sector,sector_clear,sector_kills,QUOTAS[sector])
 	if not device_instruction.is_empty():
 		objective.text = device_instruction
