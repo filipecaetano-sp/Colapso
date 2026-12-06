@@ -100,13 +100,14 @@ def survivor():
                 frames=sorted([n for n in names if gun in n.lower() and state in n.lower() and "sheet" not in n.lower()],key=natural)
                 if len(frames)<count: raise ValueError(f"Missing {gun}/{state}: {frames[:6]}")
                 groups[f"survivor_{gun}_{state}"]=(frames,count,256)
-        for state in ["walk","run"]:
-            frames=sorted([n for n in names if "feet" in n.lower() and state in n.lower() and "sheet" not in n.lower()],key=natural)
-            if len(frames)<8: raise ValueError("Missing feet "+state)
-            groups["survivor_feet_"+state]=(frames,8,128)
+        for state in ["idle","walk","run","strafe_left","strafe_right"]:
+            frames=sorted([n for n in names if "feet" in n.lower() and "/"+state+"/" in n.lower() and "sheet" not in n.lower()],key=natural)
+            count=1 if state=="idle" else 8
+            if len(frames)<count: raise ValueError("Missing feet "+state)
+            groups["survivor_feet_"+state]=(frames,count,128)
         for prefix,(frames,count,size) in groups.items():
             for i in range(count):
-                n=frames[round(i*(len(frames)-1)/(count-1))]
+                n=frames[0 if count==1 else round(i*(len(frames)-1)/(count-1))]
                 convert(archive.read(n),f"{prefix}_{i:02}.png",f"format=rgba,scale={size}:{size}:force_original_aspect_ratio=decrease:flags=lanczos,pad={size}:{size}:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page,"CC-BY-3.0","Riley Gombart")
         print("PASS survivor torso and separate feet sequences",flush=True)
 def material(asset,filename):
@@ -146,5 +147,5 @@ print("Imported raster art:",len(REPORT),flush=True)
 # The survivor is a release criterion, not an optional improvement.
 # Retain runtime fallback for local development but do not publish a build
 # that silently omits the entire animation family.
-if len([name for name in REPORT if name.startswith("survivor_")]) != 118:
-    raise SystemExit("ERROR: expected 118 licensed survivor frames; release blocked")
+if len([name for name in REPORT if name.startswith("survivor_")]) != 135:
+    raise SystemExit("ERROR: expected 135 licensed survivor frames; release blocked")

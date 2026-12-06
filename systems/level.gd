@@ -223,6 +223,10 @@ func _nearest_free(p: Vector2i) -> Vector2i:
 				if nav.is_in_boundsv(candidate) and not nav.is_point_solid(candidate):
 					return candidate
 	return Vector2i(-1,-1)
+func spawn_cell_clear(at: Vector2) -> bool:
+	var cell := Vector2i(floori(at.x/CELL),floori(at.y/CELL))
+	return nav.is_in_boundsv(cell) and not nav.is_point_solid(cell)
+
 func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 	var a := _nearest_free(Vector2i(floori(from.x/CELL),floori(from.y/CELL)))
 	var b := _nearest_free(Vector2i(floori(to.x/CELL),floori(to.y/CELL)))

@@ -57,9 +57,9 @@ func _ready() -> void:
 			for state in ["idle","move","shoot","reload"]:
 				var count: int = 3 if state=="shoot" else (15 if state=="reload" else 8)
 				_load_survivor_sequence("survivor_"+gun+"_"+state,count)
-		for state in ["walk","run"]:
-			_load_survivor_sequence("survivor_feet_"+state,8)
-		if survivor_frames.size()!=14:
+		for state in ["idle","walk","run","strafe_left","strafe_right"]:
+			_load_survivor_sequence("survivor_feet_"+state,1 if state=="idle" else 8)
+		if survivor_frames.size()!=17:
 			survivor_frames.clear()
 func _load_survivor_sequence(prefix: String,count: int) -> void:
 	var frames: Array[Texture2D] = []
@@ -110,7 +110,7 @@ func _draw() -> void:
 		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
 		draw_set_transform(Vector2.ZERO)
 		return
-	if kind=="soldier" and survivor_frames.size()==14 and not dead:
+	if kind=="soldier" and survivor_frames.size()==17 and not dead:
 		_draw_survivor(moving,tint)
 		return
 	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
@@ -150,16 +150,22 @@ func _draw() -> void:
 			draw_texture_rect(MUZZLE,Rect2(muzzle-5.0,-12.0,35.0 if weapon==2 else 25.0,24.0),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)
 
+static func foot_state(direction: Vector2,aim: float) -> String:
+	if direction.length_squared()<=0.1:
+		return "idle"
+	var relative := direction.normalized().rotated(-aim)
+	if absf(relative.y)>0.707:
+		return "strafe_right" if relative.y>0.0 else "strafe_left"
+	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
+
 func _draw_survivor(moving: bool,tint: Color) -> void:
-	if moving:
-		var feet: Array = survivor_frames["survivor_feet_"+("run" if motion.length()>0.8 else "walk")]
-		var foot: Texture2D = feet[posmod(floori(time*1.25),feet.size())]
-		draw_set_transform(Vector2.ZERO,gait_angle,Vector2.ONE)
-		draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint)
-	else:
-		for side in [-1,1]:
-			draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
-			draw_texture_rect(BOOT_ARMOR if equipment.get("boots",false) else BOOT,Rect2(-25,-6+float(side)*8.0,32,12),false,tint)
+	var foot_key := foot_state(motion if moving else Vector2.ZERO,aim_angle)
+	var feet: Array = survivor_frames["survivor_feet_"+foot_key]
+	var backwards := moving and motion.normalized().dot(Vector2.from_angle(aim_angle)) < -0.707
+	var index_foot := posmod(floori(time*1.25)*(-1 if backwards else 1),feet.size())
+	var foot: Texture2D = feet[index_foot]
+	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+	draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint*Color(0.80,0.86,0.76) if equipment.get("boots",false) else tint)
 	var gun: String = ["handgun","rifle","shotgun"][weapon]
 	var state := "reload" if reload_pose>0.0 else ("shoot" if flash>0.0 else ("move" if moving else "idle"))
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]

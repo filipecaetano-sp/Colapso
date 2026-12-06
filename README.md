@@ -21,3 +21,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 ## Estado
 
 0.8.0 — operação principal com emboscadas por proximidade, terminais de segurança e seis modos selecionáveis. Pipeline de sprites licenciados do sobrevivente com 14 sequências, materiais fotográficos, previews de armas e sons adicionais opcionais; créditos no jogo. Build #50 aprovado, com 24 sons CC0, 30 recursos raster e APK assinado. O log confirmou ausência do sobrevivente raster (nome real do ZIP não correspondia ao filtro), portanto a versão utilizou a arte provisória. 0.8.1 corrige o localizador do arquivo e exige 14 sequências/118 texturas carregadas antes da publicação; validação em CI pendente. Arte, som e gameplay ainda não equivalem ao SAS 4.
+
+0.8.1 validada no build #51: 148 recursos raster, 118 frames do sobrevivente, 14 sequências e 24 sons; APK assinado publicado. 0.9.0 amplia animações direcionais, entradas seguras de inimigos na operação e prioridade de áudio de combate; CI pendente.

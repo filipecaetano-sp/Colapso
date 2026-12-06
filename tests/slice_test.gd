@@ -19,13 +19,13 @@ func _run() -> void:
 	await physics_frame
 	if OS.get_environment("COLAPSO_REQUIRE_SURVIVOR")=="1":
 		var sequences: Dictionary = scene.player.art.survivor_frames
-		if sequences.size()!=14:
+		if sequences.size()!=17:
 			fail("licensed survivor sequences unavailable")
 			return
 		var frame_total := 0
 		for key in sequences:
 			var frames: Array = sequences[key]
-			var expected := 3 if key.ends_with("_shoot") else (15 if key.ends_with("_reload") else 8)
+			var expected := 1 if key=="survivor_feet_idle" else (3 if key.ends_with("_shoot") else (15 if key.ends_with("_reload") else 8))
 			if frames.size()!=expected:
 				fail("incomplete survivor sequence "+key)
 				return
@@ -34,10 +34,14 @@ func _run() -> void:
 					fail("invalid survivor texture "+key)
 					return
 			frame_total += frames.size()
-		if frame_total!=118:
+		if frame_total!=135:
 			fail("incorrect survivor frame total")
 			return
-		print("PASS 0.8.1 licensed survivor: 14 sequences, 118 textures")
+		print("PASS 0.9 licensed survivor: 17 sequences, 135 textures")
+	var art_script = preload("res://systems/actor_art.gd")
+	if art_script.foot_state(Vector2.ZERO,0.0)!="idle" or art_script.foot_state(Vector2.DOWN,0.0)!="strafe_right" or art_script.foot_state(Vector2.UP,0.0)!="strafe_left" or art_script.foot_state(Vector2.LEFT,0.0)!="walk" or art_script.foot_state(Vector2.RIGHT,0.0)!="run":
+		fail("directional foot animation selection")
+		return
 	if scene.level.doors.size()!=2 or scene.level.path_between(Vector2(115,640),Vector2(1080,550)).is_empty():
 		fail("level and navigation")
 		return
@@ -627,6 +631,9 @@ func _run() -> void:
 	if not op.operation.activated[0] or op.sector_spawned!=1 or op.enemies[0].kind!="walker":
 		fail("proximity activates authored encounter")
 		return
+	if op.enemies[0].position.distance_to(op.player.position)<240.0 or not op.level.spawn_cell_clear(op.enemies[0].position):
+		fail("operation enemy spawn must be distant and clear")
+		return
 	if op.interact() or not op.level.doors.has(0):
 		fail("terminal requires secured encounter")
 		return
@@ -650,6 +657,7 @@ func _run() -> void:
 	if FileAccess.file_exists(operation_path):
 		DirAccess.remove_absolute(operation_path)
 	print("PASS 0.8 authored operation trigger, encounter composition and terminal gates")
+	print("PASS 0.9 directional movement and safe operation spawn")
 
 
 

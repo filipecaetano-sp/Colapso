@@ -3,7 +3,8 @@ const ROOT := "res://assets/audio/generated/"
 const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
-var cursor := 0
+var combat_cursor := 0
+var effect_cursor := 6
 var ambience: AudioStreamPlayer
 var indoor_ambience: AudioStreamPlayer
 var rain_ambience: AudioStreamPlayer
@@ -75,12 +76,25 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 		if now-last_impact<55:
 			return
 		last_impact = now
-	var voice: AudioStreamPlayer2D = voices[cursor]
-	for v in voices:
-		if not v.playing:
-			voice = v
+	# Reserve six voices for the player's weapon and reload. Crowds and
+	# repeated impacts cannot interrupt the player's feedback.
+	var combat := key in ["pistol","smg","rifle_alt","shotgun","reload","reload_smg","reload_shotgun","dry_fire"]
+	var first := 0 if combat else 6
+	var last := 6 if combat else voices.size()
+	var selected := -1
+	for i in range(first,last):
+		if not voices[i].playing:
+			selected = i
 			break
-	cursor = (cursor+1)%voices.size()
+	if selected<0:
+		if not combat and (key.begins_with("zombie_") or key.begins_with("step_") or key=="impact"):
+			return
+		selected = combat_cursor if combat else effect_cursor
+	if combat:
+		combat_cursor = (selected+1)%6
+	else:
+		effect_cursor = 6+(selected-6+1)%(voices.size()-6)
+	var voice: AudioStreamPlayer2D = voices[selected]
 	voice.stop()
 	voice.global_position = at
 	voice.stream = streams[key]

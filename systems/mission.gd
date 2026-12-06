@@ -261,6 +261,34 @@ func spawn_enemy(kind: String = "") -> void:
 		return
 	var choices: Array[Vector2] = distant if not distant.is_empty() else reachable
 	var chosen: Vector2 = choices[rng.randi_range(0,choices.size()-1)]
+	if mission_mode=="operation":
+		# Prefer distinct approach directions without teleporting into the player.
+		# Use exact clear cells; path_between alone can snap a blocked origin.
+		var safe: Array[Vector2] = []
+		for point in reachable:
+			if player.position.distance_to(point)<240.0 or not level.spawn_cell_clear(point):
+				continue
+			var occupied := false
+			for active in enemies:
+				if active.position.distance_to(point)<48.0:
+					occupied = true
+					break
+			if not occupied:
+				safe.append(point)
+		if safe.is_empty():
+			return
+		var prefer_left := sector_spawned%2==1
+		var best_score := -INF
+		for point in safe:
+			var score := player.position.distance_to(point)*0.15
+			if (point.x<player.position.x)==prefer_left:
+				score += 100.0
+			if not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,point,1)).is_empty():
+				score += 60.0
+			score += rng.randf_range(0.0,20.0)
+			if score>best_score:
+				best_score = score
+				chosen = point
 	if kind.is_empty() and mission_mode=="endless":
 		kind = director.choose(rng)
 	if kind.is_empty():
@@ -279,7 +307,7 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
 	var enemy := Enemy.new()
 	enemy.kind = kind
-	enemy.position = chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
+	enemy.position = chosen if mission_mode=="operation" else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	enemy.target = player
 	enemy.level = level
 	enemy.z_index = 2
@@ -303,8 +331,10 @@ func _advance_operation(delta: float) -> void:
 	if operation.activated[sector] and not operation.secured[sector]:
 		spawn_timer -= delta
 		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
+			var previous_count := sector_spawned
 			spawn_enemy(Operation.ORDERS[sector][sector_spawned])
-			spawn_timer = 0.32 if sector_spawned%4!=0 else 2.1
+			# A blocked entry is retried rather than consuming an encounter slot.
+			spawn_timer = 0.25 if sector_spawned==previous_count else (0.45 if sector_spawned%4!=0 else 2.5)
 		if sector_kills>=_quota() and enemies.is_empty():
 			operation.secured[sector] = true
 			operation.queue_redraw()
@@ -342,6 +372,9 @@ func interact() -> bool:
 		player.health = minf(100.0,player.health+15.0)
 		for i in range(Weapons.DATA.size()):
 			player.reserves[i] += int(Weapons.DATA[i]["capacity"])*2
+		player.grenades = mini(3,player.grenades+1)
+		gear_notice = "TERMINAL ATIVADO · SUPRIMENTOS REPOSTOS"
+		gear_notice_left = 3.0
 		sound.play_at("door_open",player.position,-10)
 		return true
 	if devices.interact(player.position,sector):

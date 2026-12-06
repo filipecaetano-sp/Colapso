@@ -58,6 +58,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Fonte oficial do autor confirma nome exibido Top_Down_Survivor.zip e link real Top_Down_Survivor_2.zip em https://lpc.opengameart.org/content/animated-top-down-survivor-player (CC BY 3.0).
 - Localizador aceita sufixos numéricos, usa segunda página oficial como alternativa, valida licença e ZIP. CI bloqueia publicação sem 118 frames e 14 sequências efetivamente carregadas; captura real confirma o caminho ativo. Manifesto de proveniência visual também será publicado.
 - 0.8.1 aguarda compilação; não considerar animação, orientação, qualidade visual ou desempenho no Android aprovados antes da validação correspondente.
+## Entrega 0.9.0 — movimento e combate
+- 0.8.1 validada no build #51 (47710628451): 148 recursos raster, 14 sequências/118 texturas do sobrevivente, 24 sons, captura real e APK assinado. Sem fallback de arte registrado.
+- Importação de 17 quadros adicionais para pés em repouso e deslocamentos laterais; animação de marcha para trás invertida. 17 sequências/135 frames exigidos no CI. Ajustes de orientação e proporções ainda requerem inspeção visual.
+- Operação: spawns a pelo menos 240 px, em células livres e com rota, sem sobreposição imediata com infectados; preferência alternada de lados e cobertura. Tentativa bloqueada não consome a vaga; reposição de granada no terminal. Cadência de grupos ligeiramente mais espaçada.
+- Seis das 16 vozes sonoras reservadas para disparos e recargas; gemidos, passos e impactos de baixa prioridade não interrompem feedback de armas. Mixagem perceptual ainda não testada.
+- Testes de seleção direcional, carregamento de texturas e distância/célula de spawn. CI pendente; não equivale a playthrough completo ou teste em aparelho.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
