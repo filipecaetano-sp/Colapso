@@ -42,6 +42,7 @@ func _ready() -> void:
 	column.add_child(line)
 	_label(column,"SUBÚRBIO",23,Color(0.68,0.72,0.56))
 	var career := Career.read()
+	_label(column,"%d / %d MISSÕES CONCLUÍDAS" % [career["completed_stage"],Career.MAX_STAGE],19,Color(0.73,0.76,0.67))
 	stage_picker = OptionButton.new()
 	stage_picker.custom_minimum_size.y = 68
 	stage_picker.add_theme_font_size_override("font_size",20)
