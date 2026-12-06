@@ -43,6 +43,7 @@ var pending_blasts: Array[Vector2] = []
 var glow: PointLight2D
 var flash_left := 0.0
 var recovered: Array[String] = []
+var recovered_weapons: Array[Dictionary] = []
 var gear_notice := ""
 var gear_notice_left := 0.0
 var gear_label: Label
@@ -60,6 +61,7 @@ func _ready() -> void:
 	add_child(player)
 	player.z_index = 2
 	var career := Profile.read(profile_path)
+	player.configure_weaponry(career)
 	for slot in Profile.SLOTS:
 		player.set_equipment(slot,career["equip_"+slot])
 	camera = Camera2D.new()
@@ -104,6 +106,7 @@ func _physics_process(delta: float) -> void:
 			enemy.advance(delta)
 	_collect()
 	_collect_cache()
+	_collect_weapon_cache()
 	gear_notice_left = maxf(0.0,gear_notice_left-delta)
 	var inside: bool = level.is_inside(player.position)
 	ambient_light.color = ambient_light.color.lerp(Color(0.56,0.59,0.56) if inside else Color(0.76,0.78,0.74),minf(1.0,delta*2.0))
@@ -177,7 +180,7 @@ func spawn_enemy(kind: String = "") -> void:
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
-	var spec: Dictionary = Weapons.DATA[player.weapon]
+	var spec: Dictionary = player.weapon_spec()
 	var origin: Vector2 = player.position
 	for i in range(int(spec["pellets"])):
 		var dir: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
@@ -300,6 +303,17 @@ func _collect_cache() -> void:
 	gear_notice = str(Profile.LABELS[slot])+" · extraia para guardar"
 	gear_notice_left = 4.0
 	sound.play_at("cash",player.position,-8)
+func _collect_weapon_cache() -> void:
+	var item: Dictionary = level.weapon_cache_at(player.position)
+	if item.is_empty():
+		return
+	var index: int = item["weapon"]
+	var tier: int = Weapons.roll_tier(rng,int(item["sector"]))
+	recovered_weapons.append({"weapon":index,"tier":tier})
+	player.set_rarity(index,tier)
+	gear_notice = str(Weapons.DATA[index]["name"])+" · "+Weapons.TIERS[tier]+" · extraia para guardar"
+	gear_notice_left = 5.0
+	sound.play_at("cash",player.position,-8)
 func _draw() -> void:
 	for item in drops:
 		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
@@ -328,10 +342,12 @@ func finish(won: bool) -> void:
 	state = "finished"
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
+	if not recovered_weapons.is_empty():
+		result_text.text += "\n%d ARMA(S) %s" % [recovered_weapons.size(),"EXTRAÍDA(S)" if won else "PERDIDA(S)"]
 	action.text = "JOGAR NOVAMENTE"
 	overlay.show()
 func _build_hud() -> void:
@@ -413,7 +429,8 @@ func _update_hud() -> void:
 	stats.text = "SUBÚRBIO · %d/3   |   $ %d   |   %d ABATES" % [sector+1,cash,kills]
 	health_bar.value = player.health
 	objective.text = ("AVANCE PARA O PRÓXIMO SETOR" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
-	ammo_text.text = "%s   %d / %d" % [Weapons.DATA[player.weapon]["name"],player.magazines[player.weapon],player.reserves[player.weapon]]
+	ammo_text.text = "%s +%d  •  %d / %d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon],player.magazines[player.weapon],player.reserves[player.weapon]]
+	ammo_text.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	if player.reload_left>0.0:
 		ammo_text.text += "   · RECARGA"
 	grenade_button.text = "GRANADA %d" % player.grenades
