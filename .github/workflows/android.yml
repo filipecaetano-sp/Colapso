@@ -53,6 +53,9 @@ jobs:
           godot --headless --path . --script res://tests/combat_fx_test.gd 2>&1 | tee /tmp/godot-fx.log
           grep -F "PASS combat effect budgets and cleanup" /tmp/godot-fx.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-fx.log; then exit 1; fi
+          godot --headless --path . --script res://tests/weapon_profile_test.gd 2>&1 | tee /tmp/godot-weapons.log
+          grep -F "PASS weapon profiles, upgrade persistence and gate labels" /tmp/godot-weapons.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-weapons.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Render real gameplay preview
