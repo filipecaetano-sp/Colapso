@@ -32,7 +32,7 @@ func _ready() -> void:
 	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.4.0 · Offline",16)
+	_label(list,"Protótipo 0.5.0 · Offline",16)
 func _label(parent: Control,value: String,font: int) -> void:
 	var label := Label.new()
 	label.text = value
