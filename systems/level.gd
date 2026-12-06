@@ -21,6 +21,7 @@ var damageables: Dictionary = {}
 var interiors: Array[Rect2] = []
 var caches: Array[Dictionary] = []
 var interior_doors: Dictionary = {}
+var weapon_caches: Array[Dictionary] = []
 func _ready() -> void:
 	nav.region = Rect2i(0,0,90,32)
 	nav.cell_size = Vector2(CELL,CELL)
@@ -102,9 +103,17 @@ func _house(rect: Rect2,id: int) -> void:
 	_prop(Rect2(p+Vector2(42,52),Vector2(75,44)),"furniture")
 	_prop(Rect2(p+Vector2(w-105,h-100),Vector2(65,48)),"furniture")
 	caches.append({"at":p+Vector2(w/2.0,h/2.0),"id":id,"taken":false,"kind":["helmet","vest","boots"][id%3]})
+	weapon_caches.append({"at":p+Vector2(w/2.0,h/2.0-74.0),"id":id,"taken":false,"weapon":id%3,"sector":id%3})
 func cache_at(at: Vector2) -> Dictionary:
 	for item in caches:
 		if not item["taken"] and at.distance_to(item["at"])<=38.0:
+			item["taken"] = true
+			queue_redraw()
+			return item.duplicate()
+	return {}
+func weapon_cache_at(at: Vector2) -> Dictionary:
+	for item in weapon_caches:
+		if not item["taken"] and at.distance_to(item["at"])<=34.0:
 			item["taken"] = true
 			queue_redraw()
 			return item.duplicate()
@@ -206,6 +215,13 @@ func _draw() -> void:
 			draw_rect(Rect2(at-Vector2(18,14),Vector2(36,28)),Color(0.62,0.73,0.48),false,2)
 			draw_line(at-Vector2(8,0),at+Vector2(8,0),Color(0.85,0.85,0.64),3)
 			draw_line(at-Vector2(0,8),at+Vector2(0,8),Color(0.85,0.85,0.64),3)
+	for item in weapon_caches:
+		if not item["taken"]:
+			var at: Vector2 = item["at"]
+			draw_rect(Rect2(at-Vector2(24,14),Vector2(48,28)),Color(0.19,0.25,0.27))
+			draw_rect(Rect2(at-Vector2(24,14),Vector2(48,28)),Color(0.56,0.72,0.76),false,2)
+			draw_rect(Rect2(at-Vector2(15,3),Vector2(30,6)),Color(0.77,0.83,0.79))
+			draw_rect(Rect2(at+Vector2(0,3),Vector2(6,7)),Color(0.77,0.83,0.79))
 	for sector in doors:
 		var rect: Rect2 = door_rects[sector]
 		draw_rect(rect,Color(0.36,0.32,0.23))
