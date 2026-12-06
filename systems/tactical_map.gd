@@ -1,0 +1,38 @@
+extends Control
+var level
+var player
+var active_sector := 0
+var cleared := false
+var tick := 0.0
+const MAP_SIZE := Vector2(3600,1280)
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(240,90)
+func update_map(delta: float,sector: int,complete: bool) -> void:
+	active_sector = sector
+	cleared = complete
+	tick += delta
+	if tick>=0.12:
+		tick = 0.0
+		queue_redraw()
+func _draw() -> void:
+	if not is_instance_valid(level) or not is_instance_valid(player):
+		return
+	var area := Rect2(Vector2(7,7),size-Vector2(14,14))
+	var factor: Vector2 = area.size/MAP_SIZE
+	draw_rect(Rect2(Vector2.ZERO,size),Color(0.035,0.052,0.045,0.85))
+	draw_rect(area,Color(0.21,0.26,0.22))
+	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1280)*factor),Color(0.41,0.53,0.37,0.28))
+	for wall in level.walls:
+		var rect: Rect2 = wall
+		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.095,0.12,0.10))
+	for id in level.doors:
+		var rect: Rect2 = level.door_rects[id]
+		draw_rect(Rect2(area.position+rect.position*factor,Vector2(maxf(2.0,rect.size.x*factor.x),rect.size.y*factor.y)),Color(0.76,0.51,0.25))
+	var goal := Vector2((active_sector+1)*1200.0-55.0,640.0) if active_sector<2 else Vector2(3480,640)
+	if cleared:
+		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
+	var point: Vector2 = area.position+player.position*factor
+	draw_circle(point,4.0,Color(0.91,0.96,0.84))
+	draw_line(point,point+player.facing*9.0,Color(0.85,0.93,0.74),2.0,true)
+	draw_rect(area,Color(0.47,0.55,0.43,0.7),false,1.0)
