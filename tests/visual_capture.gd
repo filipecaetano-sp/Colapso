@@ -26,4 +26,8 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real 2D render ",image.get_size())
+	scene.sound.stop_all()
+	scene.queue_free()
+	await process_frame
+	await create_timer(0.15).timeout
 	quit(0)
