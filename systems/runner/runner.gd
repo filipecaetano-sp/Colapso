@@ -4,6 +4,7 @@ const Generator = preload("res://systems/gates/gate_generator.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
 const Suburb = preload("res://systems/environment/suburb.gd")
 const CombatFX = preload("res://systems/runner/combat_fx.gd")
+const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -39,6 +40,13 @@ var hp := 100.0
 var damage := 20.0
 var rate := 3.0
 var reload_factor := 1.0
+var damage_multiplier := 1.0
+var rate_multiplier := 1.0
+var reload_duration := 1.4
+var weapon_range := 18.0
+var weapon_lateral := 2.5
+var muzzle_offset := -0.245
+var dual_side := 1
 var ammo := 12
 var capacity := 12
 var reload_left := 0.0
@@ -62,6 +70,9 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.75,0.78,0.78)
 	env.ambient_light_energy = 0.65
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.53,0.57,0.55)
+	env.fog_density = 0.009
 	environment.environment = env
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
@@ -191,19 +202,24 @@ func _spawn_gate(distance: float) -> void:
 		var x: float = float(gate["x"])
 		var category: int = int(gate["category"])
 		var color: Color = COLORS[category]
-		_box(group,Vector3(x,0.09,0),Vector3(width,0.18,0.8),color)
+		_box(group,Vector3(x,0.035,0),Vector3(width,0.07,1.7),color.darkened(0.35))
+		_box(group,Vector3(x,0.078,0.76),Vector3(width,0.025,0.10),color.lightened(0.35))
 		for side in [-1,1]:
 			_box(group,Vector3(x+float(side)*(width/2-0.055),1.15,0),Vector3(0.11,2.3,0.16),color)
-		_box(group,Vector3(x,2.18,0),Vector3(width,0.74,0.18),color)
+		_box(group,Vector3(x,2.18,0),Vector3(width,0.85,0.18),color.darkened(0.25))
+		_box(group,Vector3(x,2.62,0),Vector3(width,0.08,0.19),color.lightened(0.25))
 		var label := Label3D.new()
 		label.text = _gate_text(gate)
-		label.font_size = 42
-		label.pixel_size = minf(0.009,width/(float(maxi(9,label.text.length()))*26.0))
+		label.font_size = 64
+		var longest: float = 1.0
+		for line in label.text.split("\n"):
+			longest = maxf(longest,ThemeDB.fallback_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,64).x)
+		label.pixel_size = minf(0.016,(width-0.14)/longest)
 		label.outline_size = 6
 		label.no_depth_test = false
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		group.add_child(label)
-		label.position = Vector3(x,2.30,0.22)
+		label.position = Vector3(x,2.35,0.43)
 	groups.append({"node":group,"gates":gates,"distance":distance})
 
 func _gate_text(gate: Dictionary) -> String:
@@ -213,42 +229,43 @@ func _gate_text(gate: Dictionary) -> String:
 		return str(gate["label"]).replace("SUBMETRALHADORA","SMG").replace("PISTOLA DUPLA","PISTOLA\nDUPLA")
 	if category == 2:
 		return "+%d%% %s\n-%d%% VIDA" % [amount, str(gate["label"]).split(" /")[0], int(gate["cost"])]
-	return "%+d%% %s" % [amount,gate["label"]]
+	return "%+d%%\n%s" % [amount,gate["label"]]
 
 func _apply_gate(gate: Dictionary) -> void:
 	var factor: float = 1.0 + float(gate["amount"])/100.0
 	match str(gate["stat"]):
-		"damage": damage = clampf(damage*factor,5,90)
-		"rate": rate = clampf(rate*factor,1,9)
+		"damage": damage_multiplier = clampf(damage_multiplier*factor,0.25,4.5)
+		"rate": rate_multiplier = clampf(rate_multiplier*factor,0.35,3.0)
 		"reload": reload_factor = clampf(reload_factor*factor,0.5,2.5)
 		"heal": hp = minf(100,hp+float(gate["amount"]))
 		"health": hp = maxf(0,hp*factor)
-		"shotgun":
-			weapon = "ESCOPETA"
-			capacity = 6
-			damage = maxf(damage,45)
-			rate = 1.6
-			ammo = capacity
-			reload_left = 0.0
-		"smg":
-			weapon = "SMG"
-			capacity = 25
-			rate = maxf(rate,5)
-			ammo = capacity
-			reload_left = 0.0
-		"dual":
-			weapon = "PISTOLA DUPLA"
-			capacity = 24
-			rate = maxf(rate,4)
-			ammo = capacity
-			reload_left = 0.0
-	if int(gate["category"]) == 1:
-		Visual.weapon(player_rig["gun"],weapon)
+		"shotgun": _equip_weapon("ESCOPETA")
+		"smg": _equip_weapon("SMG")
+		"dual": _equip_weapon("PISTOLA DUPLA")
+	_refresh_weapon_stats()
 	if int(gate["cost"]) > 0:
 		hp *= 1.0 - float(gate["cost"])/100.0
 	collected += 1
 	notice.text = _gate_text(gate)
 	flash_left = 2.0
+
+func _refresh_weapon_stats() -> void:
+	var profile: Dictionary = Weapons.stats(weapon,damage_multiplier,rate_multiplier)
+	damage = float(profile["damage"])
+	rate = float(profile["rate"])
+
+func _equip_weapon(kind: String) -> void:
+	weapon = kind
+	var profile: Dictionary = Weapons.get_profile(kind)
+	capacity = int(profile["capacity"])
+	ammo = capacity
+	reload_left = 0.0
+	reload_duration = float(profile["reload"])
+	weapon_range = float(profile["range"])
+	weapon_lateral = float(profile["lateral"])
+	muzzle_offset = float(profile["muzzle"])
+	_refresh_weapon_stats()
+	Visual.weapon(player_rig["gun"],weapon)
 
 func _spawn_enemy() -> void:
 	var zombie := Node3D.new()
@@ -279,11 +296,11 @@ func _shoot() -> void:
 	if ammo <= 0 or reload_left > 0:
 		return
 	var best := -1
-	var best_distance := 18.0
+	var best_distance: float = weapon_range
 	for i in range(enemies.size()):
 		var node: Node3D = enemies[i]["node"]
 		var distance: float = player.position.distance_to(node.position)
-		if node.position.z < player.position.z and absf(node.position.x-player.position.x) < 2.5 and distance < best_distance:
+		if node.position.z < player.position.z and absf(node.position.x-player.position.x) < weapon_lateral and distance < best_distance:
 			best_distance = distance
 			best = i
 	if best < 0:
@@ -291,7 +308,10 @@ func _shoot() -> void:
 	ammo -= 1
 	hit_flash = 0.08
 	var target: Node3D = enemies[best]["node"]
-	var origin: Vector3 = player.position + Vector3(0.34,1.03,-0.5)
+	var gun: Node3D = player_rig["gun"]
+	var x_offset: float = -0.56 if weapon == "PISTOLA DUPLA" and dual_side < 0 else 0.0
+	dual_side *= -1
+	var origin: Vector3 = gun.to_global(Vector3(x_offset,0,muzzle_offset))
 	var end: Vector3 = target.position + Vector3(0,1.1,0)
 	combat_fx.shot(origin,end)
 	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
@@ -307,7 +327,7 @@ func _shoot() -> void:
 		enemies.remove_at(best)
 		kills += 1
 	if ammo == 0:
-		reload_left = 1.4/reload_factor
+		reload_left = reload_duration/reload_factor
 
 func _physics_process(delta: float) -> void:
 	if finished:
