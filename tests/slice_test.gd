@@ -115,6 +115,68 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(PATH)
 	print("PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence")
+	# Separate arena: interaction, attack timing, chain damage and visual budgets.
+	var combat = load("res://scenes/mission.tscn").instantiate()
+	root.add_child(combat)
+	combat.set_physics_process(false)
+	combat.spawn_enemy("walker")
+	var attacker = combat.enemies[0]
+	combat.player.position = Vector2(300,640)
+	attacker.position = Vector2(336,640)
+	await physics_frame
+	attacker.advance(0.016)
+	if attacker.windup<=0.0 or combat.player.health!=100.0:
+		fail("telegraphed attack")
+		return
+	combat.player.position = Vector2(200,640)
+	attacker.advance(0.5)
+	if combat.player.health!=100.0:
+		fail("dodgeable attack")
+		return
+	attacker.position = Vector2(835,610)
+	combat.level._prop(Rect2(628,588,44,44),"barrel")
+	combat.level._prop(Rect2(698,588,44,44),"barrel")
+	var first: Object = null
+	var second: Object = null
+	for body in combat.level.damageables:
+		if body.position.distance_to(Vector2(650,610))<1.0:
+			first = body
+		elif body.position.distance_to(Vector2(720,610))<1.0:
+			second = body
+	await physics_frame
+	if first==null or second==null:
+		fail("destructible fixture")
+		return
+	combat._hit_prop(first,40.0)
+	combat._process_blasts()
+	if combat.level.damageables.has(first) or combat.level.damageables.has(second) or not combat.pending_blasts.is_empty() or combat.kills!=1 or combat.corpses.size()!=1:
+		fail("chain explosion and corpse transition")
+		return
+	combat._advance_corpses(0.5)
+	if combat.corpses[0]["node"].art.fall<0.9:
+		fail("death animation")
+		return
+	for i in range(40):
+		combat.fx.blast(Vector2(300,400))
+	if combat.fx.particles.size()>combat.fx.MAX_PARTICLES or combat.fx.blasts.size()>12:
+		fail("bounded effects")
+		return
+	combat.fx.advance(1.0)
+	if not combat.fx.particles.is_empty() or not combat.fx.blasts.is_empty():
+		fail("particle cleanup")
+		return
+	combat._advance_corpses(26.0)
+	if not combat.corpses.is_empty():
+		fail("corpse cleanup")
+		return
+	combat.sound.set_paused(true)
+	if not combat.sound.paused or not combat.sound.ambience.stream_paused:
+		fail("ambient pause")
+		return
+	combat.queue_free()
+	await process_frame
+	print("PASS 0.2 combat attack timing, chain destruction, corpses and particle budgets")
+
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
