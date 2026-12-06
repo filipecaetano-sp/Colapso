@@ -442,7 +442,13 @@ func _build_obstacles() -> void:
 		var wreck := Node3D.new()
 		add_child(wreck)
 		wreck.position = Vector3(x,0,-distance)
-		if Campaign.map_index(stage) == 2:
+		if Campaign.map_index(stage) == 3:
+			# Low overturned cargo stack, same collision envelope as other obstacles.
+			_box(wreck,Vector3(0,0.16,0),Vector3(1.72,0.32,0.78),Color(0.30,0.26,0.20))
+			for side in [-1,1]:
+				_box(wreck,Vector3(float(side)*0.43,0.50,0),Vector3(0.78,0.36,0.72),Color(0.50,0.40,0.26))
+			_box(wreck,Vector3(-0.35,0.80,0.04),Vector3(0.68,0.24,0.62),Color(0.39,0.30,0.20))
+		elif Campaign.map_index(stage) == 2:
 			_box(wreck,Vector3(0,0.35,0),Vector3(1.7,0.7,0.75),Color(0.48,0.47,0.42))
 			_box(wreck,Vector3(0,0.78,0),Vector3(1.55,0.20,0.22),Color(0.35,0.26,0.19))
 		else:
