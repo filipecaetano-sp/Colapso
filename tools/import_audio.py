@@ -96,7 +96,11 @@ convert(file_sample(explosion,"mechanical_explosion.wav"),"explosion.wav",explos
 handling="https://opengameart.org/content/gun-reload-sounds"
 convert(file_sample(handling,"assaultriflereload1_0.wav"),"reload_smg.wav",handling,1.65)
 convert(file_sample(handling,"shotguncock_0.wav"),"reload_shotgun.wav",handling,2.0)
-assert len(REPORT)==20
-assert len({v["sha256"] for v in REPORT.values()})==20
+door="https://opengameart.org/content/door-open-sfx"
+convert(file_sample(door,"door_open.wav"),"door_open.wav",door,1.5)
+room="https://opengameart.org/content/loopable-dungeon-ambience"
+convert(file_sample(room,"dungeon_ambient_1.ogg"),"indoor.wav",room,90.0)
+assert len(REPORT)==22
+assert len({v["sha256"] for v in REPORT.values()})==22
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
-print("PASS 20 distinct CC0 sample-based sounds")
+print("PASS 22 distinct CC0 sample-based sounds")
