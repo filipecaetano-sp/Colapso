@@ -26,9 +26,13 @@ func _run() -> void:
 		quit(1)
 		return
 	for voice in audio.voices:
-		if voice.playing:
+		if voice.playing or voice.stream != null:
 			push_error("FAIL audio voice shutdown")
 			quit(1)
 			return
+	audio.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(0.15).timeout
 	print("PASS audio sample completeness, bounded voices and shutdown")
 	quit(0)
