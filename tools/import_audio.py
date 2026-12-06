@@ -104,5 +104,18 @@ assert len(REPORT)==22
 assert len({v["sha256"] for v in REPORT.values()})==22
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
 print("PASS 22 distinct CC0 sample-based sounds")
+# Additional optional recordings. Do not replace working sounds if the source is unavailable.
+click="https://opengameart.org/content/gun-reload-lock-or-click-sound"
+try:
+    convert(file_sample(click,"gun_reload_lock_or_click_sound.mp3"),"dry_fire.wav",click,0.5)
+except Exception as exc:
+    print("AUDIO FALLBACK dry_fire",str(exc),flush=True)
+try:
+    gun_samples=pack(shots,r"/sounds\.zip$")
+    convert(pick(gun_samples,r"(?:^|/)sks[^/]*\.wav$"),"rifle_alt.wav",shots,1.2)
+except Exception as exc:
+    print("AUDIO FALLBACK rifle_alt",str(exc),flush=True)
+(OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
+print("Total audio clips:",len(REPORT),flush=True)
 
 subprocess.run(["python3",str(ROOT/"tools/import_art.py")],check=True,timeout=420)
