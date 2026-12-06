@@ -238,6 +238,9 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.z_index = 2
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
+	if mission_mode=="endless":
+		enemy.health *= minf(2.4,1.0+0.055*float(director.wave-1))
+		enemy.damage *= minf(1.65,1.0+0.025*float(director.wave-1))
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
@@ -437,9 +440,11 @@ func toggle_pause() -> void:
 		sound.set_paused(true)
 		result_text.text = "PAUSADO"
 		action.text = "CONTINUAR"
+		decline_revive.visible = mission_mode=="endless"
 		overlay.show()
 	elif state=="paused":
 		state = "active"
+		decline_revive.hide()
 		sound.set_paused(false)
 		overlay.hide()
 func _offer_revive() -> void:
@@ -596,7 +601,7 @@ func _build_hud() -> void:
 	decline_revive = _button(list,"ENCERRAR PARTIDA",func(): finish(false))
 	decline_revive.hide()
 	_button(list,"MENU",func():
-		if state=="revive_offer":
+		if state=="revive_offer" or (state=="paused" and mission_mode=="endless"):
 			finish(false)
 		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	overlay.hide()
