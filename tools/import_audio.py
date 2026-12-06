@@ -27,10 +27,10 @@ def page_links(page):
         raise ValueError("CC0 license link not found: "+page)
     parser=Links(); parser.feed(html)
     return list(dict.fromkeys(urljoin(page,u) for u in parser.links if u))
-def pack(page,match):
+def pack(page,match,direct=None):
     links=[u for u in page_links(page) if re.search(match,unquote(urlparse(u).path),re.I)]
-    if not links: raise ValueError("Missing pack: "+page)
-    url=links[0]
+    if not links and not direct: raise ValueError("Missing pack: "+page)
+    url=links[0] if links else direct
     with zipfile.ZipFile(io.BytesIO(get(url))) as z:
         return [(i.filename,z.read(i)) for i in z.infolist() if i.file_size<=16*1024*1024 and not i.filename.startswith("__MACOSX") and i.filename.lower().endswith((".wav",".ogg",".mp3"))]
 def file_sample(page,filename):
@@ -71,7 +71,7 @@ z=sorted(pack(zombies,r"/zombies\.zip$"),key=lambda x:x[0])
 if len(z)<4: raise ValueError("Need four zombie samples")
 for i in range(4): convert(z[i],"zombie_%d.wav"%i,zombies,2.7)
 steps="https://kenney.nl/assets/rpg-audio"
-samples=pack(steps,r"(?:kenney[_-])?rpg[_-]?audio[^/]*\.zip$")
+samples=pack(steps,r"(?:kenney[_-])?rpg[_-]?audio[^/]*\.zip$",direct="https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip")
 for i,index in enumerate((0,2,6,9)):
     convert(pick(samples,rf"footstep{index:02d}\.ogg$"),f"step_{i}.wav",steps,0.5)
 wind="https://opengameart.org/content/wind-whoosh-loop"
