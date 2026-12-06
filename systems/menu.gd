@@ -24,21 +24,15 @@ func _ready() -> void:
 	play.add_theme_font_size_override("font_size",25)
 	list.add_child(play)
 	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/mission.tscn"))
-	_label(list,"EQUIPAMENTO",19)
-	var slots := HBoxContainer.new()
-	slots.add_theme_constant_override("separation",8)
-	list.add_child(slots)
-	for slot in Profile.SLOTS:
-		var toggle := CheckButton.new()
-		toggle.text = str(Profile.LABELS[slot])
-		toggle.disabled = not career["owned_"+slot]
-		toggle.button_pressed = career["equip_"+slot]
-		toggle.add_theme_font_size_override("font_size",16)
-		slots.add_child(toggle)
-		toggle.toggled.connect(_equip.bind(slot,toggle))
-	_label(list,"Encontre equipamentos nas casas e extraia para desbloquear.",16)
+	var inventory := Button.new()
+	inventory.text = "ARSENAL E EQUIPAMENTOS"
+	inventory.custom_minimum_size.y = 56
+	inventory.add_theme_font_size_override("font_size",22)
+	list.add_child(inventory)
+	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
+	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.3.0 · Offline",16)
+	_label(list,"Protótipo 0.4.0 · Offline",16)
 func _label(parent: Control,value: String,font: int) -> void:
 	var label := Label.new()
 	label.text = value
@@ -46,6 +40,3 @@ func _label(parent: Control,value: String,font: int) -> void:
 	label.add_theme_font_size_override("font_size",font)
 	parent.add_child(label)
 
-func _equip(enabled: bool,slot: String,toggle: CheckButton) -> void:
-	if Profile.set_equipped(slot,enabled)!=OK:
-		toggle.set_pressed_no_signal(not enabled)
