@@ -2,6 +2,7 @@ extends Node3D
 
 const Generator = preload("res://systems/gates/gate_generator.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
+const Suburb = preload("res://systems/environment/suburb.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -63,8 +64,9 @@ func _ready() -> void:
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52,-30,0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	_build_track()
 	player = Node3D.new()
@@ -96,19 +98,8 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInsta
 	return instance
 
 func _build_track() -> void:
-	var length: float = DURATION * SPEED + 80.0
-	_box(self,Vector3(0,-0.15,-length/2+10),Vector3(ROAD_WIDTH,0.3,length),Color(0.24,0.25,0.24))
-	_box(self,Vector3(0,-0.28,-length/2+10),Vector3(38,0.25,length),Color(0.30,0.34,0.24))
-	for i in range(int(length/8)):
-		var z: float = -float(i)*8.0
-		_box(self,Vector3(0,0.012,z),Vector3(0.09,0.025,2.8),Color(0.65,0.61,0.45))
-		for side in [-1,1]:
-			_box(self,Vector3(float(side)*4.65,0.03,z),Vector3(0.28,0.24,7.8),Color(0.43,0.43,0.39))
-			if i % 3 == 0:
-				var x: float = float(side)*rng.randf_range(7,12)
-				var h: float = rng.randf_range(2.2,5.0)
-				_box(self,Vector3(x,h/2,z),Vector3(3.8,h,5.0),Color(0.46,0.44,0.38))
-				_box(self,Vector3(x,h+0.15,z),Vector3(4.0,0.3,5.2),Color(0.29,0.29,0.27))
+	var suburb = Suburb.new()
+	suburb.build(self,DURATION*SPEED+80.0,20261206)
 
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
