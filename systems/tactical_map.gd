@@ -5,6 +5,7 @@ var active_sector := 0
 var cleared := false
 var mission_mode := "extraction"
 var vip
+var devices
 var tick := 0.0
 const MAP_SIZE := Vector2(3600,1440)
 func _ready() -> void:
@@ -34,6 +35,10 @@ func _draw() -> void:
 	var goal := Vector2((active_sector+1)*1200.0-55.0,640.0) if active_sector<2 else Vector2(3480,640)
 	if cleared and mission_mode!="endless":
 		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
+	if is_instance_valid(devices):
+		var point_of_interest: Vector2 = devices.target(active_sector)
+		if point_of_interest.is_finite():
+			draw_circle(area.position+point_of_interest*factor,3.2,Color("#8dd0dd"))
 	if is_instance_valid(vip):
 		draw_circle(area.position+vip.position*factor,3.0,Color("#d7b85e"))
 	var point: Vector2 = area.position+player.position*factor
