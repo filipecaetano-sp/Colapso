@@ -6,6 +6,8 @@ var voices: Array[AudioStreamPlayer2D] = []
 var cursor := 0
 var ambience: AudioStreamPlayer
 var indoor_ambience: AudioStreamPlayer
+var rain_ambience: AudioStreamPlayer
+var rain_mix := 0.0
 var room_mix := 0.0
 var last_impact := 0
 var paused := false
@@ -44,10 +46,23 @@ func _ready() -> void:
 			room_loop.loop_end = int(room_loop.get_length()*room_loop.mix_rate)
 		indoor_ambience.stream = room_loop
 		indoor_ambience.play()
-func mix_environment(inside: bool,delta: float) -> void:
+	rain_ambience = AudioStreamPlayer.new()
+	rain_ambience.volume_db = -60.0
+	add_child(rain_ambience)
+	if streams.has("rain"):
+		var rain_loop = streams["rain"].duplicate()
+		if rain_loop is AudioStreamWAV:
+			rain_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			rain_loop.loop_begin = 0
+			rain_loop.loop_end = int(rain_loop.get_length()*rain_loop.mix_rate)
+		rain_ambience.stream = rain_loop
+		rain_ambience.play()
+func mix_environment(inside: bool,delta: float,rain: float=0.0) -> void:
 	room_mix = move_toward(room_mix,1.0 if inside else 0.0,delta*0.9)
 	ambience.volume_db = linear_to_db(maxf(0.001,0.05*(1.0-room_mix)))
 	indoor_ambience.volume_db = linear_to_db(maxf(0.001,0.07*room_mix))
+	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
+	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix))
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 	if paused or not streams.has(key) or voices.is_empty():
 		return
@@ -74,6 +89,8 @@ func set_paused(value: bool) -> void:
 		ambience.stream_paused = value
 	if is_instance_valid(indoor_ambience):
 		indoor_ambience.stream_paused = value
+	if is_instance_valid(rain_ambience):
+		rain_ambience.stream_paused = value
 	if value:
 		stop_all()
 func stop_all() -> void:
@@ -88,6 +105,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(indoor_ambience):
 		indoor_ambience.stop()
 		indoor_ambience.stream = null
+	if is_instance_valid(rain_ambience):
+		rain_ambience.stop()
+		rain_ambience.stream = null
 	for voice in voices:
 		voice.stream = null
 	streams.clear()
