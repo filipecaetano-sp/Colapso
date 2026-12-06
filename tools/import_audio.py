@@ -105,4 +105,4 @@ assert len({v["sha256"] for v in REPORT.values()})==22
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
 print("PASS 22 distinct CC0 sample-based sounds")
 
-subprocess.run(["python3",str(ROOT/"tools/import_art.py")],check=True,timeout=240)
+subprocess.run(["python3",str(ROOT/"tools/import_art.py")],check=True,timeout=420)
