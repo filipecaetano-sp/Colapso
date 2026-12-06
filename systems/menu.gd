@@ -24,6 +24,14 @@ func _ready() -> void:
 	play.add_theme_font_size_override("font_size",25)
 	list.add_child(play)
 	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/mission.tscn"))
+	for mode in [["RESGATAR VIP","rescue"],["SOBREVIVÊNCIA INFINITA","endless"]]:
+		var choice := Button.new()
+		choice.text = mode[0]
+		choice.custom_minimum_size.y = 52
+		choice.add_theme_font_size_override("font_size",21)
+		list.add_child(choice)
+		choice.pressed.connect(_start.bind(str(mode[1])))
+	_label(list,"Recorde de ondas: %d  •  Tokens: %d" % [career["best_wave"],career["tokens"]],16)
 	var inventory := Button.new()
 	inventory.text = "ARSENAL E EQUIPAMENTOS"
 	inventory.custom_minimum_size.y = 56
@@ -32,7 +40,7 @@ func _ready() -> void:
 	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.5.0 · Offline",16)
+	_label(list,"Protótipo 0.6.0 · Offline",16)
 func _label(parent: Control,value: String,font: int) -> void:
 	var label := Label.new()
 	label.text = value
@@ -40,3 +48,6 @@ func _label(parent: Control,value: String,font: int) -> void:
 	label.add_theme_font_size_override("font_size",font)
 	parent.add_child(label)
 
+
+func _start(mode: String) -> void:
+	get_tree().change_scene_to_file("res://scenes/"+mode+".tscn")
