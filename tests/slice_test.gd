@@ -15,7 +15,7 @@ func _run() -> void:
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	await physics_frame
-	if scene.level.doors.size()!=2 or not scene.level.path_between(Vector2(115,640),Vector2(1080,550)).size()>0:
+	if scene.level.doors.size()!=2 or scene.level.path_between(Vector2(115,640),Vector2(1080,550)).is_empty():
 		fail("level and navigation")
 		return
 	if not scene.level.path_between(Vector2(115,640),Vector2(1300,640)).is_empty():
@@ -115,4 +115,8 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(PATH)
 	print("PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence")
+	scene.sound.stop_all()
+	scene.queue_free()
+	await process_frame
+	await create_timer(0.15).timeout
 	quit(0)
