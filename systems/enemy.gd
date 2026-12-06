@@ -1,6 +1,6 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
-const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0}}
+const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0}}
 var kind := "walker"
 var health := 54.0
 var speed := 76.0
@@ -18,6 +18,10 @@ var push := Vector2.ZERO
 var attack_aim := Vector2.ZERO
 var previous_position := Vector2.ZERO
 var stuck := 0.0
+var charge_left := 0.0
+signal spit(origin: Vector2,direction: Vector2,damage: float)
+func attack_distance() -> float:
+	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else 40.0))
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])
@@ -40,11 +44,30 @@ func advance(delta: float) -> void:
 	attack_timer = maxf(0.0,attack_timer-delta)
 	stagger = maxf(0.0,stagger-delta)
 	var diff: Vector2 = target.global_position-global_position
+	if charge_left>0.0:
+		charge_left = maxf(0.0,charge_left-delta)
+		velocity = attack_aim*360.0
+		move_and_slide()
+		art.update_art(delta,attack_aim,attack_aim)
+		if global_position.distance_to(target.global_position)<45.0 and _clear_attack():
+			target.take_damage(damage)
+			charge_left = 0.0
+		if get_slide_collision_count()>0:
+			charge_left = 0.0
+		return
 	if windup>0.0:
 		windup = maxf(0.0,windup-delta)
 		velocity = Vector2.ZERO
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		if windup<=0.0:
+			if kind=="spitter":
+				spit.emit(global_position,attack_aim,damage)
+				attack_timer = 2.2
+				return
+			if kind=="charger":
+				charge_left = 0.48
+				attack_timer = 2.8
+				return
 			var range_value: float = 56.0 if kind=="brute" else 44.0
 			if diff.length()<range_value and diff.normalized().dot(attack_aim)>0.35 and _clear_attack():
 				target.take_damage(damage)
@@ -65,7 +88,8 @@ func advance(delta: float) -> void:
 	var direction: Vector2 = diff.normalized()
 	if path.size()>0:
 		direction = global_position.direction_to(path[0])
-	velocity = direction*speed if diff.length()>(43.0 if kind=="brute" else 34.0) else Vector2.ZERO
+	var stop_distance: float = 235.0 if kind=="spitter" and _clear_attack() else (43.0 if kind=="brute" else 34.0)
+	velocity = direction*speed if diff.length()>stop_distance else Vector2.ZERO
 	move_and_slide()
 	if velocity.length()>10.0 and global_position.distance_to(previous_position)<0.5:
 		stuck += delta
@@ -76,8 +100,8 @@ func advance(delta: float) -> void:
 		stuck = 0.0
 	previous_position = global_position
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),diff)
-	if diff.length()<(50.0 if kind=="brute" else 40.0) and attack_timer<=0.0 and _clear_attack():
-		windup = 0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)
+	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
+		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
 		art.attack = windup
 		art.attack_length = windup
@@ -92,6 +116,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		stagger = 0.12 if kind=="brute" else 0.19
 		push = force.limit_length(110.0 if kind=="brute" else 220.0)
 		windup = 0.0
+		charge_left = 0.0
 		art.attack = 0.0
 		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:
