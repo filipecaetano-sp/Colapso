@@ -32,6 +32,13 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Soldado e armas redesenhados, dois novos infectados com silhuetas próprias, marcas de desgaste, bueiros e iluminação preservada. Sprites originais em SVG ainda provisórios, não arte raster final.
 - Testes de projéteis, cobertura, antecipação, interrupção de investida, limites e HUD, além de regressão das versões anteriores.
 - Corrigidos nomes de dois arquivos CC0 no importador, que impediram o primeiro build 0.4.0; segunda compilação 43 aprovada.
+## Entrega 0.6.0
+- Auditoria direta do APK de referência, com lacunas explícitas em docs/SAS4_FIDELITY_AUDIT.md.
+- Mapa de 3600×1440 (12,5% maior que 0.5.0), portas interativas de 0,55 s com colisão até abertura e atualização da navegação.
+- Missão alternativa de VIP com liberação, escolta, vida e condição de extração, e modo infinito com ondas, adaptação limitada de cadência e escalonamento de ameaça.
+- Token por três ondas concluídas; opção de reviver uma vez por partida, com consumo persistente. Recorde de ondas e menu de modos.
+- Infectados protegido e inchado, com sprites provisórios derivados de arte própria. Som de abertura e loop interior CC0, transição sonora com exterior.
+- Regressão de projéteis 0.5.0 corrigida e build 45 aprovado. Novos testes de objetivos, portas, ondas e tokens; 0.6.0 pendente de CI.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
