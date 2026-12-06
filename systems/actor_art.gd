@@ -32,6 +32,7 @@ var dead := false
 var gait_angle := 0.0
 var equipment: Dictionary = {}
 static var raster_frames: Dictionary = {}
+static var survivor_frames: Dictionary = {}
 static var raster_checked := false
 static var raster_users := 0
 var animation_clock := 0.0
@@ -89,6 +90,9 @@ func _draw() -> void:
 		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
 		draw_set_transform(Vector2.ZERO)
 		return
+	if kind=="soldier" and survivor_frames.size()==14 and not dead:
+		_draw_survivor(moving,tint)
+		return
 	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
 	var lift: float = cos(time)*2.5 if moving else 0.0
 	var leg_angle: float = gait_angle if moving else facing
@@ -126,8 +130,40 @@ func _draw() -> void:
 			draw_texture_rect(MUZZLE,Rect2(muzzle-5.0,-12.0,35.0 if weapon==2 else 25.0,24.0),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)
 
+func _draw_survivor(moving: bool,tint: Color) -> void:
+	if moving:
+		var feet: Array = survivor_frames["survivor_feet_"+("run" if motion.length()>0.8 else "walk")]
+		var foot: Texture2D = feet[posmod(floori(time*1.25),feet.size())]
+		draw_set_transform(Vector2.ZERO,gait_angle,Vector2.ONE)
+		draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint)
+	else:
+		for side in [-1,1]:
+			draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+			draw_texture_rect(BOOT_ARMOR if equipment.get("boots",false) else BOOT,Rect2(-25,-6+float(side)*8.0,32,12),false,tint)
+	var gun: String = ["handgun","rifle","shotgun"][weapon]
+	var state := "reload" if reload_pose>0.0 else ("shoot" if flash>0.0 else ("move" if moving else "idle"))
+	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
+	var index := posmod(floori(animation_clock*12.0),frames.size())
+	if state=="reload":
+		index = clampi(floori(reload_pose*frames.size()),0,frames.size()-1)
+	elif state=="shoot":
+		index = clampi(floori((1.0-flash/0.06)*frames.size()),0,frames.size()-1)
+	var torso: Texture2D = frames[index]
+	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+	draw_texture_rect(torso,Rect2(-38,-38,76,76),false,tint)
+	# Keep recovered gear visible without replacing the artist's frame sequences.
+	if equipment.get("vest",false):
+		draw_texture_rect(VEST,Rect2(-19,-16,24,32),false,tint)
+	if equipment.get("helmet",false):
+		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint)
+	if equipment.get("boots",false):
+		draw_rect(Rect2(-19,-3,6,6),Color("#809478"))
+	if flash>0.0:
+		draw_texture_rect(MUZZLE,Rect2(30,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
+	draw_set_transform(Vector2.ZERO)
 func _exit_tree() -> void:
 	raster_users = maxi(0,raster_users-1)
 	if raster_users==0:
 		raster_frames.clear()
+		survivor_frames.clear()
 		raster_checked = false
