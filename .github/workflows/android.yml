@@ -56,6 +56,9 @@ jobs:
           godot --headless --path . --script res://tests/weapon_profile_test.gd 2>&1 | tee /tmp/godot-weapons.log
           grep -F "PASS weapon profiles, upgrade persistence and gate labels" /tmp/godot-weapons.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-weapons.log; then exit 1; fi
+          godot --headless --path . --script res://tests/presentation_test.gd 2>&1 | tee /tmp/godot-presentation.log
+          grep -F "PASS HUD state transitions and articulated animation" /tmp/godot-presentation.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-presentation.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Render real gameplay preview
