@@ -1,7 +1,7 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
 const Weapons = preload("res://systems/weapons.gd")
-var art: Node2D
+var art
 var health := 100.0
 var speed := 230.0
 var weapon := 0
