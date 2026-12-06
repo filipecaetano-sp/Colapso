@@ -50,7 +50,7 @@ var flash_left := 0.0
 var player_rig: Dictionary = {}
 var obstacles: Array[Dictionary] = []
 var hit_flash := 0.0
-var combat_fx: Node3D
+var combat_fx: CombatFX
 
 func _ready() -> void:
 	rng.randomize()
