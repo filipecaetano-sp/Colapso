@@ -78,6 +78,15 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 		detail.text += "\n+%d MATERIAIS GUARDADOS" % Loot.total(bag)
 		if not won:
 			detail.text += "\nComuns: metade • Raros: integral"
+	var xp: Dictionary = result.get("mastery_earned",{})
+	var levels: Dictionary = result.get("mastery_levels",{})
+	var total_xp := 0
+	for kind in xp:
+		total_xp += int(xp[kind])
+	if total_xp > 0:
+		detail.text += "\n+%d XP DE MAESTRIA" % total_xp
+	if not levels.is_empty():
+		detail.text += "\nMAESTRIA: %d ARMA(S) SUBIRAM DE NÍVEL" % levels.size()
 	if result.get("unlocked",false):
 		detail.text += "\nFASE %02d DESBLOQUEADA" % int(result["career"]["unlocked_stage"])
 	if not result["saved"]:
