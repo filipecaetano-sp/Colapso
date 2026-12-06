@@ -2,7 +2,8 @@ config_version=5
 
 [application]
 config/name="COLAPSO"
-config/version="0.02.0"
+config/icon="res://assets/ui/icon.svg"
+config/version="0.02.1"
 run/main_scene="res://scenes/runner.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
