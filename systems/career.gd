@@ -23,6 +23,7 @@ static func read(path: String = FILE) -> Dictionary:
 		result[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	result["unlocked_stage"] = clampi(int(cfg.get_value("career","unlocked_stage",1)),1,MAX_STAGE)
 	result["completed_stage"] = clampi(int(cfg.get_value("career","completed_stage",int(result["unlocked_stage"])-1)),0,int(result["unlocked_stage"]))
+	result["unlocked_stage"] = mini(MAX_STAGE,maxi(int(result["unlocked_stage"]),int(result["completed_stage"])+1))
 	for key in UPGRADES:
 		result["upgrade_"+key] = clampi(int(cfg.get_value("career","upgrade_"+key,0)),0,MAX_LEVEL)
 	for key in Loot.ITEMS:
@@ -87,7 +88,7 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	for key in Loot.ITEMS:
 		career["loot_"+key] += int(retained[key])
 	career["best_seconds"] = maxi(int(career["best_seconds"]),floori(maxf(seconds,0)))
-	var region_completed: bool = won and stage == MAX_STAGE and int(career["unlocked_stage"]) == MAX_STAGE and int(career["completed_stage"]) < MAX_STAGE
+	var region_completed: bool = won and Campaign.region_end(stage) and stage <= int(career["unlocked_stage"]) and int(career["completed_stage"]) < stage
 	if won and stage >= 1 and stage <= int(career["unlocked_stage"]):
 		career["completed_stage"] = maxi(int(career["completed_stage"]),stage)
 	var unlocked: bool = won and stage == int(career["unlocked_stage"]) and stage < MAX_STAGE
@@ -107,7 +108,7 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 			if Mastery.level(after) > Mastery.level(before):
 				level_ups[kind] = Mastery.level(after)
 	var error := _save(career,path)
-	return {"region_completed":region_completed and error == OK,"project_bonus":project_bonus and error == OK,"mastery_earned":gained if error == OK else {},"mastery_levels":level_ups if error == OK else {},"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+	return {"region_name":Campaign.map_spec(stage)["region"],"region_completed":region_completed and error == OK,"project_bonus":project_bonus and error == OK,"mastery_earned":gained if error == OK else {},"mastery_levels":level_ups if error == OK else {},"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
 
 static func craft_weapon(kind: String,path: String = FILE) -> Dictionary:
 	var career := read(path)
