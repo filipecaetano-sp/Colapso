@@ -18,6 +18,9 @@ var weapon_label: Label
 var ammo_label: Label
 var stats_label: Label
 var cash_label: Label
+var loot_label: Label
+var loot_notice: Label
+var loot_time := 0.0
 var notice: Label
 var dodge: Button
 var pause_button: Button
@@ -60,7 +63,12 @@ func _ready() -> void:
 	health_label = _label(left,"VIDA 100%",24,INK)
 	health_bar = _bar(left,GREEN,10)
 	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
-	cash_label = _label(left,"$ 0",19,Color(0.73,0.82,0.51))
+	var resources := HBoxContainer.new()
+	left.add_child(resources)
+	resources.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resources.add_theme_constant_override("separation",14)
+	cash_label = _label(resources,"$ 0",19,Color(0.73,0.82,0.51))
+	loot_label = _label(resources,"MAT 0",18,MUTED)
 	timer_label = _label(right,"01:15",29,INK)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	progress_bar = _bar(right,Color(0.64,0.59,0.39),7)
@@ -82,6 +90,20 @@ func _ready() -> void:
 	notice.add_theme_font_size_override("font_size",25)
 	notice.add_theme_constant_override("outline_size",7)
 	notice.add_theme_color_override("font_outline_color",Color(0.06,0.07,0.06,0.95))
+	loot_notice = Label.new()
+	add_child(loot_notice)
+	loot_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	loot_notice.offset_left = 180
+	loot_notice.offset_right = -180
+	loot_notice.offset_top = -112
+	loot_notice.offset_bottom = -58
+	loot_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loot_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	loot_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loot_notice.add_theme_font_size_override("font_size",19)
+	loot_notice.add_theme_constant_override("outline_size",5)
+	loot_notice.add_theme_color_override("font_color",Color(0.82,0.88,0.66))
+	loot_notice.hide()
 	dodge = Button.new()
 	add_child(dodge)
 	dodge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -203,3 +225,15 @@ func update_actions(focus_left: float, focus_cooldown: float, reload_available: 
 
 func update_cash(value: int) -> void:
 	cash_label.text = "$ %d" % value
+
+func update_loot(value: int) -> void:
+	loot_label.text = "MAT %d" % value
+
+func show_loot(message: String) -> void:
+	loot_notice.text = message
+	loot_time = 1.4
+	loot_notice.show()
+
+func advance_loot(delta: float) -> void:
+	loot_time = maxf(0.0,loot_time-delta)
+	loot_notice.visible = loot_time > 0.0
