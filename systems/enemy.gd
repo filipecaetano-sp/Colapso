@@ -92,6 +92,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		stagger = 0.12 if kind=="brute" else 0.19
 		push = force.limit_length(110.0 if kind=="brute" else 220.0)
 		windup = 0.0
+		art.attack = 0.0
 		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:
 		dead = true
