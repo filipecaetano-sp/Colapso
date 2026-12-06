@@ -1,0 +1,90 @@
+extends RefCounted
+# Lightweight articulated stand-ins. Final meshes and recorded audio are separate milestones.
+static func part(parent: Node3D, at: Vector3, size: Vector3, color: Color, rounded: bool = false) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	if rounded:
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = 10
+		mesh.rings = 5
+		n.mesh = mesh
+		n.scale = size
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		n.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.88
+	n.material_override = mat
+	parent.add_child(n)
+	n.position = at
+	return n
+
+static func pivot(parent: Node3D, at: Vector3) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	n.position = at
+	return n
+
+static func build(parent: Node3D, infected: bool, variant: int = 0) -> Dictionary:
+	var torso := pivot(parent,Vector3(0,0.88,0))
+	var skin := Color(0.53,0.56,0.40) if infected else Color(0.65,0.49,0.36)
+	var cloth := [Color(0.37,0.35,0.27),Color(0.40,0.23,0.18),Color(0.34,0.37,0.40)][variant%3] if infected else Color(0.27,0.34,0.23)
+	var pants := Color(0.26,0.27,0.24)
+	var boots := Color(0.13,0.14,0.12)
+	part(torso,Vector3(0,0.24,0),Vector3(0.58,0.65,0.36),cloth,true)
+	part(torso,Vector3(0,0.57,0),Vector3(0.19,0.22,0.19),skin,true)
+	part(torso,Vector3(0,0.73,0),Vector3(0.30,0.34,0.29),skin,true)
+	part(torso,Vector3(0,0.82,0.015),Vector3(0.30,0.16,0.29),Color(0.18,0.17,0.14),true)
+	part(torso,Vector3(0,0.01,0),Vector3(0.46,0.15,0.33),pants,true)
+	if infected:
+		part(torso,Vector3(0.10,0.35,0.17),Vector3(0.16,0.26,0.025),Color(0.33,0.10,0.08))
+	else:
+		part(torso,Vector3(0,0.27,0.24),Vector3(0.44,0.48,0.23),Color(0.32,0.28,0.20),true)
+		part(torso,Vector3(0,0.12,0.36),Vector3(0.30,0.19,0.06),Color(0.44,0.39,0.28))
+		part(torso,Vector3(0,0.50,0),Vector3(0.38,0.09,0.32),Color(0.20,0.23,0.17))
+	var legs: Array[Node3D] = []
+	var arms: Array[Node3D] = []
+	for side in [-1,1]:
+		var leg := pivot(parent,Vector3(float(side)*0.15,0.85,0))
+		part(leg,Vector3(0,-0.21,0),Vector3(0.23,0.46,0.25),pants,true)
+		part(leg,Vector3(0,-0.54,0),Vector3(0.19,0.38,0.21),pants,true)
+		part(leg,Vector3(0,-0.76,-0.07 if not infected else 0.07),Vector3(0.21,0.18,0.32),boots)
+		legs.append(leg)
+		var arm := pivot(torso,Vector3(float(side)*0.29,0.43,0))
+		part(arm,Vector3(0,-0.14,0),Vector3(0.20,0.33,0.21),cloth,true)
+		part(arm,Vector3(0,-0.36,0),Vector3(0.16,0.29,0.17),skin,true)
+		arms.append(arm)
+	var gun := pivot(torso,Vector3(0.31,0.20,-0.32))
+	if not infected:
+		weapon(gun,"PISTOLA")
+	return {"torso":torso,"legs":legs,"arms":arms,"gun":gun}
+
+static func weapon(gun: Node3D, kind: String) -> void:
+	for child in gun.get_children():
+		gun.remove_child(child)
+		child.queue_free()
+	var metal := Color(0.14,0.16,0.16)
+	var grip := Color(0.24,0.22,0.19)
+	var long_gun := kind == "ESCOPETA" or kind == "SMG"
+	part(gun,Vector3(0,0,-0.05),Vector3(0.12,0.14,0.42 if long_gun else 0.24),metal)
+	part(gun,Vector3(0,0,-0.39 if long_gun else -0.21),Vector3(0.075,0.075,0.35 if long_gun else 0.12),metal)
+	part(gun,Vector3(0,-0.10,0.04),Vector3(0.10,0.18,0.10),grip)
+	if long_gun:
+		part(gun,Vector3(0,0,0.24),Vector3(0.13,0.15,0.20),grip)
+		part(gun,Vector3(0,0,-0.24),Vector3(0.14,0.13,0.24),grip)
+	if kind == "SMG":
+		part(gun,Vector3(0,-0.17,-0.12),Vector3(0.09,0.26,0.10),metal)
+
+static func animate(rig: Dictionary, time: float, infected: bool, speed: float, lean: float = 0.0) -> void:
+	var cycle: float = time * (7.0 + speed*0.7)
+	var swing: float = sin(cycle)
+	var legs: Array = rig["legs"]
+	var arms: Array = rig["arms"]
+	var torso: Node3D = rig["torso"]
+	legs[0].rotation.x = swing*0.58
+	legs[1].rotation.x = -swing*0.58
+	arms[0].rotation.x = (1.1+swing*0.24) if infected else -0.85+swing*0.12
+	arms[1].rotation.x = (1.2-swing*0.20) if infected else -1.0
+	torso.position.y = 0.88 + absf(swing)*0.045
+	torso.rotation.z = clampf(lean*0.06,-0.15,0.15)
