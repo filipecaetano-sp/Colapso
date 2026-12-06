@@ -1,5 +1,6 @@
 extends RefCounted
 const Loot = preload("res://systems/loot_catalog.gd")
+const Arsenal = preload("res://systems/arsenal_catalog.gd")
 const FILE := "user://career.cfg"
 const MAX_STAGE := 5
 const MAX_LEVEL := 5
@@ -21,6 +22,10 @@ static func read(path: String = FILE) -> Dictionary:
 		result["upgrade_"+key] = clampi(int(cfg.get_value("career","upgrade_"+key,0)),0,MAX_LEVEL)
 	for key in Loot.ITEMS:
 		result["loot_"+key] = maxi(0,int(cfg.get_value("career","loot_"+key,0)))
+	for kind in Arsenal.RECIPES:
+		result["weapon_"+kind] = kind == Arsenal.STARTER or bool(cfg.get_value("career","weapon_"+kind,false))
+	result["selected_weapon"] = str(cfg.get_value("career","selected_weapon",Arsenal.STARTER))
+	result["selected_weapon"] = Arsenal.selected(result)
 	return result
 
 static func _save(career: Dictionary, path: String) -> Error:
@@ -76,3 +81,25 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 		career["unlocked_stage"] = stage+1
 	var error := _save(career,path)
 	return {"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+
+static func craft_weapon(kind: String,path: String = FILE) -> Dictionary:
+	var career := read(path)
+	if not Arsenal.can_craft(career,kind):
+		return {"ok":false,"message":"Arma indisponível, já fabricada ou recursos insuficientes.","career":career}
+	var recipe: Dictionary = Arsenal.RECIPES[kind]
+	career["cash"] -= int(recipe["cash"])
+	for key in recipe["materials"]:
+		career["loot_"+key] -= int(recipe["materials"][key])
+	career["weapon_"+kind] = true
+	if _save(career,path) != OK:
+		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
+	return {"ok":true,"message":"Arma fabricada permanentemente.","career":career}
+
+static func equip_weapon(kind: String,path: String = FILE) -> Dictionary:
+	var career := read(path)
+	if not Arsenal.owned(career,kind):
+		return {"ok":false,"message":"Fabrique a arma primeiro.","career":career}
+	career["selected_weapon"] = kind
+	if _save(career,path) != OK:
+		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
+	return {"ok":true,"message":"Arma inicial selecionada.","career":career}
