@@ -3,6 +3,8 @@ var level
 var player
 var active_sector := 0
 var cleared := false
+var mission_mode := "extraction"
+var vip
 var tick := 0.0
 const MAP_SIZE := Vector2(3600,1440)
 func _ready() -> void:
@@ -30,8 +32,10 @@ func _draw() -> void:
 		var rect: Rect2 = level.door_rects[id]
 		draw_rect(Rect2(area.position+rect.position*factor,Vector2(maxf(2.0,rect.size.x*factor.x),rect.size.y*factor.y)),Color(0.76,0.51,0.25))
 	var goal := Vector2((active_sector+1)*1200.0-55.0,640.0) if active_sector<2 else Vector2(3480,640)
-	if cleared:
+	if cleared and mission_mode!="endless":
 		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
+	if is_instance_valid(vip):
+		draw_circle(area.position+vip.position*factor,3.0,Color("#d7b85e"))
 	var point: Vector2 = area.position+player.position*factor
 	draw_circle(point,4.0,Color(0.91,0.96,0.84))
 	draw_line(point,point+player.facing*9.0,Color(0.85,0.93,0.74),2.0,true)
