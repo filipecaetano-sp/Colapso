@@ -4,6 +4,7 @@ const Generator = preload("res://systems/gates/gate_generator.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
 const Suburb = preload("res://systems/environment/suburb.gd")
 const CombatFX = preload("res://systems/runner/combat_fx.gd")
+const Weather = preload("res://systems/environment/weather.gd")
 const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 const CombatHUD = preload("res://systems/runner/combat_hud.gd")
 const CombatAudio = preload("res://systems/runner/combat_audio.gd")
@@ -68,6 +69,7 @@ var player_rig: Dictionary = {}
 var obstacles: Array[Dictionary] = []
 var hit_flash := 0.0
 var combat_fx: CombatFX
+var weather: Weather
 var combat_audio: CombatAudio
 var overlay: RunOverlay
 var paused_run := false
@@ -121,6 +123,9 @@ func _ready() -> void:
 	sun.shadow_enabled = bool(preferences["shadows"])
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
+	weather = Weather.new()
+	add_child(weather)
+	weather.setup(env,sun,rng.randi())
 	_build_track()
 	combat_fx = CombatFX.new()
 	combat_fx.name = "CombatFX"
@@ -485,7 +490,7 @@ func _damage_enemy(entry: Dictionary, origin: Vector3, amount: float) -> void:
 	var direction: Vector3 = (end-origin).normalized()
 	combat_fx.impact(end,direction,lethal)
 	if lethal:
-		combat_fx.fall(target,direction)
+		combat_fx.fall(target,direction,entry["rig"],str(entry["kind"]))
 		enemies.remove_at(index)
 		kills += 1
 
@@ -508,6 +513,7 @@ func _physics_process(delta: float) -> void:
 	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
 	player.position.z -= SPEED*delta
 	cash.advance(previous_position,player.position,elapsed)
+	weather.advance(delta,player.position)
 	combat_fx.advance(delta,player.position.z)
 	Visual.animate(player_rig,elapsed,false,SPEED,(target_x-player.position.x))
 	hit_flash = maxf(0.0,hit_flash-delta)
