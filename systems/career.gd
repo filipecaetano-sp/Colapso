@@ -1,5 +1,13 @@
 extends RefCounted
 const FILE := "user://career.cfg"
+const MAX_STAGE := 5
+const MAX_LEVEL := 5
+const UPGRADES = {
+	"damage":{"title":"Potência","description":"+5% de dano inicial por nível","base_cost":60},
+	"rate":{"title":"Cadência","description":"+4% de cadência inicial por nível","base_cost":65},
+	"reload":{"title":"Recarga","description":"+6% de velocidade de recarga por nível","base_cost":55},
+	"armor":{"title":"Proteção","description":"−4% de dano de contato e colisão por nível","base_cost":75}
+}
 
 static func read(path: String = FILE) -> Dictionary:
 	var cfg := ConfigFile.new()
@@ -7,12 +15,47 @@ static func read(path: String = FILE) -> Dictionary:
 	var result: Dictionary = {}
 	for key in ["runs","wins","kills","plates","supplies","best_seconds"]:
 		result[key] = maxi(0,int(cfg.get_value("career",key,0)))
+	result["unlocked_stage"] = clampi(int(cfg.get_value("career","unlocked_stage",1)),1,MAX_STAGE)
+	for key in UPGRADES:
+		result["upgrade_"+key] = clampi(int(cfg.get_value("career","upgrade_"+key,0)),0,MAX_LEVEL)
 	return result
+
+static func _save(career: Dictionary, path: String) -> Error:
+	var cfg := ConfigFile.new()
+	for key in career:
+		cfg.set_value("career",key,career[key])
+	return cfg.save(path)
+
+static func cost(key: String, level: int) -> int:
+	if not UPGRADES.has(key) or level < 0 or level >= MAX_LEVEL:
+		return -1
+	return int(UPGRADES[key]["base_cost"])*(level+1)
+
+static func purchase(key: String, path: String = FILE) -> Dictionary:
+	var career := read(path)
+	if not UPGRADES.has(key):
+		return {"ok":false,"message":"Melhoria inválida.","career":career}
+	var field := "upgrade_"+key
+	var level: int = int(career[field])
+	var price: int = cost(key,level)
+	if price < 0:
+		return {"ok":false,"message":"Nível máximo.","career":career}
+	if int(career["supplies"]) < price:
+		return {"ok":false,"message":"Suprimentos insuficientes.","career":career}
+	career["supplies"] -= price
+	career[field] += 1
+	if _save(career,path) != OK:
+		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
+	return {"ok":true,"message":"Melhoria adquirida.","career":career}
+
+static func stage_profile(stage: int) -> Dictionary:
+	var n: int = clampi(stage,1,MAX_STAGE)-1
+	return {"duration":75.0+5.0*n,"enemy_health":1.0+0.10*n,"spawn_scale":1.0-0.06*n,"fast_chance":0.25+0.04*n}
 
 static func reward(won: bool, kills: int, plates: int, seconds: float) -> int:
 	return (50 if won else 0)+maxi(0,kills)*2+maxi(0,plates)*3+floori(maxf(seconds,0)/5)
 
-static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE) -> Dictionary:
+static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1) -> Dictionary:
 	var career: Dictionary = read(path)
 	var earned: int = reward(won,kills,plates,seconds)
 	career["runs"] += 1
@@ -21,8 +64,8 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	career["plates"] += maxi(0,plates)
 	career["supplies"] += earned
 	career["best_seconds"] = maxi(int(career["best_seconds"]),floori(maxf(seconds,0)))
-	var cfg := ConfigFile.new()
-	for key in career:
-		cfg.set_value("career",key,career[key])
-	var error := cfg.save(path)
-	return {"earned":earned,"career":career,"saved":error == OK}
+	var unlocked: bool = won and stage == int(career["unlocked_stage"]) and stage < MAX_STAGE
+	if unlocked:
+		career["unlocked_stage"] = stage+1
+	var error := _save(career,path)
+	return {"earned":earned,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
