@@ -10,7 +10,10 @@ func _ready() -> void:
 	for i in range(COUNT):
 		offsets.append(Vector2(rng.randf_range(-760,760),rng.randf_range(-470,470)))
 func advance(delta: float,indoors: bool) -> void:
+	var previous := intensity
 	intensity = move_toward(intensity,0.0 if indoors else target_intensity,delta*1.5)
+	if intensity<=0.0 and previous<=0.0:
+		return
 	time = fposmod(time+delta,1000.0)
 	queue_redraw()
 func _draw() -> void:

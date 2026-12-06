@@ -1,6 +1,16 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const UI = preload("res://systems/ui_theme.gd")
+const Feedback = preload("res://systems/combat_feedback.gd")
+var feedback_layer
+var objective_panel: PanelContainer
+var action_bar: HBoxContainer
+var player_panel: PanelContainer
+var weapon_panel: PanelContainer
+var gear_panel: PanelContainer
+var weapon_icon: TextureRect
+var displayed_weapon := -1
 @export var campaign_stage := -1
 const Boss = preload("res://systems/boss.gd")
 var active_boss
@@ -227,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	flash_left = maxf(0.0,flash_left-delta)
 	glow.energy = flash_left*9.0
 	fx.advance(delta)
+	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
 	if mission_mode=="endless":
 		_advance_endless(delta)
 		if player.health<=0.0:
@@ -264,6 +275,23 @@ func _physics_process(delta: float) -> void:
 		if devices.can_extract() and (not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0)):
 			finish(true)
 	_tick_hud(delta)
+func _feedback_goal() -> Vector2:
+	if mission_mode=="endless":
+		return Vector2.INF
+	if mission_mode=="operation":
+		if not operation.activated[sector] or (operation.secured[sector] and not operation.armed[sector]):
+			return operation.BEACONS[sector]
+		if not operation.armed[sector]:
+			return Vector2.INF
+	var goal: Vector2 = devices.target(sector)
+	if goal.is_finite():
+		return goal
+	if is_instance_valid(vip) and not vip.released and sector==2:
+		return vip.position
+	if sector_clear:
+		return Vector2(3480,640) if sector==2 else Vector2((sector+1)*1200.0+55.0,640)
+	return Vector2.INF
+
 func _tick_hud(delta: float) -> void:
 	hud_clock += delta
 	if hud_clock>=0.066 or state!="active":
@@ -488,6 +516,7 @@ func shoot() -> bool:
 		var entry: Dictionary = hits[target]
 		if enemies.has(target):
 			_damage(target,float(entry["damage"]),entry["force"])
+			feedback_layer.notify_hit(target.dead)
 			if not target.dead and spec.has("element"):
 				target.apply_element(str(spec["element"]),int(spec["element_rank"]))
 				var element_tint := Color("#ff964a") if spec["element"]=="fire" else Color("#8ad7ef")
@@ -691,6 +720,9 @@ func toggle_pause() -> void:
 	if state=="active":
 		state = "paused"
 		controls.reset()
+		controls.enabled = false
+		feedback_layer.active = false
+		feedback_layer.queue_redraw()
 		sound.set_paused(true)
 		result_text.text = "PAUSADO"
 		action.text = "CONTINUAR"
@@ -698,6 +730,9 @@ func toggle_pause() -> void:
 		overlay.show()
 	elif state=="paused":
 		state = "active"
+		controls.enabled = true
+		feedback_layer.active = true
+		feedback_layer.damage_left = 0.0
 		decline_revive.hide()
 		sound.set_paused(false)
 		overlay.hide()
@@ -707,6 +742,9 @@ func _offer_revive() -> void:
 		return
 	state = "revive_offer"
 	controls.reset()
+	controls.enabled = false
+	feedback_layer.active = false
+	feedback_layer.queue_redraw()
 	sound.set_paused(true)
 	result_text.text = "SOLDADO ABATIDO\nUsar 1 token para reviver?"
 	action.text = "REVIVER"
@@ -724,6 +762,9 @@ func _revive() -> void:
 	player.grenades = maxi(player.grenades,1)
 	projectiles.shots.clear()
 	state = "active"
+	controls.enabled = true
+	feedback_layer.active = true
+	feedback_layer.damage_left = 0.0
 	decline_revive.hide()
 	overlay.hide()
 	sound.set_paused(false)
@@ -734,6 +775,9 @@ func finish(won: bool) -> void:
 	state = "finished"
 	decline_revive.hide()
 	controls.reset()
+	controls.enabled = false
+	feedback_layer.active = false
+	feedback_layer.queue_redraw()
 	sound.set_paused(true)
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
@@ -760,11 +804,17 @@ func finish(won: bool) -> void:
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
+	feedback_layer = Feedback.new()
+	feedback_layer.player = player
+	feedback_layer.camera = camera
+	canvas.add_child(feedback_layer)
+	player.damaged.connect(feedback_layer.notify_damage)
 	controls = Controls.new()
 	canvas.add_child(controls)
 	var top := PanelContainer.new()
+	player_panel = top
 	top.position = Vector2(16,14)
-	top.custom_minimum_size = Vector2(330,100)
+	top.custom_minimum_size = Vector2(306,0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.025,0.028,0.033,0.82)
 	panel_style.border_color = Color(0.47,0.49,0.52,0.65)
@@ -787,7 +837,7 @@ func _build_hud() -> void:
 	health_bar = ProgressBar.new()
 	health_bar.max_value = 100
 	health_bar.show_percentage = false
-	health_bar.custom_minimum_size = Vector2(300,12)
+	health_bar.custom_minimum_size = Vector2(282,11)
 	var health_fill := StyleBoxFlat.new()
 	health_fill.bg_color = Color("#b33b42")
 	health_fill.set_corner_radius_all(3)
@@ -797,11 +847,23 @@ func _build_hud() -> void:
 	bar_bg.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
-	objective = Label.new()
-	col.add_child(objective)
 	gear_label = Label.new()
-	gear_label.add_theme_font_size_override("font_size",16)
+	gear_label.add_theme_font_size_override("font_size",15)
+	gear_label.add_theme_color_override("font_color",UI.MUTED)
 	col.add_child(gear_label)
+	objective_panel = PanelContainer.new()
+	objective_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.065,0.89),Color("#8c7c53"),7.0))
+	canvas.add_child(objective_panel)
+	objective_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	objective_panel.offset_left = -245
+	objective_panel.offset_right = 245
+	objective_panel.offset_top = 111
+	objective = Label.new()
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective.add_theme_font_size_override("font_size",17)
+	objective.add_theme_color_override("font_color",UI.GOLD)
+	objective_panel.add_child(objective)
 	tactical_map = TacticalMap.new()
 	tactical_map.level = level
 	tactical_map.player = player
@@ -821,7 +883,7 @@ func _build_hud() -> void:
 	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	boss_panel.offset_left = -230
 	boss_panel.offset_right = 230
-	boss_panel.offset_top = 115
+	boss_panel.offset_top = 166
 	boss_title = Label.new()
 	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_title.add_theme_color_override("font_color",Color("#ffad92"))
@@ -834,12 +896,20 @@ func _build_hud() -> void:
 	boss_health.add_theme_stylebox_override("fill",health_fill.duplicate())
 	boss_panel.add_child(boss_health)
 	boss_panel.hide()
+	weapon_panel = PanelContainer.new()
+	weapon_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.035,0.045,0.055,0.86),Color("#53616a"),8.0))
+	canvas.add_child(weapon_panel)
+	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	weapon_panel.offset_left = -350
+	weapon_panel.offset_right = -16
+	weapon_panel.offset_top = 14
 	var right := VBoxContainer.new()
-	canvas.add_child(right)
-	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	right.offset_left = -350
-	right.offset_right = -18
-	right.offset_top = 16
+	weapon_panel.add_child(right)
+	weapon_icon = TextureRect.new()
+	weapon_icon.custom_minimum_size = Vector2(90,34)
+	weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right.add_child(weapon_icon)
 	weapon_label = Label.new()
 	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	weapon_label.add_theme_font_size_override("font_size",18)
@@ -859,18 +929,41 @@ func _build_hud() -> void:
 	pause_button.custom_minimum_size = Vector2(100,38)
 	pause_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var actions := HBoxContainer.new()
+	action_bar = actions
+	actions.add_theme_constant_override("separation",6)
 	canvas.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	actions.offset_left = -350
-	actions.offset_right = 350
-	actions.offset_top = -72
-	actions.offset_bottom = -14
+	actions.offset_left = -326
+	actions.offset_right = 326
+	actions.offset_top = -67
+	actions.offset_bottom = -12
 	reload_button = _button(actions,"RECARREGAR",_reload)
 	_button(actions,"ARMA",_switch)
 	grenade_button = _button(actions,"GRANADA",grenade)
 	interact_button = _button(actions,"AÇÃO",interact)
 	ability_button = _button(actions,"HABILIDADE",_ability)
 	ability_button.add_theme_font_size_override("font_size",15)
+	for button in actions.get_children():
+		button.custom_minimum_size.x = 108
+		button.add_theme_font_size_override("font_size",15)
+		button.focus_mode = Control.FOCUS_NONE
+	gear_panel = PanelContainer.new()
+	canvas.add_child(gear_panel)
+	gear_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.06,0.88),Color("#779084"),8.0))
+	gear_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	gear_panel.offset_left = -255
+	gear_panel.offset_right = 255
+	gear_panel.offset_top = -116
+	gear_panel.offset_bottom = -76
+	var notice := Label.new()
+	notice.name = "Notice"
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice.add_theme_font_size_override("font_size",16)
+	gear_panel.add_child(notice)
+	gear_panel.hide()
+	for panel in [player_panel,objective_panel,weapon_panel,boss_panel,gear_panel]:
+		_ignore_hud_input(panel)
 	overlay = ColorRect.new()
 	overlay.color = Color(0.03,0.04,0.035,0.93)
 	canvas.add_child(overlay)
@@ -900,6 +993,14 @@ func _build_hud() -> void:
 			finish(false)
 		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else "res://scenes/menu.tscn"))
 	overlay.hide()
+func _ignore_hud_input(node: Node) -> void:
+	if node is BaseButton:
+		return
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_hud_input(child)
+
 func _button(parent: Control,value: String,callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = value
@@ -953,13 +1054,21 @@ func _update_hud() -> void:
 		weapon_label.text += " · "+("FOGO" if equipped_mod=="fire" else "GELO")
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
+	if displayed_weapon!=player.weapon:
+		displayed_weapon = player.weapon
+		var path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[player.weapon]["preview"])
+		weapon_icon.texture = load(path) if ResourceLoader.exists(path) else null
+	ammo_text.add_theme_color_override("font_color",Color("#ff9884") if player.magazines[player.weapon]<=2 else UI.TEXT)
 	var reloading: bool = player.reload_left>0.0
 	reload_bar.visible = reloading
 	reload_bar.value = clampf(1.0-player.reload_left/float(player.weapon_spec()["reload"]),0.0,1.0) if reloading else 0.0
 	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.text = "GRANADA %d" % player.grenades
-	gear_label.text = gear_notice if gear_notice_left>0.0 else "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
+	gear_label.text = "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
+	gear_panel.visible = gear_notice_left>0.0
+	if gear_panel.visible:
+		gear_panel.get_node("Notice").text = gear_notice
 	ability_button.text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
 	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
 	ability_button.add_theme_color_override("font_color",Classes.DATA[player.class_id]["color"])

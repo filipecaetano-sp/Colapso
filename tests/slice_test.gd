@@ -1107,6 +1107,47 @@ func _run() -> void:
 		screen.queue_free()
 		await process_frame
 	print("PASS 0.20 command dashboard and themed navigation")
+	var visual = load("res://scenes/operation.tscn").instantiate()
+	visual.profile_path = PATH
+	root.add_child(visual)
+	visual.set_physics_process(false)
+	await physics_frame
+	if not visual._feedback_goal().is_equal_approx(visual.operation.BEACONS[0]):
+		fail("contextual waypoint")
+		return
+	visual.operation.activated[0] = true
+	if visual._feedback_goal().is_finite():
+		fail("no waypoint during ambush")
+		return
+	visual.player.take_damage(12.0)
+	if visual.feedback_layer.damage_left<=0.0:
+		fail("damage feedback signal")
+		return
+	visual.feedback_layer.notify_hit(true)
+	visual.feedback_layer.notify_hit(false)
+	if not visual.feedback_layer.confirmed_kill:
+		fail("kill marker priority")
+		return
+	visual.feedback_layer.advance(1.0,false,Vector2.INF)
+	if visual.feedback_layer.hit_left!=0.0 or visual.feedback_layer.damage_left!=0.0:
+		fail("feedback expiration")
+		return
+	for i in range(30):
+		visual.fx.blast(Vector2(500+i,600))
+	if visual.fx.scorch.size()!=visual.fx.MAX_SCORCH or visual.fx.particles.size()>visual.fx.MAX_PARTICLES:
+		fail("bounded explosion effects")
+		return
+	visual.toggle_pause()
+	if visual.controls.enabled or visual.feedback_layer.active:
+		fail("pause blocks feedback and controls")
+		return
+	visual.toggle_pause()
+	if not visual.controls.enabled or not visual.feedback_layer.active:
+		fail("resume enables controls")
+		return
+	visual.queue_free()
+	await process_frame
+	print("PASS 0.21 contextual HUD, feedback and bounded blast effects")
 
 
 

@@ -1,6 +1,10 @@
 extends Node2D
 const MAX_TRACES := 96
 const MAX_STAINS := 180
+const MAX_SCORCH := 24
+const BLAST_CORE = preload("res://assets/art/blast_core.svg")
+const SCORCH = preload("res://assets/art/scorch.svg")
+var scorch: Array[Vector2] = []
 var traces: Array[Dictionary] = []
 var stains: Array[Dictionary] = []
 var blasts: Array[Dictionary] = []
@@ -40,10 +44,15 @@ func blast(at: Vector2) -> void:
 	if blasts.size()>=12:
 		blasts.pop_front()
 	blasts.append({"at":at,"time":0.55})
+	if scorch.size()>=MAX_SCORCH:
+		scorch.pop_front()
+	scorch.append(at)
 	emit(at,Vector2.ZERO,24,Color(0.92,0.46,0.16),260.0,0.40)
 	emit(at,Vector2.ZERO,16,Color(0.30,0.32,0.29,0.7),90.0,0.8)
 	queue_redraw()
 func advance(delta: float) -> void:
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty():
+		return
 	for i in range(particles.size()-1,-1,-1):
 		var p: Dictionary = particles[i]
 		p["time"] -= delta
@@ -59,6 +68,8 @@ func advance(delta: float) -> void:
 				array.remove_at(i)
 	queue_redraw()
 func _draw() -> void:
+	for at in scorch:
+		draw_texture_rect(SCORCH,Rect2(at-Vector2(65,65),Vector2(130,130)),false)
 	for s in stains:
 		draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
 	for t in traces:
@@ -68,8 +79,11 @@ func _draw() -> void:
 		draw_line(t["a"],t["b"],Color(1,0.89,0.63,alpha*0.8),width,true)
 	for b in blasts:
 		var phase: float = 1.0-float(b["time"])/0.55
-		draw_circle(b["at"],32+phase*120,Color(0.94,0.52,0.14,(1.0-phase)*0.27))
-		draw_arc(b["at"],32+phase*120,0,TAU,48,Color(0.97,0.71,0.27,1.0-phase),3.0,true)
+		var at: Vector2 = b["at"]
+		var radius := 32.0+phase*120.0
+		var core := 26.0+phase*65.0
+		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
+		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
 	for p in particles:
 		var tint: Color = p["color"]
 		tint.a *= clampf(float(p["time"])/float(p["life"]),0.0,1.0)

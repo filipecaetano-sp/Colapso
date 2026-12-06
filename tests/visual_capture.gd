@@ -33,6 +33,8 @@ func _run() -> void:
 	scene.fx.trace(Vector2(675,650),Vector2(880,650))
 	scene.fx.blast(Vector2(745,540))
 	scene.fx.blood(Vector2(880,650),true)
+	scene.feedback_layer.notify_hit(true)
+	scene.feedback_layer.advance(0.0,true,scene._feedback_goal())
 	await create_timer(0.5).timeout
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -44,6 +46,11 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real 2D render ",image.get_size())
+	if scene.player_panel.get_global_rect().end.x>scene.objective_panel.get_global_rect().position.x or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
+		push_error("CAPTURE FAILED gameplay HUD bounds")
+		quit(1)
+		return
+	print("PASS 0.21 gameplay HUD bounds")
 	image = null
 	for sector in [1,2]:
 		scene.player.position = Vector2(1660,800) if sector==1 else Vector2(2910,640)

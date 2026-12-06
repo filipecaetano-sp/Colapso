@@ -11,6 +11,7 @@ var mastery_rank := 0
 var ability_cooldown := 0.0
 var ability_left := 0.0
 var health := 100.0
+signal damaged(amount: float)
 var speed := 230.0
 var weapon := 0
 var weapon_tiers: Array[int] = []
@@ -148,10 +149,12 @@ func _ready() -> void:
 	art.equipment = equipment.duplicate()
 	configure_weaponry({})
 func take_damage(amount: float) -> void:
-	if hit_guard<=0.0:
+	if hit_guard<=0.0 and amount>0.0 and health>0.0:
+		var before := health
 		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction()))
 		hit_guard = 0.16
 		art.hurt = 0.16
+		damaged.emit(before-health)
 func reload() -> bool:
 	var spec := weapon_spec()
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:

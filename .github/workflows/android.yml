@@ -64,6 +64,7 @@ jobs:
           grep -F "PASS 0.18 mastery, elemental modules, regeneration and resistance" /tmp/godot-slice.log
           grep -F "PASS 0.19 campaign progression, rewards and chapter routes" /tmp/godot-slice.log
           grep -F "PASS 0.20 command dashboard and themed navigation" /tmp/godot-slice.log
+          grep -F "PASS 0.21 contextual HUD, feedback and bounded blast effects" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -89,6 +90,7 @@ jobs:
           grep -F "PASS 0.10 capture three operation environments" /tmp/godot-visual.log
           grep -F "PASS 0.16 boss encounter render" /tmp/godot-visual.log
           grep -F "PASS 0.20 five interface captures and dashboard bounds" /tmp/godot-visual.log
+          grep -F "PASS 0.21 gameplay HUD bounds" /tmp/godot-visual.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
       - name: Install Android export templates after validation
         shell: bash

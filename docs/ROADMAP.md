@@ -127,6 +127,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Fundo vetorial original, tema militar comum com estados de botão e foco, cores de raridade preservadas. Arsenal reflete módulo instalado nos atributos (antes de bônus de classe).
 - Capturas reais de menu, campanha, arsenal, treinamento e oficina publicadas pelo CI; teste de limites do dashboard 1280x720 e carregamento das telas. Não garante legibilidade em todos os celulares; playtest físico pendente.
 - Arte de personagem ainda utiliza os sprites licenciados existentes e não retratos humanos novos. Não declarar paridade gráfica com SAS 4.
+## Entrega 0.21.0 — clareza da gameplay
+- HUD com painéis de vida e proteção, arma com imagem do inventário, munição crítica, objetivo separado sob minimapa e aviso temporário de loot. Ações inferiores compactas e joysticks discretos quando inativos.
+- Retículo contextual, confirmação de impacto/abate, bordas de dano breves e indicador de objetivo fora da área útil. Feedback não intercepta entrada; pausa/revive suspendem controles e feedback, retomada reativa.
+- Explosões com núcleo luminoso original, anel de expansão e até 24 marcas de queimado; partículas, traços e manchas existentes continuam limitados. Efeitos e chuva não redesenham quando ociosos.
+- Testes de waypoint, dano, duração, limites, pausa e retomada, e captura com limites de HUD. 0.19.0 aprovada no CI; 0.20.0 em validação. Arte e performance Android ainda precisam de playtest.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

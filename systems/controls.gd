@@ -7,6 +7,7 @@ var right_origin := Vector2.ZERO
 var movement := Vector2.ZERO
 var aim := Vector2.ZERO
 var aiming := false
+var enabled := true
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -31,6 +32,8 @@ func _input(event: InputEvent) -> void:
 		_drag(event)
 		get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
+	if not enabled:
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		if event.position.y < size.y*0.47:
 			return
@@ -56,11 +59,12 @@ func _draw() -> void:
 		var origin: Vector2 = (left_origin if side == 0 else right_origin) if active else Vector2(112 if side == 0 else size.x-112,size.y-104)
 		var offset: Vector2 = (movement if side == 0 else aim)*RADIUS
 		var accent := Color(0.38,0.64,0.78,0.64) if side==0 else Color(0.84,0.30,0.32,0.68)
-		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.36))
+		accent.a *= 1.0 if active else 0.52
+		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.36 if active else 0.16))
 		draw_arc(origin,RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.26),1.5,true)
 		draw_arc(origin,RADIUS-5,0,TAU,64,accent,2.0,true)
 		for i in range(4):
 			var dir := Vector2.from_angle(i*PI/2.0)
 			draw_line(origin+dir*(RADIUS-13),origin+dir*(RADIUS-5),accent,2.0,true)
-		draw_circle(origin+offset,24,Color(0.20,0.23,0.26,0.52))
+		draw_circle(origin+offset,24,Color(0.20,0.23,0.26,0.52 if active else 0.23))
 		draw_arc(origin+offset,24,0,TAU,32,accent,2.0,true)
