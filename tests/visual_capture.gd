@@ -28,6 +28,15 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real engine render ",shot.get_size())
+	scene.weather.set_weather("rain")
+	scene.weather.advance(2.0,scene.player.position)
+	await RenderingServer.frame_post_draw
+	var storm := root.get_texture().get_image()
+	if storm == null or storm.is_empty() or storm.save_png(out.path_join("rain-gameplay.png")) != OK:
+		push_error("CAPTURE FAILED rain preview")
+		quit(1)
+		return
+	print("PASS real engine rain preview ",storm.get_size())
 	scene.queue_free()
 	await process_frame
 	await _capture_actors(out)
