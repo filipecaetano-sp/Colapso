@@ -244,7 +244,7 @@ func _run() -> void:
 	if Profile.record(false,16,0,loot_path,[],[{"weapon":0,"tier":4}])!=OK or Profile.read(loot_path)["weapon_tier_0"]!=0:
 		fail("defeat cannot bank weapon rarity")
 		return
-	if Profile.record(true,16,500,loot_path,[],[{"weapon":0,"tier":2},{"weapon":0,"tier":1},{"weapon":7,"tier":4},{"weapon":1,"tier":9}])!=OK:
+	if Profile.record(true,16,500,loot_path,[],[{"weapon":0,"tier":1},{"weapon":0,"tier":2},{"weapon":7,"tier":4},{"weapon":1,"tier":9}])!=OK:
 		fail("rarity record")
 		return
 	var loot_data := Profile.read(loot_path)
