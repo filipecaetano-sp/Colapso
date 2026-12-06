@@ -5,3 +5,5 @@ build/
 *.apk
 *.aab
 export_credentials.cfg
+
+/assets/audio/generated/
