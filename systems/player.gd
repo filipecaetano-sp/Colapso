@@ -6,6 +6,8 @@ var art
 var health := 100.0
 var speed := 230.0
 var weapon := 0
+var weapon_tiers: Array[int] = [0,0,0]
+var weapon_ranks: Array[int] = [0,0,0]
 var magazines: Array[int] = [12,30,6]
 var reserves: Array[int] = [96,180,48]
 var cooldown := 0.0
@@ -16,6 +18,22 @@ var facing := Vector2.RIGHT
 var step_timer := 0.0
 var grenades := 3
 var equipment: Dictionary = {"helmet":false,"vest":false,"boots":false}
+func configure_weaponry(data: Dictionary) -> void:
+	for i in range(Weapons.DATA.size()):
+		weapon_tiers[i] = clampi(int(data.get("weapon_tier_"+str(i),0)),0,4)
+		weapon_ranks[i] = clampi(int(data.get("weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
+	weapon = clampi(int(data.get("weapon_start",0)),0,Weapons.DATA.size()-1)
+	art.weapon = weapon
+	art.weapon_tier = weapon_tiers[weapon]
+func weapon_spec(index: int=-1) -> Dictionary:
+	var i := weapon if index<0 else clampi(index,0,Weapons.DATA.size()-1)
+	return Weapons.effective(i,weapon_tiers[i],weapon_ranks[i])
+func set_rarity(index: int,tier: int) -> void:
+	if index<0 or index>=Weapons.DATA.size():
+		return
+	weapon_tiers[index] = maxi(weapon_tiers[index],clampi(tier,0,4))
+	if index==weapon:
+		art.weapon_tier = weapon_tiers[index]
 func set_equipment(slot: String,enabled: bool) -> void:
 	if slot not in Profile.SLOTS:
 		return
@@ -41,7 +59,7 @@ func take_damage(amount: float) -> void:
 		hit_guard = 0.16
 		art.hurt = 0.16
 func reload() -> bool:
-	var spec: Dictionary = Weapons.DATA[weapon]
+	var spec := weapon_spec()
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
 		return false
 	reload_left = float(spec["reload"])
@@ -51,6 +69,7 @@ func switch_weapon() -> void:
 	reload_left = 0.0
 	cooldown = maxf(cooldown,0.15)
 	art.weapon = weapon
+	art.weapon_tier = weapon_tiers[weapon]
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
@@ -62,17 +81,17 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	if reload_left>0.0:
 		reload_left -= delta
 		if reload_left<=0.0:
-			var count: int = mini(int(Weapons.DATA[weapon]["capacity"])-magazines[weapon],reserves[weapon])
+			var count: int = mini(int(weapon_spec()["capacity"])-magazines[weapon],reserves[weapon])
 			magazines[weapon] += count
 			reserves[weapon] -= count
 			reload_left = 0.0
-	art.reload_pose = 1.0-reload_left/float(Weapons.DATA[weapon]["reload"]) if reload_left>0.0 else 0.0
+	art.reload_pose = clampf(1.0-reload_left/float(weapon_spec()["reload"]),0.0,1.0) if reload_left>0.0 else 0.0
 	art.update_art(delta,velocity/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
 	if cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
 		return false
 	magazines[weapon] -= 1
-	cooldown = float(Weapons.DATA[weapon]["interval"])
+	cooldown = float(weapon_spec()["interval"])
 	art.recoil = 6.0 if weapon==2 else 3.5
 	art.flash = 0.06
 	kick = -facing*(42.0 if weapon==2 else 12.0)
