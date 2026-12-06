@@ -45,6 +45,7 @@ func _ready() -> void:
 	column.add_child(stage_picker)
 	stage_picker.select(int(career["unlocked_stage"])-1)
 	_label(column,"%d SUPRIMENTOS  •  %d EXTRAÇÕES" % [career["supplies"],career["wins"]],20,Color(0.76,0.78,0.68))
+	_label(column,"$ %d  •  DINHEIRO" % career["cash"],20,Color(0.73,0.82,0.51))
 	play_button = _button(column,"JOGAR")
 	play_button.pressed.connect(_play)
 	var upgrade_button := _button(column,"MELHORIAS PERMANENTES")
