@@ -4,8 +4,8 @@ const BEACONS := [Vector2(470,640),Vector2(1660,800),Vector2(2910,640)]
 const SIZES := [8,12,16]
 const ORDERS := [
 	["walker","runner","walker","walker","runner","walker","walker","runner"],
-	["walker","runner","spitter","walker","brute","runner","walker","bloater","runner","walker","spitter","brute"],
-	["walker","shielded","runner","charger","walker","spitter","brute","runner","bloater","walker","shielded","charger","spitter","walker","runner","warden"]
+	["walker","runner","spitter","walker","brute","runner","regenerator","bloater","runner","walker","spitter","brute"],
+	["walker","shielded","runner","charger","regenerator","spitter","brute","runner","bloater","frostguard","shielded","charger","spitter","walker","runner","warden"]
 ]
 var activated := [false,false,false]
 var secured := [false,false,false]

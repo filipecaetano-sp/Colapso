@@ -983,6 +983,64 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(workshop_path)
 	print("PASS 0.17 workshop modules and recurring survival bosses")
+	var elemental_path := "user://elemental_mastery_test.cfg"
+	if FileAccess.file_exists(elemental_path):
+		DirAccess.remove_absolute(elemental_path)
+	if Profile.record(true,100,900,elemental_path)!=OK or Profile.train("assault","mastery",elemental_path)==OK:
+		fail("mastery prerequisites")
+		return
+	if Profile.train("assault","passive",elemental_path)!=OK or Profile.train("assault","passive",elemental_path)!=OK or Profile.train("assault","mastery",elemental_path)!=OK:
+		fail("mastery purchase")
+		return
+	if Profile.upgrade_mod(0,"fire",elemental_path)!=OK or Profile.select_mod(0,"fire",elemental_path)!=OK:
+		fail("element module persistence")
+		return
+	var elemental = load("res://scenes/mission.tscn").instantiate()
+	elemental.profile_path = elemental_path
+	root.add_child(elemental)
+	elemental.set_physics_process(false)
+	await physics_frame
+	if elemental.player.mastery_rank!=1 or elemental.player.weapon_spec()["element"]!="fire":
+		fail("mastery and elemental loadout")
+		return
+	elemental.spawn_enemy("regenerator")
+	var regen = elemental.enemies.back()
+	regen.hit(20.0)
+	var wounded: float = regen.health
+	regen.advance_status(1.0)
+	if regen.health!=wounded:
+		fail("regeneration hit delay")
+		return
+	regen.advance_status(2.5)
+	if regen.health<=wounded or regen.health>regen.health_ceiling:
+		fail("regeneration capped")
+		return
+	regen.apply_element("fire",3)
+	regen.apply_element("fire",1)
+	if regen.burn_dps!=9.0 or regen.advance_status(1.0)!=9.0 or regen.burn_left!=2.0:
+		fail("burn is bounded and strongest wins")
+		return
+	regen.apply_element("frost",3)
+	elemental.spawn_enemy("frostguard")
+	var guard = elemental.enemies.back()
+	guard.apply_element("frost",3)
+	if not is_equal_approx(regen.frost_slow,0.24) or not is_equal_approx(guard.frost_slow,0.084):
+		fail("element resistance")
+		return
+	guard.advance_status(2.1)
+	if guard.frost_slow!=0.0:
+		fail("frost expiration")
+		return
+	regen.health = 1.0
+	var kills_before: int = elemental.kills
+	elemental._damage(regen,regen.advance_status(0.5),Vector2.ZERO,true)
+	if not regen.dead or elemental.kills!=kills_before+1:
+		fail("elemental kill accounting")
+		return
+	elemental.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(elemental_path)
+	print("PASS 0.18 mastery, elemental modules, regeneration and resistance")
 
 
 

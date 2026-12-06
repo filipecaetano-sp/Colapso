@@ -80,9 +80,9 @@ func _refresh() -> void:
 		_label(col,"Recarga: %ds" % int(spec["cooldown"]),16,Color("#b5c1d0"))
 		var pick := _button(col,"SELECIONADA" if data["class_id"]==id else "SELECIONAR",_select.bind(id))
 		pick.disabled = data["class_id"]==id
-		for skill in ["passive","active"]:
+		for skill in Classes.SKILLS:
 			var rank := Classes.rank(data,id,skill)
-			_label(col,str(spec["passive"] if skill=="passive" else spec["ability"]),20,spec["color"])
+			_label(col,str(spec["ability"] if skill=="active" else spec[skill]),20,spec["color"])
 			var detail := _label(col,str(spec[skill+"_description"]),16,Color("#c1cbd7"))
 			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var meter := ProgressBar.new()
@@ -92,7 +92,7 @@ func _refresh() -> void:
 			meter.custom_minimum_size.y = 10
 			col.add_child(meter)
 			var upgrade := _button(col,"NÍVEL %d/%d · +1" % [rank,Classes.MAX_RANK],_train.bind(id,skill))
-			upgrade.disabled = points<=0 or rank>=Classes.MAX_RANK
+			upgrade.disabled = not Classes.can_train(data,id,skill)
 func _select(id: String) -> void:
 	feedback.text = "Classe selecionada." if Profile.select_class(id,profile_path)==OK else "Não foi possível salvar."
 	_refresh()

@@ -191,7 +191,11 @@ func _physics_process(delta: float) -> void:
 	horde.refresh(delta,enemies)
 	for enemy in enemies.duplicate():
 		if is_instance_valid(enemy) and not enemy.dead:
-			enemy.advance(delta)
+			var burn: float = enemy.advance_status(delta)
+			if burn>0.0:
+				_damage(enemy,burn,Vector2.ZERO,true)
+			if not enemy.dead:
+				enemy.advance(delta)
 	projectiles.advance(delta,player)
 	_collect()
 	_collect_cache()
@@ -322,7 +326,11 @@ func spawn_enemy(kind: String = "") -> void:
 		kind = director.choose(rng)
 	if kind.is_empty():
 		var roll: float = rng.randf()
-		if sector>=2 and roll<0.07:
+		if sector>=2 and roll<0.055:
+			kind = "frostguard"
+		elif sector>=1 and roll<0.10:
+			kind = "regenerator"
+		elif sector>=2 and roll<0.16:
 			kind = "shielded"
 		elif sector>=1 and roll<0.14:
 			kind = "bloater"
@@ -356,6 +364,7 @@ func spawn_enemy(kind: String = "") -> void:
 	if mission_mode=="endless":
 		enemy.health *= minf(2.4,1.0+0.055*float(director.wave-1))
 		enemy.damage *= minf(1.65,1.0+0.025*float(director.wave-1))
+		enemy.health_ceiling = enemy.health
 		if is_boss:
 			enemy.max_health = enemy.health
 	enemies.append(enemy)
@@ -474,6 +483,10 @@ func shoot() -> bool:
 		var entry: Dictionary = hits[target]
 		if enemies.has(target):
 			_damage(target,float(entry["damage"]),entry["force"])
+			if not target.dead and spec.has("element"):
+				target.apply_element(str(spec["element"]),int(spec["element_rank"]))
+				var element_tint := Color("#ff964a") if spec["element"]=="fire" else Color("#8ad7ef")
+				fx.emit(entry["at"],entry["direction"],4,element_tint,85.0,0.24)
 		else:
 			_hit_prop(target,float(entry["damage"]))
 			fx.sparks(entry["at"],-entry["direction"])
@@ -483,12 +496,13 @@ func shoot() -> bool:
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
-func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
+func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=false) -> void:
 	if not is_instance_valid(enemy) or enemy.dead:
 		return
 	var pos: Vector2 = enemy.position
 	var killed: bool = enemy.hit(damage,force)
-	fx.blood(pos,killed,force)
+	if not periodic or killed:
+		fx.blood(pos,killed,force)
 	if killed:
 		enemies.erase(enemy)
 		enemy.art.dead = true
@@ -920,6 +934,9 @@ func _update_hud() -> void:
 	if not device_instruction.is_empty():
 		objective.text = device_instruction
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
+	var equipped_mod: String = player.weapon_mods[player.weapon]
+	if equipped_mod in ["fire","frost"]:
+		weapon_label.text += " · "+("FOGO" if equipped_mod=="fire" else "GELO")
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
 	var reloading: bool = player.reload_left>0.0

@@ -41,3 +41,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.15.0: build #61 aprovado, APK e artefato publicados; benchmark CPU headless 8/32 infectados: média 0,521/0,976 ms, P95 0,704/1,532 ms. 0.16.0 adiciona Carcereiro (três fases, onda de choque e leque de projéteis), recompensa de extração, armaduras aprimoráveis, HUD e captura do chefe. CI pendente; arte original ainda provisória, sem paridade com SAS 4.
 
 0.17.0: oficina com três módulos por arma, três níveis, um ativo por vez; escolha persistente e efeitos no combate. Sobrevivência ganha Arauto a cada quinta onda, ataque radial e recompensa por onda completada. CI pendente. Arauto reaproveita silhueta do Carcereiro com cor própria; arte provisória.
+
+0.18.0: terceira habilidade por classe com pré-requisito, módulos incendiário/criogênico, efeitos temporários não cumulativos, regenerador e guarda glacial com sprites originais. Oficina em grade. Testes automatizados adicionados; CI e avaliação Android pendentes.

@@ -15,15 +15,19 @@ func boss_reward() -> int:
 	return floori(float(completed)/5.0)
 func choose(rng: RandomNumberGenerator) -> String:
 	var roll := rng.randf()
-	if wave>=7 and roll<0.08:
+	if wave>=9 and roll<0.06:
+		return "frostguard"
+	if wave>=6 and roll<0.12:
+		return "regenerator"
+	if wave>=7 and roll<0.20:
 		return "shielded"
-	if wave>=4 and roll<0.16:
+	if wave>=4 and roll<0.25:
 		return "bloater"
-	if wave>=5 and roll<0.25:
+	if wave>=5 and roll<0.33:
 		return "charger"
-	if wave>=3 and roll<0.36:
+	if wave>=3 and roll<0.42:
 		return "spitter"
-	if wave>=2 and roll<0.46:
+	if wave>=2 and roll<0.52:
 		return "brute"
 	return "runner" if roll<0.57 else "walker"
 func next_wave(health: float,elapsed: float) -> void:

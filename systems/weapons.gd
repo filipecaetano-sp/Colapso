@@ -18,11 +18,13 @@ const TIERS := ["Comum","Incomum","Raro","Épico","Lendário"]
 const COLORS := [Color("#d0d3c5"),Color("#85c38c"),Color("#82b7ec"),Color("#c39ae9"),Color("#e7ba69")]
 const MAX_UPGRADE := 5
 const MOD_MAX := 3
-const MOD_IDS := ["stability","loader","power"]
+const MOD_IDS := ["stability","loader","power","fire","frost"]
 const MOD_DATA := {
 	"stability":{"name":"Estabilizador","description":"-10% dispersão e -8% recuo por nível"},
 	"loader":{"name":"Recarga rápida","description":"-8% tempo de recarga por nível"},
-	"power":{"name":"Módulo de impacto","description":"+5% dano e +4% recuo por nível"}
+	"power":{"name":"Módulo de impacto","description":"+5% dano e +4% recuo por nível"},
+	"fire":{"name":"Munição incendiária","description":"Queima por 3s: 5/7/9 DPS. Não acumula intensidade."},
+	"frost":{"name":"Munição criogênica","description":"Reduz velocidade em 12/18/24% por 2s. Resistências aplicáveis."}
 }
 static func mod_rank(data: Dictionary,index: int,id: String) -> int:
 	if id not in MOD_IDS:
@@ -36,6 +38,8 @@ static func mod_cost(rank: int) -> Dictionary:
 	return {"cash":95*next_rank,"parts":4*next_rank}
 static func apply_mod(spec: Dictionary,id: String,rank: int) -> void:
 	rank = clampi(rank,0,MOD_MAX)
+	if rank<=0:
+		return
 	match id:
 		"stability":
 			spec["spread"] *= 1.0-0.10*rank
@@ -47,6 +51,9 @@ static func apply_mod(spec: Dictionary,id: String,rank: int) -> void:
 			spec["damage"] *= 1.0+0.05*rank
 			spec["recoil"] *= 1.0+0.04*rank
 			spec["kick"] *= 1.0+0.04*rank
+		"fire","frost":
+			spec["element"] = id
+			spec["element_rank"] = rank
 static func effective(index: int,tier: int=0,rank: int=0) -> Dictionary:
 	var spec: Dictionary = DATA[clampi(index,0,DATA.size()-1)].duplicate()
 	tier = clampi(tier,0,TIERS.size()-1)

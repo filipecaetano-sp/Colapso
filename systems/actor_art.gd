@@ -13,11 +13,15 @@ const BRUTE = preload("res://assets/art/brute.svg")
 const WARDEN = preload("res://assets/art/warden.svg")
 const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
-const ACTORS = {"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":CHARGER,"bloater":BRUTE}
+const REGENERATOR = preload("res://assets/art/regenerator.svg")
+const FROSTGUARD = preload("res://assets/art/frostguard.svg")
+const ACTORS = {"regenerator":REGENERATOR,"frostguard":FROSTGUARD,"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":CHARGER,"bloater":BRUTE}
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
 var boss_skin := false
 var herald_skin := false
+var burning := false
+var frozen := false
 var facing := 0.0
 var motion := Vector2.ZERO
 var time := 0.0
@@ -107,6 +111,14 @@ func _draw() -> void:
 	if attack>0.0 and not dead and kind in ["spitter","charger"]:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
+	if not dead:
+		if burning:
+			draw_arc(Vector2.ZERO,28.0,0.0,TAU,28,Color(1.0,0.40,0.12,0.72),2.0,true)
+			for i in range(4):
+				var flame := Vector2.from_angle(animation_clock*2.0+i*PI/2.0)*25.0
+				draw_circle(flame,2.8+sin(animation_clock*9.0+i),Color(1.0,0.63,0.25,0.8))
+		if frozen:
+			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
 	var moving: bool = motion.length_squared()>0.1 and not dead
 	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
 		# Keep the licensed body silhouette during death instead of swapping

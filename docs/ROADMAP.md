@@ -112,6 +112,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Arauto a cada quinta onda, substituindo o último slot da quota; vida escalada de forma coerente com a barra, ataque radial de 8/10/12 projéteis e pulso maior. Reutiliza silhueta do Carcereiro com paleta distinta; sem alegação de novo sprite completo.
 - Bônus de 3 peças e 100 XP por chefe de sobrevivência cuja onda foi concluída, limitado pelo número de ondas; contabilização única no encerramento. Recompensas de extração do Carcereiro permanecem distintas.
 - Testes de compra/instalação, migração, atributos, ataque radial, avanço de onda e recompensa sem duplicação. CI e playtest pendentes.
+## Entrega 0.18.0 — especializações e efeitos
+- Três novos nós de domínio, um por classe, até cinco níveis, requisito passiva 2. Assalto mobilidade, Médico cooldown do kit, Pesado proteção. Pontos antigos preservados.
+- Dois novos módulos por arma, mutuamente exclusivos com os anteriores: fogo (5/7/9 DPS por 3 s), gelo (12/18/24% lentidão por 2 s). Reaplicação mantém força máxima e renova duração, sem soma ilimitada. Dano periódico contabilizado no fluxo normal de abates; efeitos limitados e sem partículas repetidas por tick.
+- Regenerador recupera 7 HP/s após 2,5 s sem dano, bloqueado por queimadura, respeitando vida inicial/escalada. Guarda glacial tem 65% resistência à lentidão; chefes 50%. Dois sprites originais vetoriais, novos encontros em operação e ondas.
+- Oficina adaptada para cinco módulos em grade rolável; indicação de munição elemental no HUD. Testes de pré-requisito, persistência, dano periódico, resistência, expiração e abates. CI pendente; valores provisórios, sem paridade artística.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

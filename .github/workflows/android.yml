@@ -61,6 +61,7 @@ jobs:
           grep -F "PASS 0.15 six weapons, extraction unlocks and save migration" /tmp/godot-slice.log
           grep -F "PASS 0.16 three-phase boss, extraction reward and armor upgrades" /tmp/godot-slice.log
           grep -F "PASS 0.17 workshop modules and recurring survival bosses" /tmp/godot-slice.log
+          grep -F "PASS 0.18 mastery, elemental modules, regeneration and resistance" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi

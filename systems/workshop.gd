@@ -3,7 +3,7 @@ const Profile = preload("res://systems/profile.gd")
 const Weapons = preload("res://systems/weapons.gd")
 var profile_path := Profile.PATH
 var selected := 0
-var cards: HBoxContainer
+var cards: GridContainer
 var balance: Label
 var info: Label
 var feedback: Label
@@ -40,9 +40,11 @@ func _ready() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(scroll)
-	cards = HBoxContainer.new()
+	cards = GridContainer.new()
+	cards.columns = 3
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards.add_theme_constant_override("separation",12)
+	cards.add_theme_constant_override("h_separation",12)
+	cards.add_theme_constant_override("v_separation",12)
 	scroll.add_child(cards)
 	_refresh()
 func _label(parent: Control,value: String,font_size: int,tint: Color) -> Label:
@@ -89,7 +91,7 @@ func _refresh() -> void:
 		panel.add_theme_stylebox_override("panel",style)
 		cards.add_child(panel)
 		var col := VBoxContainer.new()
-		col.custom_minimum_size.x = 300
+		col.custom_minimum_size.x = 290
 		col.add_theme_constant_override("separation",13)
 		panel.add_child(col)
 		_label(col,str(mod["name"]),23,Color("#d6e1e9"))

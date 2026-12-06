@@ -31,7 +31,7 @@ static func read(path: String = PATH) -> Dictionary:
 		data["weapon_start"] = 0
 	data["class_id"] = Classes.valid(str(cfg.get_value("training","class_id","assault")))
 	for id in Classes.IDS:
-		for skill in ["passive","active"]:
+		for skill in Classes.SKILLS:
 			var key: String = "skill_"+id+"_"+skill
 			data[key] = clampi(int(cfg.get_value("training",key,0)),0,Classes.MAX_RANK)
 	return data
@@ -42,11 +42,11 @@ static func select_class(id: String,path: String=PATH) -> Error:
 	data["class_id"] = id
 	return _save(data,path)
 static func train(id: String,skill: String,path: String=PATH) -> Error:
-	if id not in Classes.IDS or skill not in ["passive","active"]:
+	if id not in Classes.IDS or skill not in Classes.SKILLS:
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
 	var key := "skill_"+id+"_"+skill
-	if Classes.available(data)<=0 or int(data[key])>=Classes.MAX_RANK:
+	if not Classes.can_train(data,id,skill):
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)

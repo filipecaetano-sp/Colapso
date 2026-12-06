@@ -1,8 +1,55 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
-const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0}}
+const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
 var kind := "walker"
 var health := 54.0
+var health_ceiling := 54.0
+var burn_left := 0.0
+var burn_dps := 0.0
+var burn_tick := 0.0
+var burn_pending := 0.0
+var frost_left := 0.0
+var frost_slow := 0.0
+var heal_delay := 0.0
+
+func apply_element(element: String,rank: int) -> void:
+	if dead or rank<=0:
+		return
+	rank = clampi(rank,1,3)
+	if element=="fire":
+		burn_dps = maxf(burn_dps,3.0+2.0*rank)
+		burn_left = 3.0
+	elif element=="frost":
+		var resistance := 0.35 if kind=="frostguard" else (0.5 if art.boss_skin else 1.0)
+		frost_slow = maxf(frost_slow,(0.06+0.06*rank)*resistance)
+		frost_left = 2.0
+
+func advance_status(delta: float) -> float:
+	if dead:
+		return 0.0
+	heal_delay = maxf(0.0,heal_delay-delta)
+	frost_left = maxf(0.0,frost_left-delta)
+	if frost_left<=0.0:
+		frost_slow = 0.0
+	var had_burn := burn_left>0.0
+	var damage_delta := minf(delta,burn_left)
+	burn_left = maxf(0.0,burn_left-delta)
+	if had_burn:
+		burn_pending += damage_delta*burn_dps
+		burn_tick += damage_delta
+		heal_delay = 2.5
+	var amount := 0.0
+	if burn_tick>=0.25 or (burn_left<=0.0 and burn_pending>0.0):
+		amount = burn_pending
+		burn_pending = 0.0
+		burn_tick = 0.0
+	if burn_left<=0.0:
+		burn_dps = 0.0
+	if kind=="regenerator" and heal_delay<=0.0 and not had_burn:
+		health = minf(health_ceiling,health+delta*7.0)
+	art.burning = burn_left>0.0
+	art.frozen = frost_left>0.0
+	return amount
 var speed := 76.0
 var damage := 8.0
 var target
@@ -31,6 +78,7 @@ func attack_distance() -> float:
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])
+	health_ceiling = health
 	speed = float(spec["speed"])
 	damage = float(spec["damage"])
 	collision_layer = 4
@@ -125,7 +173,7 @@ func advance(delta: float) -> void:
 		if blended.dot(direction)>0.25:
 			direction = blended
 	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
-	var desired: Vector2 = direction*speed if diff.length()>stop_distance else Vector2.ZERO
+	var desired: Vector2 = direction*speed*(1.0-frost_slow) if diff.length()>stop_distance else Vector2.ZERO
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:
@@ -155,6 +203,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if kind=="shielded" and force.length_squared()>0.01 and force.normalized().dot(Vector2.from_angle(art.facing)) < -0.55:
 		amount *= 0.40
 	health -= amount
+	heal_delay = 2.5
 	art.hurt = 0.12
 	impact_meter += maxf(0.0,amount)
 	var resistance := 34.0 if kind in ["brute","bloater"] else 20.0

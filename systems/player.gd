@@ -7,6 +7,7 @@ var art
 var class_id := "assault"
 var passive_rank := 0
 var active_rank := 0
+var mastery_rank := 0
 var ability_cooldown := 0.0
 var ability_left := 0.0
 var health := 100.0
@@ -38,6 +39,7 @@ func configure_class(data: Dictionary) -> void:
 	class_id = Classes.valid(str(data.get("class_id","assault")))
 	passive_rank = Classes.rank(data,class_id,"passive")
 	active_rank = Classes.rank(data,class_id,"active")
+	mastery_rank = Classes.rank(data,class_id,"mastery")
 	ability_left = 0.0
 	ability_cooldown = 0.0
 	cached_specs.clear()
@@ -54,7 +56,7 @@ func activate_ability() -> bool:
 			ability_left = 7.0+active_rank*0.8
 		_:
 			ability_left = 6.0+active_rank*0.8
-	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])
+	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])*(1.0-0.05*mastery_rank if class_id=="medic" else 1.0)
 	return true
 
 func damage_reduction() -> float:
@@ -63,7 +65,7 @@ func damage_reduction() -> float:
 		if equipment.get(slot,false):
 			armor += Profile.armor_protection(slot,int(armor_ranks[slot]))
 	if class_id=="heavy":
-		armor += 0.03*passive_rank
+		armor += 0.03*passive_rank+0.02*mastery_rank
 		if ability_left>0.0:
 			armor = 1.0-(1.0-armor)*0.55
 	return clampf(armor,0.0,0.85)
@@ -171,7 +173,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	ability_left = maxf(0.0,ability_left-delta)
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
-	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)+kick
+	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)*(1.0+0.03*mastery_rank if class_id=="assault" else 1.0)+kick
 	kick = kick.move_toward(Vector2.ZERO,delta*520.0)
 	move_and_slide()
 	if aim.length_squared()>0.025:
