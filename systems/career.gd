@@ -3,9 +3,10 @@ const Loot = preload("res://systems/loot_catalog.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
 const Mastery = preload("res://systems/mastery.gd")
 const Recycling = preload("res://systems/recycling_catalog.gd")
+const Campaign = preload("res://systems/campaign.gd")
 const PROJECT_MILESTONE := 12
 const FILE := "user://career.cfg"
-const MAX_STAGE := 5
+const MAX_STAGE := Campaign.MAX_STAGE
 const MAX_LEVEL := 5
 const UPGRADES = {
 	"damage":{"title":"Potência","description":"+5% de dano inicial por nível","base_cost":60},
@@ -61,8 +62,7 @@ static func purchase(key: String, path: String = FILE) -> Dictionary:
 	return {"ok":true,"message":"Melhoria adquirida.","career":career}
 
 static func stage_profile(stage: int) -> Dictionary:
-	var n: int = clampi(stage,1,MAX_STAGE)-1
-	return {"duration":75.0+5.0*n,"enemy_health":1.0+0.10*n,"spawn_scale":1.0-0.06*n,"fast_chance":0.25+0.04*n}
+	return Campaign.difficulty(stage)
 
 static func reward(won: bool, kills: int, plates: int, seconds: float) -> int:
 	return (50 if won else 0)+maxi(0,kills)*2+maxi(0,plates)*3+floori(maxf(seconds,0)/5)
@@ -78,7 +78,7 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	career["cash"] += maxi(0,cash)
 	var retained: Dictionary = Loot.retained(bag,won)
 	var project_bonus := false
-	if won and stage == MAX_STAGE and int(career["unlocked_stage"]) == MAX_STAGE:
+	if won and stage <= int(career["unlocked_stage"]) and Campaign.boss_stage(stage):
 		career["colossus_extractions"] += 1
 		if int(career["colossus_extractions"])%PROJECT_MILESTONE == 0:
 			retained["blueprint"] += 1
