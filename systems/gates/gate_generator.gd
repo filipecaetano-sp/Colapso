@@ -9,6 +9,8 @@ const CATALOG = [
 	{"id":"shotgun", "category":1, "label":"ESCOPETA", "stat":"shotgun"},
 	{"id":"smg", "category":1, "label":"SUBMETRALHADORA", "stat":"smg"},
 	{"id":"pistol", "category":1, "label":"PISTOLA DUPLA", "stat":"dual"},
+	{"id":"rifle", "category":1, "label":"FUZIL", "stat":"rifle", "min_phase":3},
+	{"id":"precision", "category":1, "label":"RIFLE DE PRECISÃO", "stat":"precision", "min_phase":5},
 	{"id":"risk_damage", "category":2, "label":"DANO / VIDA", "stat":"damage"},
 	{"id":"risk_rate", "category":2, "label":"CADÊNCIA / VIDA", "stat":"rate"},
 	{"id":"risk_reload", "category":2, "label":"RECARGA / VIDA", "stat":"reload"},
@@ -63,7 +65,7 @@ func generate(map_index: int, phase: int, difficulty: float = 0.0, road_width: f
 		var category: int = _weighted(weights)
 		var candidates: Array[Dictionary] = []
 		for item in CATALOG:
-			if int(item["category"]) == category and not used.has(str(item["id"])):
+			if int(item["category"]) == category and not used.has(str(item["id"])) and (map_index > 1 or phase >= int(item.get("min_phase",1))):
 				candidates.append(item)
 		var gate: Dictionary = candidates[rng.randi_range(0,candidates.size()-1)].duplicate()
 		used.append(str(gate["id"]))
