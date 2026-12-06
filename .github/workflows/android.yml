@@ -76,6 +76,7 @@ jobs:
           godot --headless --path . --script res://tests/runner_smoke.gd 2>&1 | tee /tmp/godot-runner.log
           grep -F "PASS runner movement and single gate crossing" /tmp/godot-runner.log
           grep -F "PASS obstacle damage and dodge protection" /tmp/godot-runner.log
+          grep -F "PASS slower pacing and forward camera" /tmp/godot-runner.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-runner.log; then exit 1; fi
           godot --headless --path . --quit-after 10
       - name: Export and verify debug APK
