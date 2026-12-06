@@ -167,7 +167,7 @@ func shoot() -> bool:
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
 func _damage(enemy,damage: float) -> void:
-	if enemy.dead:
+	if not is_instance_valid(enemy) or enemy.dead:
 		return
 	var pos: Vector2 = enemy.position
 	var killed: bool = enemy.hit(damage)
