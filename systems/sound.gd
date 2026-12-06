@@ -1,6 +1,6 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion"]
+const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var cursor := 0
@@ -32,7 +32,7 @@ func _ready() -> void:
 		ambience.stream = loop
 		ambience.play()
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
-	if not streams.has(key) or voices.is_empty():
+	if paused or not streams.has(key) or voices.is_empty():
 		return
 	if key=="impact":
 		var now := Time.get_ticks_msec()
