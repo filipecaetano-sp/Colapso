@@ -3,6 +3,7 @@ extends Node3D
 const Generator = preload("res://systems/gates/gate_generator.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
 const Suburb = preload("res://systems/environment/suburb.gd")
+const CombatFX = preload("res://systems/runner/combat_fx.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -49,6 +50,7 @@ var flash_left := 0.0
 var player_rig: Dictionary = {}
 var obstacles: Array[Dictionary] = []
 var hit_flash := 0.0
+var combat_fx: Node3D
 
 func _ready() -> void:
 	rng.randomize()
@@ -69,6 +71,9 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	_build_track()
+	combat_fx = CombatFX.new()
+	combat_fx.name = "CombatFX"
+	add_child(combat_fx)
 	player = Node3D.new()
 	add_child(player)
 	player_rig = Visual.build(player,false)
@@ -288,12 +293,17 @@ func _shoot() -> void:
 	var target: Node3D = enemies[best]["node"]
 	var origin: Vector3 = player.position + Vector3(0.34,1.03,-0.5)
 	var end: Vector3 = target.position + Vector3(0,1.1,0)
-	var tracer := _box(self,(origin+end)/2,Vector3(0.045,0.045,origin.distance_to(end)),Color(1,0.78,0.27))
+	combat_fx.shot(origin,end)
+	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
+	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tracer.look_at(end)
 	get_tree().create_timer(0.06).timeout.connect(tracer.queue_free)
 	enemies[best]["hp"] = float(enemies[best]["hp"])-damage
-	if float(enemies[best]["hp"]) <= 0:
-		target.queue_free()
+	var lethal: bool = float(enemies[best]["hp"]) <= 0
+	var direction: Vector3 = (end-origin).normalized()
+	combat_fx.impact(end,direction,lethal)
+	if lethal:
+		combat_fx.fall(target,direction)
 		enemies.remove_at(best)
 		kills += 1
 	if ammo == 0:
@@ -311,6 +321,7 @@ func _physics_process(delta: float) -> void:
 		target_x = clampf(target_x+key_move*6.0*delta,-4.0,4.0)
 	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
 	player.position.z -= SPEED*delta
+	combat_fx.advance(delta,player.position.z)
 	Visual.animate(player_rig,elapsed,false,SPEED,(target_x-player.position.x))
 	hit_flash = maxf(0.0,hit_flash-delta)
 	var gun: Node3D = player_rig["gun"]
