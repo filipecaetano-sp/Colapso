@@ -4,7 +4,7 @@ var player
 var active_sector := 0
 var cleared := false
 var tick := 0.0
-const MAP_SIZE := Vector2(3600,1280)
+const MAP_SIZE := Vector2(3600,1440)
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(240,90)
@@ -22,7 +22,7 @@ func _draw() -> void:
 	var factor: Vector2 = area.size/MAP_SIZE
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.035,0.052,0.045,0.85))
 	draw_rect(area,Color(0.21,0.26,0.22))
-	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1280)*factor),Color(0.41,0.53,0.37,0.28))
+	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1440)*factor),Color(0.41,0.53,0.37,0.28))
 	for wall in level.walls:
 		var rect: Rect2 = wall
 		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.095,0.12,0.10))
