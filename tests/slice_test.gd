@@ -794,6 +794,49 @@ func _run() -> void:
 	lighting.queue_free()
 	await process_frame
 	print("PASS 0.14 sector lighting and audio mix recovery")
+	var arsenal_path := "user://expanded_arsenal_test.cfg"
+	if FileAccess.file_exists(arsenal_path):
+		DirAccess.remove_absolute(arsenal_path)
+	if Weapons.DATA.size()!=6 or Profile.set_start_weapon(3,arsenal_path)==OK:
+		fail("new weapon lock")
+		return
+	if Profile.record(false,0,0,arsenal_path,[],[{"weapon":3,"tier":2}])!=OK or Weapons.unlocked(3,Profile.read(arsenal_path)):
+		fail("defeat cannot unlock weapon")
+		return
+	if Profile.record(true,0,0,arsenal_path,[],[{"weapon":3,"tier":2},{"weapon":5,"tier":1}])!=OK or Profile.set_start_weapon(5,arsenal_path)!=OK:
+		fail("new weapon extraction unlock")
+		return
+	var expanded = load("res://scenes/operation.tscn").instantiate()
+	expanded.profile_path = arsenal_path
+	root.add_child(expanded)
+	expanded.set_physics_process(false)
+	await physics_frame
+	var equipped = expanded.player
+	if equipped.weapon!=5 or equipped.magazines.size()!=6 or equipped.available_weapons[4]:
+		fail("expanded loadout migration")
+		return
+	equipped.set_rarity(4,2)
+	if not equipped.available_weapons[4] or equipped.magazines[4]!=6:
+		fail("weapon usable in current operation")
+		return
+	equipped.switch_weapon()
+	if equipped.weapon!=0:
+		fail("expanded weapon cycle")
+		return
+	var new_cache := false
+	for item in expanded.level.weapon_caches:
+		if int(item["weapon"])>=3:
+			new_cache = true
+	if not new_cache:
+		fail("operation contains new weapons")
+		return
+	if equipped.weapon_spec(0)["capacity"]!=12 or equipped.weapon_spec(5)["capacity"]!=5:
+		fail("cached weapon stats")
+		return
+	expanded.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(arsenal_path)
+	print("PASS 0.15 six weapons, extraction unlocks and save migration")
 
 
 

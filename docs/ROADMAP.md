@@ -93,6 +93,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Três luzes locais reutilizadas por setor na operação, com culling por distância, paletas próprias e pulsação discreta na quarentena; não usar sombras dinâmicas caras.
 - Quatro vozes de disparo, duas reservadas para recarga e dez para efeitos; atenuação de sons distantes atrás de cobertura, ducking de ambiência durante disparos/explosões. Importação de gravações curtas de combate em 44,1 kHz, loops mantidos em 22,05 kHz. Não garante melhora de fonte originalmente de baixa frequência.
 - Testes de culling/posicionamento, recuperação de mixagem e atenuação; capturas dos três setores atualizadas. CI e avaliação perceptual em Android pendentes. Assets ainda provisórios; nenhuma gravação do APK proprietário incorporada.
+## Entrega 0.15.0 — expansão e estabilidade
+- Build #58: correção de tipagem, testes e APK exportado; falha HTTP 403 ao publicar release. A partir de 0.15.0, guardar APK assinado e diagnósticos como artefato antes de tentar publicar release; falha de publicação não invalida compilação.
+- Catálogo de seis armas: três originais preservadas, carabina, revólver pesado e rifle de precisão. Identificadores antigos preservados, desbloqueio das novas por loot e extração, uso na operação corrente e proteção contra equipar/comprar arma bloqueada. Capacidade e reservas derivadas do catálogo.
+- Seis previews licenciados exigidos no CI. Novas armas compartilham pose e gravações por família; ainda faltam animações e sons exclusivos.
+- Cache de especificações invalidado por classe, raridade e habilidade; HUD atualizado até 15 Hz no loop, atualização imediata ao recarregar/trocar; cadáveres estabilizados não redesenham continuamente. Não há medição de ganho em aparelho.
+- Testes de catálogo, migração de saves, desbloqueio apenas com extração, munição, seleção e caches. CI pendente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

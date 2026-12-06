@@ -33,3 +33,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 0.13.0 adiciona três classes com habilidades ativas, dois aprimoramentos por classe até nível 5, pontos derivados de XP, seleção persistente e tela de treinamento. Valores originais para COLAPSO, sujeitos a balanceamento. CI pendente.
 
 0.14.0 melhora profundidade visual, luzes locais limitadas por setor, sombras de contato, paredes texturizadas e áudio com prioridade de recargas, atenuação por cobertura e redução temporária de ambiência. A 0.13.0 teve falha de tipagem corrigida em af04615; validação da correção e da 0.14.0 ainda pendente. Sem alegação de paridade com SAS 4.
+
+0.15.0: seis armas, desbloqueio por extração, compatibilidade com saves anteriores, estatísticas em cache, HUD a 15 Hz e fallback de publicação por artefato de CI. O build #58 passou nos testes e exportação, mas falhou na publicação (HTTP 403); build #59 ainda em validação. Novas armas reutilizam famílias de animação e gravações existentes. CI pendente.

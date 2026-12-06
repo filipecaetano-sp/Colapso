@@ -58,6 +58,7 @@ jobs:
           grep -F "PASS 0.12 horde separation, flank roles and blocked-route recovery" /tmp/godot-slice.log
           grep -F "PASS 0.13 class selection, training persistence and active abilities" /tmp/godot-slice.log
           grep -F "PASS 0.14 sector lighting and audio mix recovery" /tmp/godot-slice.log
+          grep -F "PASS 0.15 six weapons, extraction unlocks and save migration" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -128,7 +129,22 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
+      - name: Preserve verified APK and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-verified-APK-${{ github.run_number }}
+          path: |
+            build/Colapso-debug.apk
+            build/SHA256SUMS.txt
+            build/*.png
+            build/benchmark.json
+            assets/art/generated/provenance.json
+            assets/audio/generated/provenance.json
+            /tmp/godot-*.log
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish verified development APK
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

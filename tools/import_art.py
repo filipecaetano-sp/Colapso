@@ -129,7 +129,7 @@ def weapon_previews():
     with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
         names=[i.filename for i in archive.infolist() if i.filename.lower().endswith(".png") and i.file_size<4*1024*1024 and "__MACOSX" not in i.filename]
         print("Weapon preview candidates:",names[:45],flush=True)
-        for kind,pattern in [("pistol",r"pistol"),("smg",r"smg|submachine"),("shotgun",r"shotgun")]:
+        for kind,pattern in [("pistol",r"pistol"),("smg",r"smg|submachine"),("shotgun",r"shotgun"),("rifle",r"assaultrifle"),("revolver",r"revolver"),("sniper",r"sniper")]:
             candidates=[n for n in names if re.search(pattern,Path(n).stem,re.I) and not re.search(r"sheet|bullet|magazine|ammo",Path(n).stem,re.I)]
             if not candidates: raise ValueError("Missing weapon preview "+kind)
             n=sorted(candidates,key=lambda n:(len(Path(n).stem),n))[0]
@@ -147,5 +147,7 @@ print("Imported raster art:",len(REPORT),flush=True)
 # The survivor is a release criterion, not an optional improvement.
 # Retain runtime fallback for local development but do not publish a build
 # that silently omits the entire animation family.
+if len([name for name in REPORT if name.startswith("preview_")]) != 6:
+    raise SystemExit("ERROR: expected six licensed weapon previews; release blocked")
 if len([name for name in REPORT if name.startswith("survivor_")]) != 135:
     raise SystemExit("ERROR: expected 135 licensed survivor frames; release blocked")

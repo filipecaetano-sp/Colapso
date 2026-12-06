@@ -80,8 +80,9 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
 	if dead:
-		fall = minf(1.0,fall+delta*3.8)
-		queue_redraw()
+		if fall<1.0:
+			fall = minf(1.0,fall+delta*3.8)
+			queue_redraw()
 		return
 	motion = direction
 	if aim.length_squared()>0.01:
@@ -152,8 +153,8 @@ func _draw() -> void:
 			draw_texture_rect(HELMET,Rect2(0,-12,24,24),false,tint)
 		var lower: float = sin(reload_pose*PI)
 		draw_set_transform(Vector2.ZERO,aim_angle+lower*0.7,Vector2.ONE)
-		var gun_length: float = [32.0,40.0,46.0][weapon]
-		draw_texture_rect(GUNS[weapon],Rect2(4-recoil-lower*7.0,-7,gun_length,14),false)
+		var gun_length: float = float(Weapons.DATA[weapon]["muzzle"])+4.0
+		draw_texture_rect(GUNS[int(Weapons.DATA[weapon]["family"])],Rect2(4-recoil-lower*7.0,-7,gun_length,14),false)
 		if weapon_tier>0:
 			draw_rect(Rect2(7-recoil-lower*7.0,-3,5,6),Weapons.COLORS[weapon_tier])
 		if flash > 0.0:
@@ -177,7 +178,7 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	var foot: Texture2D = feet[index_foot]
 	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
 	draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint*Color(0.80,0.86,0.76) if equipment.get("boots",false) else tint)
-	var gun: String = ["handgun","rifle","shotgun"][weapon]
+	var gun: String = Weapons.DATA[weapon]["pose"]
 	var state := "reload" if reload_pose>0.0 else ("shoot" if flash>0.0 else ("move" if moving else "idle"))
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
 	var index := posmod(floori(animation_clock*12.0),frames.size())
@@ -196,7 +197,7 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	if equipment.get("boots",false):
 		draw_rect(Rect2(-19,-3,6,6),Color("#809478"))
 	if flash>0.0:
-		draw_texture_rect(MUZZLE,Rect2(30,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
+		draw_texture_rect(MUZZLE,Rect2(float(Weapons.DATA[weapon]["muzzle"])-4.0,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)
 func _exit_tree() -> void:
 	raster_users = maxi(0,raster_users-1)

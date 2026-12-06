@@ -105,12 +105,13 @@ func _refresh() -> void:
 		var actions := HBoxContainer.new()
 		card.add_child(actions)
 		var chosen: bool = data["weapon_start"]==i
-		var equip := _button(actions,"INICIAL EQUIPADA" if chosen else "USAR COMO INICIAL",Vector2(205,40))
-		equip.disabled = chosen
+		var owned := Weapons.unlocked(i,data)
+		var equip := _button(actions,"ENCONTRE NA OPERAÇÃO" if not owned else ("INICIAL EQUIPADA" if chosen else "USAR COMO INICIAL"),Vector2(205,40))
+		equip.disabled = chosen or not owned
 		equip.pressed.connect(_equip_weapon.bind(i))
 		var cost := Weapons.upgrade_cost(rank)
 		var upgrade := _button(actions,"MÁXIMO" if rank>=Weapons.MAX_UPGRADE else "+1  ·  $%d / %d peças" % [cost["cash"],cost["parts"]],Vector2(205,40))
-		upgrade.disabled = rank>=Weapons.MAX_UPGRADE or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
+		upgrade.disabled = not owned or rank>=Weapons.MAX_UPGRADE or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
 		upgrade.pressed.connect(_upgrade.bind(i))
 	var equipment := VBoxContainer.new()
 	equipment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -145,9 +146,9 @@ func _equip_armor(enabled: bool,slot: String) -> void:
 	_refresh()
 
 func _weapon_preview(index: int) -> Texture2D:
-	var path := "res://assets/art/generated/preview_%s.png" % ["pistol","smg","shotgun"][index]
+	var path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[index]["preview"])
 	if ResourceLoader.exists(path):
 		var texture = load(path)
 		if texture is Texture2D:
 			return texture
-	return ICONS[index]
+	return ICONS[int(Weapons.DATA[index]["family"])]

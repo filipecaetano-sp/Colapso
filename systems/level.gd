@@ -159,7 +159,7 @@ func _house(rect: Rect2,id: int) -> void:
 	_prop(Rect2(p+Vector2(42,52),Vector2(75,44)),"furniture")
 	_prop(Rect2(p+Vector2(w-105,h-100),Vector2(65,48)),"furniture")
 	caches.append({"at":p+Vector2(w/2.0,h/2.0),"id":id,"taken":false,"kind":["helmet","vest","boots"][id%3]})
-	weapon_caches.append({"at":p+Vector2(w/2.0,h/2.0-74.0),"id":id,"taken":false,"weapon":id%3,"sector":id%3})
+	weapon_caches.append({"at":p+Vector2(w/2.0,h/2.0-74.0),"id":id,"taken":false,"weapon":id if authored_operation else id%3,"sector":id%3})
 func cache_at(at: Vector2) -> Dictionary:
 	for item in caches:
 		if not item["taken"] and at.distance_to(item["at"])<=38.0:

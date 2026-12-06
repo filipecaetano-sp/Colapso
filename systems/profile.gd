@@ -18,6 +18,8 @@ static func read(path: String = PATH) -> Dictionary:
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
 		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
+	if not Weapons.unlocked(int(data["weapon_start"]),data):
+		data["weapon_start"] = 0
 	data["class_id"] = Classes.valid(str(cfg.get_value("training","class_id","assault")))
 	for id in Classes.IDS:
 		for skill in ["passive","active"]:
@@ -55,7 +57,9 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 				data["equip_"+slot] = true
 	if won:
 		data["parts"] += maxi(0,floori(float(kills)/8.0))
-		var valid: Array[Array] = [[],[],[]]
+		var valid: Array[Array] = []
+		for i in range(Weapons.DATA.size()):
+			valid.append([])
 		for item in weapon_loot:
 			if not item is Dictionary:
 				continue
@@ -85,12 +89,16 @@ static func set_start_weapon(index: int,path: String=PATH) -> Error:
 	if index<0 or index>=Weapons.DATA.size():
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
+	if not Weapons.unlocked(index,data):
+		return ERR_UNAVAILABLE
 	data["weapon_start"] = index
 	return _save(data,path)
 static func upgrade_weapon(index: int,path: String=PATH) -> Error:
 	if index<0 or index>=Weapons.DATA.size():
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
+	if not Weapons.unlocked(index,data):
+		return ERR_UNAVAILABLE
 	var key := "weapon_rank_"+str(index)
 	var rank: int = data[key]
 	if rank>=Weapons.MAX_UPGRADE:

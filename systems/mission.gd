@@ -82,6 +82,7 @@ var ambient_light: CanvasModulate
 var lamp: PointLight2D
 var scene_lights: Array[PointLight2D] = []
 var light_clock := 0.0
+var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
@@ -213,13 +214,13 @@ func _physics_process(delta: float) -> void:
 		_advance_endless(delta)
 		if player.health<=0.0:
 			_offer_revive()
-		_update_hud()
+		_tick_hud(delta)
 		return
 	if mission_mode=="operation":
 		_advance_operation(delta)
 		if player.health<=0.0:
 			_offer_revive()
-		_update_hud()
+		_tick_hud(delta)
 		return
 	spawn_timer -= delta
 	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
@@ -230,8 +231,7 @@ func _physics_process(delta: float) -> void:
 		if sector<2:
 			level.open_door(sector)
 		player.health = minf(100.0,player.health+20.0)
-		for i in range(3):
-			player.reserves[i] += int(Weapons.DATA[i]["capacity"])*2
+		player.resupply(2)
 		player.grenades = mini(3,player.grenades+1)
 	if sector_clear and sector<2 and player.position.x>(sector+1)*1200+35:
 		sector += 1
@@ -246,7 +246,13 @@ func _physics_process(delta: float) -> void:
 	elif sector==2 and sector_clear and player.position.x>3430 and absf(player.position.y-640)<85:
 		if devices.can_extract() and (not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0)):
 			finish(true)
-	_update_hud()
+	_tick_hud(delta)
+func _tick_hud(delta: float) -> void:
+	hud_clock += delta
+	if hud_clock>=0.066 or state!="active":
+		hud_clock = 0.0
+		_update_hud()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		desktop_aim = true
@@ -376,8 +382,7 @@ func _advance_endless(delta: float) -> void:
 		sector_spawned = 0
 		sector_kills = 0
 		player.health = minf(100.0,player.health+12.0)
-		for i in range(Weapons.DATA.size()):
-			player.reserves[i] = mini(int(Weapons.DATA[i]["reserve"])*2,player.reserves[i]+int(Weapons.DATA[i]["capacity"])*3)
+		player.resupply(3)
 		player.grenades = mini(3,player.grenades+1)
 func interact() -> bool:
 	if state!="active":
@@ -387,8 +392,7 @@ func interact() -> bool:
 		if sector<2:
 			level.open_door(sector)
 		player.health = minf(100.0,player.health+15.0)
-		for i in range(Weapons.DATA.size()):
-			player.reserves[i] += int(Weapons.DATA[i]["capacity"])*2
+		player.resupply(2)
 		player.grenades = mini(3,player.grenades+1)
 		gear_notice = "TERMINAL ATIVADO · SUPRIMENTOS REPOSTOS"
 		gear_notice_left = 3.0
@@ -451,7 +455,7 @@ func shoot() -> bool:
 			fx.sparks(entry["at"],-entry["direction"])
 			sound.play_at("impact",entry["at"],-23)
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
-	fx.muzzle_smoke(visual_muzzle,player.facing,player.weapon)
+	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
@@ -616,10 +620,12 @@ func _ability() -> void:
 
 func _reload() -> void:
 	if state=="active" and player.reload():
-		sound.play_at(["reload","reload_smg","reload_shotgun"][player.weapon],player.position,-9)
+		_update_hud()
+		sound.play_at(str(player.weapon_spec()["reload_sound"]),player.position,-9)
 func _switch() -> void:
 	if state=="active":
 		player.switch_weapon()
+		_update_hud()
 func toggle_pause() -> void:
 	if state=="active":
 		state = "paused"
