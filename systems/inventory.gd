@@ -1,0 +1,145 @@
+extends Control
+const Profile = preload("res://systems/profile.gd")
+const Weapons = preload("res://systems/weapons.gd")
+const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
+const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg")]
+var profile_path := Profile.PATH
+var body: HBoxContainer
+var balance: Label
+var feedback: Label
+var selected := 0
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color("#171e1a")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+side,20)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation",12)
+	margin.add_child(page)
+	var top := HBoxContainer.new()
+	page.add_child(top)
+	var back := _button(top,"‹ MENU",Vector2(130,48))
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var title := _label(top,"ARSENAL / EQUIPAMENTOS",27,Color("#d7ddcd"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	balance = _label(top,"",20,Color("#d6be82"))
+	feedback = _label(page,"Recupere armas e peças nas missões.",17,Color("#b8c1b1"))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	body = HBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",16)
+	scroll.add_child(body)
+	_refresh()
+func _panel(parent: Control) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#252d26")
+	style.border_color = Color("#465348")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(side,12.0)
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",7)
+	panel.add_child(list)
+	return list
+func _label(parent: Control,value: String,font_size: int=18,tint: Color=Color.WHITE) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
+	parent.add_child(label)
+	return label
+func _button(parent: Control,value: String,min_size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = min_size
+	button.add_theme_font_size_override("font_size",17)
+	parent.add_child(button)
+	return button
+func _icon(parent: Control,texture: Texture2D,dimensions: Vector2) -> void:
+	var icon := TextureRect.new()
+	icon.texture = texture
+	icon.custom_minimum_size = dimensions
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	parent.add_child(icon)
+func _refresh() -> void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	var data := Profile.read(profile_path)
+	balance.text = "$ %d  |  Peças %d" % [data["cash"],data["parts"]]
+	var arsenal := VBoxContainer.new()
+	arsenal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arsenal.size_flags_stretch_ratio = 2.0
+	arsenal.add_theme_constant_override("separation",10)
+	body.add_child(arsenal)
+	_label(arsenal,"ARMAS",19,Color("#aabca4"))
+	for i in range(Weapons.DATA.size()):
+		var tier: int = data["weapon_tier_"+str(i)]
+		var rank: int = data["weapon_rank_"+str(i)]
+		var spec := Weapons.effective(i,tier,rank)
+		var card := _panel(arsenal)
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		_icon(row,ICONS[i],Vector2(135,78))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		_label(info,str(spec["name"])+"  +"+str(rank),22,Weapons.COLORS[tier])
+		_label(info,Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
+		_label(info,"Dano %.1f × %d  |  %.1f tiros/s  |  Recarga %.2fs" % [spec["damage"],spec["pellets"],1.0/float(spec["interval"]),spec["reload"]],16)
+		var actions := HBoxContainer.new()
+		card.add_child(actions)
+		var chosen: bool = data["weapon_start"]==i
+		var equip := _button(actions,"INICIAL EQUIPADA" if chosen else "USAR COMO INICIAL",Vector2(205,40))
+		equip.disabled = chosen
+		equip.pressed.connect(_equip_weapon.bind(i))
+		var cost := Weapons.upgrade_cost(rank)
+		var upgrade := _button(actions,"MÁXIMO" if rank>=Weapons.MAX_UPGRADE else "+1  ·  $%d / %d peças" % [cost["cash"],cost["parts"]],Vector2(205,40))
+		upgrade.disabled = rank>=Weapons.MAX_UPGRADE or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
+		upgrade.pressed.connect(_upgrade.bind(i))
+	var equipment := VBoxContainer.new()
+	equipment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment.add_theme_constant_override("separation",10)
+	body.add_child(equipment)
+	_label(equipment,"ARMADURAS",19,Color("#aabca4"))
+	for i in range(Profile.SLOTS.size()):
+		var slot: String = Profile.SLOTS[i]
+		var card := _panel(equipment)
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		_icon(row,ARMOR_ICONS[i],Vector2(72,70))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		_label(info,str(Profile.LABELS[slot]),18)
+		_label(info,"Proteção %d%%" % roundi(float(Profile.PROTECTION[slot])*100.0),16,Color("#b2c3a5"))
+		var toggle := CheckButton.new()
+		toggle.text = "Equipar" if data["owned_"+slot] else "Não encontrado"
+		toggle.disabled = not data["owned_"+slot]
+		toggle.button_pressed = data["equip_"+slot]
+		card.add_child(toggle)
+		toggle.toggled.connect(_equip_armor.bind(slot))
+func _equip_weapon(index: int) -> void:
+	feedback.text = "Arma inicial atualizada." if Profile.set_start_weapon(index,profile_path)==OK else "Não foi possível salvar."
+	_refresh()
+func _upgrade(index: int) -> void:
+	feedback.text = "Aprimoramento permanente concluído." if Profile.upgrade_weapon(index,profile_path)==OK else "Recursos insuficientes ou falha ao salvar."
+	_refresh()
+func _equip_armor(enabled: bool,slot: String) -> void:
+	feedback.text = "Equipamento atualizado." if Profile.set_equipped(slot,enabled,profile_path)==OK else "Equipamento indisponível."
+	_refresh()
