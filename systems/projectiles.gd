@@ -1,0 +1,33 @@
+extends Node2D
+const LIMIT := 32
+var shots: Array[Dictionary] = []
+func launch(origin: Vector2,direction: Vector2,damage: float) -> void:
+	if shots.size()>=LIMIT or direction.length_squared()<0.01:
+		return
+	shots.append({"at":origin,"velocity":direction.normalized()*290.0,"damage":damage,"life":1.65})
+	queue_redraw()
+func advance(delta: float,player) -> void:
+	for i in range(shots.size()-1,-1,-1):
+		var shot: Dictionary = shots[i]
+		var start: Vector2 = shot["at"]
+		var end: Vector2 = start+shot["velocity"]*delta
+		var query := PhysicsRayQueryParameters2D.create(start,end,1|2)
+		var hit := get_world_2d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			if hit["collider"]==player:
+				player.take_damage(float(shot["damage"]))
+			shots.remove_at(i)
+			continue
+		shot["life"] -= delta
+		if shot["life"]<=0.0:
+			shots.remove_at(i)
+		else:
+			shot["at"] = end
+	queue_redraw()
+func _draw() -> void:
+	for shot in shots:
+		var at: Vector2 = shot["at"]
+		var dir: Vector2 = shot["velocity"].normalized()
+		draw_line(at-dir*19.0,at,Color(0.62,0.78,0.24,0.55),5.0,true)
+		draw_circle(at,8.0,Color(0.29,0.43,0.12,0.65))
+		draw_circle(at,4.5,Color(0.83,0.92,0.38))
