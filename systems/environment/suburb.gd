@@ -269,6 +269,14 @@ func _square(side: float,index: int) -> void:
 		for j in range(3):
 			_tree(Vector3(side*(10.0+j%2*1.3),0,-9+j*4.0),1.0)
 		_add(Vector3(side*10.8,0.20,-4),Vector3(4.8,0.38,6.0),Color(0.32,0.36,0.25))
+		# Abandoned playground frame, low-cost geometry outside the track.
+		var play_at := Vector3(side*12.1,0.39,0.7)
+		for leg in [-1,1]:
+			_add(play_at+Vector3(float(leg)*0.82,0.85,0),Vector3(0.11,1.8,0.11),rust,Vector3(0,0,float(leg)*0.18),"cylinder")
+		_add(play_at+Vector3(0,1.70,0),Vector3(1.70,0.11,0.11),rust)
+		for chain in [-1,1]:
+			_add(play_at+Vector3(float(chain)*0.26,1.04,0),Vector3(0.035,1.12,0.035),metal,Vector3.ZERO,"cylinder")
+		_add(play_at+Vector3(0,0.46,0),Vector3(0.65,0.09,0.29),rust)
 
 # Commercial frontage on one side, parking and loading areas on the other.
 func _market(side: float,index: int) -> void:
