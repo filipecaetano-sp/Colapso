@@ -25,10 +25,15 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_"+side,42)
 	for side in ["top","bottom"]:
 		margin.add_theme_constant_override("margin_"+side,36)
+	var scroll := ScrollContainer.new()
+	margin.add_child(scroll)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var column := VBoxContainer.new()
-	margin.add_child(column)
+	scroll.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation",15)
+	column.add_theme_constant_override("separation",12)
 	_label(column,"OPERAÇÃO DE SOBREVIVÊNCIA",20,Color(0.68,0.72,0.56))
 	_label(column,"COLAPSO",76,Color(0.90,0.90,0.81))
 	_label(column,"O mundo acabou. Sua luta não.",24,Color(0.76,0.78,0.68))
@@ -46,10 +51,13 @@ func _ready() -> void:
 	stage_picker.select(int(career["unlocked_stage"])-1)
 	_label(column,"%d SUPRIMENTOS  •  %d EXTRAÇÕES" % [career["supplies"],career["wins"]],20,Color(0.76,0.78,0.68))
 	_label(column,"$ %d  •  DINHEIRO" % career["cash"],20,Color(0.73,0.82,0.51))
+	_label(column,"ARMA INICIAL: "+str(career["selected_weapon"]),20,Color(0.73,0.76,0.67))
 	play_button = _button(column,"JOGAR")
 	play_button.pressed.connect(_play)
 	var upgrade_button := _button(column,"MELHORIAS PERMANENTES")
 	upgrade_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/upgrades.tscn"))
+	var arsenal_button := _button(column,"BANCADA DE ARMAS")
+	arsenal_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/arsenal.tscn"))
 	var inventory_button := _button(column,"DEPÓSITO DE MATERIAIS")
 	inventory_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	options_button = _button(column,"CONFIGURAÇÕES")
