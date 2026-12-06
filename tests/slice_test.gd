@@ -589,6 +589,47 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(objective_path)
 	print("PASS 0.7 power gates, timed vaccine recovery and contextual weather")
+	var operation_path := "user://operation_test.cfg"
+	if FileAccess.file_exists(operation_path):
+		DirAccess.remove_absolute(operation_path)
+	var op = load("res://scenes/operation.tscn").instantiate()
+	op.profile_path = operation_path
+	root.add_child(op)
+	op.set_physics_process(false)
+	await physics_frame
+	op._advance_operation(5.0)
+	if op.sector_spawned!=0 or op.operation.activated[0]:
+		fail("operation begins with exploration")
+		return
+	op.player.position = op.operation.BEACONS[0]
+	op._advance_operation(0.2)
+	if not op.operation.activated[0] or op.sector_spawned!=1 or op.enemies[0].kind!="walker":
+		fail("proximity activates authored encounter")
+		return
+	if op.interact() or not op.level.doors.has(0):
+		fail("terminal requires secured encounter")
+		return
+	op._damage(op.enemies[0],1000.0)
+	op.sector_spawned = op._quota()
+	op.sector_kills = op._quota()
+	op._advance_operation(0.2)
+	if not op.operation.secured[0] or not op.level.doors.has(0):
+		fail("clearing encounter alone does not open gate")
+		return
+	if not op.interact() or op.level.doors.has(0) or op.interact():
+		fail("one-time secured terminal opens gate")
+		return
+	op.player.position = Vector2(1300,640)
+	op._advance_operation(0.016)
+	if op.sector!=1 or op.operation.activated[1] or op.sector_spawned!=0:
+		fail("next sector requires new trigger")
+		return
+	op.queue_free()
+	await process_frame
+	if FileAccess.file_exists(operation_path):
+		DirAccess.remove_absolute(operation_path)
+	print("PASS 0.8 authored operation trigger, encounter composition and terminal gates")
+
 
 
 
