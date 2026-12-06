@@ -33,8 +33,10 @@ var gait_angle := 0.0
 var equipment: Dictionary = {}
 static var raster_frames: Dictionary = {}
 static var raster_checked := false
+static var raster_users := 0
 var animation_clock := 0.0
 func _ready() -> void:
+	raster_users += 1
 	if not raster_checked:
 		raster_checked = true
 		for state in ["idle","walk","attack"]:
@@ -123,3 +125,9 @@ func _draw() -> void:
 			var muzzle := 4.0+gun_length-recoil
 			draw_texture_rect(MUZZLE,Rect2(muzzle-5.0,-12.0,35.0 if weapon==2 else 25.0,24.0),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)
+
+func _exit_tree() -> void:
+	raster_users = maxi(0,raster_users-1)
+	if raster_users==0:
+		raster_frames.clear()
+		raster_checked = false
