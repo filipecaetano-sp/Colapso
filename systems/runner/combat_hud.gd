@@ -60,7 +60,7 @@ func _ready() -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_theme_constant_override("separation",4)
-	_label(left,("PRAÇA" if Campaign.map_index(stage) == 2 else "RESIDENCIAL")+" / %02d" % Campaign.phase(stage),20,MUTED)
+	_label(left,"%s / %02d" % [Campaign.map_spec(stage)["short"],Campaign.phase(stage)],20,MUTED)
 	health_label = _label(left,"VIDA 100%",24,INK)
 	health_bar = _bar(left,GREEN,10)
 	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
