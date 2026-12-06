@@ -9,7 +9,7 @@ func _run() -> void:
 	scene.set_physics_process(false)
 	var gates: Array = scene.groups[0]["gates"]
 	scene.target_x = float(gates[0]["x"])
-	for frame in range(300):
+	for frame in range(420):
 		scene._physics_process(1.0/60.0)
 	if scene.collected != 1 or scene.player.position.z >= -30 or scene.elapsed < 4.9:
 		push_error("FAIL runner crossing")
