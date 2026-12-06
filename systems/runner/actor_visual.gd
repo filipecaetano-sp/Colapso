@@ -45,20 +45,27 @@ static func build(parent: Node3D, infected: bool, variant: int = 0) -> Dictionar
 		part(torso,Vector3(0,0.50,0),Vector3(0.38,0.09,0.32),Color(0.20,0.23,0.17))
 	var legs: Array[Node3D] = []
 	var arms: Array[Node3D] = []
+	var knees: Array[Node3D] = []
+	var elbows: Array[Node3D] = []
 	for side in [-1,1]:
 		var leg := pivot(parent,Vector3(float(side)*0.15,0.85,0))
 		part(leg,Vector3(0,-0.21,0),Vector3(0.23,0.46,0.25),pants,true)
-		part(leg,Vector3(0,-0.54,0),Vector3(0.19,0.38,0.21),pants,true)
-		part(leg,Vector3(0,-0.76,-0.07 if not infected else 0.07),Vector3(0.21,0.18,0.32),boots)
+		var knee := pivot(leg,Vector3(0,-0.42,0))
+		part(knee,Vector3(0,-0.17,0),Vector3(0.19,0.38,0.21),pants,true)
+		part(knee,Vector3(0,-0.34,-0.07 if not infected else 0.07),Vector3(0.21,0.18,0.32),boots)
+		knees.append(knee)
 		legs.append(leg)
 		var arm := pivot(torso,Vector3(float(side)*0.29,0.43,0))
 		part(arm,Vector3(0,-0.14,0),Vector3(0.20,0.33,0.21),cloth,true)
-		part(arm,Vector3(0,-0.36,0),Vector3(0.16,0.29,0.17),skin,true)
+		var elbow := pivot(arm,Vector3(0,-0.29,0))
+		part(elbow,Vector3(0,-0.12,0),Vector3(0.16,0.27,0.17),skin,true)
+		part(elbow,Vector3(0,-0.26,0),Vector3(0.15,0.17,0.16),skin if infected else boots,true)
+		elbows.append(elbow)
 		arms.append(arm)
 	var gun := pivot(torso,Vector3(0.31,0.20,-0.32))
 	if not infected:
 		weapon(gun,"PISTOLA")
-	return {"torso":torso,"legs":legs,"arms":arms,"gun":gun}
+	return {"torso":torso,"legs":legs,"arms":arms,"knees":knees,"elbows":elbows,"gun":gun}
 
 static func weapon(gun: Node3D, kind: String) -> void:
 	for child in gun.get_children():
@@ -97,10 +104,19 @@ static func animate(rig: Dictionary, time: float, infected: bool, speed: float, 
 	var swing: float = sin(cycle)
 	var legs: Array = rig["legs"]
 	var arms: Array = rig["arms"]
+	var knees: Array = rig["knees"]
+	var elbows: Array = rig["elbows"]
 	var torso: Node3D = rig["torso"]
-	legs[0].rotation.x = swing*0.58
-	legs[1].rotation.x = -swing*0.58
+	var stride: float = clampf(speed/5.6,0.28,1.0)
+	legs[0].rotation.x = swing*0.58*stride
+	legs[1].rotation.x = -swing*0.58*stride
+	var bend_sign: float = -1.0 if infected else 1.0
+	knees[0].rotation.x = bend_sign*(0.10+maxf(0.0,-swing)*0.75*stride)
+	knees[1].rotation.x = bend_sign*(0.10+maxf(0.0,swing)*0.75*stride)
+	elbows[0].rotation.x = -0.18 if infected else -0.40
+	elbows[1].rotation.x = -0.24 if infected else -0.45
 	arms[0].rotation.x = (1.1+swing*0.24) if infected else -0.85+swing*0.12
 	arms[1].rotation.x = (1.2-swing*0.20) if infected else -1.0
 	torso.position.y = 0.88 + absf(swing)*0.045
 	torso.rotation.z = clampf(lean*0.06,-0.15,0.15)
+	torso.rotation.x = 0.12 if not infected else -0.08
