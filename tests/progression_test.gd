@@ -81,7 +81,7 @@ func _run() -> void:
 		fail("market remains locked on failed extraction")
 		return
 	Career.record(true,0,0,120,PATH,10)
-	if Career.read(PATH)["unlocked_stage"] != 11 or Campaign.MAX_STAGE != 15 or Campaign.phase(11) != 1 or not Campaign.boss_stage(15):
+	if Career.read(PATH)["unlocked_stage"] != 11 or Campaign.MAX_STAGE != 20 or Campaign.phase(11) != 1 or not Campaign.boss_stage(15):
 		fail("market campaign progression")
 		return
 	set_meta("colapso_stage",15)
@@ -107,6 +107,44 @@ func _run() -> void:
 	market.queue_free()
 	await process_frame
 	print("PASS third map unlock, market geometry and mission progression")
+	for phase in range(11,15):
+		Career.record(true,0,0,145,PATH,phase)
+	Career.record(false,0,0,145,PATH,15)
+	if Career.read(PATH)["unlocked_stage"] != 15:
+		fail("avenue remains locked after failure")
+		return
+	Career.record(true,0,0,145,PATH,15)
+	if Career.read(PATH)["unlocked_stage"] != 16 or Campaign.phase(16) != 1 or not Campaign.boss_stage(20):
+		fail("avenue campaign progression")
+		return
+	set_meta("colapso_stage",20)
+	var avenue = load("res://scenes/runner.tscn").instantiate()
+	avenue.career_path = PATH
+	root.add_child(avenue)
+	avenue.set_physics_process(false)
+	if avenue.stage != 16 or avenue.run_duration != 150.0 or not avenue.has_node("AbandonedAvenue"):
+		fail("avenue scene or locked-stage guard")
+		return
+	var avenue_world: Node3D = avenue.get_node("AbandonedAvenue")
+	var avenue_batches := 0
+	var avenue_wheels := 0
+	for chunk in avenue_world.get_children():
+		for node in chunk.get_children():
+			if node is MultiMeshInstance3D:
+				avenue_batches += 1
+				if node.multimesh.mesh is CylinderMesh:
+					avenue_wheels += node.multimesh.instance_count
+	if avenue_batches < 100 or avenue_wheels < 100 or avenue.obstacles.is_empty():
+		fail("avenue geometry and road barriers")
+		return
+	avenue.queue_free()
+	await process_frame
+	for phase in range(16,21):
+		Career.record(true,0,0,170,PATH,phase)
+	if Career.read(PATH)["unlocked_stage"] != 20:
+		fail("campaign final stage cap")
+		return
+	print("PASS fourth map, avenue geometry and twenty-stage progression")
 	# Cross-map regression: recycling and boss rewards keep their old rules.
 	Career.record(true,0,0,75,PATH,1,0,{"scrap":24,"iron":8})
 	if not Career.recycle("iron",2,PATH)["ok"] or Career.recycle("iron",1,PATH)["ok"] or Career.recycle("blueprint",1,PATH)["ok"]:
