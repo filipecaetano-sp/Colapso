@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.3.0 — primeira missão com seis interiores exploráveis, portas destrutíveis, coleta e extração de equipamentos, armaduras modulares persistentes, seleção de equipamento e iluminação interior/exterior. Arte original vetorial ainda provisória; qualidade final e FPS no Android pendentes.
+0.4.0 — arsenal e equipamentos persistentes, cinco raridades de armas, seis caixas de armas recuperáveis, conversão de duplicatas em peças, cinco aprimoramentos por arma, seleção de arma inicial, sprites originais de infectados com braços animados e sons distintos de recarga. Uma única missão permanece em refinamento; arte vetorial, balanceamento e desempenho real no Android ainda não atingiram validação final.
