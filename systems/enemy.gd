@@ -5,9 +5,9 @@ var kind := "walker"
 var health := 54.0
 var speed := 76.0
 var damage := 8.0
-var target: CharacterBody2D
-var level: Node2D
-var art: Node2D
+var target
+var level
+var art
 var path := PackedVector2Array()
 var nav_timer := 0.0
 var attack_timer := 0.0
