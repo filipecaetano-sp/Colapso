@@ -2,6 +2,12 @@ extends Control
 const Career = preload("res://systems/career.gd")
 const Loot = preload("res://systems/loot_catalog.gd")
 var quantities: Dictionary = {}
+var career_path := Career.FILE
+const Recycling = preload("res://systems/recycling_catalog.gd")
+var exchange_buttons: Dictionary = {}
+var status: Label
+var balance: Label
+var milestone: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -19,8 +25,8 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation",18)
 	_label(column,"DEPÓSITO",42,Color(0.91,0.91,0.83))
 	_label(column,"Materiais recuperados durante as missões",20,Color(0.73,0.76,0.67))
-	var career := Career.read()
-	_label(column,"$ %d   •   %d suprimentos" % [career["cash"],career["supplies"]],24,Color(0.76,0.82,0.56))
+	var career := Career.read(career_path)
+	balance = _label(column,"$ %d   •   %d suprimentos" % [career["cash"],career["supplies"]],24,Color(0.76,0.82,0.56))
 	var scroll := ScrollContainer.new()
 	column.add_child(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -52,7 +58,24 @@ func _ready() -> void:
 		var amount := _label(row,str(career["loot_"+key]),32,Color(0.94,0.94,0.86))
 		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		quantities[key] = amount
-	_label(column,"Use os materiais na bancada de armas.",19,Color(0.71,0.74,0.65))
+	_label(list,"RECICLAGEM",28,Color(0.91,0.91,0.83))
+	_label(list,"Conversões sem retorno. Utilize apenas excedentes.",19,Color(0.71,0.74,0.65))
+	for id in Recycling.RECIPES:
+		var recipe: Dictionary = Recycling.RECIPES[id]
+		var lines := PackedStringArray()
+		for key in recipe["cost"]:
+			lines.append("%d %s" % [recipe["cost"][key],Loot.ITEMS[key]["label"]])
+		var button := Button.new()
+		button.text = "%s → %d %s" % [" + ".join(lines),recipe["output"],Loot.ITEMS[id]["label"]]
+		button.custom_minimum_size.y = 64
+		button.add_theme_font_size_override("font_size",20)
+		list.add_child(button)
+		button.pressed.connect(_exchange.bind(str(id)))
+		exchange_buttons[id] = button
+	milestone = _label(list,"",19,Color(0.78,0.84,0.57))
+	status = _label(column,"",19,Color(0.78,0.84,0.57))
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_refresh()
 	var bench := Button.new()
 	bench.text = "BANCADA DE ARMAS"
 	bench.custom_minimum_size.y = 68
@@ -73,3 +96,17 @@ func _label(parent: Control,value: String,size: int,color: Color) -> Label:
 	label.add_theme_color_override("font_color",color)
 	parent.add_child(label)
 	return label
+
+func _refresh() -> void:
+	var career := Career.read(career_path)
+	balance.text = "$ %d   •   %d suprimentos" % [career["cash"],career["supplies"]]
+	for key in quantities:
+		quantities[key].text = str(career["loot_"+key])
+	for id in exchange_buttons:
+		exchange_buttons[id].disabled = not Recycling.can_exchange(career,id)
+	milestone.text = "Projeto garantido: %d / %d extrações do Colosso" % [int(career["colossus_extractions"])%Career.PROJECT_MILESTONE,Career.PROJECT_MILESTONE]
+
+func _exchange(id: String) -> void:
+	var result: Dictionary = Career.recycle(id,1,career_path)
+	status.text = str(result["message"])
+	_refresh()
