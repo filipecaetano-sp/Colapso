@@ -94,8 +94,8 @@ explosion="https://opengameart.org/content/mechanical-explosion"
 convert(file_sample(explosion,"mechanical_explosion.wav"),"explosion.wav",explosion,3.0)
 # CC0 recordings of airsoft handling by SpringySpringo; approximations for game reloads.
 handling="https://opengameart.org/content/gun-reload-sounds"
-convert(file_sample(handling,"assaultriflereload1.wav"),"reload_smg.wav",handling,1.65)
-convert(file_sample(handling,"shotguncock.wav"),"reload_shotgun.wav",handling,2.0)
+convert(file_sample(handling,"assaultriflereload1_0.wav"),"reload_smg.wav",handling,1.65)
+convert(file_sample(handling,"shotguncock_0.wav"),"reload_shotgun.wav",handling,2.0)
 assert len(REPORT)==20
 assert len({v["sha256"] for v in REPORT.values()})==20
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
