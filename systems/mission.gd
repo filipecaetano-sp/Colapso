@@ -7,6 +7,7 @@ const Controls = preload("res://systems/controls.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
+const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
 const QUOTAS := [12,18,24]
 const MAX_ENEMIES := 32
 var level
@@ -234,6 +235,8 @@ func _hit_prop(body: Object,amount: float) -> void:
 	fx.emit(at,Vector2.ZERO,12,Color(0.59,0.49,0.33),110,0.4)
 	if destroyed["kind"]=="barrel":
 		pending_blasts.append(at)
+	elif destroyed["kind"]=="door":
+		sound.play_at("collision",at,-9)
 	elif destroyed["kind"]!="door":
 		if drops.size()<64:
 			drops.append({"at":at,"amount":8})
@@ -269,22 +272,13 @@ func _build_lighting() -> void:
 	ambient_light = CanvasModulate.new()
 	ambient_light.color = Color(0.76,0.78,0.74)
 	add_child(ambient_light)
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(1,0.91,0.71,1),Color(1,0.91,0.71,0)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5,0.5)
-	tex.fill_to = Vector2(1.0,0.5)
-	tex.width = 256
-	tex.height = 256
 	lamp = PointLight2D.new()
-	lamp.texture = tex
+	lamp.texture = LIGHT_TEXTURE
 	lamp.texture_scale = 2.4
 	lamp.energy = 0.32
 	player.add_child(lamp)
 	glow = PointLight2D.new()
-	glow.texture = tex
+	glow.texture = LIGHT_TEXTURE
 	glow.texture_scale = 1.3
 	glow.energy = 0.0
 	player.add_child(glow)
