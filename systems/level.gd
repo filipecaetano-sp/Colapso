@@ -104,7 +104,7 @@ func _draw() -> void:
 		for y in [420,852]:
 			draw_line(Vector2(x+40,y),Vector2(x+1160,y),Color(0.55,0.54,0.45,0.5),3)
 	for rect in walls:
-		draw_rect(rect.grow(7).translated(Vector2(8,12)),Color(0,0,0,0.35))
+		draw_rect(Rect2(rect.position+Vector2(1,5),rect.size+Vector2(14,14)),Color(0,0,0,0.35))
 		draw_rect(rect,Color(0.30,0.32,0.29))
 		draw_rect(rect.grow(-9),Color(0.20,0.23,0.21))
 		draw_rect(rect,Color(0.48,0.48,0.42),false,4)
