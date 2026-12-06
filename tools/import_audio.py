@@ -90,7 +90,9 @@ convert(file_sample(impact,"thud2.wav"),"impact.wav",impact,0.8)
 convert(file_sample(impact,"thud3.wav"),"collision.wav",impact,0.8)
 paper="https://opengameart.org/content/scorchers-foley-sounds"
 convert(file_sample(paper,"paper_rustling.wav"),"cash.wav",paper,0.65)
-assert len(REPORT)==17
-assert len({v["sha256"] for v in REPORT.values()})==17
+explosion="https://opengameart.org/content/mechanical-explosion"
+convert(file_sample(explosion,"mechanical_explosion.wav"),"explosion.wav",explosion,3.0)
+assert len(REPORT)==18
+assert len({v["sha256"] for v in REPORT.values()})==18
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
-print("PASS 17 distinct CC0 sample-based sounds")
+print("PASS 18 distinct CC0 sample-based sounds")
