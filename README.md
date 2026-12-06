@@ -25,3 +25,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 0.8.1 validada no build #51: 148 recursos raster, 118 frames do sobrevivente, 14 sequências e 24 sons; APK assinado publicado. 0.9.0 amplia animações direcionais, entradas seguras de inimigos na operação e prioridade de áudio de combate; CI pendente.
 
 0.9.0 validada no build #53; 0.10.0 altera a operação para três ambientes originais (residencial, depósito, quarentena) e interface industrial escura com vermelho/azul, inspirada na referência sem incorporar arquivos do APK original. CI pendente. A equivalência com SAS 4 não está demonstrada.
+
+0.11.0 refina a resposta dos disparos: impactos agregados por alvo, recoil por arma, stagger cumulativo, traços a partir do cano e cadáveres raster consistentes. CI e teste em aparelho pendentes.

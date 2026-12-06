@@ -70,6 +70,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Operação original com três ambientes diferentes, mantendo gates e progressão; obstáculos e cobertura variam. As outras cinco missões mantêm geometria anterior. Marcas de carga, isolamento e desgaste originais.
 - HUD de combate com vida vermelha, painéis escuros, botões industriais e controles azul/vermelho. Menu corrige versão exibida. Chuva leve na operação.
 - CI passa a testar rotas locais e a gerar três capturas distintas da operação. Validação pendente. Não afirmar paridade visual/sonora, nem desempenho em aparelho.
+## Entrega 0.11.0 — sensação dos disparos
+- Recuo, força de impacto, largura de traçante e comprimento visual do cano definidos por arma. Raycast permanece no centro do ator para não atravessar cobertura próxima.
+- Projéteis de um disparo de escopeta resolvidos antes de aplicar dano, agregando impactos por alvo. Evita repetir efeitos e alterar colisão no meio do disparo.
+- Stagger cumulativo com decaimento temporal; inimigos pesados requerem mais impacto. Efeitos direcionais, fumaça breve, traçantes com fade e limite existente de partículas.
+- Infectados raster em morte preservam silhueta do sprite licenciado; deformação e deslocamento visual limitados, não animação de morte final nem ragdoll físico. Recuo visual no torso do jogador.
+- Testes adicionais de traçante, recuo e impacto cumulativo. CI não cancela build em andamento quando uma nova alteração chega. Validar compilação, sensação e performance em Android antes de considerar paridade.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

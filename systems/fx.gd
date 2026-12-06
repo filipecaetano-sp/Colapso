@@ -17,17 +17,24 @@ func sparks(at: Vector2,direction: Vector2) -> void:
 	emit(at,direction,5,Color(0.96,0.74,0.42),210,0.18)
 func casing(at: Vector2,direction: Vector2) -> void:
 	emit(at,direction,1,Color(0.70,0.56,0.30),115,0.50)
-func trace(a: Vector2,b: Vector2) -> void:
+func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
+	var count := 5 if weapon==2 else 2
+	emit(at,direction,count,Color(0.55,0.56,0.53,0.35),42.0,0.23)
+
+func trace(a: Vector2,b: Vector2,width: float=1.8) -> void:
+	if a.distance_squared_to(b)<1.0:
+		return
 	if traces.size()>=MAX_TRACES:
 		traces.pop_front()
-	traces.append({"a":a,"b":b,"time":0.075})
+	traces.append({"a":a,"b":b,"time":0.075,"width":clampf(width,0.8,3.0)})
 	queue_redraw()
-func blood(at: Vector2,lethal: bool) -> void:
-	emit(at,Vector2.ZERO,9 if lethal else 4,Color(0.45,0.07,0.045),150.0,0.32)
+func blood(at: Vector2,lethal: bool,force: Vector2=Vector2.ZERO) -> void:
+	var direction := force.normalized()
+	emit(at,direction,12 if lethal else 5,Color(0.45,0.07,0.045),150.0,0.32)
 	for i in range(5 if lethal else 2):
 		if stains.size()>=MAX_STAINS:
 			stains.pop_front()
-		stains.append({"at":at+Vector2.from_angle(randf()*TAU)*randf_range(3,22),"radius":randf_range(3,12 if lethal else 6)})
+		stains.append({"at":at+direction*randf_range(0,18)+Vector2.from_angle(randf()*TAU)*randf_range(3,22),"radius":randf_range(3,12 if lethal else 6)})
 	queue_redraw()
 func blast(at: Vector2) -> void:
 	if blasts.size()>=12:
@@ -55,7 +62,10 @@ func _draw() -> void:
 	for s in stains:
 		draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
 	for t in traces:
-		draw_line(t["a"],t["b"],Color(1,0.85,0.51,0.7),1.8,true)
+		var alpha := clampf(float(t["time"])/0.075,0.0,1.0)
+		var width := float(t["width"])
+		draw_line(t["a"],t["b"],Color(0.95,0.58,0.22,alpha*0.22),width+2.0,true)
+		draw_line(t["a"],t["b"],Color(1,0.89,0.63,alpha*0.8),width,true)
 	for b in blasts:
 		var phase: float = 1.0-float(b["time"])/0.55
 		draw_circle(b["at"],32+phase*120,Color(0.94,0.52,0.14,(1.0-phase)*0.27))

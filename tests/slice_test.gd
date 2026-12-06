@@ -87,6 +87,12 @@ func _run() -> void:
 	if not scene.shoot() or scene.player.magazines[0]!=11 or enemy.health>=54.0 or scene.shoot():
 		fail("hit detection, ammo and cooldown")
 		return
+	if scene.fx.traces.is_empty() or scene.fx.traces[0]["a"].distance_to(scene.player.position)<20.0:
+		fail("tracer starts near muzzle, not actor center")
+		return
+	if float(Weapons.DATA[2]["recoil"])<=float(Weapons.DATA[0]["recoil"]):
+		fail("weapon-specific recoil")
+		return
 	scene.player.cooldown = 0
 	if not scene.player.reload():
 		fail("reload initiation")
@@ -164,6 +170,15 @@ func _run() -> void:
 	if combat.player.health!=100.0:
 		fail("dodgeable attack")
 		return
+	# Two fast low-damage impacts should interrupt a lightweight enemy.
+	attacker.hit(15.0,Vector2.RIGHT*95.0)
+	if attacker.stagger>0.0:
+		fail("single light impact should not stagger")
+		return
+	attacker.hit(15.0,Vector2.RIGHT*95.0)
+	if attacker.stagger<=0.0:
+		fail("accumulated light impacts should stagger")
+		return
 	attacker.position = Vector2(835,610)
 	combat.level._prop(Rect2(628,588,44,44),"barrel")
 	combat.level._prop(Rect2(698,588,44,44),"barrel")
@@ -207,6 +222,7 @@ func _run() -> void:
 	combat.queue_free()
 	await process_frame
 	print("PASS 0.2 combat attack timing, chain destruction, corpses and particle budgets")
+	print("PASS 0.11 muzzle traces, weapon recoil and cumulative impacts")
 	# A fresh isolated profile: exploration and extraction equipment banking.
 	var gear = load("res://scenes/mission.tscn").instantiate()
 	gear.profile_path = PATH

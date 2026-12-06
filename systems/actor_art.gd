@@ -29,6 +29,8 @@ var attack := 0.0
 var reload_pose := 0.0
 var fall := 0.0
 var dead := false
+var death_direction := Vector2.ZERO
+var death_travel := 0.0
 var gait_angle := 0.0
 var equipment: Dictionary = {}
 static var raster_frames: Dictionary = {}
@@ -102,6 +104,15 @@ func _draw() -> void:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
 	var moving: bool = motion.length_squared()>0.1 and not dead
+	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
+		# Keep the licensed body silhouette during death instead of swapping
+		# to the unrelated provisional vector artwork.
+		var corpse: Texture2D = raster_frames["idle"][0]
+		var settled := 1.0-pow(1.0-fall,3.0)
+		draw_set_transform(death_direction*death_travel*settled,facing+PI/2.0+fall*0.35,Vector2(1.0+fall*0.25,1.0-fall*0.22))
+		draw_texture_rect(corpse,Rect2(-32,-32,64,64),false,tint.darkened(0.12+fall*0.20))
+		draw_set_transform(Vector2.ZERO)
+		return
 	if kind in ["walker","runner"] and not dead and raster_frames.size()==3:
 		var state := "attack" if attack>0.0 else ("walk" if moving else "idle")
 		var frame := clampi(floori((1.0-attack/maxf(attack_length,0.01))*8.0),0,7) if state=="attack" else posmod(floori(animation_clock*(14.0 if kind=="runner" else (10.0 if moving else 5.0))),8)
@@ -176,7 +187,7 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 		index = clampi(floori((1.0-flash/0.06)*frames.size()),0,frames.size()-1)
 	var torso: Texture2D = frames[index]
 	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
-	draw_texture_rect(torso,Rect2(-38,-38,76,76),false,tint)
+	draw_texture_rect(torso,Rect2(-38-recoil*0.45,-38,76,76),false,tint)
 	# Keep recovered gear visible without replacing the artist's frame sequences.
 	if equipment.get("vest",false):
 		draw_texture_rect(VEST,Rect2(-19,-16,24,32),false,tint)

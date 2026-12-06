@@ -405,6 +405,10 @@ func shoot() -> bool:
 		return false
 	var spec: Dictionary = player.weapon_spec()
 	var origin: Vector2 = player.position
+	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
+	var hits: Dictionary = {}
+	# Resolve all pellets against the same pre-shot world. Apply one combined
+	# hit per target, preventing pellet-order artifacts and repeated stagger.
 	for i in range(int(spec["pellets"])):
 		var dir: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
 		var end: Vector2 = origin+dir*float(spec["range"])
@@ -413,14 +417,27 @@ func shoot() -> bool:
 		if not hit.is_empty():
 			end = hit["position"]
 			var target = hit["collider"]
-			if is_instance_valid(target) and enemies.has(target):
-				_damage(target,float(spec["damage"]),dir*150.0)
-			else:
-				_hit_prop(target,float(spec["damage"]))
-				fx.sparks(end,-dir)
-				sound.play_at("impact",end,-23)
-		fx.trace(origin,end)
-	fx.casing(origin,player.facing.orthogonal())
+			if is_instance_valid(target):
+				var entry: Dictionary = hits.get(target,{"damage":0.0,"force":Vector2.ZERO,"at":end,"direction":dir})
+				entry["damage"] += float(spec["damage"])
+				entry["force"] += dir*float(spec["impact_force"])
+				hits[target] = entry
+		# Ray starts at the actor for collision safety; visual trace begins at
+		# muzzle distance along the ray, never beyond a close obstruction.
+		var trace_start: Vector2 = origin+dir*minf(float(spec["muzzle"]),origin.distance_to(end))
+		fx.trace(trace_start,end,float(spec["trace_width"]))
+	for target in hits:
+		if not is_instance_valid(target):
+			continue
+		var entry: Dictionary = hits[target]
+		if enemies.has(target):
+			_damage(target,float(entry["damage"]),entry["force"])
+		else:
+			_hit_prop(target,float(entry["damage"]))
+			fx.sparks(entry["at"],-entry["direction"])
+			sound.play_at("impact",entry["at"],-23)
+	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
+	fx.muzzle_smoke(visual_muzzle,player.facing,player.weapon)
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
@@ -429,7 +446,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 		return
 	var pos: Vector2 = enemy.position
 	var killed: bool = enemy.hit(damage,force)
-	fx.blood(pos,killed)
+	fx.blood(pos,killed,force)
 	if killed:
 		enemies.erase(enemy)
 		enemy.art.dead = true

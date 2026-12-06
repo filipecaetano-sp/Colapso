@@ -92,7 +92,8 @@ func consume_shot() -> bool:
 		return false
 	magazines[weapon] -= 1
 	cooldown = float(weapon_spec()["interval"])
-	art.recoil = 6.0 if weapon==2 else 3.5
+	var spec := weapon_spec()
+	art.recoil = float(spec["recoil"])
 	art.flash = 0.06
-	kick = -facing*(42.0 if weapon==2 else 12.0)
+	kick = -facing*float(spec["kick"])
 	return true

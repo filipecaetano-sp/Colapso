@@ -1,8 +1,8 @@
 extends RefCounted
 const DATA = [
-	{"name":"Pistola","damage":26.0,"capacity":12,"interval":0.28,"reload":1.15,"range":650.0,"pellets":1,"spread":0.035,"reserve":96,"sound":"pistol"},
-	{"name":"Submetralhadora","damage":15.0,"capacity":30,"interval":0.09,"reload":1.65,"range":540.0,"pellets":1,"spread":0.11,"reserve":180,"sound":"smg"},
-	{"name":"Escopeta","damage":16.0,"capacity":6,"interval":0.72,"reload":2.0,"range":380.0,"pellets":7,"spread":0.24,"reserve":48,"sound":"shotgun"}
+	{"name":"Pistola","damage":26.0,"capacity":12,"interval":0.28,"reload":1.15,"range":650.0,"pellets":1,"spread":0.035,"reserve":96,"sound":"pistol","impact_force":155.0,"recoil":3.8,"kick":14.0,"muzzle":32.0,"trace_width":1.6},
+	{"name":"Submetralhadora","damage":15.0,"capacity":30,"interval":0.09,"reload":1.65,"range":540.0,"pellets":1,"spread":0.11,"reserve":180,"sound":"smg","impact_force":95.0,"recoil":2.6,"kick":9.0,"muzzle":38.0,"trace_width":1.3},
+	{"name":"Escopeta","damage":16.0,"capacity":6,"interval":0.72,"reload":2.0,"range":380.0,"pellets":7,"spread":0.24,"reserve":48,"sound":"shotgun","impact_force":85.0,"recoil":8.0,"kick":48.0,"muzzle":42.0,"trace_width":2.0}
 ]
 
 const TIERS := ["Comum","Incomum","Raro","Épico","Lendário"]

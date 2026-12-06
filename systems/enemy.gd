@@ -19,6 +19,7 @@ var attack_aim := Vector2.ZERO
 var previous_position := Vector2.ZERO
 var stuck := 0.0
 var charge_left := 0.0
+var impact_meter := 0.0
 signal spit(origin: Vector2,direction: Vector2,damage: float)
 func attack_distance() -> float:
 	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else 40.0))
@@ -43,6 +44,7 @@ func advance(delta: float) -> void:
 		return
 	attack_timer = maxf(0.0,attack_timer-delta)
 	stagger = maxf(0.0,stagger-delta)
+	impact_meter = maxf(0.0,impact_meter-delta*44.0)
 	var diff: Vector2 = target.global_position-global_position
 	if charge_left>0.0:
 		charge_left = maxf(0.0,charge_left-delta)
@@ -114,15 +116,20 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		amount *= 0.40
 	health -= amount
 	art.hurt = 0.12
-	if amount>=20.0:
-		stagger = 0.12 if kind=="brute" else 0.19
-		push = force.limit_length(110.0 if kind=="brute" else 220.0)
+	impact_meter += maxf(0.0,amount)
+	var resistance := 34.0 if kind in ["brute","bloater"] else 20.0
+	if impact_meter>=resistance:
+		impact_meter = 0.0
+		stagger = 0.12 if kind in ["brute","bloater"] else 0.19
+		push = force.limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0
 		art.attack = 0.0
 		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:
 		dead = true
+		art.death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(art.facing)
+		art.death_travel = minf(22.0,force.length()*0.065)
 		collision_layer = 0
 		collision_mask = 0
 		return true
