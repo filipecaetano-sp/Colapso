@@ -1,6 +1,7 @@
 extends Control
 # Compact portrait overlay. Input passes through everything except the dodge button.
 signal dodge_requested
+signal pause_requested
 
 const INK := Color(0.91,0.91,0.85)
 const MUTED := Color(0.68,0.72,0.66)
@@ -16,6 +17,7 @@ var ammo_label: Label
 var stats_label: Label
 var notice: Label
 var dodge: Button
+var pause_button: Button
 var last_notice := ""
 
 func _ready() -> void:
@@ -85,6 +87,18 @@ func _ready() -> void:
 	dodge.add_theme_stylebox_override("disabled",_style(Color(0.13,0.14,0.12,0.83),Color(0.30,0.32,0.28),22))
 	dodge.pressed.connect(func(): dodge_requested.emit())
 	dodge.text = "ESQUIVA"
+	pause_button = Button.new()
+	add_child(pause_button)
+	pause_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	pause_button.offset_left = 26
+	pause_button.offset_right = 126
+	pause_button.offset_top = -132
+	pause_button.offset_bottom = -28
+	pause_button.text = "II"
+	pause_button.focus_mode = Control.FOCUS_NONE
+	pause_button.add_theme_font_size_override("font_size",30)
+	pause_button.add_theme_stylebox_override("normal",_style(Color(0.11,0.15,0.11,0.90),Color(0.61,0.67,0.46),22))
+	pause_button.pressed.connect(func(): pause_requested.emit())
 
 func _style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -126,4 +140,5 @@ func update_state(hp: float, elapsed: float, duration: float, weapon: String, am
 	ammo_bar.value = 100.0*(1.0-clampf(reload_left/maxf(reload_total,0.1),0,1)) if reload_left > 0.0 else 100.0*float(ammo)/maxf(float(capacity),1.0)
 	stats_label.text = "%d ABATES  •  %d PLACAS" % [kills,collected]
 	dodge.disabled = cooldown > 0.0 or finished
+	pause_button.disabled = finished
 	dodge.text = "%.1fs" % cooldown if cooldown > 0.0 else "ESQUIVA"
