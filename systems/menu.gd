@@ -1,86 +1,204 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
+const Weapons = preload("res://systems/weapons.gd")
+const Campaign = preload("res://systems/campaign.gd")
+const UI = preload("res://systems/ui_theme.gd")
+const Art = preload("res://systems/actor_art.gd")
+const BACKDROP = preload("res://assets/art/command_backdrop.svg")
+const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
+var profile_path := Profile.PATH
+var preview
+var preview_area: Control
+var career: Dictionary
+var primary_button: Button
+var mode_buttons: Array[Button] = []
+var nav_buttons: Array[Button] = []
+var header: HBoxContainer
+var dashboard: HBoxContainer
+var footer: HBoxContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.045,0.048,0.055)
-	var trim := ColorRect.new()
-	trim.color = Color("#9f343a")
-	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(trim)
-	trim.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	trim.offset_bottom = 4
+	theme = UI.build()
+	career = Profile.read(profile_path)
+	var bg := TextureRect.new()
+	bg.texture = BACKDROP
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var scroll := ScrollContainer.new()
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	var list := VBoxContainer.new()
-	list.custom_minimum_size.x = 440
-	list.add_theme_constant_override("separation",10)
-	center.add_child(list)
-	_label(list,"OPERAÇÃO DE CONTENÇÃO",19)
-	_label(list,"COLAPSO",58)
-	_label(list,"SUBÚRBIO  /  01 · ROTA DE EXTRAÇÃO",22)
-	var career := Profile.read()
-	_label(list,"XP %d   •   $ %d   •   EXTRAÇÕES %d" % [career["xp"],career["cash"],career["wins"]],18)
-	var training := Button.new()
-	training.text = "%s · NÍVEL %d · %d PONTOS" % [Classes.DATA[career["class_id"]]["name"].to_upper(),Classes.level(int(career["xp"])),Classes.available(career)]
-	training.custom_minimum_size.y = 48
-	training.add_theme_font_size_override("font_size",20)
-	list.add_child(training)
-	training.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/training.tscn"))
-	var play := Button.new()
-	play.text = "CAMPANHA · 5 CAPÍTULOS"
-	play.custom_minimum_size.y = 50
-	play.add_theme_font_size_override("font_size",25)
-	list.add_child(play)
-	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/campaign.tscn"))
-	_label(list,"MISSÕES LIVRES",17)
-	for mode in [["OPERAÇÃO DE CONTENÇÃO","operation"],["EXTRAÇÃO CLÁSSICA","mission"],["RESGATAR VIP","rescue"],["RESTABELECER ENERGIA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA INFINITA","endless"]]:
-		var choice := Button.new()
-		choice.text = mode[0]
-		choice.custom_minimum_size.y = 44
-		choice.add_theme_font_size_override("font_size",21)
-		list.add_child(choice)
-		choice.pressed.connect(_start.bind(str(mode[1])))
-	_label(list,"Ondas: %d  •  Tokens: %d  •  Chefes extraídos: %d" % [career["best_wave"],career["tokens"],career["boss_kills"]],16)
-	var inventory := Button.new()
-	inventory.text = "ARSENAL E EQUIPAMENTOS"
-	inventory.custom_minimum_size.y = 48
-	inventory.add_theme_font_size_override("font_size",22)
-	list.add_child(inventory)
-	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
-	var workshop := Button.new()
-	workshop.text = "OFICINA · MODIFICAÇÕES"
-	workshop.custom_minimum_size.y = 48
-	list.add_child(workshop)
-	workshop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/workshop.tscn"))
-	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
-	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Versão "+str(ProjectSettings.get_setting("application/config/version"))+" · Offline",16)
-	var credits := Button.new()
-	credits.text = "CRÉDITOS E LICENÇAS"
-	credits.custom_minimum_size.y = 42
-	list.add_child(credits)
-	credits.pressed.connect(_credits)
-func _label(parent: Control,value: String,font: int) -> void:
+	var margin := MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+side,20)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation",12)
+	margin.add_child(page)
+	header = HBoxContainer.new()
+	header.add_theme_constant_override("separation",14)
+	page.add_child(header)
+	var brand := VBoxContainer.new()
+	brand.add_theme_constant_override("separation",0)
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(brand)
+	_label(brand,"COLAPSO",42,UI.TEXT)
+	_label(brand,"COMANDO TÁTICO  /  OPERAÇÕES DE CONTENÇÃO",15,UI.MUTED)
+	_metric(header,"CRÉDITOS","$ %d" % career["cash"])
+	_metric(header,"PEÇAS",str(career["parts"]))
+	_metric(header,"TOKENS",str(career["tokens"]))
+	dashboard = HBoxContainer.new()
+	dashboard.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dashboard.add_theme_constant_override("separation",14)
+	page.add_child(dashboard)
+	_build_operator(dashboard)
+	_build_operations(dashboard)
+	footer = HBoxContainer.new()
+	footer.add_theme_constant_override("separation",10)
+	page.add_child(footer)
+	var status := _label(footer,"OFFLINE · "+str(ProjectSettings.get_setting("application/config/version")),15,UI.MUTED)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(footer,"CONTROLES",_controls,Vector2(150,42))
+	_button(footer,"CRÉDITOS",_credits,Vector2(150,42))
+func _label(parent: Control,value: String,font_size: int=18,tint: Color=UI.TEXT) -> Label:
 	var label := Label.new()
 	label.text = value
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size",font)
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
 	parent.add_child(label)
-
-
+	return label
+func _button(parent: Control,value: String,callback: Callable,minimum: Vector2=Vector2(0,48)) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = minimum
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(button)
+	button.pressed.connect(callback)
+	return button
+func _panel(parent: Control,edge: Color=UI.EDGE) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel",UI.frame(Color("#1c242d"),edge,13.0))
+	parent.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",8)
+	panel.add_child(content)
+	return content
+func _metric(parent: Control,caption: String,value: String) -> void:
+	var block := _panel(parent)
+	block.custom_minimum_size.x = 110
+	_label(block,caption,13,UI.MUTED)
+	_label(block,value,23,UI.GOLD)
+func _build_operator(parent: Control) -> void:
+	var col := _panel(parent,Color("#657780"))
+	var panel := col.get_parent() as PanelContainer
+	panel.custom_minimum_size.x = 350
+	var class_id: String = career["class_id"]
+	var spec: Dictionary = Classes.DATA[class_id]
+	_label(col,"OPERADOR  /  "+str(spec["name"]).to_upper(),23,spec["color"])
+	var level := Classes.level(int(career["xp"]))
+	_label(col,"NÍVEL %d    ·    %d XP" % [level,career["xp"]],17,UI.MUTED)
+	var xp := ProgressBar.new()
+	xp.max_value = Classes.XP_PER_POINT
+	xp.value = int(career["xp"])%Classes.XP_PER_POINT
+	xp.show_percentage = false
+	xp.custom_minimum_size.y = 9
+	col.add_child(xp)
+	var preview_panel := PanelContainer.new()
+	preview_panel.add_theme_stylebox_override("panel",UI.frame(Color("#101920"),Color("#3f545e"),0.0))
+	preview_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_panel.custom_minimum_size.y = 132
+	col.add_child(preview_panel)
+	preview_area = Control.new()
+	preview_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview_area.clip_contents = true
+	preview_panel.add_child(preview_area)
+	preview = Art.new()
+	preview.weapon = int(career["weapon_start"])
+	preview.weapon_tier = int(career["weapon_tier_"+str(preview.weapon)])
+	for slot in Profile.SLOTS:
+		preview.equipment[slot] = career["equip_"+slot]
+	preview.scale = Vector2(2.2,2.2)
+	preview.facing = -0.65
+	preview.gait_angle = -0.65
+	preview_area.add_child(preview)
+	preview_area.resized.connect(_center_preview)
+	_center_preview.call_deferred()
+	var weapon: int = career["weapon_start"]
+	var texture_path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[weapon]["preview"])
+	var weapon_texture: Texture2D = ICONS[int(Weapons.DATA[weapon]["family"])]
+	if ResourceLoader.exists(texture_path):
+		var candidate = load(texture_path)
+		if candidate is Texture2D:
+			weapon_texture = candidate
+	var weapon_row := HBoxContainer.new()
+	col.add_child(weapon_row)
+	var icon := TextureRect.new()
+	icon.texture = weapon_texture
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(112,46)
+	weapon_row.add_child(icon)
+	var w := VBoxContainer.new()
+	weapon_row.add_child(w)
+	_label(w,str(Weapons.DATA[weapon]["name"]),18,Weapons.COLORS[preview.weapon_tier])
+	_label(w,"ARMA INICIAL · +%d" % career["weapon_rank_"+str(weapon)],13,UI.MUTED)
+	nav_buttons.append(_button(col,"TREINAMENTO · %d PONTOS" % Classes.available(career),_start.bind("training")))
+	nav_buttons.append(_button(col,"ARSENAL E ARMADURAS",_start.bind("inventory")))
+	nav_buttons.append(_button(col,"OFICINA DE MODIFICAÇÕES",_start.bind("workshop")))
+func _center_preview() -> void:
+	if is_instance_valid(preview_area) and is_instance_valid(preview):
+		preview.position = preview_area.size*0.5
+func _process(delta: float) -> void:
+	if is_instance_valid(preview):
+		preview.update_art(delta,Vector2.ZERO,Vector2.from_angle(-0.65))
+func _build_operations(parent: Control) -> void:
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation",12)
+	parent.add_child(right)
+	var hero := _panel(right,Color("#a25950"))
+	var hero_panel := hero.get_parent() as PanelContainer
+	hero_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_label(hero,"CAMPANHA  /  REGIÃO 01",16,Color("#e4a399"))
+	_label(hero,"COLAPSO URBANO",32,UI.TEXT)
+	var total := 0
+	var next_index := 0
+	for i in range(Campaign.STAGES.size()):
+		var stars: int = career["campaign_stars_"+str(i)]
+		total += stars
+		if stars>0 and i<Campaign.STAGES.size()-1:
+			next_index = i+1
+	var next_stage: Dictionary = Campaign.STAGES[next_index]
+	_label(hero,"PRÓXIMO CAPÍTULO · "+str(next_stage["name"]).to_upper() if total<15 else "CAMPANHA CONCLUÍDA · REJOGUE",18,UI.MUTED)
+	var bar := ProgressBar.new()
+	bar.max_value = 15
+	bar.value = total
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 9
+	hero.add_child(bar)
+	_label(hero,"%d / 15 ESTRELAS" % total,15,UI.GOLD)
+	primary_button = _button(hero,"ABRIR MAPA DA CAMPANHA",_start.bind("campaign"),Vector2(0,55))
+	UI.primary(primary_button)
+	_label(right,"MISSÕES LIVRES",17,UI.MUTED)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",9)
+	right.add_child(grid)
+	for mode in [["CONTENÇÃO","operation"],["EXTRAÇÃO","mission"],["RESGATE VIP","rescue"],["REDE ELÉTRICA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA","endless"]]:
+		mode_buttons.append(_button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,53)))
+	var record := _panel(right)
+	_label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],17,UI.MUTED)
 func _start(mode: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/"+mode+".tscn")
-
+func _controls() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Controles"
+	dialog.dialog_text = "Celular: controle esquerdo para mover, direito para mirar e atirar.\nBotões inferiores: recarregar, trocar arma, granada, ação e habilidade.\nPC: WASD + mouse, R recarrega, Q troca, G granada, E ação, F habilidade."
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(820,260))
 func _credits() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Créditos de recursos"

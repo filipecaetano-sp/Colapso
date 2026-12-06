@@ -122,6 +122,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Tela de campanha com desbloqueio sequencial, objetivos, estrelas, recordes e bônus inicial; modos livres disponíveis sem bloqueio. Saves antigos preservados, sem inferir progresso específico a partir de vitórias agregadas.
 - Uma estrela por conclusão, outra por tempo, outra por vida >=70; recordes melhoram independentemente. Bônus de primeira conclusão guardado junto ao resultado para não duplicar em replay.
 - Testes de desbloqueio, derrota, recompensa única, recorde e rotas locais dos cinco capítulos. Ajuste da faixa de sorteio de bloater na missão comum. CI e validação de jogabilidade Android pendentes.
+## Entrega 0.20.0 — centro de operações
+- Menu horizontal sem lista de rolagem: operador equipado com sprite real do jogo, arma inicial e XP, moedas e peças, campanha em destaque e seis modos livres; acesso direto a arsenal, treinamento e oficina.
+- Fundo vetorial original, tema militar comum com estados de botão e foco, cores de raridade preservadas. Arsenal reflete módulo instalado nos atributos (antes de bônus de classe).
+- Capturas reais de menu, campanha, arsenal, treinamento e oficina publicadas pelo CI; teste de limites do dashboard 1280x720 e carregamento das telas. Não garante legibilidade em todos os celulares; playtest físico pendente.
+- Arte de personagem ainda utiliza os sprites licenciados existentes e não retratos humanos novos. Não declarar paridade gráfica com SAS 4.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

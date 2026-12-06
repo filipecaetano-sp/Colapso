@@ -1,5 +1,6 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
+const UI = preload("res://systems/ui_theme.gd")
 const Classes = preload("res://systems/classes.gd")
 var profile_path := Profile.PATH
 var cards: HBoxContainer
@@ -7,6 +8,7 @@ var balance: Label
 var feedback: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.build()
 	var bg := ColorRect.new()
 	bg.color = Color("#11151b")
 	add_child(bg)
@@ -80,6 +82,8 @@ func _refresh() -> void:
 		_label(col,"Recarga: %ds" % int(spec["cooldown"]),16,Color("#b5c1d0"))
 		var pick := _button(col,"SELECIONADA" if data["class_id"]==id else "SELECIONAR",_select.bind(id))
 		pick.disabled = data["class_id"]==id
+		if not pick.disabled:
+			UI.primary(pick)
 		for skill in Classes.SKILLS:
 			var rank := Classes.rank(data,id,skill)
 			_label(col,str(spec["ability"] if skill=="active" else spec[skill]),20,spec["color"])

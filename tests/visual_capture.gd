@@ -80,5 +80,23 @@ func _run() -> void:
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
+	for screen_name in ["menu","campaign","inventory","training","workshop"]:
+		var screen = load("res://scenes/"+screen_name+".tscn").instantiate()
+		root.add_child(screen)
+		await create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		var screenshot := root.get_texture().get_image()
+		if screenshot.is_empty() or screenshot.save_png(out.path_join("ui_"+screen_name+".png"))!=OK:
+			push_error("CAPTURE FAILED UI "+screen_name)
+			quit(1)
+			return
+		if screen_name=="menu":
+			if screen.dashboard.get_global_rect().end.y>720.0 or screen.footer.get_global_rect().end.y>720.0 or screen.dashboard.get_global_rect().end.x>1280.0:
+				push_error("CAPTURE FAILED dashboard overflow")
+				quit(1)
+				return
+		screen.queue_free()
+		await process_frame
+	print("PASS 0.20 five interface captures and dashboard bounds")
 	await create_timer(0.15).timeout
 	quit(0)

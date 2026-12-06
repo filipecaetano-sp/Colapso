@@ -1,8 +1,10 @@
 extends Control
 const Campaign = preload("res://systems/campaign.gd")
 const Profile = preload("res://systems/profile.gd")
+const UI = preload("res://systems/ui_theme.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.build()
 	var bg := ColorRect.new()
 	bg.color = Color("#11161c")
 	add_child(bg)
@@ -73,6 +75,8 @@ func _ready() -> void:
 		var launch := Button.new()
 		launch.text = "REJOGAR" if stars>0 else ("INICIAR" if unlocked else "BLOQUEADO")
 		launch.disabled = not unlocked
+		if unlocked and stars==0:
+			UI.primary(launch)
 		launch.custom_minimum_size = Vector2(155,52)
 		row.add_child(launch)
 		launch.pressed.connect(_launch.bind(i))

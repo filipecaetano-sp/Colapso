@@ -1,5 +1,6 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
+const UI = preload("res://systems/ui_theme.gd")
 const Weapons = preload("res://systems/weapons.gd")
 var profile_path := Profile.PATH
 var selected := 0
@@ -10,6 +11,7 @@ var feedback: Label
 var picker: OptionButton
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.build()
 	var bg := ColorRect.new()
 	bg.color = Color("#11171d")
 	add_child(bg)
@@ -108,6 +110,8 @@ func _refresh() -> void:
 		upgrade.disabled = not owned or rank>=Weapons.MOD_MAX or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
 		var equip := _button(col,"REMOVER" if choice==id else "INSTALAR",_equip.bind("" if choice==id else id))
 		equip.disabled = not owned or rank<=0
+		if choice==id:
+			UI.primary(equip)
 func _upgrade(id: String) -> void:
 	feedback.text = "Módulo aprimorado." if Profile.upgrade_mod(selected,id,profile_path)==OK else "Recursos insuficientes."
 	_refresh()

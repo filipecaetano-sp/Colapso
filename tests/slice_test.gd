@@ -1086,6 +1086,27 @@ func _run() -> void:
 		await process_frame
 	DirAccess.remove_absolute(campaign_path)
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
+	var command = load("res://scenes/menu.tscn").instantiate()
+	root.add_child(command)
+	await process_frame
+	if not is_instance_valid(command.primary_button) or command.mode_buttons.size()!=6 or command.nav_buttons.size()!=3 or not is_instance_valid(command.preview):
+		fail("command dashboard navigation and operator preview")
+		return
+	if command.preview.weapon!=int(command.career["weapon_start"]) or command.preview.weapon_tier!=int(command.career["weapon_tier_"+str(command.preview.weapon)]):
+		fail("operator preview reflects equipped loadout")
+		return
+	command.queue_free()
+	await process_frame
+	for name in ["inventory","training","workshop","campaign"]:
+		var screen = load("res://scenes/"+name+".tscn").instantiate()
+		root.add_child(screen)
+		await process_frame
+		if screen.theme==null or screen.get_child_count()<2:
+			fail("shared interface theme "+name)
+			return
+		screen.queue_free()
+		await process_frame
+	print("PASS 0.20 command dashboard and themed navigation")
 
 
 

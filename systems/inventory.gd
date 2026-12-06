@@ -1,5 +1,6 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
+const UI = preload("res://systems/ui_theme.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg")]
@@ -10,8 +11,9 @@ var feedback: Label
 var selected := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.build()
 	var bg := ColorRect.new()
-	bg.color = Color("#171e1a")
+	bg.color = UI.INK
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
@@ -43,8 +45,8 @@ func _panel(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#252d26")
-	style.border_color = Color("#465348")
+	style.bg_color = UI.SURFACE
+	style.border_color = UI.EDGE
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(6)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
@@ -92,6 +94,8 @@ func _refresh() -> void:
 		var tier: int = data["weapon_tier_"+str(i)]
 		var rank: int = data["weapon_rank_"+str(i)]
 		var spec := Weapons.effective(i,tier,rank)
+		var mod := Weapons.mod_choice(data,i)
+		Weapons.apply_mod(spec,mod,Weapons.mod_rank(data,i,mod))
 		var card := _panel(arsenal)
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -102,6 +106,8 @@ func _refresh() -> void:
 		_label(info,str(spec["name"])+"  +"+str(rank),22,Weapons.COLORS[tier])
 		_label(info,Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
 		_label(info,"Dano %.1f × %d  |  %.1f tiros/s  |  Recarga %.2fs" % [spec["damage"],spec["pellets"],1.0/float(spec["interval"]),spec["reload"]],16)
+		if mod!="":
+			_label(info,str(Weapons.MOD_DATA[mod]["name"])+" · Nível %d" % Weapons.mod_rank(data,i,mod),15,UI.GOLD)
 		var actions := HBoxContainer.new()
 		card.add_child(actions)
 		var chosen: bool = data["weapon_start"]==i
