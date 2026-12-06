@@ -24,11 +24,11 @@ func _ready() -> void:
 	for side in ["left","right"]:
 		margin.add_theme_constant_override("margin_"+side,42)
 	for side in ["top","bottom"]:
-		margin.add_theme_constant_override("margin_"+side,64)
+		margin.add_theme_constant_override("margin_"+side,36)
 	var column := VBoxContainer.new()
 	margin.add_child(column)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation",22)
+	column.add_theme_constant_override("separation",15)
 	_label(column,"OPERAÇÃO DE SOBREVIVÊNCIA",20,Color(0.68,0.72,0.56))
 	_label(column,"COLAPSO",76,Color(0.90,0.90,0.81))
 	_label(column,"O mundo acabou. Sua luta não.",24,Color(0.76,0.78,0.68))
@@ -50,6 +50,8 @@ func _ready() -> void:
 	play_button.pressed.connect(_play)
 	var upgrade_button := _button(column,"MELHORIAS PERMANENTES")
 	upgrade_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/upgrades.tscn"))
+	var inventory_button := _button(column,"DEPÓSITO DE MATERIAIS")
+	inventory_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	options_button = _button(column,"CONFIGURAÇÕES")
 	options_button.pressed.connect(func(): settings.visible = not settings.visible)
 	settings = VBoxContainer.new()
