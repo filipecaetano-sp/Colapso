@@ -2,6 +2,10 @@ extends Node2D
 const FLOOR = preload("res://assets/art/asphalt.svg")
 const CRATE = preload("res://assets/art/crate.svg")
 const CAR = preload("res://assets/art/car.svg")
+const BARREL = preload("res://assets/art/barrel.svg")
+const ROOF = preload("res://assets/art/roof.svg")
+const CONCRETE = preload("res://assets/art/concrete.svg")
+const GRASS = preload("res://assets/art/grass.svg")
 const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1280
@@ -10,6 +14,8 @@ var walls: Array[Rect2] = []
 var props: Array[Dictionary] = []
 var doors: Dictionary = {}
 var door_rects: Dictionary = {}
+var rubble: Array[Rect2] = []
+var damageables: Dictionary = {}
 func _ready() -> void:
 	nav.region = Rect2i(0,0,90,32)
 	nav.cell_size = Vector2(CELL,CELL)
@@ -30,6 +36,8 @@ func _ready() -> void:
 		_prop(Rect2(x+440+shift,455,110,55),"car")
 		_prop(Rect2(x+760,755,88,66),"crate")
 		_prop(Rect2(x+920,420,65,65),"crate")
+		_prop(Rect2(x+620,720,44,44),"barrel")
+		_prop(Rect2(x+1040,820,44,44),"barrel")
 		if sector < 2:
 			var boundary: float = x+1200.0
 			_wall(Rect2(boundary-20,40,40,460))
@@ -63,8 +71,11 @@ func _wall(rect: Rect2) -> void:
 	_body(rect)
 	_mark(rect,true)
 func _prop(rect: Rect2,kind: String) -> void:
-	props.append({"rect":rect,"kind":kind})
-	_body(rect)
+	var body := _body(rect)
+	var item := {"rect":rect,"kind":kind,"body":body,"hp":50.0 if kind=="crate" else (32.0 if kind=="barrel" else INF)}
+	props.append(item)
+	if kind!="car":
+		damageables[body] = item
 	_mark(rect,true)
 func open_door(sector: int) -> void:
 	if not doors.has(sector):
@@ -76,9 +87,33 @@ func open_door(sector: int) -> void:
 	_mark(door_rects[sector],false)
 	for rect in walls:
 		_mark(rect,true)
-	for p in props:
-		_mark(p["rect"],true)
+	_rebuild_obstacles()
 	queue_redraw()
+func _rebuild_obstacles() -> void:
+	for rect in walls:
+		_mark(rect,true)
+	for item in props:
+		_mark(item["rect"],true)
+	for id in doors:
+		_mark(door_rects[id],true)
+func damage_prop(body: Object,amount: float) -> Dictionary:
+	if not damageables.has(body) or amount<=0.0:
+		return {}
+	var item: Dictionary = damageables[body]
+	item["hp"] -= amount
+	if item["hp"]>0.0:
+		return {}
+	var rect: Rect2 = item["rect"]
+	var kind: String = item["kind"]
+	damageables.erase(body)
+	props.erase(item)
+	body.collision_layer = 0
+	body.queue_free()
+	rubble.append(rect)
+	_mark(rect,false)
+	_rebuild_obstacles()
+	queue_redraw()
+	return {"at":rect.get_center(),"kind":kind}
 func _nearest_free(p: Vector2i) -> Vector2i:
 	if nav.is_in_boundsv(p) and not nav.is_point_solid(p):
 		return p
@@ -99,6 +134,10 @@ func _draw() -> void:
 	draw_texture_rect(FLOOR,Rect2(0,0,WIDTH,HEIGHT),true)
 	for sector in range(3):
 		var x: float = 1200.0*sector
+		for y in [44,875]:
+			draw_texture_rect(GRASS,Rect2(x+45,y,1110,350),true)
+		for y in [400,855]:
+			draw_texture_rect(CONCRETE,Rect2(x+42,y,1116,28),true)
 		for j in range(12):
 			draw_rect(Rect2(x+45+j*95,634,45,5),Color(0.63,0.59,0.43,0.44))
 		for y in [420,852]:
@@ -109,10 +148,14 @@ func _draw() -> void:
 		draw_rect(rect.grow(-9),Color(0.20,0.23,0.21))
 		draw_rect(rect,Color(0.48,0.48,0.42),false,4)
 		if rect.size.x>100 and rect.size.y>100:
-			for i in range(1,4):
-				draw_line(rect.position+Vector2(14,rect.size.y*i/4),rect.position+Vector2(rect.size.x-14,rect.size.y*i/4),Color(0.32,0.34,0.30),2)
+			draw_texture_rect(ROOF,rect.grow(-6),false)
+	for rect in rubble:
+		for i in range(5):
+			var at: Vector2 = rect.get_center()+Vector2.from_angle(i*TAU/5.0)*rect.size.x*0.27
+			draw_rect(Rect2(at,Vector2(9,5)),Color(0.32,0.28,0.22))
 	for p in props:
-		draw_texture_rect(CAR if p["kind"]=="car" else CRATE,p["rect"],false)
+		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else CRATE)
+		draw_texture_rect(tex,p["rect"],false)
 	for sector in doors:
 		var rect: Rect2 = door_rects[sector]
 		draw_rect(rect,Color(0.36,0.32,0.23))
