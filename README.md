@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.5.0 — cinco arquétipos de infectados, ataque à distância com projéteis e cobertura, investidas antecipadas, câmera com antecipação limitada, HUD de munição e recarga, mapa tático, novos sprites originais de soldado e armas, detalhes de rua e controles táteis revisados. Uma missão em três setores; arte vetorial e balanceamento continuam provisórios, FPS no Android não medido.
+0.6.0 — três modos na primeira geometria ampliada: extração, escolta de VIP e sobrevivência infinita com diretor adaptativo. Portas interativas animadas, tokens de reviver, sete inimigos, ambiência interna/externa. Auditoria do APK em docs/SAS4_FIDELITY_AUDIT.md. Arte original provisória e validação da versão pendente.
