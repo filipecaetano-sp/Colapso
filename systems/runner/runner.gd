@@ -5,6 +5,7 @@ const Visual = preload("res://systems/runner/actor_visual.gd")
 const Suburb = preload("res://systems/environment/suburb.gd")
 const CombatFX = preload("res://systems/runner/combat_fx.gd")
 const Weapons = preload("res://systems/runner/weapon_profiles.gd")
+const CombatHUD = preload("res://systems/runner/combat_hud.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -20,7 +21,7 @@ var generator = Generator.new()
 var rng := RandomNumberGenerator.new()
 var player: Node3D
 var camera: Camera3D
-var hud: Label
+var hud: CombatHUD
 var notice: Label
 var dash_button: Button
 var groups: Array[Dictionary] = []
@@ -120,35 +121,11 @@ func _build_track() -> void:
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(root)
-	hud = Label.new()
-	hud.position = Vector2(20,20)
-	hud.add_theme_font_size_override("font_size",26)
-	hud.add_theme_color_override("font_shadow_color",Color.BLACK)
-	hud.add_theme_constant_override("shadow_offset_x",2)
-	hud.add_theme_constant_override("shadow_offset_y",2)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(hud)
-	notice = Label.new()
-	notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	notice.offset_top = 165
-	notice.offset_bottom = 235
-	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notice.add_theme_font_size_override("font_size",25)
-	root.add_child(notice)
-	dash_button = Button.new()
-	dash_button.text = "ESQUIVA"
-	dash_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	dash_button.offset_left = -172
-	dash_button.offset_top = -120
-	dash_button.offset_right = -24
-	dash_button.offset_bottom = -32
-	dash_button.pressed.connect(_dash)
-	root.add_child(dash_button)
+	hud = CombatHUD.new()
+	canvas.add_child(hud)
+	notice = hud.notice
+	dash_button = hud.dodge
+	hud.dodge_requested.connect(_dash)
 	_update_hud()
 
 func _dash() -> void:
@@ -331,6 +308,7 @@ func _shoot() -> void:
 
 func _physics_process(delta: float) -> void:
 	if finished:
+		combat_fx.advance(delta,player.position.z)
 		return
 	elapsed += delta
 	cooldown = maxf(0,cooldown-delta)
@@ -404,6 +382,4 @@ func _physics_process(delta: float) -> void:
 	_update_hud()
 
 func _update_hud() -> void:
-	hud.text = "COLAPSO  |  FASE 1\nVIDA %d%%   •   %ds\n%s  %d/%d\nABATES %d  |  PLACAS %d" % [ceili(hp),maxi(0,ceili(DURATION-elapsed)),weapon,ammo,capacity,kills,collected]
-	dash_button.disabled = cooldown > 0 or finished
-	dash_button.text = "%.1fs" % cooldown if cooldown>0 else "ESQUIVA"
+	hud.update_state(hp,elapsed,DURATION,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
