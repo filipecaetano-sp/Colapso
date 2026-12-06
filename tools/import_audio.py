@@ -46,8 +46,11 @@ def convert(sample,name,page,seconds,speed=1.0):
     with tempfile.TemporaryDirectory() as temp:
         src=Path(temp)/"source"; src.write_bytes(blob)
         dst=Path(temp)/"output.wav"
-        filters=f"aresample=44100,asetrate={round(44100*speed)},aresample=22050,highpass=f=40,alimiter=limit=0.85"
-        subprocess.run(["ffmpeg","-v","error","-y","-i",str(src),"-t",str(seconds),"-af",filters,"-ac","1","-ar","22050","-c:a","pcm_s16le",str(dst)],check=True,timeout=35)
+        # Preserve more bandwidth for short combat recordings; long loops
+        # retain the previous compact format to limit APK growth.
+        rate=44100 if name.startswith(("pistol","smg","shotgun","rifle_alt","reload","dry_fire","explosion")) else 22050
+        filters=f"aresample=44100,asetrate={round(44100*speed)},aresample={rate},highpass=f=40,alimiter=limit=0.85"
+        subprocess.run(["ffmpeg","-v","error","-y","-i",str(src),"-t",str(seconds),"-af",filters,"-ac","1","-ar",str(rate),"-c:a","pcm_s16le",str(dst)],check=True,timeout=35)
         with wave.open(str(dst)) as w:
             frames=w.getnframes()
             raw=w.readframes(frames)
@@ -56,7 +59,7 @@ def convert(sample,name,page,seconds,speed=1.0):
         data=dst.read_bytes()
         (OUT/name).write_bytes(data)
         print("Imported",name,"from",source,flush=True)
-        REPORT[name]={"page":page,"source_file":source,"license":"CC0","speed":speed,"sha256":hashlib.sha256(data).hexdigest(),"seconds":frames/22050}
+        REPORT[name]={"page":page,"source_file":source,"license":"CC0","speed":speed,"sha256":hashlib.sha256(data).hexdigest(),"seconds":frames/rate,"sample_rate":rate}
 shots="https://opengameart.org/content/gunshot-sounds"
 samples=pack(shots,r"/sounds\.zip$")
 pistol=pick(samples,r"(?:^|/)cz\.wav$|cz.?52|pistol")

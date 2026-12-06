@@ -771,6 +771,29 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(training_path)
 	print("PASS 0.13 class selection, training persistence and active abilities")
+	var sound_script = preload("res://systems/sound.gd")
+	if sound_script.occlusion_gain(true,120.0)!=-9.0 or sound_script.occlusion_gain(false,120.0)!=0.0 or sound_script.occlusion_gain(true,30.0)!=0.0:
+		fail("audio occlusion gain")
+		return
+	var lighting = load("res://scenes/operation.tscn").instantiate()
+	lighting.profile_path = PATH
+	root.add_child(lighting)
+	lighting.set_physics_process(false)
+	await physics_frame
+	lighting.sector = 2
+	lighting.player.position = Vector2(2910,640)
+	lighting._update_environment_lighting(1.0,false)
+	if lighting.scene_lights.size()!=3 or lighting.scene_lights[0].position.x<2400.0 or lighting.ambient_light.color.b<=lighting.ambient_light.color.r:
+		fail("sector lighting pool")
+		return
+	lighting.sound.duck = 1.0
+	lighting.sound.mix_environment(false,1.0,0.0)
+	if lighting.sound.duck!=0.0:
+		fail("audio duck recovery")
+		return
+	lighting.queue_free()
+	await process_frame
+	print("PASS 0.14 sector lighting and audio mix recovery")
 
 
 

@@ -8,6 +8,7 @@ const CONCRETE = preload("res://assets/art/concrete.svg")
 const GRASS = preload("res://assets/art/grass.svg")
 const TILE = preload("res://assets/art/interior_tile.svg")
 const FURNITURE = preload("res://assets/art/furniture.svg")
+const SHADOW = preload("res://assets/art/contact_shadow.svg")
 const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1440
@@ -307,15 +308,25 @@ func _draw() -> void:
 	if authored_operation:
 		_draw_operation_details()
 	for rect in interiors:
-		draw_texture_rect(interior_texture,rect,true)
+		draw_texture_rect(interior_texture,rect,true,Color(0.79,0.81,0.78))
+		for side in [0,1]:
+			var y := rect.position.y if side==0 else rect.end.y-10
+			draw_rect(Rect2(rect.position.x,y,rect.size.x,10),Color(0.03,0.035,0.04,0.30))
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
 	for rect in walls:
-		draw_rect(Rect2(rect.position+Vector2(1,5),rect.size+Vector2(14,14)),Color(0,0,0,0.35))
-		draw_rect(rect,Color(0.30,0.32,0.29))
-		draw_rect(rect.grow(-9),Color(0.20,0.23,0.21))
-		draw_rect(rect,Color(0.48,0.48,0.42),false,4)
+		# Soft contact shadow plus a directional wall face. Collision and
+		# navigable geometry are deliberately unchanged.
+		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(12,5),rect.size+Vector2(48,45)),false,Color(1,1,1,0.75))
+		draw_rect(Rect2(rect.position+Vector2(7,10),rect.size+Vector2(12,12)),Color(0.02,0.025,0.027,0.48))
+		draw_rect(rect,Color(0.29,0.30,0.29))
 		if rect.size.x>100 and rect.size.y>100:
-			draw_texture_rect(ROOF,rect.grow(-6),false)
+			draw_texture_rect(ROOF,rect.grow(-5),false,Color(0.85,0.85,0.82))
+		else:
+			draw_texture_rect(pavement_texture,rect,true,Color(0.58,0.59,0.57))
+		var bottom := rect.end.y
+		draw_rect(Rect2(rect.position.x,bottom-6,rect.size.x,6),Color(0.13,0.15,0.16,0.90))
+		draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color(0.64,0.64,0.59,0.65),2.0)
+		draw_line(rect.position,Vector2(rect.position.x,bottom),Color(0.49,0.51,0.49,0.65),2.0)
 	for rect in rubble:
 		for i in range(5):
 			var at: Vector2 = rect.get_center()+Vector2.from_angle(i*TAU/5.0)*rect.size.x*0.27
@@ -326,6 +337,7 @@ func _draw() -> void:
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
+		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
 		draw_texture_rect(tex,rect,false)
 	for item in caches:
 		if not item["taken"]:

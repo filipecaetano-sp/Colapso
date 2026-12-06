@@ -80,6 +80,8 @@ var gear_notice_left := 0.0
 var gear_label: Label
 var ambient_light: CanvasModulate
 var lamp: PointLight2D
+var scene_lights: Array[PointLight2D] = []
+var light_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
@@ -130,6 +132,7 @@ func _ready() -> void:
 	camera.make_current()
 	sound = Sound.new()
 	add_child(sound)
+	sound.listener = player
 	weather = Weather.new()
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
@@ -200,8 +203,7 @@ func _physics_process(delta: float) -> void:
 		if nearest_enemy!=null:
 			sound.play_at("zombie_%d"%rng.randi_range(0,3),nearest_enemy.position,-20)
 		groan_timer = rng.randf_range(1.8,3.4)
-	ambient_light.color = ambient_light.color.lerp(Color(0.56,0.59,0.56) if inside else Color(0.76,0.78,0.74),minf(1.0,delta*2.0))
-	lamp.energy = lerpf(lamp.energy,0.55 if inside else 0.32,minf(1.0,delta*2.0))
+	_update_environment_lighting(delta,inside)
 	_advance_corpses(delta)
 	_process_blasts()
 	flash_left = maxf(0.0,flash_left-delta)
@@ -541,7 +543,36 @@ func _build_lighting() -> void:
 	glow.texture = LIGHT_TEXTURE
 	glow.texture_scale = 1.3
 	glow.energy = 0.0
+	glow.color = Color("#ffd2a0")
 	player.add_child(glow)
+	if mission_mode=="operation":
+		for i in range(3):
+			var local_light := PointLight2D.new()
+			local_light.texture = LIGHT_TEXTURE
+			local_light.texture_scale = 1.65 if i==0 else 1.35
+			local_light.energy = 0.0
+			add_child(local_light)
+			scene_lights.append(local_light)
+		_update_environment_lighting(0.0,false)
+
+func _update_environment_lighting(delta: float,inside: bool) -> void:
+	var outside := Color(0.72,0.75,0.76) if mission_mode=="operation" else Color(0.76,0.78,0.74)
+	if mission_mode=="operation" and sector==2:
+		outside = Color(0.66,0.67,0.72)
+	ambient_light.color = ambient_light.color.lerp(Color(0.48,0.51,0.54) if inside else outside,minf(1.0,delta*2.0))
+	lamp.energy = lerpf(lamp.energy,0.65 if inside else 0.34,minf(1.0,delta*2.0))
+	light_clock = fposmod(light_clock+delta,60.0)
+	if scene_lights.size()!=3:
+		return
+	var x := sector*1200.0
+	var placements := [Vector2(x+160,425),Vector2(x+810,845),Vector2(x+1060,620)]
+	var tint: Color = [Color("#e5b778"),Color("#b2d0dd"),Color("#e17e68")][sector]
+	for i in range(scene_lights.size()):
+		var local_light := scene_lights[i]
+		local_light.position = placements[i]
+		local_light.color = tint if i!=2 else Color("#d8c3a4")
+		local_light.energy = 0.40 + (0.035*sin(light_clock*3.4+i) if sector==2 and i==0 else 0.0)
+		local_light.visible = local_light.position.distance_to(player.position)<900.0
 func _collect() -> void:
 	for i in range(drops.size()-1,-1,-1):
 		if player.position.distance_to(drops[i]["at"])<42.0:

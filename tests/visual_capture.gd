@@ -11,6 +11,7 @@ func _run() -> void:
 		scene.player.set_equipment(slot,true)
 	scene.camera.reset_smoothing()
 	scene.weather.advance(1.0,false)
+	scene._update_environment_lighting(1.0,false)
 	print("Raster road active: ",scene.level.road_texture.resource_path)
 	print("Raster zombie states: ",scene.player.art.raster_frames.size())
 	print("Raster survivor sequences: ",scene.player.art.survivor_frames.size())
@@ -47,6 +48,7 @@ func _run() -> void:
 	for sector in [1,2]:
 		scene.player.position = Vector2(1660,800) if sector==1 else Vector2(2910,640)
 		scene.sector = sector
+		scene._update_environment_lighting(1.0,false)
 		scene.camera.reset_smoothing()
 		scene._update_hud()
 		await create_timer(0.25).timeout

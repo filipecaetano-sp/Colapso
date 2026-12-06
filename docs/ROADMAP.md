@@ -87,6 +87,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Dois aprimoramentos por classe, cinco níveis cada. Um ponto por 100 XP de carreira, contabilizando todos os ranks já comprados; XP anterior preservado. Troca de classe mantém investimentos e equipamento. Valores de balanceamento são originais, não extraídos do SAS 4.
 - Tela de treinamento dedicada, seleção de classe, pontos disponíveis, ranks e descrições. Botão de habilidade no HUD e tecla F no PC; cooldown em tempo ativo, não durante pausa.
 - Testes de migração de XP, bloqueio de gasto sem pontos, persistência, cura limitada, fortificação e fogo rápido. Ainda não é uma árvore completa de habilidades nem expansão do catálogo de armas. CI e playtest pendentes.
+## Entrega 0.14.0 — refinamento audiovisual
+- Corrigida falha do build #57: chave de treinamento explicitamente tipada como String (commit af04615); build #58 em validação.
+- Sombras de contato originais, faces de parede texturizadas e contraste de interiores; sem mudanças de colisão.
+- Três luzes locais reutilizadas por setor na operação, com culling por distância, paletas próprias e pulsação discreta na quarentena; não usar sombras dinâmicas caras.
+- Quatro vozes de disparo, duas reservadas para recarga e dez para efeitos; atenuação de sons distantes atrás de cobertura, ducking de ambiência durante disparos/explosões. Importação de gravações curtas de combate em 44,1 kHz, loops mantidos em 22,05 kHz. Não garante melhora de fonte originalmente de baixa frequência.
+- Testes de culling/posicionamento, recuperação de mixagem e atenuação; capturas dos três setores atualizadas. CI e avaliação perceptual em Android pendentes. Assets ainda provisórios; nenhuma gravação do APK proprietário incorporada.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
