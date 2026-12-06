@@ -6,6 +6,8 @@ const BARREL = preload("res://assets/art/barrel.svg")
 const ROOF = preload("res://assets/art/roof.svg")
 const CONCRETE = preload("res://assets/art/concrete.svg")
 const GRASS = preload("res://assets/art/grass.svg")
+const TILE = preload("res://assets/art/interior_tile.svg")
+const FURNITURE = preload("res://assets/art/furniture.svg")
 const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1280
@@ -16,6 +18,9 @@ var doors: Dictionary = {}
 var door_rects: Dictionary = {}
 var rubble: Array[Rect2] = []
 var damageables: Dictionary = {}
+var interiors: Array[Rect2] = []
+var caches: Array[Dictionary] = []
+var interior_doors: Dictionary = {}
 func _ready() -> void:
 	nav.region = Rect2i(0,0,90,32)
 	nav.cell_size = Vector2(CELL,CELL)
@@ -29,10 +34,10 @@ func _ready() -> void:
 	for sector in range(3):
 		var x: float = 1200.0*sector
 		var shift: float = 0.0 if sector==0 else (70.0 if sector==1 else -60.0)
-		_wall(Rect2(x+190+shift,70,370,330))
+		_house(Rect2(x+190+shift,70,370,330),sector)
 		_wall(Rect2(x+650,70,380,280))
 		_wall(Rect2(x+130,900,370,310))
-		_wall(Rect2(x+720+shift,880,330,330))
+		_house(Rect2(x+720+shift,880,330,330),sector+3)
 		_prop(Rect2(x+440+shift,455,110,55),"car")
 		_prop(Rect2(x+760,755,88,66),"crate")
 		_prop(Rect2(x+920,420,65,65),"crate")
@@ -72,11 +77,43 @@ func _wall(rect: Rect2) -> void:
 	_mark(rect,true)
 func _prop(rect: Rect2,kind: String) -> void:
 	var body := _body(rect)
-	var item := {"rect":rect,"kind":kind,"body":body,"hp":50.0 if kind=="crate" else (32.0 if kind=="barrel" else INF)}
+	var item := {"rect":rect,"kind":kind,"body":body,"hp":50.0 if kind in ["crate","furniture"] else (32.0 if kind=="barrel" else (65.0 if kind=="door" else INF))}
 	props.append(item)
-	if kind!="car":
+	if kind in ["crate","barrel","furniture","door"]:
 		damageables[body] = item
 	_mark(rect,true)
+func _house(rect: Rect2,id: int) -> void:
+	interiors.append(rect)
+	var p: Vector2 = rect.position
+	var w: float = rect.size.x
+	var h: float = rect.size.y
+	var doorway: float = 120.0
+	var side_width: float = (w-doorway)*0.5
+	var north: bool = id>=3
+	_wall(Rect2(p,Vector2(22,h)))
+	_wall(Rect2(p+Vector2(w-22,0),Vector2(22,h)))
+	_wall(Rect2(p+Vector2(0,h-22 if north else 0),Vector2(w,22)))
+	var y: float = p.y if north else p.y+h-22
+	_wall(Rect2(p.x,y,side_width,22))
+	_wall(Rect2(p.x+side_width+doorway,y,side_width,22))
+	_prop(Rect2(p.x+side_width,y,doorway,22),"door")
+	interior_doors[id] = props.back()["body"]
+	# Furnished rooms leave at least 100 px of navigable corridor.
+	_prop(Rect2(p+Vector2(42,52),Vector2(75,44)),"furniture")
+	_prop(Rect2(p+Vector2(w-105,h-100),Vector2(65,48)),"furniture")
+	caches.append({"at":p+Vector2(w/2.0,h/2.0),"id":id,"taken":false,"kind":["helmet","vest","boots"][id%3]})
+func cache_at(at: Vector2) -> Dictionary:
+	for item in caches:
+		if not item["taken"] and at.distance_to(item["at"])<=38.0:
+			item["taken"] = true
+			queue_redraw()
+			return item.duplicate()
+	return {}
+func is_inside(at: Vector2) -> bool:
+	for rect in interiors:
+		if rect.has_point(at):
+			return true
+	return false
 func open_door(sector: int) -> void:
 	if not doors.has(sector):
 		return
@@ -106,6 +143,9 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	var rect: Rect2 = item["rect"]
 	var kind: String = item["kind"]
 	damageables.erase(body)
+	for id in interior_doors.keys():
+		if interior_doors[id]==body:
+			interior_doors.erase(id)
 	props.erase(item)
 	body.collision_layer = 0
 	body.queue_free()
@@ -142,6 +182,9 @@ func _draw() -> void:
 			draw_rect(Rect2(x+45+j*95,634,45,5),Color(0.63,0.59,0.43,0.44))
 		for y in [420,852]:
 			draw_line(Vector2(x+40,y),Vector2(x+1160,y),Color(0.55,0.54,0.45,0.5),3)
+	for rect in interiors:
+		draw_texture_rect(TILE,rect,true)
+		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
 	for rect in walls:
 		draw_rect(Rect2(rect.position+Vector2(1,5),rect.size+Vector2(14,14)),Color(0,0,0,0.35))
 		draw_rect(rect,Color(0.30,0.32,0.29))
@@ -154,8 +197,15 @@ func _draw() -> void:
 			var at: Vector2 = rect.get_center()+Vector2.from_angle(i*TAU/5.0)*rect.size.x*0.27
 			draw_rect(Rect2(at,Vector2(9,5)),Color(0.32,0.28,0.22))
 	for p in props:
-		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else CRATE)
+		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
 		draw_texture_rect(tex,p["rect"],false)
+	for item in caches:
+		if not item["taken"]:
+			var at: Vector2 = item["at"]
+			draw_rect(Rect2(at-Vector2(18,14),Vector2(36,28)),Color(0.14,0.23,0.17))
+			draw_rect(Rect2(at-Vector2(18,14),Vector2(36,28)),Color(0.62,0.73,0.48),false,2)
+			draw_line(at-Vector2(8,0),at+Vector2(8,0),Color(0.85,0.85,0.64),3)
+			draw_line(at-Vector2(0,8),at+Vector2(0,8),Color(0.85,0.85,0.64),3)
 	for sector in doors:
 		var rect: Rect2 = door_rects[sector]
 		draw_rect(rect,Color(0.36,0.32,0.23))
