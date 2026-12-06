@@ -24,12 +24,12 @@ func _ready() -> void:
 	var career := Profile.read()
 	_label(list,"XP %d   •   $ %d   •   EXTRAÇÕES %d" % [career["xp"],career["cash"],career["wins"]],18)
 	var play := Button.new()
-	play.text = "INICIAR MISSÃO"
+	play.text = "INICIAR OPERAÇÃO"
 	play.custom_minimum_size.y = 50
 	play.add_theme_font_size_override("font_size",25)
 	list.add_child(play)
-	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/mission.tscn"))
-	for mode in [["RESGATAR VIP","rescue"],["RESTABELECER ENERGIA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA INFINITA","endless"]]:
+	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/operation.tscn"))
+	for mode in [["EXTRAÇÃO CLÁSSICA","mission"],["RESGATAR VIP","rescue"],["RESTABELECER ENERGIA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA INFINITA","endless"]]:
 		var choice := Button.new()
 		choice.text = mode[0]
 		choice.custom_minimum_size.y = 44
@@ -45,7 +45,12 @@ func _ready() -> void:
 	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.7.0 · Offline",16)
+	_label(list,"Protótipo 0.8.0 · Offline",16)
+	var credits := Button.new()
+	credits.text = "CRÉDITOS E LICENÇAS"
+	credits.custom_minimum_size.y = 42
+	list.add_child(credits)
+	credits.pressed.connect(_credits)
 func _label(parent: Control,value: String,font: int) -> void:
 	var label := Label.new()
 	label.text = value
@@ -56,3 +61,10 @@ func _label(parent: Control,value: String,font: int) -> void:
 
 func _start(mode: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/"+mode+".tscn")
+
+func _credits() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Créditos de recursos"
+	dialog.dialog_text = "Animated Top Down Survivor Player — Riley Gombart\nCC BY 3.0 · https://creativecommons.org/licenses/by/3.0/\nhttps://opengameart.org/node/38111\nAdaptações: seleção de quadros, escala, composição e cor.\n\nAnimated Top Down Zombie — Riley Gombart (CC0)\nAsphalt Road Texture — ForKotLow (CC0)\nMateriais Concrete007 e Concrete031 — ambientCG (CC0)\nÁudio: amostras CC0 com proveniência no projeto.\nhttps://github.com/filipecaetano-sp/Colapso"
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(800,430))
