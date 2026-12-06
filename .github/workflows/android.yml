@@ -97,7 +97,7 @@ jobs:
           ffmpeg -version | sed -n '1p'
           python3 -m py_compile tools/import_audio.py
           python3 -u tools/import_audio.py 2>&1 | tee /tmp/godot-audio-import.log
-          grep -F "PASS 13 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
+          grep -F "PASS 17 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
       - name: Import and verify licensed sound streams
         shell: bash
         run: |
@@ -105,6 +105,7 @@ jobs:
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-audio-resources.log
           godot --headless --path . --script res://tests/audio_test.gd 2>&1 | tee /tmp/godot-audio.log
           grep -F "PASS audio sample completeness, bounded voices and shutdown" /tmp/godot-audio.log
+          grep -F "PASS dynamic weather audio and event feedback" /tmp/godot-audio.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|resources still in use at exit" /tmp/godot-audio.log; then exit 1; fi
       - name: Render real gameplay preview
         env:
