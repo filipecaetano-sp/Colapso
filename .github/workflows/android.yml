@@ -9,6 +9,7 @@ on:
       - 'export_presets.cfg'
       - '.github/workflows/android.yml'
       - 'assets/**'
+      - 'shaders/**'
       - 'tools/**'
   workflow_dispatch:
 permissions:
@@ -78,7 +79,25 @@ jobs:
           grep -F "PASS obstacle damage and dodge protection" /tmp/godot-runner.log
           grep -F "PASS slower pacing and forward camera" /tmp/godot-runner.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-runner.log; then exit 1; fi
+          godot --headless --path . --script res://tests/suburb_test.gd 2>&1 | tee /tmp/godot-suburb.log
+          grep -F "PASS suburb geometry" /tmp/godot-suburb.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-suburb.log; then exit 1; fi
           godot --headless --path . --quit-after 10
+      - name: Render real gameplay preview
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          fi
+          mkdir -p build
+          export COLAPSO_CAPTURE_DIR="$PWD/build"
+          timeout 90 xvfb-run -a -s "-screen 0 900x1400x24" godot --path . --rendering-method gl_compatibility --resolution 720x1280 --audio-driver Dummy --script res://tests/visual_capture.gd 2>&1 | tee /tmp/godot-visual.log
+          grep -F "PASS real engine render" /tmp/godot-visual.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR|Shader compilation failed|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
+          test -s build/suburb-gameplay.png
       - name: Export and verify debug APK
         shell: bash
         run: |
@@ -99,7 +118,7 @@ jobs:
           version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
       - uses: actions/upload-artifact@v6
         if: always()
         continue-on-error: true
