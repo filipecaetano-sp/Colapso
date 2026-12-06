@@ -15,3 +15,9 @@ Manter referência superior 2D/twin-stick, proporções, leitura visual, animaç
 - Progressão: raridades, armaduras, melhorias e tokens locais de reviver; contratos, classes, habilidades, chaves/caixas e núcleos especiais pendentes. Offline sem compras nem servidores.
 - Campanha pretendida: 10 regiões × 10 fases × 3 trechos, expansão após qualidade do primeiro conjunto.
 - Testes da 0.5.0 aprovados após correção do projétil (run 45); aviso de 3 recursos em uso no encerramento gráfico continua aberto. FPS, equivalência audiovisual e experiência Android real não foram medidos.
+
+## Evolução 0.7.0
+- Textura de asfalto ForKotLow (https://opengameart.org/content/asphalt-road-texture-free), CC0, convertida a 512px para uso em mosaico.
+- Animações Riley Gombart (https://opengameart.org/node/36209), CC0, tentativa de importação de 8 quadros por estado idle/walk/attack. A importação exige sequências identificáveis e mantém a arte original quando indisponíveis. Orientação, escala aparente, qualidade e continuidade de morte ainda exigem comparação visual.
+- Missões alternativas de energia e vacina com prazo de 90s após coleta (valor provisório, não extraído da referência). Cinco modos na mesma geometria.
+- Chuva em missões de energia e vacina, transição sonora interior/exterior e gemidos posicionais recorrentes. Áudio não corresponde ao catálogo original do SAS 4.
