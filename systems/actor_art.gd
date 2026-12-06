@@ -52,6 +52,26 @@ func _ready() -> void:
 				raster_frames[state] = frames
 		if raster_frames.size()!=3:
 			raster_frames.clear()
+	if raster_users==1:
+		for gun in ["handgun","rifle","shotgun"]:
+			for state in ["idle","move","shoot","reload"]:
+				var count: int = 3 if state=="shoot" else (15 if state=="reload" else 8)
+				_load_survivor_sequence("survivor_"+gun+"_"+state,count)
+		for state in ["walk","run"]:
+			_load_survivor_sequence("survivor_feet_"+state,8)
+		if survivor_frames.size()!=14:
+			survivor_frames.clear()
+func _load_survivor_sequence(prefix: String,count: int) -> void:
+	var frames: Array[Texture2D] = []
+	for i in range(count):
+		var path := "res://assets/art/generated/%s_%02d.png" % [prefix,i]
+		if not ResourceLoader.exists(path):
+			return
+		var texture = load(path)
+		if not texture is Texture2D:
+			return
+		frames.append(texture)
+	survivor_frames[prefix] = frames
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	animation_clock += delta
 	time += delta*maxf(0.0,direction.length())*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
