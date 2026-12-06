@@ -82,7 +82,15 @@ wind_links=[u for u in page_links(wind) if re.search(r"\.(ogg|wav|mp3)$",unquote
 if not wind_links: raise ValueError("Missing wind loop")
 wind_url=wind_links[0]
 convert((Path(unquote(urlparse(wind_url).path)).name,get(wind_url)),"wind.wav",wind,30.0)
-assert len(REPORT)==13
-assert len({v["sha256"] for v in REPORT.values()})==13
+# Recorded rainfall, metallic contact, and paper handling, all CC0.
+rain="https://opengameart.org/content/amb-rain-loop-1"
+convert(file_sample(rain,"amb_rain_loop_1.ogg"),"rain.wav",rain,90.0)
+impact="https://opengameart.org/content/metal-impact-sounds"
+convert(file_sample(impact,"thud2.wav"),"impact.wav",impact,0.8)
+convert(file_sample(impact,"thud3.wav"),"collision.wav",impact,0.8)
+paper="https://opengameart.org/content/scorchers-foley-sounds"
+convert(file_sample(paper,"paper_rustling.wav"),"cash.wav",paper,0.65)
+assert len(REPORT)==17
+assert len({v["sha256"] for v in REPORT.values()})==17
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
-print("PASS 13 distinct CC0 sample-based sounds")
+print("PASS 17 distinct CC0 sample-based sounds")
