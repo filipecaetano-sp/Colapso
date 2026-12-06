@@ -80,6 +80,7 @@ func advance(delta: float) -> void:
 		windup = 0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)
 		attack_aim = diff.normalized()
 		art.attack = windup
+		art.attack_length = windup
 func _clear_attack() -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,target.global_position,1)).is_empty()
 func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
