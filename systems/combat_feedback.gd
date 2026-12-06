@@ -53,9 +53,9 @@ func _draw() -> void:
 	if safe.has_point(goal):
 		draw_arc(goal,25,0.0,TAU,36,Color(tint,0.7),2.0,true)
 	else:
-		var direction := (goal-transform*player.global_position).normalized()
+		var direction: Vector2 = (goal-transform*player.global_position).normalized()
 		var edge := Vector2(clampf(goal.x,safe.position.x+12,safe.end.x-12),clampf(goal.y,safe.position.y+12,safe.end.y-12))
-		var side := direction.orthogonal()
+		var side: Vector2 = direction.orthogonal()
 		draw_colored_polygon(PackedVector2Array([edge+direction*10.0,edge-direction*8.0+side*7.0,edge-direction*8.0-side*7.0]),tint)
 		var label := "OBJETIVO · %d" % roundi(player.global_position.distance_to(waypoint))
 		var font := ThemeDB.fallback_font
