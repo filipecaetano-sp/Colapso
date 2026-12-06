@@ -1,0 +1,25 @@
+# Referência técnica de fidelidade — COLAPSO
+
+Base examinada: APK SAS: Zombie Assault 4 2.2.2 fornecido pelo usuário. Dados observados por inspeção dos cabeçalhos PNG e metadados XML dentro do APK, sem execução do aplicativo nem importação de seus recursos para COLAPSO.
+
+## Dados observados
+| Recurso | Dimensão do atlas | Células |
+|---|---:|---:|
+| Jogador | 848 × 652 | 485 |
+| Infectado lento | 420 × 404 | 161 |
+| Infectado rápido | 452 × 432 | 143 |
+| Infectado grande | 944 × 436 | 116 |
+
+O APK contém 395 arquivos WAV. As células XML possuem coordenadas, recorte, dimensão lógica e deslocamento de alinhamento. Células não equivalem necessariamente a quadros de animação únicos. O código nativo compilado não fornece o projeto-fonte integral.
+
+## Critérios de arte e som para a próxima entrega
+- Não utilizar os atlas nem os arquivos sonoros originais sem licença. Produzir arte e áudio próprios ou devidamente licenciados.
+- Manter escala aparente dos personagens, legibilidade das armas e enquadramento superior; usar resolução maior nos atlas de autoria original sem aumentar arbitrariamente o tamanho dos personagens na tela.
+- Alinhar corpo, pernas, arma e efeitos com pivôs estáveis, evitando deslizamento e mudanças bruscas durante o movimento.
+- Separar ciclos de marcha, corrida, mira, disparo, recarga, ataque, reação ao dano e morte. Variar visuais por tipo de infectado.
+- Criar cenário residencial detalhado com superfícies, objetos e sombras que não comprometam a identificação de obstáculos reais.
+- Substituir sons provisórios por gravações licenciadas específicas: ataques, recarga por tipo de arma, explosão, passos, impactos, gritos e ambiente. Ajustar volume, variação, espacialização e sobreposição.
+- Validar a experiência em uma missão jogável, com vídeo/captura real do motor e teste no Android; não tratar maior resolução como prova de qualidade artística.
+
+## Limites da versão 0.1.0
+Arte vetorial original temporária, movimento de pernas simplificado, som de granada provisório, amostras iniciais reaproveitadas sob CC0 e ausência de avaliação real de fluidez no dispositivo. A primeira missão existe, mas a experiência ainda não é equivalente ao jogo de referência.
