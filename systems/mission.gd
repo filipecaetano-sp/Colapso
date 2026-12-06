@@ -921,7 +921,7 @@ func _update_hud() -> void:
 	if mission_mode=="endless":
 		stats.text = "SOBREVIVÊNCIA · ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 		objective.text = "Próxima onda em %.1fs" % director.rest if director.rest>0.0 else "Elimine infectados %d / %d" % [sector_kills,_quota()]
-			if director.is_boss_wave() and director.rest<=0.0:
+		if director.is_boss_wave() and director.rest<=0.0:
 			objective.text = "ONDA DE CHEFE · %d / %d" % [sector_kills,_quota()]
 	elif mission_mode=="rescue":
 		if not vip.released:
