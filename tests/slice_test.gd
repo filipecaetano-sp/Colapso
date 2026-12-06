@@ -116,8 +116,12 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(PATH)
 	print("PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence")
+	scene.queue_free()
+	await process_frame
+	await physics_frame
 	# Separate arena: interaction, attack timing, chain damage and visual budgets.
 	var combat = load("res://scenes/mission.tscn").instantiate()
+	combat.profile_path = PATH
 	root.add_child(combat)
 	combat.set_physics_process(false)
 	combat.spawn_enemy("walker")
@@ -323,7 +327,7 @@ func _run() -> void:
 		return
 	threat.projectiles.advance(0.80,threat.player)
 	if not is_equal_approx(threat.player.health,89.0) or not threat.projectiles.shots.is_empty():
-		fail("swept projectile hits player once")
+		fail("swept projectile hits player once: hp=%s shots=%s" % [threat.player.health,threat.projectiles.shots.size()])
 		return
 	threat.player.hit_guard = 0.0
 	threat.player.position = Vector2(1080,200)
@@ -385,8 +389,6 @@ func _run() -> void:
 
 
 
-	scene.sound.stop_all()
-	scene.queue_free()
 	await process_frame
 	await create_timer(0.15).timeout
 	quit(0)
