@@ -1,4 +1,5 @@
 extends Control
+const Loot = preload("res://systems/loot_catalog.gd")
 signal resume_requested
 signal retry_requested
 signal menu_requested
@@ -72,6 +73,11 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 	heading.add_theme_font_size_override("font_size",36)
 	detail.text = "Tempo: %ds\nAbates: %d\nPlacas: %d\nVida restante: %d%%\n\n+%d SUPRIMENTOS\nTotal: %d" % [floori(seconds),kills,plates,ceili(hp),result["earned"],result["career"]["supplies"]]
 	detail.text += "\n+$ %d  •  SALDO $ %d" % [result.get("cash_earned",0),result["career"].get("cash",0)]
+	var bag: Dictionary = result.get("loot_earned",{})
+	if Loot.total(bag) > 0:
+		detail.text += "\n+%d MATERIAIS GUARDADOS" % Loot.total(bag)
+		if not won:
+			detail.text += "\nComuns: metade • Raros: integral"
 	if result.get("unlocked",false):
 		detail.text += "\nFASE %02d DESBLOQUEADA" % int(result["career"]["unlocked_stage"])
 	if not result["saved"]:
