@@ -1,0 +1,343 @@
+extends Node3D
+
+const Generator = preload("res://systems/gates/gate_generator.gd")
+const ROAD_WIDTH := 9.0
+const DURATION := 75.0
+const SPEED := 7.0
+const COLORS = [Color(0.18,0.56,0.32), Color(0.18,0.4,0.72), Color(0.72,0.45,0.15), Color(0.66,0.18,0.18)]
+var generator = Generator.new()
+var rng := RandomNumberGenerator.new()
+var player: Node3D
+var camera: Camera3D
+var hud: Label
+var notice: Label
+var dash_button: Button
+var groups: Array[Dictionary] = []
+var enemies: Array[Dictionary] = []
+var materials: Dictionary = {}
+var elapsed := 0.0
+var next_gate := 26.0
+var next_enemy := 0.8
+var shot_timer := 0.0
+var cooldown := 0.0
+var dash_time := 0.0
+var move_dir := 1.0
+var target_x := 0.0
+var touch_id := -1
+var mouse_drag := false
+var hp := 100.0
+var damage := 20.0
+var rate := 3.0
+var reload_factor := 1.0
+var ammo := 12
+var capacity := 12
+var reload_left := 0.0
+var weapon := "PISTOLA"
+var kills := 0
+var collected := 0
+var finished := false
+var flash_left := 0.0
+var weapon_mesh: MeshInstance3D
+
+func _ready() -> void:
+	rng.randomize()
+	generator.rng.seed = rng.randi()
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.56,0.60,0.60)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75,0.78,0.78)
+	env.ambient_light_energy = 0.65
+	environment.environment = env
+	add_child(environment)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52,-30,0)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	add_child(sun)
+	_build_track()
+	player = Node3D.new()
+	add_child(player)
+	_box(player,Vector3(0,0.90,0),Vector3(0.55,0.65,0.30),Color(0.26,0.34,0.20))
+	_box(player,Vector3(0,1.39,0),Vector3(0.28,0.30,0.27),Color(0.62,0.49,0.36))
+	_box(player,Vector3(0,0.95,0.22),Vector3(0.38,0.48,0.20),Color(0.34,0.29,0.20))
+	_box(player,Vector3(-0.16,0.39,0),Vector3(0.22,0.65,0.24),Color(0.20,0.22,0.19))
+	_box(player,Vector3(0.16,0.39,0),Vector3(0.22,0.65,0.24),Color(0.20,0.22,0.19))
+	weapon_mesh = _box(player,Vector3(0.35,1.04,-0.32),Vector3(0.13,0.14,0.54),Color(0.12,0.13,0.13))
+	camera = Camera3D.new()
+	camera.fov = 58
+	add_child(camera)
+	camera.make_current()
+	_build_hud()
+	_camera_follow()
+	_spawn_gate(next_gate)
+	next_gate += 70.0
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	if not materials.has(color):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.roughness = 0.92
+		materials[color] = material
+	instance.material_override = materials[color]
+	parent.add_child(instance)
+	instance.position = at
+	return instance
+
+func _build_track() -> void:
+	var length: float = DURATION * SPEED + 80.0
+	_box(self,Vector3(0,-0.15,-length/2+10),Vector3(ROAD_WIDTH,0.3,length),Color(0.24,0.25,0.24))
+	_box(self,Vector3(0,-0.28,-length/2+10),Vector3(38,0.25,length),Color(0.30,0.34,0.24))
+	for i in range(int(length/8)):
+		var z: float = -float(i)*8.0
+		_box(self,Vector3(0,0.012,z),Vector3(0.09,0.025,2.8),Color(0.65,0.61,0.45))
+		for side in [-1,1]:
+			_box(self,Vector3(float(side)*4.65,0.03,z),Vector3(0.28,0.24,7.8),Color(0.43,0.43,0.39))
+			if i % 3 == 0:
+				var x: float = float(side)*rng.randf_range(7,12)
+				var h: float = rng.randf_range(2.2,5.0)
+				_box(self,Vector3(x,h/2,z),Vector3(3.8,h,5.0),Color(0.46,0.44,0.38))
+				_box(self,Vector3(x,h+0.15,z),Vector3(4.0,0.3,5.2),Color(0.29,0.29,0.27))
+
+func _build_hud() -> void:
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(root)
+	hud = Label.new()
+	hud.position = Vector2(20,20)
+	hud.add_theme_font_size_override("font_size",26)
+	hud.add_theme_color_override("font_shadow_color",Color.BLACK)
+	hud.add_theme_constant_override("shadow_offset_x",2)
+	hud.add_theme_constant_override("shadow_offset_y",2)
+	root.add_child(hud)
+	notice = Label.new()
+	notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	notice.position = Vector2(20,155)
+	notice.add_theme_font_size_override("font_size",25)
+	root.add_child(notice)
+	dash_button = Button.new()
+	dash_button.text = "ESQUIVA"
+	dash_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	dash_button.offset_left = -172
+	dash_button.offset_top = -120
+	dash_button.offset_right = -24
+	dash_button.offset_bottom = -32
+	dash_button.pressed.connect(_dash)
+	root.add_child(dash_button)
+	_update_hud()
+
+func _dash() -> void:
+	if cooldown <= 0.0 and not finished:
+		dash_time = 0.20
+		cooldown = 2.6
+		target_x = clampf(player.position.x + move_dir*2.0,-4.0,4.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if finished:
+		if event is InputEventScreenTouch and event.pressed:
+			get_tree().reload_current_scene()
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_ENTER:
+			get_tree().reload_current_scene()
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and touch_id == -1:
+			touch_id = event.index
+		elif not event.pressed and event.index == touch_id:
+			touch_id = -1
+	elif event is InputEventScreenDrag and event.index == touch_id:
+		_move_target(event.relative.x)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		mouse_drag = event.pressed
+	elif event is InputEventMouseMotion and mouse_drag and touch_id == -1:
+		_move_target(event.relative.x)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+		_dash()
+
+func _move_target(dx: float) -> void:
+	if absf(dx) > 0.01:
+		move_dir = signf(dx)
+	target_x = clampf(target_x + dx / maxf(get_viewport().get_visible_rect().size.x,1.0)*10.5,-4.0,4.0)
+
+func _camera_follow() -> void:
+	camera.position = player.position + Vector3(0,12,6)
+	camera.look_at(player.position + Vector3(0,0,-2.4))
+
+func _spawn_gate(distance: float) -> void:
+	var gates: Array[Dictionary] = generator.generate(1,1,elapsed/DURATION,ROAD_WIDTH,0.65)
+	if gates.size() != 3:
+		return
+	var group := Node3D.new()
+	add_child(group)
+	group.position.z = -distance
+	for gate in gates:
+		var width: float = float(gate["width"])
+		var x: float = float(gate["x"])
+		var category: int = int(gate["category"])
+		var color: Color = COLORS[category]
+		_box(group,Vector3(x,0.09,0),Vector3(width,0.18,0.8),color)
+		for side in [-1,1]:
+			_box(group,Vector3(x+float(side)*(width/2-0.055),1.15,0),Vector3(0.11,2.3,0.16),color)
+		_box(group,Vector3(x,2.18,0),Vector3(width,0.74,0.18),color)
+		var label := Label3D.new()
+		label.text = _gate_text(gate)
+		label.font_size = 42
+		label.pixel_size = minf(0.009,width/(float(maxi(9,label.text.length()))*26.0))
+		label.outline_size = 6
+		label.no_depth_test = true
+		group.add_child(label)
+		label.position = Vector3(x,2.19,0.115)
+	groups.append({"node":group,"gates":gates,"distance":distance})
+
+func _gate_text(gate: Dictionary) -> String:
+	var category: int = int(gate["category"])
+	var amount: int = int(gate["amount"])
+	if category == 1:
+		return str(gate["label"])
+	if category == 2:
+		return "+%d%% %s\n-%d%% VIDA" % [amount, str(gate["label"]).split(" /")[0], int(gate["cost"])]
+	return "%+d%% %s" % [amount,gate["label"]]
+
+func _apply_gate(gate: Dictionary) -> void:
+	var factor: float = 1.0 + float(gate["amount"])/100.0
+	match str(gate["stat"]):
+		"damage": damage = clampf(damage*factor,5,90)
+		"rate": rate = clampf(rate*factor,1,9)
+		"reload": reload_factor = clampf(reload_factor*factor,0.5,2.5)
+		"heal": hp = minf(100,hp+float(gate["amount"]))
+		"health": hp = maxf(0,hp*factor)
+		"shotgun":
+			weapon = "ESCOPETA"
+			capacity = 6
+			damage = maxf(damage,45)
+			rate = 1.6
+			ammo = capacity
+			reload_left = 0.0
+		"smg":
+			weapon = "SMG"
+			capacity = 25
+			rate = maxf(rate,5)
+			ammo = capacity
+			reload_left = 0.0
+		"dual":
+			weapon = "PISTOLA DUPLA"
+			capacity = 24
+			rate = maxf(rate,4)
+			ammo = capacity
+			reload_left = 0.0
+	if int(gate["cost"]) > 0:
+		hp *= 1.0 - float(gate["cost"])/100.0
+	collected += 1
+	notice.text = _gate_text(gate)
+	flash_left = 2.0
+
+func _spawn_enemy() -> void:
+	var zombie := Node3D.new()
+	add_child(zombie)
+	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-30)
+	var fast: bool = rng.randf() < 0.25
+	_box(zombie,Vector3(0,0.95,0),Vector3(0.52,0.75,0.34),Color(0.36,0.29,0.25) if fast else Color(0.43,0.44,0.32))
+	_box(zombie,Vector3(0,1.47,0),Vector3(0.29,0.31,0.28),Color(0.53,0.59,0.42))
+	_box(zombie,Vector3(-0.31,0.98,0.17),Vector3(0.17,0.52,0.18),Color(0.53,0.59,0.42))
+	_box(zombie,Vector3(0.31,0.98,0.17),Vector3(0.17,0.52,0.18),Color(0.53,0.59,0.42))
+	_box(zombie,Vector3(-0.15,0.35,0),Vector3(0.22,0.65,0.22),Color(0.27,0.25,0.22))
+	_box(zombie,Vector3(0.15,0.35,0),Vector3(0.22,0.65,0.22),Color(0.27,0.25,0.22))
+	enemies.append({"node":zombie,"hp":32.0 if fast else 45.0,"speed":3.3 if fast else 1.5})
+
+func _shoot() -> void:
+	if ammo <= 0 or reload_left > 0:
+		return
+	var best := -1
+	var best_distance := 18.0
+	for i in range(enemies.size()):
+		var node: Node3D = enemies[i]["node"]
+		var distance: float = player.position.distance_to(node.position)
+		if node.position.z < player.position.z and absf(node.position.x-player.position.x) < 2.5 and distance < best_distance:
+			best_distance = distance
+			best = i
+	if best < 0:
+		return
+	ammo -= 1
+	var target: Node3D = enemies[best]["node"]
+	var origin: Vector3 = player.position + Vector3(0.34,1.03,-0.5)
+	var end: Vector3 = target.position + Vector3(0,1.1,0)
+	var tracer := _box(self,(origin+end)/2,Vector3(0.045,0.045,origin.distance_to(end)),Color(1,0.78,0.27))
+	tracer.look_at(end)
+	get_tree().create_timer(0.06).timeout.connect(tracer.queue_free)
+	enemies[best]["hp"] = float(enemies[best]["hp"])-damage
+	if float(enemies[best]["hp"]) <= 0:
+		target.queue_free()
+		enemies.remove_at(best)
+		kills += 1
+	if ammo == 0:
+		reload_left = 1.4/reload_factor
+
+func _physics_process(delta: float) -> void:
+	if finished:
+		return
+	elapsed += delta
+	cooldown = maxf(0,cooldown-delta)
+	dash_time = maxf(0,dash_time-delta)
+	var key_move: float = Input.get_axis("ui_left","ui_right")
+	if key_move != 0.0:
+		move_dir = signf(key_move)
+		target_x = clampf(target_x+key_move*6.0*delta,-4.0,4.0)
+	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
+	player.position.z -= SPEED*delta
+	_camera_follow()
+	if -player.position.z+55.0 >= next_gate and next_gate < DURATION*SPEED-10:
+		_spawn_gate(next_gate)
+		next_gate += 70.0
+	for i in range(groups.size()-1,-1,-1):
+		var group: Dictionary = groups[i]
+		if -player.position.z >= float(group["distance"]):
+			var gates: Array[Dictionary] = group["gates"]
+			var selected: int = Generator.select(gates,player.position.x)
+			if selected >= 0:
+				_apply_gate(gates[selected])
+			else:
+				notice.text = "PLACA NÃO SELECIONADA"
+				flash_left = 2.0
+			group["node"].queue_free()
+			groups.remove_at(i)
+	if elapsed >= next_enemy and elapsed < DURATION-4 and enemies.size()<24:
+		_spawn_enemy()
+		next_enemy = elapsed + maxf(0.38,1.0-elapsed/120.0)
+	for i in range(enemies.size()-1,-1,-1):
+		var enemy: Node3D = enemies[i]["node"]
+		enemy.position.z += float(enemies[i]["speed"])*delta
+		enemy.position.x = move_toward(enemy.position.x,player.position.x,0.65*delta)
+		if enemy.position.distance_to(player.position)<0.8:
+			hp = maxf(0,hp-12.0)
+			enemy.queue_free()
+			enemies.remove_at(i)
+		elif enemy.position.z > player.position.z+8:
+			enemy.queue_free()
+			enemies.remove_at(i)
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0:
+			ammo = capacity
+	shot_timer -= delta
+	if shot_timer <= 0:
+		_shoot()
+		shot_timer = 1.0/rate
+	flash_left -= delta
+	if flash_left <= 0:
+		notice.text = ""
+	if elapsed >= DURATION or hp <= 0:
+		finished = true
+		notice.text = ("EXTRAÇÃO CONCLUÍDA" if hp > 0 else "VOCÊ FOI INFECTADO")+"\nToque para reiniciar"
+	_update_hud()
+
+func _update_hud() -> void:
+	hud.text = "COLAPSO  |  FASE 1\nVIDA %d%%   •   %ds\n%s  %d/%d\nABATES %d  |  PLACAS %d" % [ceili(hp),maxi(0,ceili(DURATION-elapsed)),weapon,ammo,capacity,kills,collected]
+	dash_button.disabled = cooldown > 0 or finished
+	dash_button.text = "%.1fs" % cooldown if cooldown>0 else "ESQUIVA"
