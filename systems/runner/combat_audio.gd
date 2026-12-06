@@ -43,7 +43,7 @@ func cue(name: String, volume: float, pitch: float = 1.0) -> void:
 		var index: int = (next_voice+i)%voices.size()
 		if not voices[index].playing:
 			selected = voices[index]
-			next_voice = (index+1)%voices.size()
+			next_voice = index
 			break
 	next_voice = (next_voice+1)%voices.size()
 	selected.stop()
@@ -76,5 +76,12 @@ func advance(delta: float, speed: float, closest_enemy: float) -> void:
 func stop_run() -> void:
 	if ambience != null:
 		ambience.stop()
+		ambience.stream = null
 	for voice in voices:
 		voice.stop()
+		voice.stream = null
+
+func _exit_tree() -> void:
+	stop_run()
+	clips.clear()
+	voices.clear()
