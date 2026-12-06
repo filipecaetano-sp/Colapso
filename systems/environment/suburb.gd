@@ -22,10 +22,10 @@ func build(parent: Node3D, length: float, seed_value: int, theme: String = "resi
 	grain.generate_mipmaps = true
 	grain.noise = noise
 	var world := Node3D.new()
-	world.name = str({"market":"AbandonedMarket","square":"AbandonedSquare","avenue":"AbandonedAvenue"}.get(theme,"WeatheredSuburb"))
+	world.name = str({"market":"AbandonedMarket","square":"AbandonedSquare","avenue":"AbandonedAvenue","highway":"ClosedHighway"}.get(theme,"WeatheredSuburb"))
 	parent.add_child(world)
 	var asphalt := Color(0.25,0.26,0.25)
-	var grass := Color(0.30,0.34,0.23)
+	var grass := Color(0.38,0.35,0.24) if theme == "highway" else Color(0.30,0.34,0.23)
 	var dirt := Color(0.38,0.33,0.25)
 	var pavement := Color(0.47,0.46,0.42)
 	var stripe := Color(0.65,0.61,0.43)
@@ -46,6 +46,9 @@ func build(parent: Node3D, length: float, seed_value: int, theme: String = "resi
 		_road_details()
 		for side in [-1,1]:
 			var sign_x: float = float(side)
+			if theme == "highway":
+				_highway(sign_x,i)
+				continue
 			_add(Vector3(sign_x*4.69,0.045,-4),Vector3(0.32,0.25,23.7),pavement)
 			_add(Vector3(sign_x*5.37,-0.01,-4),Vector3(1.0,0.16,23.7),Color(0.38,0.39,0.35))
 			_add(Vector3(sign_x*6.0,-0.05,-4),Vector3(0.4,0.08,23.6),dirt)
@@ -410,3 +413,34 @@ func _large_vehicle(at: Vector3,bus: bool) -> void:
 			_add(at+Vector3(float(side)*1.23,0.39,float(axle)*length*0.32),Vector3(0.39,0.04,0.39),Color(0.39,0.39,0.35),Vector3(0,0,PI/2),"cylinder")
 		_add(at+Vector3(float(side)*0.77,0.80,-length/2-0.03),Vector3(0.34,0.22,0.07),Color(0.68,0.65,0.51))
 	_add(at+Vector3(0,0.46,-length/2),Vector3(2.30,0.21,0.15),dark)
+
+func _highway(side: float,index: int) -> void:
+	var dirt := Color(0.43,0.36,0.25)
+	var steel := Color(0.37,0.39,0.37)
+	var rust := Color(0.32,0.24,0.18)
+	_add(Vector3(side*5.6,0.005,-4),Vector3(2.2,0.11,23.8),dirt)
+	for j in range(6):
+		var z: float = -14.0+4.0*j
+		_add(Vector3(side*6.55,0.38,z),Vector3(0.12,0.76,0.14),rust)
+		_add(Vector3(side*6.55,0.62,z+1.9),Vector3(0.14,0.25,3.82),steel)
+		_add(Vector3(side*6.45,0.68,z),Vector3(0.08,0.09,0.17),Color(0.65,0.62,0.45))
+	for j in range(5):
+		var z: float = -14.0+j*4.6
+		var x: float = side*rng.randf_range(11.0,16.0)
+		_tree(Vector3(x,0,z),rng.randf_range(0.85,1.5))
+		_add(Vector3(side*rng.randf_range(7.2,10.0),0.14,z),Vector3(0.7,0.35,0.55),Color(0.34,0.39,0.22),Vector3.ZERO,"sphere")
+	if (index+int(side>0))%4 == 0:
+		_large_vehicle(Vector3(side*8.4,0.04,-6),false)
+	elif (index+int(side>0))%4 == 2:
+		_car(Vector3(side*8.2,0.04,-7),0.18)
+	if index%6 == 0:
+		var sign_at := Vector3(side*8.0,0,4)
+		_add(sign_at+Vector3(0,1.35,0),Vector3(0.12,2.7,0.12),steel,Vector3.ZERO,"cylinder")
+		_add(sign_at+Vector3(0,2.65,0),Vector3(2.1,1.0,0.13),Color(0.24,0.36,0.29))
+		var board := Label3D.new()
+		board.text = "RODOVIA\nINTERDITADA"
+		board.font_size = 48
+		board.pixel_size = 0.009
+		board.outline_size = 4
+		board.position = sign_at+Vector3(0,2.65,0.08)
+		chunk.add_child(board)
