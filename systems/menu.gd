@@ -1,6 +1,7 @@
 extends Control
 const Preferences = preload("res://systems/preferences.gd")
 const Career = preload("res://systems/career.gd")
+const Campaign = preload("res://systems/campaign.gd")
 const RUNNER := "res://scenes/runner.tscn"
 var volume: HSlider
 var shadows: CheckButton
@@ -43,9 +44,9 @@ func _ready() -> void:
 	var career := Career.read()
 	stage_picker = OptionButton.new()
 	stage_picker.custom_minimum_size.y = 68
-	stage_picker.add_theme_font_size_override("font_size",24)
+	stage_picker.add_theme_font_size_override("font_size",20)
 	for n in range(1, Career.MAX_STAGE+1):
-		stage_picker.add_item("FASE %02d" % n if n <= int(career["unlocked_stage"]) else "FASE %02d — BLOQUEADA" % n,n)
+		stage_picker.add_item(Campaign.title(n) if n <= int(career["unlocked_stage"]) else Campaign.title(n)+" — BLOQUEADA",n)
 		stage_picker.set_item_disabled(n-1,n > int(career["unlocked_stage"]))
 	column.add_child(stage_picker)
 	stage_picker.select(int(career["unlocked_stage"])-1)
