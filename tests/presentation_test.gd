@@ -1,6 +1,7 @@
 extends SceneTree
 const Hud = preload("res://systems/runner/combat_hud.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
+const Surface = preload("res://systems/runner/actor_surface.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -27,6 +28,23 @@ func _run() -> void:
 	if rig["knees"].size() != 2 or rig["elbows"].size() != 2 or absf(rig["knees"][0].rotation.x-rig["knees"][1].rotation.x) < 0.1:
 		fail("articulated animation")
 		return
+	var torso_mesh: Mesh = Surface.mesh("torso")
+	if not torso_mesh is ArrayMesh or torso_mesh != Surface.mesh("torso") or torso_mesh.get_surface_count() != 1:
+		fail("shared anatomical profile")
+		return
+	var arrays: Array = torso_mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_VERTEX].size() < 100 or arrays[Mesh.ARRAY_NORMAL].size() != arrays[Mesh.ARRAY_VERTEX].size():
+		fail("profile vertex attributes")
+		return
+	for kind in ["fabric","skin","metal","leather"]:
+		var texture: ImageTexture = Surface.texture(kind)
+		if texture.get_width() != 128 or texture.get_height() != 128 or texture != Surface.texture(kind):
+			fail("material texture reuse")
+			return
+	if Surface.material(Color.WHITE,"metal").metallic <= 0.0:
+		fail("metal response")
+		return
+	print("PASS textured anatomical meshes and shared raster materials")
 	print("PASS HUD state transitions and articulated animation")
 	quit(0)
 
