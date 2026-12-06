@@ -12,6 +12,7 @@ const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1440
 var nav := AStarGrid2D.new()
+var road_texture: Texture2D = FLOOR
 var walls: Array[Rect2] = []
 var props: Array[Dictionary] = []
 var doors: Dictionary = {}
@@ -25,6 +26,11 @@ var weapon_caches: Array[Dictionary] = []
 var opening_doors: Dictionary = {}
 const OPEN_TIME := 0.55
 func _ready() -> void:
+	if ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
+		var texture = load("res://assets/art/generated/asphalt_hd.png")
+		if texture is Texture2D:
+			road_texture = texture
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	nav.region = Rect2i(0,0,90,36)
 	nav.cell_size = Vector2(CELL,CELL)
 	nav.offset = Vector2(CELL/2.0,CELL/2.0)
@@ -218,7 +224,7 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 		return PackedVector2Array()
 	return nav.get_point_path(a,b)
 func _draw() -> void:
-	draw_texture_rect(FLOOR,Rect2(0,0,WIDTH,HEIGHT),true)
+	draw_texture_rect(road_texture,Rect2(0,0,WIDTH,HEIGHT),true)
 	for sector in range(3):
 		var x: float = 1200.0*sector
 		draw_texture_rect(CONCRETE,Rect2(x+44,1245,1112,150),true)
