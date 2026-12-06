@@ -13,7 +13,7 @@ static func read(path: String = FILE) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var result: Dictionary = {}
-	for key in ["runs","wins","kills","plates","supplies","best_seconds"]:
+	for key in ["runs","wins","kills","plates","supplies","best_seconds","cash"]:
 		result[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	result["unlocked_stage"] = clampi(int(cfg.get_value("career","unlocked_stage",1)),1,MAX_STAGE)
 	for key in UPGRADES:
@@ -55,7 +55,7 @@ static func stage_profile(stage: int) -> Dictionary:
 static func reward(won: bool, kills: int, plates: int, seconds: float) -> int:
 	return (50 if won else 0)+maxi(0,kills)*2+maxi(0,plates)*3+floori(maxf(seconds,0)/5)
 
-static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1) -> Dictionary:
+static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1, cash: int = 0) -> Dictionary:
 	var career: Dictionary = read(path)
 	var earned: int = reward(won,kills,plates,seconds)
 	career["runs"] += 1
@@ -63,9 +63,10 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	career["kills"] += maxi(0,kills)
 	career["plates"] += maxi(0,plates)
 	career["supplies"] += earned
+	career["cash"] += maxi(0,cash)
 	career["best_seconds"] = maxi(int(career["best_seconds"]),floori(maxf(seconds,0)))
 	var unlocked: bool = won and stage == int(career["unlocked_stage"]) and stage < MAX_STAGE
 	if unlocked:
 		career["unlocked_stage"] = stage+1
 	var error := _save(career,path)
-	return {"earned":earned,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+	return {"earned":earned,"cash_earned":maxi(0,cash),"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
