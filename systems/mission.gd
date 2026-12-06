@@ -37,6 +37,10 @@ var result_text: Label
 var action: Button
 var grenade_button: Button
 var desktop_aim := false
+var corpses: Array[Dictionary] = []
+var pending_blasts: Array[Vector2] = []
+var glow: PointLight2D
+var flash_left := 0.0
 func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
@@ -59,6 +63,7 @@ func _ready() -> void:
 	camera.make_current()
 	sound = Sound.new()
 	add_child(sound)
+	_build_lighting()
 	_build_hud()
 	_update_hud()
 func _physics_process(delta: float) -> void:
@@ -88,6 +93,10 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(enemy) and not enemy.dead:
 			enemy.advance(delta)
 	_collect()
+	_advance_corpses(delta)
+	_process_blasts()
+	flash_left = maxf(0.0,flash_left-delta)
+	glow.energy = flash_left*9.0
 	fx.advance(delta)
 	spawn_timer -= delta
 	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
@@ -160,20 +169,30 @@ func shoot() -> bool:
 			end = hit["position"]
 			var target = hit["collider"]
 			if is_instance_valid(target) and enemies.has(target):
-				_damage(target,float(spec["damage"]))
+				_damage(target,float(spec["damage"]),dir*150.0)
 			else:
+				_hit_prop(target,float(spec["damage"]))
+				fx.sparks(end,-dir)
 				sound.play_at("impact",end,-23)
 		fx.trace(origin,end)
+	fx.casing(origin,player.facing.orthogonal())
+	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
-func _damage(enemy,damage: float) -> void:
+func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 	if not is_instance_valid(enemy) or enemy.dead:
 		return
 	var pos: Vector2 = enemy.position
-	var killed: bool = enemy.hit(damage)
+	var killed: bool = enemy.hit(damage,force)
 	fx.blood(pos,killed)
 	if killed:
 		enemies.erase(enemy)
+		enemy.art.dead = true
+		enemy.z_index = -1
+		corpses.append({"node":enemy,"age":0.0})
+		if corpses.size()>36:
+			var old: Dictionary = corpses.pop_front()
+			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
 		if drops.size()<64:
@@ -187,14 +206,70 @@ func grenade() -> bool:
 	var wall: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,target,1))
 	if not wall.is_empty():
 		target = wall["position"]-player.facing*8.0
-	fx.blast(target)
-	sound.play_at("collision",target,-2)
-	for enemy in enemies.duplicate():
-		if is_instance_valid(enemy) and enemy.position.distance_to(target)<=155.0:
-			var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(target,enemy.position,1))
-			if cover.is_empty():
-				_damage(enemy,125.0)
+	pending_blasts.append(target)
 	return true
+func _hit_prop(body: Object,amount: float) -> void:
+	var destroyed: Dictionary = level.damage_prop(body,amount)
+	if destroyed.is_empty():
+		return
+	var at: Vector2 = destroyed["at"]
+	fx.emit(at,Vector2.ZERO,12,Color(0.59,0.49,0.33),110,0.4)
+	if destroyed["kind"]=="barrel":
+		pending_blasts.append(at)
+	else:
+		if drops.size()<64:
+			drops.append({"at":at,"amount":8})
+		queue_redraw()
+func _process_blasts() -> void:
+	# Bounded queue, so chained barrels cannot recurse indefinitely.
+	var count := 0
+	while not pending_blasts.is_empty() and count<12:
+		count += 1
+		var at: Vector2 = pending_blasts.pop_front()
+		fx.blast(at)
+		sound.play_at("collision",at,-2)
+		for enemy in enemies.duplicate():
+			if is_instance_valid(enemy) and enemy.position.distance_to(at)<=155.0:
+				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))
+				if cover.is_empty():
+					_damage(enemy,125.0,at.direction_to(enemy.position)*220.0)
+		for body in level.damageables.keys():
+			if is_instance_valid(body) and body.position.distance_to(at)<=155.0:
+				var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,body.position,1))
+				if hit.is_empty() or hit.get("collider")==body:
+					_hit_prop(body,90.0)
+func _advance_corpses(delta: float) -> void:
+	for i in range(corpses.size()-1,-1,-1):
+		var entry: Dictionary = corpses[i]
+		entry["age"] += delta
+		if float(entry["age"])>=25.0:
+			entry["node"].queue_free()
+			corpses.remove_at(i)
+		else:
+			entry["node"].art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
+func _build_lighting() -> void:
+	var ambient := CanvasModulate.new()
+	ambient.color = Color(0.76,0.78,0.74)
+	add_child(ambient)
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(1,0.91,0.71,1),Color(1,0.91,0.71,0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5,0.5)
+	tex.fill_to = Vector2(1.0,0.5)
+	tex.width = 256
+	tex.height = 256
+	var lamp := PointLight2D.new()
+	lamp.texture = tex
+	lamp.texture_scale = 2.4
+	lamp.energy = 0.32
+	player.add_child(lamp)
+	glow = PointLight2D.new()
+	glow.texture = tex
+	glow.texture_scale = 1.3
+	glow.energy = 0.0
+	player.add_child(glow)
 func _collect() -> void:
 	for i in range(drops.size()-1,-1,-1):
 		if player.position.distance_to(drops[i]["at"])<42.0:
@@ -216,19 +291,20 @@ func toggle_pause() -> void:
 	if state=="active":
 		state = "paused"
 		controls.reset()
-		sound.stop_all()
+		sound.set_paused(true)
 		result_text.text = "PAUSADO"
 		action.text = "CONTINUAR"
 		overlay.show()
 	elif state=="paused":
 		state = "active"
+		sound.set_paused(false)
 		overlay.hide()
 func finish(won: bool) -> void:
 	if state=="finished":
 		return
 	state = "finished"
 	controls.reset()
-	sound.stop_all()
+	sound.set_paused(true)
 	var saved: bool = Profile.record(won,kills,cash,profile_path)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	action.text = "JOGAR NOVAMENTE"
