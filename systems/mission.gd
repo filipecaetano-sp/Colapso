@@ -1,4 +1,11 @@
 extends Node2D
+const VIP = preload("res://systems/vip.gd")
+const Director = preload("res://systems/survival_director.gd")
+@export var mission_mode := "extraction"
+var vip
+var director
+var interact_button: Button
+var earned_tokens := 0
 const Level = preload("res://systems/level.gd")
 const Player = preload("res://systems/player.gd")
 const Enemy = preload("res://systems/enemy.gd")
@@ -63,6 +70,10 @@ func _ready() -> void:
 	level = Level.new()
 	level.z_index = -2
 	add_child(level)
+	if mission_mode=="endless":
+		director = Director.new()
+		for i in range(2):
+			level.open_door(i)
 	fx = FX.new()
 	add_child(fx)
 	projectiles = Projectiles.new()
@@ -72,6 +83,13 @@ func _ready() -> void:
 	player.position = Vector2(115,640)
 	add_child(player)
 	player.z_index = 2
+	if mission_mode=="rescue":
+		vip = VIP.new()
+		vip.position = level.caches[4]["at"]
+		vip.level = level
+		vip.player = player
+		vip.z_index = 2
+		add_child(vip)
 	var career := Profile.read(profile_path)
 	player.configure_weaponry(career)
 	for slot in Profile.SLOTS:
@@ -115,8 +133,12 @@ func _physics_process(delta: float) -> void:
 			_reload()
 		else:
 			shoot()
+	level.advance_doors(delta)
+	if is_instance_valid(vip):
+		vip.advance(delta)
 	for enemy in enemies.duplicate():
 		if is_instance_valid(enemy) and not enemy.dead:
+			enemy.target = vip if is_instance_valid(vip) and vip.released and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+45.0<enemy.position.distance_to(player.position) else player
 			enemy.advance(delta)
 	projectiles.advance(delta,player)
 	_collect()
@@ -131,6 +153,12 @@ func _physics_process(delta: float) -> void:
 	flash_left = maxf(0.0,flash_left-delta)
 	glow.energy = flash_left*9.0
 	fx.advance(delta)
+	if mission_mode=="endless":
+		_advance_endless(delta)
+		if player.health<=0.0:
+			finish(false)
+		_update_hud()
+		return
 	spawn_timer -= delta
 	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
 		spawn_enemy()
@@ -149,10 +177,11 @@ func _physics_process(delta: float) -> void:
 		sector_spawned = 0
 		sector_kills = 0
 		spawn_timer = 0.7
-	if player.health<=0.0:
+	if player.health<=0.0 or (is_instance_valid(vip) and vip.health<=0.0):
 		finish(false)
 	elif sector==2 and sector_clear and player.position.x>3430 and absf(player.position.y-640)<85:
-		finish(true)
+		if not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0):
+			finish(true)
 	_update_hud()
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -162,11 +191,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R: _reload()
 			KEY_Q: _switch()
 			KEY_G: grenade()
+			KEY_E: interact()
 			KEY_ESCAPE: toggle_pause()
 func spawn_enemy(kind: String = "") -> void:
-	if enemies.size()>=MAX_ENEMIES or sector_spawned>=QUOTAS[sector]:
+	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
 		return
-	var x: float = sector*1200.0
+	var x: float = (clampi(floori(player.position.x/1200.0),0,2) if mission_mode=="endless" else sector)*1200.0
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
 	var reachable: Array[Vector2] = []
 	var distant: Array[Vector2] = []
@@ -179,6 +209,8 @@ func spawn_enemy(kind: String = "") -> void:
 		return
 	var choices: Array[Vector2] = distant if not distant.is_empty() else reachable
 	var chosen: Vector2 = choices[rng.randi_range(0,choices.size()-1)]
+	if kind.is_empty() and mission_mode=="endless":
+		kind = director.choose(rng)
 	if kind.is_empty():
 		var roll: float = rng.randf()
 		if sector>=2 and roll<0.12:
@@ -200,6 +232,37 @@ func spawn_enemy(kind: String = "") -> void:
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
+func _quota() -> int:
+	return director.quota() if mission_mode=="endless" else QUOTAS[sector]
+func _advance_endless(delta: float) -> void:
+	if director.rest>0.0:
+		director.rest = maxf(0.0,director.rest-delta)
+		return
+	spawn_timer -= delta
+	if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
+		spawn_enemy()
+		spawn_timer = director.interval()
+	if sector_kills>=_quota() and enemies.is_empty():
+		director.next_wave(player.health,elapsed)
+		earned_tokens = director.tokens()
+		sector_spawned = 0
+		sector_kills = 0
+		player.health = minf(100.0,player.health+12.0)
+		for i in range(Weapons.DATA.size()):
+			player.reserves[i] = mini(int(Weapons.DATA[i]["reserve"])*2,player.reserves[i]+int(Weapons.DATA[i]["capacity"])*3)
+		player.grenades = mini(3,player.grenades+1)
+func interact() -> bool:
+	if state!="active":
+		return false
+	if is_instance_valid(vip) and not vip.released and player.position.distance_to(vip.position)<75.0:
+		vip.released = true
+		gear_notice = "VIP LIBERADO · PROTEJA-O"
+		gear_notice_left = 4.0
+		return true
+	if level.request_nearby_door(player.position):
+		sound.play_at("collision",player.position,-13)
+		return true
+	return false
 func _update_camera(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var desired: Vector2 = movement.limit_length()*42.0
 	if aim.length_squared()>0.05:
@@ -371,12 +434,14 @@ func finish(won: bool) -> void:
 	state = "finished"
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
 	if not recovered_weapons.is_empty():
 		result_text.text += "\n%d ARMA(S) %s" % [recovered_weapons.size(),"EXTRAÍDA(S)" if won else "PERDIDA(S)"]
+	if mission_mode=="endless":
+		result_text.text = "SOBREVIVÊNCIA ENCERRADA\n%d ONDAS · %d ABATES · %d TOKENS" % [director.completed,kills,earned_tokens]+("" if saved else "\nFalha ao salvar")
 	action.text = "JOGAR NOVAMENTE"
 	overlay.show()
 func _build_hud() -> void:
@@ -456,13 +521,14 @@ func _build_hud() -> void:
 	var actions := HBoxContainer.new()
 	canvas.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	actions.offset_left = -210
-	actions.offset_right = 210
+	actions.offset_left = -280
+	actions.offset_right = 280
 	actions.offset_top = -72
 	actions.offset_bottom = -14
 	reload_button = _button(actions,"RECARREGAR",_reload)
 	_button(actions,"ARMA",_switch)
 	grenade_button = _button(actions,"GRANADA",grenade)
+	interact_button = _button(actions,"AÇÃO",interact)
 	overlay = ColorRect.new()
 	overlay.color = Color(0.03,0.04,0.035,0.93)
 	canvas.add_child(overlay)
@@ -500,6 +566,14 @@ func _update_hud() -> void:
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
 	objective.text = ("AVANCE PARA O PRÓXIMO SETOR" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
+	if mission_mode=="endless":
+		stats.text = "SOBREVIVÊNCIA · ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
+		objective.text = "Próxima onda em %.1fs" % director.rest if director.rest>0.0 else "Elimine infectados %d / %d" % [sector_kills,_quota()]
+	elif mission_mode=="rescue":
+		if not vip.released:
+			objective.text = "Localize e libere o VIP" if sector==2 else objective.text
+		else:
+			objective.text = "Proteja o VIP · Vida %d%%" % ceili(vip.health)
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
