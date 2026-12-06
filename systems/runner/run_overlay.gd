@@ -1,5 +1,6 @@
 extends Control
 const Loot = preload("res://systems/loot_catalog.gd")
+const Campaign = preload("res://systems/campaign.gd")
 signal resume_requested
 signal retry_requested
 signal menu_requested
@@ -90,7 +91,7 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 	if result.get("project_bonus",false):
 		detail.text += "\nPROJETO GARANTIDO: +1 FRAGMENTO"
 	if result.get("unlocked",false):
-		detail.text += "\nFASE %02d DESBLOQUEADA" % int(result["career"]["unlocked_stage"])
+		detail.text += "\nDESBLOQUEADA: "+Campaign.title(int(result["career"]["unlocked_stage"]))
 	if not result["saved"]:
 		detail.text += "\nNão foi possível salvar."
 	resume_button.hide()
