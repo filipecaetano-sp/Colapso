@@ -71,6 +71,7 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 	heading.text = "EXTRAÇÃO CONCLUÍDA" if won else "VOCÊ FOI INFECTADO"
 	heading.add_theme_font_size_override("font_size",36)
 	detail.text = "Tempo: %ds\nAbates: %d\nPlacas: %d\nVida restante: %d%%\n\n+%d SUPRIMENTOS\nTotal: %d" % [floori(seconds),kills,plates,ceili(hp),result["earned"],result["career"]["supplies"]]
+	detail.text += "\n+$ %d  •  SALDO $ %d" % [result.get("cash_earned",0),result["career"].get("cash",0)]
 	if result.get("unlocked",false):
 		detail.text += "\nFASE %02d DESBLOQUEADA" % int(result["career"]["unlocked_stage"])
 	if not result["saved"]:
