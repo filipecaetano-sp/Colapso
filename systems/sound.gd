@@ -1,6 +1,6 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor"]
+const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var cursor := 0
@@ -64,6 +64,10 @@ func mix_environment(inside: bool,delta: float,rain: float=0.0) -> void:
 	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
 	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix))
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
+	if key=="dry_fire" and not streams.has(key):
+		key = "reload"
+	if key=="smg" and streams.has("rifle_alt"):
+		key = "rifle_alt"
 	if paused or not streams.has(key) or voices.is_empty():
 		return
 	if key=="impact":
