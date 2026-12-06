@@ -25,6 +25,8 @@ jobs:
       GODOT_VERSION: "4.6-stable"
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Install Godot engine
         shell: bash
         run: |
@@ -34,18 +36,6 @@ jobs:
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
-      - name: Import licensed sound samples
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update -q
-            sudo apt-get install -y ffmpeg
-          fi
-          ffmpeg -version | sed -n '1p'
-          python3 -m py_compile tools/import_audio.py
-          python3 -u tools/import_audio.py 2>&1 | tee /tmp/godot-audio-import.log
-          grep -F "PASS 13 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
       - name: Import and run smoke test
         shell: bash
         run: |
@@ -71,11 +61,28 @@ jobs:
           godot --headless --path . --script res://tests/presentation_test.gd 2>&1 | tee /tmp/godot-presentation.log
           grep -F "PASS HUD state transitions and articulated animation" /tmp/godot-presentation.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-presentation.log; then exit 1; fi
+          godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
+      - name: Import licensed sound samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
+          python3 -m py_compile tools/import_audio.py
+          python3 -u tools/import_audio.py 2>&1 | tee /tmp/godot-audio-import.log
+          grep -F "PASS 13 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
+      - name: Import and verify licensed sound streams
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-audio-resources.log
           godot --headless --path . --script res://tests/audio_test.gd 2>&1 | tee /tmp/godot-audio.log
           grep -F "PASS audio sample completeness, bounded voices and shutdown" /tmp/godot-audio.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-audio.log; then exit 1; fi
-          godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Render real gameplay preview
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
