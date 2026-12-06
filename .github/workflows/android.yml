@@ -51,6 +51,7 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-runner.log; then exit 1; fi
           godot --headless --path . --script res://tests/suburb_test.gd 2>&1 | tee /tmp/godot-suburb.log
           grep -F "PASS suburb geometry" /tmp/godot-suburb.log
+          grep -F "PASS detailed streets and shared environment texture" /tmp/godot-suburb.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-suburb.log; then exit 1; fi
           godot --headless --path . --script res://tests/combat_fx_test.gd 2>&1 | tee /tmp/godot-fx.log
           grep -F "PASS combat effect budgets and cleanup" /tmp/godot-fx.log
