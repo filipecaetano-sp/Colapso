@@ -134,20 +134,24 @@ func spawn_enemy(kind: String = "") -> void:
 	if enemies.size()>=MAX_ENEMIES or sector_spawned>=QUOTAS[sector]:
 		return
 	var x: float = sector*1200.0
-	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410)]
-	var chosen: Vector2 = candidates[0]
-	var best := -1.0
+	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
+	var reachable: Array[Vector2] = []
+	var distant: Array[Vector2] = []
 	for p in candidates:
-		var distance: float = player.position.distance_to(p)
-		if distance>best and not level.path_between(p,player.position).is_empty():
-			best = distance
-			chosen = p
+		if not level.path_between(p,player.position).is_empty():
+			reachable.append(p)
+			if player.position.distance_to(p)>300.0:
+				distant.append(p)
+	if reachable.is_empty():
+		return
+	var choices: Array[Vector2] = distant if not distant.is_empty() else reachable
+	var chosen: Vector2 = choices[rng.randi_range(0,choices.size()-1)]
 	if kind.is_empty():
 		var roll: float = rng.randf()
 		kind = "brute" if sector>0 and roll<0.14 else ("runner" if roll<0.35 else "walker")
 	var enemy := Enemy.new()
 	enemy.kind = kind
-	enemy.position = chosen+Vector2(rng.randf_range(-8,8),rng.randf_range(-12,12))
+	enemy.position = chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	enemy.target = player
 	enemy.level = level
 	enemy.z_index = 2
