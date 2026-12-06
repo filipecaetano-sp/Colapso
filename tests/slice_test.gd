@@ -17,6 +17,27 @@ func _run() -> void:
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	await physics_frame
+	if OS.get_environment("COLAPSO_REQUIRE_SURVIVOR")=="1":
+		var sequences: Dictionary = scene.player.art.survivor_frames
+		if sequences.size()!=14:
+			fail("licensed survivor sequences unavailable")
+			return
+		var frame_total := 0
+		for key in sequences:
+			var frames: Array = sequences[key]
+			var expected := 3 if key.ends_with("_shoot") else (15 if key.ends_with("_reload") else 8)
+			if frames.size()!=expected:
+				fail("incomplete survivor sequence "+key)
+				return
+			for frame in frames:
+				if not frame is Texture2D or frame.get_width()<=0 or frame.get_height()<=0:
+					fail("invalid survivor texture "+key)
+					return
+			frame_total += frames.size()
+		if frame_total!=118:
+			fail("incorrect survivor frame total")
+			return
+		print("PASS 0.8.1 licensed survivor: 14 sequences, 118 textures")
 	if scene.level.doors.size()!=2 or scene.level.path_between(Vector2(115,640),Vector2(1080,550)).is_empty():
 		fail("level and navigation")
 		return

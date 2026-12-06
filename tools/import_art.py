@@ -53,20 +53,45 @@ def zombie():
                 n=frames[round(i*(len(frames)-1)/7)]
                 convert(archive.read(n),f"zombie_{state}_{i:02}.png","format=rgba,scale=256:256:force_original_aspect_ratio=decrease:flags=lanczos,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page)
         print("PASS 24 imported zombie animation frames",flush=True)
-def survivor():
-    page="https://opengameart.org/node/38111"
-    html=download(page).decode("utf-8","replace")
-    if not re.search(r"creativecommons\.org/licenses/by/3\.0",html,re.I):
-        raise ValueError("CC BY 3.0 license not verified")
+def survivor_archive():
+    # OGA's displayed filename is Top_Down_Survivor.zip, but Drupal
+    # appends a numeric suffix to the actual downloadable filename.
+    pages = [
+        "https://opengameart.org/content/animated-top-down-survivor-player",
+        "https://lpc.opengameart.org/content/animated-top-down-survivor-player",
+    ]
     class Links(HTMLParser):
         def __init__(self): super().__init__(); self.links=[]
         def handle_starttag(self,tag,attrs):
             if tag=="a": self.links.append(dict(attrs).get("href",""))
-    links=Links(); links.feed(html)
-    urls=[urljoin(page,x) for x in links.links if re.search(r"Top_Down_Survivor\.zip$",unquote(urlparse(x).path),re.I)]
-    if not urls: raise ValueError("Survivor archive not located")
-    url=urls[0]
-    with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
+    failures=[]
+    for page in pages:
+        try:
+            html=download(page).decode("utf-8","replace")
+            if not re.search(r"creativecommons\.org/licenses/by/3\.0",html,re.I):
+                raise ValueError("CC BY 3.0 license not verified")
+            links=Links(); links.feed(html)
+            urls=list(dict.fromkeys(urljoin(page,x) for x in links.links if re.search(r"/Top_Down_Survivor(?:_\d+)?\.zip$",unquote(urlparse(x).path),re.I)))
+            if not urls: raise ValueError("Survivor archive not located")
+            for url in urls:
+                parsed=urlparse(url)
+                if parsed.scheme!="https" or parsed.hostname not in {"opengameart.org","lpc.opengameart.org","www.opengameart.org"}:
+                    continue
+                try:
+                    blob=download(url)
+                    if not zipfile.is_zipfile(io.BytesIO(blob)):
+                        raise ValueError("Not a ZIP archive")
+                    print("Survivor archive:",url,flush=True)
+                    return page,url,blob
+                except Exception as exc:
+                    failures.append(f"{url}: {exc}")
+        except Exception as exc:
+            failures.append(f"{page}: {exc}")
+    raise ValueError("Survivor archive unavailable: "+"; ".join(failures))
+
+def survivor():
+    page,url,blob=survivor_archive()
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         names=[i.filename for i in archive.infolist() if i.filename.lower().endswith(".png") and i.file_size<4*1024*1024 and "__MACOSX" not in i.filename and re.search(r"\d+\.png$",i.filename,re.I)]
         print("Survivor PNG candidates:",names[:35],flush=True)
         groups={}
@@ -118,3 +143,8 @@ for action in [asphalt,zombie,survivor,concrete,interior,weapon_previews]:
             REPORT.pop(p.name,None)
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
 print("Imported raster art:",len(REPORT),flush=True)
+# The survivor is a release criterion, not an optional improvement.
+# Retain runtime fallback for local development but do not publish a build
+# that silently omits the entire animation family.
+if len([name for name in REPORT if name.startswith("survivor_")]) != 118:
+    raise SystemExit("ERROR: expected 118 licensed survivor frames; release blocked")

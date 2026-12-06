@@ -53,6 +53,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Operação principal: gatilhos por proximidade, 3 emboscadas com composição e cadência definidas, terminais interativos após combate, mapa tático e extração. Mantém os cinco modos anteriores e mesma geometria.
 - Teste de gatilho, composição, terminal e troca de setor, sem simular aprovação de playthrough real. Testes anteriores preservados.
 - Pacotes Sova Digital e Sonniss permanecem candidatos não importados: verificar arquivos, licença e aquisição; não redistribuir brutos. Poly Haven é alternativa a ambientCG. Quiver MIT permanece referência técnica, não foi copiado código. Modelos Flat Guns West ainda exigem renderização e comparação visual.
+## Entrega 0.8.1 — correção do importador
+- Build #50 da 0.8.0 aprovado: 24 sons CC0, 30 recursos raster, regressões, render 1280×720 e assinatura do APK. O sobrevivente não foi importado, apesar de o build concluir. APK de referência: https://github.com/filipecaetano-sp/Colapso/releases/download/dev-0.8.0-47709250985/Colapso-debug.apk
+- Fonte oficial do autor confirma nome exibido Top_Down_Survivor.zip e link real Top_Down_Survivor_2.zip em https://lpc.opengameart.org/content/animated-top-down-survivor-player (CC BY 3.0).
+- Localizador aceita sufixos numéricos, usa segunda página oficial como alternativa, valida licença e ZIP. CI bloqueia publicação sem 118 frames e 14 sequências efetivamente carregadas; captura real confirma o caminho ativo. Manifesto de proveniência visual também será publicado.
+- 0.8.1 aguarda compilação; não considerar animação, orientação, qualidade visual ou desempenho no Android aprovados antes da validação correspondente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
