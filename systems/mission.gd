@@ -320,7 +320,7 @@ func _draw() -> void:
 		draw_rect(Rect2(item["at"]-Vector2(7,4),Vector2(14,8)),Color(0.57,0.68,0.36))
 func _reload() -> void:
 	if state=="active" and player.reload():
-		sound.play_at("reload",player.position,-9)
+		sound.play_at(["reload","reload_smg","reload_shotgun"][player.weapon],player.position,-9)
 func _switch() -> void:
 	if state=="active":
 		player.switch_weapon()
