@@ -11,13 +11,18 @@ func _run() -> void:
 		scene.player.set_equipment(slot,true)
 	scene.camera.reset_smoothing()
 	for i in range(6):
-		scene.spawn_enemy(["walker","runner","brute"][i%3])
+		scene.spawn_enemy(["walker","runner","brute","spitter","charger","walker"][i])
 		var enemy = scene.enemies.back()
 		enemy.position = Vector2(860+90*(i%3),550+100*(i/3))
 		enemy.art.update_art(0.1,Vector2.LEFT,Vector2.LEFT)
+		if enemy.kind in ["spitter","charger"]:
+			enemy.art.attack = 0.35
+			enemy.art.attack_length = 0.7
 	scene.player.art.update_art(0.15,Vector2.DOWN,Vector2.RIGHT)
 	scene.player.art.flash = 0.06
 	scene.glow.energy = 0.8
+	scene.projectiles.launch(Vector2(910,640),Vector2.LEFT,11.0)
+	scene.projectiles.advance(0.12,scene.player)
 	scene.fx.trace(Vector2(675,650),Vector2(880,650))
 	scene.fx.blast(Vector2(745,540))
 	scene.fx.blood(Vector2(880,650),true)
