@@ -70,12 +70,18 @@ zombies="https://opengameart.org/content/zombies-sound-pack"
 z=sorted(pack(zombies,r"/zombies\.zip$"),key=lambda x:x[0])
 if len(z)<4: raise ValueError("Need four zombie samples")
 for i in range(4): convert(z[i],"zombie_%d.wav"%i,zombies,2.7)
-steps="https://kenney.nl/assets/rpg-audio"
-samples=pack(steps,r"(?:kenney[_-])?rpg[_-]?audio[^/]*\.zip$",direct="https://kenney.nl/media/pages/assets/rpg-audio/8e99002d76-1677590336/kenney_rpg-audio.zip")
-for i,index in enumerate((0,2,6,9)):
-    convert(pick(samples,rf"footstep{index:02d}\.ogg$"),f"step_{i}.wav",steps,0.5)
+# The author's OpenGameArt upload avoids Kenney's donation-modal HTML response.
+steps="https://opengameart.org/content/50-rpg-sound-effects"
+samples=pack(steps,r"/RPGsounds_Kenney\.zip$")
+footsteps=sorted([(n,b) for n,b in samples if re.search(r"footstep",n,re.I)],key=lambda x:x[0])
+if len(footsteps)<4: raise ValueError("Need four distinct steps: "+str([n for n,b in samples]))
+for i in range(4):
+    convert(footsteps[i],f"step_{i}.wav",steps,0.5)
 wind="https://opengameart.org/content/wind-whoosh-loop"
-convert(file_sample(wind,"wind woosh loop.ogg"),"wind.wav",wind,30.0)
+wind_links=[u for u in page_links(wind) if re.search(r"\.(ogg|wav|mp3)$",unquote(urlparse(u).path),re.I) and "/sites/default/files/" in u]
+if not wind_links: raise ValueError("Missing wind loop")
+wind_url=wind_links[0]
+convert((Path(unquote(urlparse(wind_url).path)).name,get(wind_url)),"wind.wav",wind,30.0)
 assert len(REPORT)==13
 assert len({v["sha256"] for v in REPORT.values()})==13
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
