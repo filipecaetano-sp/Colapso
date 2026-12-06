@@ -10,9 +10,10 @@ const TYPES = {
 
 static func choose(rng: RandomNumberGenerator, stage: int, fast_chance: float) -> String:
 	var roll: float = rng.randf()
-	if stage >= 2 and roll < 0.08+0.035*(stage-2):
+	var brute_chance: float = minf(0.25,0.08+0.035*(stage-2))
+	if stage >= 2 and roll < brute_chance:
 		return "brute"
-	if roll >= 0.82-0.02*(stage-1):
+	if roll >= maxf(0.70,0.82-0.02*(stage-1)):
 		return "crawler"
 	if roll < clampf(fast_chance,0.0,0.7):
 		return "runner"
