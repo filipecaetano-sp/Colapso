@@ -13,6 +13,8 @@ const WIDTH := 3600
 const HEIGHT := 1440
 var nav := AStarGrid2D.new()
 var road_texture: Texture2D = FLOOR
+var pavement_texture: Texture2D = CONCRETE
+var interior_texture: Texture2D = TILE
 var walls: Array[Rect2] = []
 var props: Array[Dictionary] = []
 var doors: Dictionary = {}
@@ -30,6 +32,10 @@ func _ready() -> void:
 		var texture = load("res://assets/art/generated/asphalt_hd.png")
 		if texture is Texture2D:
 			road_texture = texture
+	if ResourceLoader.exists("res://assets/art/generated/concrete_hd.png"):
+		pavement_texture = load("res://assets/art/generated/concrete_hd.png")
+	if ResourceLoader.exists("res://assets/art/generated/interior_hd.png"):
+		interior_texture = load("res://assets/art/generated/interior_hd.png")
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	nav.region = Rect2i(0,0,90,36)
 	nav.cell_size = Vector2(CELL,CELL)
@@ -227,14 +233,14 @@ func _draw() -> void:
 	draw_texture_rect(road_texture,Rect2(0,0,WIDTH,HEIGHT),true)
 	for sector in range(3):
 		var x: float = 1200.0*sector
-		draw_texture_rect(CONCRETE,Rect2(x+44,1245,1112,150),true)
+		draw_texture_rect(pavement_texture,Rect2(x+44,1245,1112,150),true)
 		for i in range(8):
 			var at := Vector2(x+80.0+i*135.0,1375.0)
 			draw_rect(Rect2(at,Vector2(80,8)),Color(0.63,0.62,0.47,0.25))
 		for y in [44,875]:
 			draw_texture_rect(GRASS,Rect2(x+45,y,1110,350),true)
 		for y in [400,855]:
-			draw_texture_rect(CONCRETE,Rect2(x+42,y,1116,28),true)
+			draw_texture_rect(pavement_texture,Rect2(x+42,y,1116,28),true)
 		for j in range(12):
 			draw_rect(Rect2(x+45+j*95,634,45,5),Color(0.63,0.59,0.43,0.44))
 		for y in [420,852]:
@@ -254,7 +260,7 @@ func _draw() -> void:
 			draw_line(at,at+Vector2(95,-20),Color(0.11,0.14,0.11,0.20),4.0,true)
 			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
 	for rect in interiors:
-		draw_texture_rect(TILE,rect,true)
+		draw_texture_rect(interior_texture,rect,true)
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
 	for rect in walls:
 		draw_rect(Rect2(rect.position+Vector2(1,5),rect.size+Vector2(14,14)),Color(0,0,0,0.35))
