@@ -11,6 +11,7 @@ const CombatAudio = preload("res://systems/runner/combat_audio.gd")
 const Preferences = preload("res://systems/preferences.gd")
 const Career = preload("res://systems/career.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
+const Mastery = preload("res://systems/mastery.gd")
 const RunOverlay = preload("res://systems/runner/run_overlay.gd")
 const EnemyProfiles = preload("res://systems/runner/enemy_profiles.gd")
 const CashPickups = preload("res://systems/runner/cash_pickups.gd")
@@ -93,9 +94,15 @@ var focus_left := 0.0
 var focus_cooldown := 0.0
 var cash: CashPickups
 var loot: LootPickups
+var mastery_snapshot: Dictionary = {}
+var mastery_earned: Dictionary = {}
+var mastery_bonus: Dictionary = Mastery.bonuses(0)
 
 func _ready() -> void:
 	var career := Career.read(career_path)
+	for kind in Arsenal.RECIPES:
+		if Arsenal.owned(career,kind):
+			mastery_snapshot[kind] = int(career[Mastery.key(kind)])
 	stage = clampi(int(get_tree().get_meta("colapso_stage",1)),1,int(career["unlocked_stage"]))
 	difficulty_profile = Career.stage_profile(stage)
 	run_duration = float(difficulty_profile["duration"])
@@ -213,7 +220,7 @@ func _activate_focus() -> void:
 func _start_reload() -> void:
 	if finished or paused_run or reload_left > 0.0 or ammo >= capacity:
 		return
-	reload_left = reload_duration/reload_factor
+	reload_left = reload_duration/(reload_factor*float(mastery_bonus["reload"]))
 	combat_audio.reload_weapon()
 
 func _pause_run() -> void:
@@ -249,7 +256,7 @@ func _finish_run() -> void:
 	_clear_boss_warning()
 	notice.text = ""
 	var won: bool = hp > 0.0 and elapsed >= run_duration and (stage != 5 or boss_defeated)
-	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected,loot.bag)
+	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected,loot.bag,mastery_earned)
 	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
 	if hp > 0.0 and stage == 5 and not boss_defeated:
 		overlay.heading.text = "EXTRAÇÃO BLOQUEADA"
@@ -351,12 +358,13 @@ func _apply_gate(gate: Dictionary) -> void:
 	flash_left = 2.0
 
 func _refresh_weapon_stats() -> void:
-	var profile: Dictionary = Weapons.stats(weapon,damage_multiplier,rate_multiplier)
+	var profile: Dictionary = Weapons.stats(weapon,damage_multiplier*float(mastery_bonus["damage"]),rate_multiplier*float(mastery_bonus["rate"]))
 	damage = float(profile["damage"])
 	rate = float(profile["rate"])
 
 func _equip_weapon(kind: String) -> void:
 	weapon = kind
+	mastery_bonus = Mastery.bonuses(int(mastery_snapshot.get(kind,0)))
 	var profile: Dictionary = Weapons.get_profile(kind)
 	capacity = int(profile["capacity"])
 	ammo = capacity
@@ -516,6 +524,8 @@ func _damage_enemy(entry: Dictionary, origin: Vector3, amount: float) -> void:
 		combat_fx.fall(target,direction,entry["rig"],str(entry["kind"]))
 		enemies.remove_at(index)
 		kills += 1
+		if mastery_snapshot.has(weapon):
+			mastery_earned[weapon] = mini(Mastery.threshold(Mastery.MAX_LEVEL)-int(mastery_snapshot[weapon]),int(mastery_earned.get(weapon,0))+Mastery.experience(str(entry["kind"])))
 
 func _physics_process(delta: float) -> void:
 	if paused_run:
@@ -627,7 +637,8 @@ func _physics_process(delta: float) -> void:
 	_update_hud()
 
 func _update_hud() -> void:
-	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
+	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/(reload_factor*float(mastery_bonus["reload"])),kills,collected,cooldown,finished)
+	hud.update_mastery(Mastery.level(int(mastery_snapshot.get(weapon,0))),mastery_snapshot.has(weapon))
 	hud.update_boss(boss_spawned and not boss_defeated and not finished,boss_hp)
 	hud.update_actions(focus_left,focus_cooldown,ammo < capacity and reload_left <= 0.0,finished)
 	if cash != null:
