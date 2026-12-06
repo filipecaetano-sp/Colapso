@@ -66,15 +66,31 @@ static func weapon(gun: Node3D, kind: String) -> void:
 		child.queue_free()
 	var metal := Color(0.14,0.16,0.16)
 	var grip := Color(0.24,0.22,0.19)
-	var long_gun := kind == "ESCOPETA" or kind == "SMG"
-	part(gun,Vector3(0,0,-0.05),Vector3(0.12,0.14,0.42 if long_gun else 0.24),metal)
-	part(gun,Vector3(0,0,-0.39 if long_gun else -0.21),Vector3(0.075,0.075,0.35 if long_gun else 0.12),metal)
+	if kind == "ESCOPETA":
+		part(gun,Vector3(0,0,-0.12),Vector3(0.15,0.17,0.42),metal)
+		part(gun,Vector3(0,0,-0.52),Vector3(0.085,0.085,0.54),metal)
+		part(gun,Vector3(0,-0.075,-0.45),Vector3(0.075,0.07,0.44),metal)
+		part(gun,Vector3(0,-0.065,-0.40),Vector3(0.16,0.13,0.24),grip)
+		part(gun,Vector3(0,0,0.30),Vector3(0.13,0.18,0.37),grip)
+		part(gun,Vector3(0,0,-0.79),Vector3(0.10,0.10,0.04),metal)
+	elif kind == "SMG":
+		part(gun,Vector3(0,0,-0.14),Vector3(0.14,0.19,0.43),metal)
+		part(gun,Vector3(0,0,-0.43),Vector3(0.07,0.07,0.20),metal)
+		part(gun,Vector3(0,-0.17,-0.16),Vector3(0.095,0.28,0.11),metal)
+		part(gun,Vector3(0,0.035,0.22),Vector3(0.10,0.10,0.28),grip)
+		part(gun,Vector3(0,0.115,-0.16),Vector3(0.09,0.045,0.29),grip)
+	else:
+		_pistol(gun,Vector3.ZERO)
+		if kind == "PISTOLA DUPLA":
+			_pistol(gun,Vector3(-0.56,0,0))
 	part(gun,Vector3(0,-0.10,0.04),Vector3(0.10,0.18,0.10),grip)
-	if long_gun:
-		part(gun,Vector3(0,0,0.24),Vector3(0.13,0.15,0.20),grip)
-		part(gun,Vector3(0,0,-0.24),Vector3(0.14,0.13,0.24),grip)
-	if kind == "SMG":
-		part(gun,Vector3(0,-0.17,-0.12),Vector3(0.09,0.26,0.10),metal)
+
+static func _pistol(gun: Node3D, offset: Vector3) -> void:
+	var steel := Color(0.19,0.20,0.20)
+	part(gun,offset+Vector3(0,0,-0.10),Vector3(0.12,0.105,0.29),steel)
+	part(gun,offset+Vector3(0,-0.07,-0.03),Vector3(0.10,0.08,0.21),Color(0.12,0.13,0.12))
+	part(gun,offset+Vector3(0,-0.14,0.045),Vector3(0.09,0.18,0.10),Color(0.23,0.22,0.19))
+	part(gun,offset+Vector3(0,0.065,-0.20),Vector3(0.035,0.025,0.045),Color(0.10,0.11,0.10))
 
 static func animate(rig: Dictionary, time: float, infected: bool, speed: float, lean: float = 0.0) -> void:
 	var cycle: float = time * (7.0 + speed*0.7)
