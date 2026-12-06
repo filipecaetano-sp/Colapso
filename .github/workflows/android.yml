@@ -34,6 +34,14 @@ jobs:
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
+      - name: Import licensed sound samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          python3 -m py_compile tools/import_audio.py
+          python3 tools/import_audio.py | tee /tmp/godot-audio-import.log
+          grep -F "PASS 13 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
       - name: Import and run smoke test
         shell: bash
         run: |
@@ -59,6 +67,9 @@ jobs:
           godot --headless --path . --script res://tests/presentation_test.gd 2>&1 | tee /tmp/godot-presentation.log
           grep -F "PASS HUD state transitions and articulated animation" /tmp/godot-presentation.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-presentation.log; then exit 1; fi
+          godot --headless --path . --script res://tests/audio_test.gd 2>&1 | tee /tmp/godot-audio.log
+          grep -F "PASS audio sample completeness, bounded voices and shutdown" /tmp/godot-audio.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-audio.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Render real gameplay preview
@@ -139,7 +150,7 @@ jobs:
           version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png assets/audio/generated/provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash
