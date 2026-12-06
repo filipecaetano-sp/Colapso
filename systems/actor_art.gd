@@ -1,4 +1,7 @@
 extends Node2D
+const Weapons = preload("res://systems/weapons.gd")
+const ARM = preload("res://assets/art/infected_arm.svg")
+const MUZZLE = preload("res://assets/art/muzzle.svg")
 const BOOT = preload("res://assets/art/boot.svg")
 const BOOT_ARMOR = preload("res://assets/art/boot_armor.svg")
 const HELMET = preload("res://assets/art/helmet_armor.svg")
@@ -15,6 +18,9 @@ var time := 0.0
 var recoil := 0.0
 var flash := 0.0
 var weapon := 0
+var weapon_tier := 0
+var aim_angle := 0.0
+var attack_length := 0.38
 var hurt := 0.0
 var attack := 0.0
 var reload_pose := 0.0
@@ -32,7 +38,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		return
 	motion = direction
 	if aim.length_squared()>0.01:
-		facing = lerp_angle(facing,aim.angle(),minf(1.0,delta*24.0))
+		aim_angle = aim.angle()
+		facing = lerp_angle(facing,aim_angle,minf(1.0,delta*24.0))
 	if direction.length_squared()>0.08:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
 	recoil = move_toward(recoil,0.0,delta*36.0)
@@ -53,7 +60,14 @@ func _draw() -> void:
 	for side in [-1,1]:
 		draw_set_transform(Vector2.ZERO,leg_angle,Vector2.ONE*scale_value)
 		draw_texture_rect(BOOT_ARMOR if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
-	var lunge: float = sin(clampf(attack/0.38,0.0,1.0)*PI)*7.0
+	var lunge: float = sin(clampf(attack/maxf(attack_length,0.01),0.0,1.0)*PI)*7.0
+	if kind!="soldier":
+		for side in [-1,1]:
+			var shoulder := Vector2(1.0,float(side)*14.0).rotated(facing)
+			var swing := float(side)*(0.20+sin(time+float(side)*PI/2.0)*0.22) if moving else float(side)*0.25
+			var extension := lunge*0.75
+			draw_set_transform(shoulder,facing+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+fall*0.65,Vector2.ONE*scale_value)
+			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
 	var texture: Texture2D = SOLDIER if kind == "soldier" else (BRUTE if kind == "brute" else (RUNNER if kind == "runner" else WALKER))
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
@@ -63,10 +77,12 @@ func _draw() -> void:
 		if equipment.get("helmet",false):
 			draw_texture_rect(HELMET,Rect2(0,-12,24,24),false,tint)
 		var lower: float = sin(reload_pose*PI)
-		draw_set_transform(Vector2.ZERO,facing+lower*0.7,Vector2.ONE)
+		draw_set_transform(Vector2.ZERO,aim_angle+lower*0.7,Vector2.ONE)
 		var gun_length: float = [32.0,40.0,46.0][weapon]
 		draw_texture_rect(GUNS[weapon],Rect2(4-recoil-lower*7.0,-7,gun_length,14),false)
+		if weapon_tier>0:
+			draw_rect(Rect2(7-recoil-lower*7.0,-3,5,6),Weapons.COLORS[weapon_tier])
 		if flash > 0.0:
 			var muzzle := 4.0+gun_length-recoil
-			draw_colored_polygon(PackedVector2Array([Vector2(muzzle,-4),Vector2(muzzle+15,-9),Vector2(muzzle+9,0),Vector2(muzzle+18,6),Vector2(muzzle,4)]),Color(1,0.81,0.37,0.85))
+			draw_texture_rect(MUZZLE,Rect2(muzzle-5.0,-12.0,35.0 if weapon==2 else 25.0,24.0),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)
