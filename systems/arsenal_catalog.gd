@@ -8,8 +8,11 @@ const RECIPES = {
 	"SMG":{"stage":4,"cash":1500,"materials":{"scrap":600,"iron":300,"steel":80,"parts":15},"description":"Disparos rápidos e recarga tática."}
 }
 
+static func ownership_key(kind: String) -> String:
+	return "weapon_"+kind.to_lower().replace(" ","_")
+
 static func owned(career: Dictionary, kind: String) -> bool:
-	return RECIPES.has(kind) and (kind == STARTER or bool(career.get("weapon_"+kind,false)))
+	return RECIPES.has(kind) and (kind == STARTER or bool(career.get(ownership_key(kind),false)))
 
 static func selected(career: Dictionary) -> String:
 	var kind: String = str(career.get("selected_weapon",STARTER))
