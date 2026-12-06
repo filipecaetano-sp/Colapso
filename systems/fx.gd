@@ -4,12 +4,26 @@ const MAX_STAINS := 180
 var traces: Array[Dictionary] = []
 var stains: Array[Dictionary] = []
 var blasts: Array[Dictionary] = []
+var particles: Array[Dictionary] = []
+const MAX_PARTICLES := 220
+func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,life: float) -> void:
+	for i in range(count):
+		if particles.size()>=MAX_PARTICLES:
+			particles.pop_front()
+		var dir := direction.rotated(randf_range(-0.8,0.8)) if direction.length_squared()>0.01 else Vector2.from_angle(randf()*TAU)
+		particles.append({"at":at,"v":dir*randf_range(velocity*0.3,velocity),"time":life,"life":life,"color":tint,"size":randf_range(1.5,4.0)})
+	queue_redraw()
+func sparks(at: Vector2,direction: Vector2) -> void:
+	emit(at,direction,5,Color(0.96,0.74,0.42),210,0.18)
+func casing(at: Vector2,direction: Vector2) -> void:
+	emit(at,direction,1,Color(0.70,0.56,0.30),115,0.50)
 func trace(a: Vector2,b: Vector2) -> void:
 	if traces.size()>=MAX_TRACES:
 		traces.pop_front()
 	traces.append({"a":a,"b":b,"time":0.075})
 	queue_redraw()
 func blood(at: Vector2,lethal: bool) -> void:
+	emit(at,Vector2.ZERO,9 if lethal else 4,Color(0.45,0.07,0.045),150.0,0.32)
 	for i in range(5 if lethal else 2):
 		if stains.size()>=MAX_STAINS:
 			stains.pop_front()
@@ -18,9 +32,19 @@ func blood(at: Vector2,lethal: bool) -> void:
 func blast(at: Vector2) -> void:
 	if blasts.size()>=12:
 		blasts.pop_front()
-	blasts.append({"at":at,"time":0.35})
+	blasts.append({"at":at,"time":0.55})
+	emit(at,Vector2.ZERO,24,Color(0.92,0.46,0.16),260.0,0.40)
+	emit(at,Vector2.ZERO,16,Color(0.30,0.32,0.29,0.7),90.0,0.8)
 	queue_redraw()
 func advance(delta: float) -> void:
+	for i in range(particles.size()-1,-1,-1):
+		var p: Dictionary = particles[i]
+		p["time"] -= delta
+		if float(p["time"])<=0.0:
+			particles.remove_at(i)
+		else:
+			p["at"] += p["v"]*delta
+			p["v"] *= maxf(0.0,1.0-delta*4.0)
 	for array in [traces,blasts]:
 		for i in range(array.size()-1,-1,-1):
 			array[i]["time"] -= delta
@@ -33,6 +57,10 @@ func _draw() -> void:
 	for t in traces:
 		draw_line(t["a"],t["b"],Color(1,0.85,0.51,0.7),1.8,true)
 	for b in blasts:
-		var phase: float = 1.0-float(b["time"])/0.35
+		var phase: float = 1.0-float(b["time"])/0.55
 		draw_circle(b["at"],32+phase*120,Color(0.94,0.52,0.14,(1.0-phase)*0.27))
 		draw_arc(b["at"],32+phase*120,0,TAU,48,Color(0.97,0.71,0.27,1.0-phase),3.0,true)
+	for p in particles:
+		var tint: Color = p["color"]
+		tint.a *= clampf(float(p["time"])/float(p["life"]),0.0,1.0)
+		draw_circle(p["at"],p["size"],tint)
