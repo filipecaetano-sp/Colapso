@@ -31,7 +31,26 @@ var fall := 0.0
 var dead := false
 var gait_angle := 0.0
 var equipment: Dictionary = {}
+static var raster_frames: Dictionary = {}
+static var raster_checked := false
+var animation_clock := 0.0
+func _ready() -> void:
+	if not raster_checked:
+		raster_checked = true
+		for state in ["idle","walk","attack"]:
+			var frames: Array[Texture2D] = []
+			for i in range(8):
+				var path := "res://assets/art/generated/zombie_%s_%02d.png" % [state,i]
+				if ResourceLoader.exists(path):
+					var tex = load(path)
+					if tex is Texture2D:
+						frames.append(tex)
+			if frames.size()==8:
+				raster_frames[state] = frames
+		if raster_frames.size()!=3:
+			raster_frames.clear()
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
+	animation_clock += delta
 	time += delta*maxf(0.0,direction.length())*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
@@ -60,6 +79,14 @@ func _draw() -> void:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
 	var moving: bool = motion.length_squared()>0.1 and not dead
+	if kind in ["walker","runner"] and not dead and raster_frames.size()==3:
+		var state := "attack" if attack>0.0 else ("walk" if moving else "idle")
+		var frame := clampi(floori((1.0-attack/maxf(attack_length,0.01))*8.0),0,7) if state=="attack" else posmod(floori(animation_clock*(14.0 if kind=="runner" else (10.0 if moving else 5.0))),8)
+		var sprite: Texture2D = raster_frames[state][frame]
+		draw_set_transform(Vector2.ZERO,facing+PI/2.0,Vector2.ONE)
+		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
+		draw_set_transform(Vector2.ZERO)
+		return
 	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
 	var lift: float = cos(time)*2.5 if moving else 0.0
 	var leg_angle: float = gait_angle if moving else facing
