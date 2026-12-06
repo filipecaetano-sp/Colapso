@@ -403,6 +403,7 @@ func _advance_boss(entry: Dictionary, delta: float) -> void:
 	if boss_attack_timer <= 0.0:
 		if absf(player.position.x-boss_attack_x) < 1.25 and dash_time <= 0.0:
 			hp = maxf(0,hp-float(entry["damage"])*armor_factor)
+			combat_audio.collision()
 		_clear_boss_warning()
 		boss_attack_timer = 4.0
 
@@ -489,6 +490,7 @@ func _damage_enemy(entry: Dictionary, origin: Vector3, amount: float) -> void:
 			flash_left = 3.0
 	var direction: Vector3 = (end-origin).normalized()
 	combat_fx.impact(end,direction,lethal)
+	combat_audio.hit(player.position.distance_to(target.position))
 	if lethal:
 		combat_fx.fall(target,direction,entry["rig"],str(entry["kind"]))
 		enemies.remove_at(index)
@@ -512,8 +514,10 @@ func _physics_process(delta: float) -> void:
 	var previous_position: Vector3 = player.position
 	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
 	player.position.z -= SPEED*delta
-	cash.advance(previous_position,player.position,elapsed)
+	if cash.advance(previous_position,player.position,elapsed) > 0:
+		combat_audio.pickup()
 	weather.advance(delta,player.position)
+	combat_audio.mix_weather(delta,weather.mode,weather.intensity)
 	combat_fx.advance(delta,player.position.z)
 	Visual.animate(player_rig,elapsed,false,SPEED,(target_x-player.position.x))
 	hit_flash = maxf(0.0,hit_flash-delta)
@@ -526,6 +530,7 @@ func _physics_process(delta: float) -> void:
 		if -player.position.z >= float(obstacle["distance"])-0.65:
 			if absf(player.position.x-float(obstacle["x"])) < 1.18 and dash_time <= 0:
 				hp = maxf(0,hp-14.0*armor_factor)
+				combat_audio.collision()
 				notice.text = "COLISÃO −%d VIDA" % ceili(14.0*armor_factor)
 				flash_left = 1.5
 			obstacles.remove_at(i)
@@ -570,6 +575,7 @@ func _physics_process(delta: float) -> void:
 		if entry["kind"] != "boss" and enemy.position.distance_to(player.position)<float(entry["radius"]):
 			if dash_time <= 0:
 				hp = maxf(0,hp-float(entry["damage"])*armor_factor)
+				combat_audio.collision()
 			enemy.queue_free()
 			enemies.remove_at(i)
 		elif enemy.position.z > player.position.z+8:
