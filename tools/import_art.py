@@ -96,11 +96,23 @@ def concrete():
     material("Concrete007","concrete_hd.png")
 def interior():
     material("Concrete031","interior_hd.png")
-for action in [asphalt,zombie,survivor,concrete,interior]:
+def weapon_previews():
+    page="https://opengameart.org/content/2d-guns"
+    cc0(page)
+    url="https://opengameart.org/sites/default/files/guns_gameassets.zip"
+    with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
+        names=[i.filename for i in archive.infolist() if i.filename.lower().endswith(".png") and i.file_size<4*1024*1024 and "__MACOSX" not in i.filename]
+        print("Weapon preview candidates:",names[:45],flush=True)
+        for kind,pattern in [("pistol",r"pistol"),("smg",r"smg|submachine"),("shotgun",r"shotgun")]:
+            candidates=[n for n in names if re.search(pattern,Path(n).stem,re.I) and not re.search(r"sheet|bullet|magazine|ammo",Path(n).stem,re.I)]
+            if not candidates: raise ValueError("Missing weapon preview "+kind)
+            n=sorted(candidates,key=lambda n:(len(Path(n).stem),n))[0]
+            convert(archive.read(n),"preview_"+kind+".png","format=rgba,scale=384:144:force_original_aspect_ratio=decrease:flags=lanczos,pad=384:144:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page,"CC0","Kay Lousberg")
+for action in [asphalt,zombie,survivor,concrete,interior,weapon_previews]:
     try: action()
     except Exception as exc:
         print("ART FALLBACK",action.__name__,str(exc),flush=True)
-        prefix={asphalt:"asphalt_hd",zombie:"zombie_",survivor:"survivor_",concrete:"concrete_hd",interior:"interior_hd"}[action]
+        prefix={asphalt:"asphalt_hd",zombie:"zombie_",survivor:"survivor_",concrete:"concrete_hd",interior:"interior_hd",weapon_previews:"preview_"}[action]
         for p in OUT.glob(prefix+"*.png"):
             p.unlink()
             REPORT.pop(p.name,None)
