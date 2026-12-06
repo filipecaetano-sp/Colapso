@@ -4,6 +4,7 @@ const Player = preload("res://systems/player.gd")
 const Enemy = preload("res://systems/enemy.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Controls = preload("res://systems/controls.gd")
+const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
@@ -15,6 +16,8 @@ var player
 var controls
 var camera: Camera2D
 var fx
+var projectiles
+var camera_lead := Vector2.ZERO
 var sound
 var enemies: Array = []
 var drops: Array[Dictionary] = []
@@ -56,6 +59,9 @@ func _ready() -> void:
 	add_child(level)
 	fx = FX.new()
 	add_child(fx)
+	projectiles = Projectiles.new()
+	projectiles.z_index = 3
+	add_child(projectiles)
 	player = Player.new()
 	player.position = Vector2(115,640)
 	add_child(player)
@@ -91,6 +97,7 @@ func _physics_process(delta: float) -> void:
 		aim = player.global_position.direction_to(get_global_mouse_position())
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
 	player.advance(delta,movement,aim)
+	_update_camera(delta,movement,aim)
 	if movement.length()>0.2:
 		player.step_timer -= delta
 		if player.step_timer<=0.0:
@@ -104,6 +111,7 @@ func _physics_process(delta: float) -> void:
 	for enemy in enemies.duplicate():
 		if is_instance_valid(enemy) and not enemy.dead:
 			enemy.advance(delta)
+	projectiles.advance(delta,player)
 	_collect()
 	_collect_cache()
 	_collect_weapon_cache()
@@ -166,7 +174,14 @@ func spawn_enemy(kind: String = "") -> void:
 	var chosen: Vector2 = choices[rng.randi_range(0,choices.size()-1)]
 	if kind.is_empty():
 		var roll: float = rng.randf()
-		kind = "brute" if sector>0 and roll<0.14 else ("runner" if roll<0.35 else "walker")
+		if sector>=2 and roll<0.12:
+			kind = "charger"
+		elif sector>=1 and roll<0.25:
+			kind = "spitter"
+		elif sector>=1 and roll<0.39:
+			kind = "brute"
+		else:
+			kind = "runner" if roll<0.58 else "walker"
 	var enemy := Enemy.new()
 	enemy.kind = kind
 	enemy.position = chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
@@ -174,9 +189,16 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.level = level
 	enemy.z_index = 2
 	add_child(enemy)
+	enemy.spit.connect(projectiles.launch)
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
+func _update_camera(delta: float,movement: Vector2,aim: Vector2) -> void:
+	var desired: Vector2 = movement.limit_length()*42.0
+	if aim.length_squared()>0.05:
+		desired += aim.normalized()*64.0
+	camera_lead = camera_lead.lerp(desired.limit_length(86.0),minf(1.0,delta*5.0))
+	camera.position = camera_lead
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
@@ -218,7 +240,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 		kills += 1
 		sector_kills += 1
 		if drops.size()<64:
-			drops.append({"at":pos,"amount":10 if enemy.kind=="brute" else 4})
+			drops.append({"at":pos,"amount":10 if enemy.kind in ["brute","charger"] else (7 if enemy.kind=="spitter" else 4)})
 			queue_redraw()
 func grenade() -> bool:
 	if state!="active" or player.grenades<=0:
