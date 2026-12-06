@@ -92,6 +92,8 @@ func show_results(won: bool, kills: int, plates: int, seconds: float, hp: float,
 		detail.text += "\nPROJETO GARANTIDO: +1 FRAGMENTO"
 	if result.get("unlocked",false):
 		detail.text += "\nDESBLOQUEADA: "+Campaign.title(int(result["career"]["unlocked_stage"]))
+	if result.get("region_completed",false):
+		detail.text += "\nSUBÚRBIO CONCLUÍDO!"
 	if not result["saved"]:
 		detail.text += "\nNão foi possível salvar."
 	resume_button.hide()
