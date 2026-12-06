@@ -1,5 +1,8 @@
 extends Node2D
 const BOOT = preload("res://assets/art/boot.svg")
+const BOOT_ARMOR = preload("res://assets/art/boot_armor.svg")
+const HELMET = preload("res://assets/art/helmet_armor.svg")
+const VEST = preload("res://assets/art/vest_armor.svg")
 const SOLDIER = preload("res://assets/art/soldier.svg")
 const WALKER = preload("res://assets/art/infected.svg")
 const RUNNER = preload("res://assets/art/runner.svg")
@@ -18,8 +21,9 @@ var reload_pose := 0.0
 var fall := 0.0
 var dead := false
 var gait_angle := 0.0
+var equipment: Dictionary = {}
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
-	time += delta*maxf(0.0,direction.length())*12.0
+	time += delta*maxf(0.0,direction.length())*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
 	if dead:
@@ -43,17 +47,21 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO,23,Color(0,0,0,0.20))
 	draw_circle(Vector2(2,2),18,Color(0,0,0,0.16))
 	var moving: bool = motion.length_squared()>0.1 and not dead
-	var stride: float = sin(time)*8.0 if moving else 0.0
+	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
 	var lift: float = cos(time)*2.5 if moving else 0.0
 	var leg_angle: float = gait_angle if moving else facing
 	for side in [-1,1]:
 		draw_set_transform(Vector2.ZERO,leg_angle,Vector2.ONE*scale_value)
-		draw_texture_rect(BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
+		draw_texture_rect(BOOT_ARMOR if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
 	var lunge: float = sin(clampf(attack/0.38,0.0,1.0)*PI)*7.0
 	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
 	var texture: Texture2D = SOLDIER if kind == "soldier" else (BRUTE if kind == "brute" else (RUNNER if kind == "runner" else WALKER))
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
 	if kind == "soldier":
+		if equipment.get("vest",false):
+			draw_texture_rect(VEST,Rect2(-20,-19,30,38),false,tint)
+		if equipment.get("helmet",false):
+			draw_texture_rect(HELMET,Rect2(0,-12,24,24),false,tint)
 		var lower: float = sin(reload_pose*PI)
 		draw_set_transform(Vector2.ZERO,facing+lower*0.7,Vector2.ONE)
 		var gun_length: float = [32.0,40.0,46.0][weapon]
