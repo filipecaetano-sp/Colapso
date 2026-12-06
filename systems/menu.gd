@@ -8,6 +8,7 @@ var status: Label
 var play_button: Button
 var settings: VBoxContainer
 var options_button: Button
+var stage_picker: OptionButton
 
 func _ready() -> void:
 	var preferences := Preferences.read()
@@ -33,11 +34,21 @@ func _ready() -> void:
 	_label(column,"O mundo acabou. Sua luta não.",24,Color(0.76,0.78,0.68))
 	var line := HSeparator.new()
 	column.add_child(line)
-	_label(column,"SUBÚRBIO  /  FASE 01",23,Color(0.68,0.72,0.56))
+	_label(column,"SUBÚRBIO",23,Color(0.68,0.72,0.56))
 	var career := Career.read()
+	stage_picker = OptionButton.new()
+	stage_picker.custom_minimum_size.y = 68
+	stage_picker.add_theme_font_size_override("font_size",24)
+	for n in range(1, Career.MAX_STAGE+1):
+		stage_picker.add_item("FASE %02d" % n if n <= int(career["unlocked_stage"]) else "FASE %02d — BLOQUEADA" % n,n)
+		stage_picker.set_item_disabled(n-1,n > int(career["unlocked_stage"]))
+	column.add_child(stage_picker)
+	stage_picker.select(int(career["unlocked_stage"])-1)
 	_label(column,"%d SUPRIMENTOS  •  %d EXTRAÇÕES" % [career["supplies"],career["wins"]],20,Color(0.76,0.78,0.68))
 	play_button = _button(column,"JOGAR")
 	play_button.pressed.connect(_play)
+	var upgrade_button := _button(column,"MELHORIAS PERMANENTES")
+	upgrade_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/upgrades.tscn"))
 	options_button = _button(column,"CONFIGURAÇÕES")
 	options_button.pressed.connect(func(): settings.visible = not settings.visible)
 	settings = VBoxContainer.new()
@@ -94,4 +105,5 @@ func _save() -> void:
 	status.text = "Configurações salvas" if Preferences.save(volume.value,shadows.button_pressed) == OK else "Não foi possível salvar"
 
 func _play() -> void:
+	get_tree().set_meta("colapso_stage",stage_picker.get_selected_id())
 	get_tree().change_scene_to_file(RUNNER)
