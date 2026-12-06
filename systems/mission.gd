@@ -1,4 +1,7 @@
 extends Node2D
+const Weather = preload("res://systems/weather.gd")
+var weather
+var groan_timer := 1.0
 const Devices = preload("res://systems/objective_devices.gd")
 var devices
 const VIP = preload("res://systems/vip.gd")
@@ -113,6 +116,10 @@ func _ready() -> void:
 	camera.make_current()
 	sound = Sound.new()
 	add_child(sound)
+	weather = Weather.new()
+	weather.z_index = 4
+	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else 0.0)
+	player.add_child(weather)
 	_build_lighting()
 	_build_hud()
 	_update_hud()
@@ -158,7 +165,20 @@ func _physics_process(delta: float) -> void:
 	_collect_weapon_cache()
 	gear_notice_left = maxf(0.0,gear_notice_left-delta)
 	var inside: bool = level.is_inside(player.position)
-	sound.mix_environment(inside,delta)
+	sound.mix_environment(inside,delta,weather.target_intensity)
+	weather.advance(delta,inside)
+	groan_timer -= delta
+	if groan_timer<=0.0 and not enemies.is_empty():
+		var nearest_enemy = null
+		var nearest_distance := 620.0
+		for candidate in enemies:
+			var distance: float = player.position.distance_to(candidate.position)
+			if distance<nearest_distance:
+				nearest_enemy = candidate
+				nearest_distance = distance
+		if nearest_enemy!=null:
+			sound.play_at("zombie_%d"%rng.randi_range(0,3),nearest_enemy.position,-20)
+		groan_timer = rng.randf_range(1.8,3.4)
 	ambient_light.color = ambient_light.color.lerp(Color(0.56,0.59,0.56) if inside else Color(0.76,0.78,0.74),minf(1.0,delta*2.0))
 	lamp.energy = lerpf(lamp.energy,0.55 if inside else 0.32,minf(1.0,delta*2.0))
 	_advance_corpses(delta)
