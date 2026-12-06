@@ -139,9 +139,10 @@ func _run() -> void:
 		return
 	avenue.queue_free()
 	await process_frame
-	for phase in range(16,21):
+	for phase in range(16,20):
 		Career.record(true,0,0,170,PATH,phase)
-	if Career.read(PATH)["unlocked_stage"] != 20:
+	var completion := Career.record(true,0,0,170,PATH,20)
+	if not completion["region_completed"] or Career.record(true,0,0,170,PATH,20)["region_completed"] or Career.read(PATH)["completed_stage"] != 20 or Career.read(PATH)["unlocked_stage"] != 20:
 		fail("campaign final stage cap")
 		return
 	print("PASS fourth map, avenue geometry and twenty-stage progression")
