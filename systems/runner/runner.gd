@@ -11,6 +11,7 @@ const Preferences = preload("res://systems/preferences.gd")
 const Career = preload("res://systems/career.gd")
 const RunOverlay = preload("res://systems/runner/run_overlay.gd")
 const EnemyProfiles = preload("res://systems/runner/enemy_profiles.gd")
+const CashPickups = preload("res://systems/runner/cash_pickups.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -85,6 +86,7 @@ var boss_warning := false
 var boss_marker: MeshInstance3D
 var focus_left := 0.0
 var focus_cooldown := 0.0
+var cash: CashPickups
 
 func _ready() -> void:
 	var career := Career.read(career_path)
@@ -133,6 +135,10 @@ func _ready() -> void:
 	camera.make_current()
 	_build_hud()
 	_build_obstacles()
+	cash = CashPickups.new()
+	add_child(cash)
+	cash.build(run_duration,SPEED,rng.randi())
+	_update_hud()
 	_camera_follow()
 	_spawn_gate(next_gate)
 	next_gate += GATE_INTERVAL * SPEED
@@ -230,7 +236,7 @@ func _finish_run() -> void:
 	_clear_boss_warning()
 	notice.text = ""
 	var won: bool = hp > 0.0 and elapsed >= run_duration and (stage != 5 or boss_defeated)
-	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage)
+	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected)
 	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
 	if hp > 0.0 and stage == 5 and not boss_defeated:
 		overlay.heading.text = "EXTRAÇÃO BLOQUEADA"
@@ -357,7 +363,7 @@ func _spawn_enemy(kind: String = "") -> void:
 	add_child(zombie)
 	zombie.position = Vector3(0.0 if kind == "boss" else rng.randf_range(-3.8,3.8),0,player.position.z-(16.0 if kind == "boss" else 36.0))
 	zombie.scale = profile["size"]
-	var rig: Dictionary = Visual.build(zombie,true,int(profile["variant"]))
+	var rig: Dictionary = Visual.build_crawler(zombie) if kind == "crawler" else Visual.build(zombie,true,int(profile["variant"]))
 	if kind == "brute" or kind == "boss":
 		var torso: Node3D = rig["torso"]
 		Visual.part(torso,Vector3(0,0.29,0.22),Vector3(0.47,0.36,0.12),Color(0.19,0.21,0.19))
@@ -497,8 +503,10 @@ func _physics_process(delta: float) -> void:
 	if key_move != 0.0:
 		move_dir = signf(key_move)
 		target_x = clampf(target_x+key_move*6.0*delta,-4.0,4.0)
+	var previous_position: Vector3 = player.position
 	player.position.x = move_toward(player.position.x,target_x,(16.0 if dash_time>0 else 9.0)*delta)
 	player.position.z -= SPEED*delta
+	cash.advance(previous_position,player.position,elapsed)
 	combat_fx.advance(delta,player.position.z)
 	Visual.animate(player_rig,elapsed,false,SPEED,(target_x-player.position.x))
 	hit_flash = maxf(0.0,hit_flash-delta)
@@ -548,7 +556,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			enemy.position.z += float(entry["speed"])*delta
 			enemy.position.x = move_toward(enemy.position.x,player.position.x,float(entry["lateral"])*delta)
-		Visual.animate(entry["rig"],elapsed+float(entry["phase"]),true,float(entry["speed"]))
+		if entry["kind"] == "crawler":
+			Visual.animate_crawler(entry["rig"],elapsed+float(entry["phase"]))
+		else:
+			Visual.animate(entry["rig"],elapsed+float(entry["phase"]),true,float(entry["speed"]))
 		if entry["kind"] != "boss" and enemy.position.distance_to(player.position)<float(entry["radius"]):
 			if dash_time <= 0:
 				hp = maxf(0,hp-float(entry["damage"])*armor_factor)
@@ -581,3 +592,5 @@ func _update_hud() -> void:
 	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
 	hud.update_boss(boss_spawned and not boss_defeated and not finished,boss_hp)
 	hud.update_actions(focus_left,focus_cooldown,ammo < capacity and reload_left <= 0.0,finished)
+	if cash != null:
+		hud.update_cash(cash.collected)
