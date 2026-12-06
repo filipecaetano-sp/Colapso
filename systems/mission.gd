@@ -1,5 +1,8 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
+const Horde = preload("res://systems/horde.gd")
+var horde := Horde.new()
+var next_horde_slot := 0
 var operation
 var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
@@ -167,9 +170,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_instance_valid(vip):
 		vip.advance(delta)
+	for enemy in enemies:
+		if is_instance_valid(enemy) and not enemy.dead and enemy.windup<=0.0 and enemy.charge_left<=0.0:
+			enemy.target = vip if is_instance_valid(vip) and vip.released and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+45.0<enemy.position.distance_to(player.position) else player
+	horde.refresh(delta,enemies)
 	for enemy in enemies.duplicate():
 		if is_instance_valid(enemy) and not enemy.dead:
-			enemy.target = vip if is_instance_valid(vip) and vip.released and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+45.0<enemy.position.distance_to(player.position) else player
 			enemy.advance(delta)
 	projectiles.advance(delta,player)
 	_collect()
@@ -310,6 +316,8 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
 	var enemy := Enemy.new()
 	enemy.kind = kind
+	enemy.horde_slot = next_horde_slot
+	next_horde_slot += 1
 	enemy.position = chosen if mission_mode=="operation" else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	enemy.target = player
 	enemy.level = level

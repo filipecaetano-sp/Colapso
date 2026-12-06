@@ -27,3 +27,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 0.9.0 validada no build #53; 0.10.0 altera a operação para três ambientes originais (residencial, depósito, quarentena) e interface industrial escura com vermelho/azul, inspirada na referência sem incorporar arquivos do APK original. CI pendente. A equivalência com SAS 4 não está demonstrada.
 
 0.11.0 refina a resposta dos disparos: impactos agregados por alvo, recoil por arma, stagger cumulativo, traços a partir do cano e cadáveres raster consistentes. CI e teste em aparelho pendentes.
+
+0.12.0 introduz steering de hordas em frequência limitada, aproximação lateral, separação local, recuperação de rotas e compromisso com o alvo do ataque. CI e playtest Android pendentes.

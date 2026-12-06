@@ -20,6 +20,11 @@ var previous_position := Vector2.ZERO
 var stuck := 0.0
 var charge_left := 0.0
 var impact_meter := 0.0
+var horde_slot := 0
+var crowd_steering := Vector2.ZERO
+var flank_offset := Vector2.ZERO
+var attack_target: Node2D
+var previous_target: Node2D
 signal spit(origin: Vector2,direction: Vector2,damage: float)
 func attack_distance() -> float:
 	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else 40.0))
@@ -45,6 +50,16 @@ func advance(delta: float) -> void:
 	attack_timer = maxf(0.0,attack_timer-delta)
 	stagger = maxf(0.0,stagger-delta)
 	impact_meter = maxf(0.0,impact_meter-delta*44.0)
+	if (windup>0.0 or charge_left>0.0) and not is_instance_valid(attack_target):
+		windup = 0.0
+		charge_left = 0.0
+		art.attack = 0.0
+		attack_timer = maxf(attack_timer,0.25)
+	if (windup>0.0 or charge_left>0.0) and is_instance_valid(attack_target):
+		target = attack_target
+	if previous_target!=target:
+		previous_target = target
+		nav_timer = 0.0
 	var diff: Vector2 = target.global_position-global_position
 	if charge_left>0.0:
 		charge_left = maxf(0.0,charge_left-delta)
@@ -82,18 +97,42 @@ func advance(delta: float) -> void:
 		art.update_art(delta,Vector2.ZERO,diff)
 		return
 	nav_timer -= delta
+	var visible := _clear_attack()
 	if nav_timer <= 0.0:
-		path = level.path_between(global_position,target.global_position)
+		var destination: Vector2 = target.global_position
+		if flank_offset.length_squared()>1.0 and diff.length()>150.0:
+			var flank: Vector2 = destination+flank_offset
+			if level.spawn_cell_clear(flank):
+				var alternate: PackedVector2Array = level.path_between(global_position,flank)
+				if not alternate.is_empty():
+					destination = flank
+		path = level.path_between(global_position,destination)
+		if path.is_empty() and destination!=target.global_position:
+			path = level.path_between(global_position,target.global_position)
 		nav_timer = randf_range(0.35,0.60)
 	while path.size()>0 and global_position.distance_to(path[0])<25.0:
 		path.remove_at(0)
-	var direction: Vector2 = diff.normalized()
-	if path.size()>0:
+	var direction := Vector2.ZERO
+	if visible and diff.length()<150.0:
+		direction = diff.normalized()
+	elif path.size()>0:
 		direction = global_position.direction_to(path[0])
-	var stop_distance: float = 235.0 if kind=="spitter" and _clear_attack() else (43.0 if kind=="brute" else 34.0)
-	velocity = direction*speed if diff.length()>stop_distance else Vector2.ZERO
+	elif visible:
+		direction = diff.normalized()
+	if direction.length_squared()>0.01 and crowd_steering.length_squared()>0.01:
+		# Separation is mild near the target and cannot reverse pursuit.
+		var blended := (direction+crowd_steering*(0.30 if diff.length()<90.0 else 0.65)).normalized()
+		if blended.dot(direction)>0.25:
+			direction = blended
+	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
+	var desired: Vector2 = direction*speed if diff.length()>stop_distance else Vector2.ZERO
+	if direction==Vector2.ZERO:
+		velocity = Vector2.ZERO
+	else:
+		velocity = velocity.move_toward(desired,delta*speed*12.0)
+	var before_move := global_position
 	move_and_slide()
-	if velocity.length()>10.0 and global_position.distance_to(previous_position)<0.5:
+	if desired.length()>10.0 and global_position.distance_to(before_move)<delta*speed*0.12:
 		stuck += delta
 		if stuck>0.35:
 			nav_timer = 0.0
@@ -105,6 +144,7 @@ func advance(delta: float) -> void:
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
+		attack_target = target
 		art.attack = windup
 		art.attack_length = windup
 func _clear_attack() -> bool:

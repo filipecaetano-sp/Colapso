@@ -55,6 +55,7 @@ jobs:
           grep -F "PASS 0.9 directional movement and safe operation spawn" /tmp/godot-slice.log
           grep -F "PASS 0.10 distinct operation environments and routes" /tmp/godot-slice.log
           grep -F "PASS 0.11 muzzle traces, weapon recoil and cumulative impacts" /tmp/godot-slice.log
+          grep -F "PASS 0.12 horde separation, flank roles and blocked-route recovery" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi

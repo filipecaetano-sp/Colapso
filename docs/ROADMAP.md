@@ -76,6 +76,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Stagger cumulativo com decaimento temporal; inimigos pesados requerem mais impacto. Efeitos direcionais, fumaça breve, traçantes com fade e limite existente de partículas.
 - Infectados raster em morte preservam silhueta do sprite licenciado; deformação e deslocamento visual limitados, não animação de morte final nem ragdoll físico. Recuo visual no torso do jogador.
 - Testes adicionais de traçante, recuo e impacto cumulativo. CI não cancela build em andamento quando uma nova alteração chega. Validar compilação, sensação e performance em Android antes de considerar paridade.
+## Entrega 0.12.0 — comportamento das hordas
+- Coordenador leve atualizado a 8 Hz com até 32 infectados existentes; separação limitada entre vizinhos, sem novos sistemas de colisão.
+- Caminhantes e corredores buscam aproximação alternada pelas laterais, com maior deslocamento nos corredores; pesados e especiais preservam os próprios padrões de ataque.
+- Recalcular rota quando o alvo muda; perseguir diretamente perto do alvo apenas se houver linha de visão. Quando a rota é impossível, aguardar e tentar novamente em vez de empurrar indefinidamente contra parede.
+- Aceleração limitada e detecção de bloqueio por movimento efetivo; manter alvo comprometido durante preparação/arrancada, inclusive no resgate de VIP.
+- Testes de separação, diferenciação de papéis e retomada de rota após abertura do portão. A avaliação de densidade, diversão e desempenho em aparelho continua pendente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -685,6 +685,48 @@ func _run() -> void:
 		DirAccess.remove_absolute(operation_path)
 	print("PASS 0.8 authored operation trigger, encounter composition and terminal gates")
 	print("PASS 0.9 directional movement and safe operation spawn")
+	var horde_script = preload("res://systems/horde.gd")
+	var neighbors: Array[Vector2] = [Vector2(20,0)]
+	var repel: Vector2 = horde_script.separation(Vector2.ZERO,neighbors,0)
+	if repel.x>=0.0 or repel.length()>0.851:
+		fail("bounded horde separation")
+		return
+	var left: Vector2 = horde_script.approach_offset("runner",0,Vector2.ZERO,Vector2(300,0))
+	var right: Vector2 = horde_script.approach_offset("runner",1,Vector2.ZERO,Vector2(300,0))
+	if left.y*right.y>=0.0 or horde_script.approach_offset("brute",0,Vector2.ZERO,Vector2(300,0))!=Vector2.ZERO or horde_script.approach_offset("runner",0,Vector2.ZERO,Vector2(100,0))!=Vector2.ZERO:
+		fail("horde roles and near-target convergence")
+		return
+	var arena = load("res://scenes/mission.tscn").instantiate()
+	arena.profile_path = PATH
+	root.add_child(arena)
+	arena.set_physics_process(false)
+	arena.player.position = Vector2(1300,640)
+	arena.spawn_enemy("walker")
+	# Spawn explicitly in the closed first sector for this isolated test.
+	if arena.enemies.is_empty():
+		arena.player.position = Vector2(300,640)
+		arena.spawn_enemy("walker")
+		arena.player.position = Vector2(1300,640)
+	if arena.enemies.is_empty():
+		fail("horde test fixture")
+		return
+	var blocked = arena.enemies[0]
+	blocked.position = Vector2(1080,640)
+	await physics_frame
+	blocked.advance(0.016)
+	if blocked.velocity.length()>0.1 or not blocked.path.is_empty():
+		fail("unreachable enemy waits for valid route")
+		return
+	arena.level.open_door(0)
+	await physics_frame
+	blocked.nav_timer = 0.0
+	blocked.advance(0.016)
+	if blocked.path.is_empty() or blocked.velocity.length()<=0.1:
+		fail("enemy resumes pursuit when route opens")
+		return
+	arena.queue_free()
+	await process_frame
+	print("PASS 0.12 horde separation, flank roles and blocked-route recovery")
 
 
 
