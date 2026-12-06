@@ -10,6 +10,7 @@ var reserves: Array[int] = [96,180,48]
 var cooldown := 0.0
 var reload_left := 0.0
 var hit_guard := 0.0
+var kick := Vector2.ZERO
 var facing := Vector2.RIGHT
 var step_timer := 0.0
 var grenades := 3
@@ -28,6 +29,7 @@ func take_damage(amount: float) -> void:
 	if hit_guard<=0.0:
 		health = maxf(0.0,health-amount)
 		hit_guard = 0.16
+		art.hurt = 0.16
 func reload() -> bool:
 	var spec: Dictionary = Weapons.DATA[weapon]
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
@@ -42,7 +44,8 @@ func switch_weapon() -> void:
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
-	velocity = movement.limit_length()*speed
+	velocity = movement.limit_length()*speed+kick
+	kick = kick.move_toward(Vector2.ZERO,delta*520.0)
 	move_and_slide()
 	if aim.length_squared()>0.025:
 		facing = aim.normalized()
@@ -53,7 +56,8 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			magazines[weapon] += count
 			reserves[weapon] -= count
 			reload_left = 0.0
-	art.update_art(delta,movement,facing)
+	art.reload_pose = 1.0-reload_left/float(Weapons.DATA[weapon]["reload"]) if reload_left>0.0 else 0.0
+	art.update_art(delta,velocity/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
 	if cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
 		return false
@@ -61,4 +65,5 @@ func consume_shot() -> bool:
 	cooldown = float(Weapons.DATA[weapon]["interval"])
 	art.recoil = 6.0 if weapon==2 else 3.5
 	art.flash = 0.06
+	kick = -facing*(42.0 if weapon==2 else 12.0)
 	return true
