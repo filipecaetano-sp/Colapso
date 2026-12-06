@@ -41,6 +41,12 @@ var corpses: Array[Dictionary] = []
 var pending_blasts: Array[Vector2] = []
 var glow: PointLight2D
 var flash_left := 0.0
+var recovered: Array[String] = []
+var gear_notice := ""
+var gear_notice_left := 0.0
+var gear_label: Label
+var ambient_light: CanvasModulate
+var lamp: PointLight2D
 func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
@@ -52,6 +58,9 @@ func _ready() -> void:
 	player.position = Vector2(115,640)
 	add_child(player)
 	player.z_index = 2
+	var career := Profile.read(profile_path)
+	for slot in Profile.SLOTS:
+		player.set_equipment(slot,career["equip_"+slot])
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
@@ -93,6 +102,11 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(enemy) and not enemy.dead:
 			enemy.advance(delta)
 	_collect()
+	_collect_cache()
+	gear_notice_left = maxf(0.0,gear_notice_left-delta)
+	var inside: bool = level.is_inside(player.position)
+	ambient_light.color = ambient_light.color.lerp(Color(0.56,0.59,0.56) if inside else Color(0.76,0.78,0.74),minf(1.0,delta*2.0))
+	lamp.energy = lerpf(lamp.energy,0.55 if inside else 0.32,minf(1.0,delta*2.0))
 	_advance_corpses(delta)
 	_process_blasts()
 	flash_left = maxf(0.0,flash_left-delta)
@@ -220,7 +234,7 @@ func _hit_prop(body: Object,amount: float) -> void:
 	fx.emit(at,Vector2.ZERO,12,Color(0.59,0.49,0.33),110,0.4)
 	if destroyed["kind"]=="barrel":
 		pending_blasts.append(at)
-	else:
+	elif destroyed["kind"]!="door":
 		if drops.size()<64:
 			drops.append({"at":at,"amount":8})
 		queue_redraw()
@@ -252,9 +266,9 @@ func _advance_corpses(delta: float) -> void:
 		else:
 			entry["node"].art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
 func _build_lighting() -> void:
-	var ambient := CanvasModulate.new()
-	ambient.color = Color(0.76,0.78,0.74)
-	add_child(ambient)
+	ambient_light = CanvasModulate.new()
+	ambient_light.color = Color(0.76,0.78,0.74)
+	add_child(ambient_light)
 	var gradient := Gradient.new()
 	gradient.colors = PackedColorArray([Color(1,0.91,0.71,1),Color(1,0.91,0.71,0)])
 	var tex := GradientTexture2D.new()
@@ -264,7 +278,7 @@ func _build_lighting() -> void:
 	tex.fill_to = Vector2(1.0,0.5)
 	tex.width = 256
 	tex.height = 256
-	var lamp := PointLight2D.new()
+	lamp = PointLight2D.new()
 	lamp.texture = tex
 	lamp.texture_scale = 2.4
 	lamp.energy = 0.32
@@ -281,6 +295,17 @@ func _collect() -> void:
 			sound.play_at("cash",player.position,-12)
 			drops.remove_at(i)
 			queue_redraw()
+func _collect_cache() -> void:
+	var item: Dictionary = level.cache_at(player.position)
+	if item.is_empty():
+		return
+	var slot: String = item["kind"]
+	if not recovered.has(slot):
+		recovered.append(slot)
+	player.set_equipment(slot,true)
+	gear_notice = str(Profile.LABELS[slot])+" · extraia para guardar"
+	gear_notice_left = 4.0
+	sound.play_at("cash",player.position,-8)
 func _draw() -> void:
 	for item in drops:
 		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
@@ -309,8 +334,10 @@ func finish(won: bool) -> void:
 	state = "finished"
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
+	if not recovered.is_empty():
+		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
 	action.text = "JOGAR NOVAMENTE"
 	overlay.show()
 func _build_hud() -> void:
@@ -333,6 +360,9 @@ func _build_hud() -> void:
 	col.add_child(health_bar)
 	objective = Label.new()
 	col.add_child(objective)
+	gear_label = Label.new()
+	gear_label.add_theme_font_size_override("font_size",16)
+	col.add_child(gear_label)
 	var right := VBoxContainer.new()
 	canvas.add_child(right)
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -393,3 +423,4 @@ func _update_hud() -> void:
 	if player.reload_left>0.0:
 		ammo_text.text += "   · RECARGA"
 	grenade_button.text = "GRANADA %d" % player.grenades
+	gear_label.text = gear_notice if gear_notice_left>0.0 else "PROTEÇÃO %d%%" % roundi(Profile.protection(player.equipment)*100.0)
