@@ -40,8 +40,8 @@ func _ready() -> void:
 	_label(column,"O mundo acabou. Sua luta não.",24,Color(0.76,0.78,0.68))
 	var line := HSeparator.new()
 	column.add_child(line)
-	_label(column,"SUBÚRBIO",23,Color(0.68,0.72,0.56))
 	var career := Career.read()
+	var region_label := _label(column,str(Campaign.map_spec(int(career["unlocked_stage"]))["region"]),23,Color(0.68,0.72,0.56))
 	_label(column,"%d / %d MISSÕES CONCLUÍDAS" % [career["completed_stage"],Career.MAX_STAGE],19,Color(0.73,0.76,0.67))
 	stage_picker = OptionButton.new()
 	stage_picker.custom_minimum_size.y = 68
@@ -51,6 +51,7 @@ func _ready() -> void:
 		stage_picker.set_item_disabled(n-1,n > int(career["unlocked_stage"]))
 	column.add_child(stage_picker)
 	stage_picker.select(int(career["unlocked_stage"])-1)
+	stage_picker.item_selected.connect(func(index: int): region_label.text = str(Campaign.map_spec(stage_picker.get_item_id(index))["region"]))
 	_label(column,"%d SUPRIMENTOS  •  %d EXTRAÇÕES" % [career["supplies"],career["wins"]],20,Color(0.76,0.78,0.68))
 	_label(column,"$ %d  •  DINHEIRO" % career["cash"],20,Color(0.73,0.82,0.51))
 	_label(column,"ARMA INICIAL: "+str(career["selected_weapon"]),20,Color(0.73,0.76,0.67))
