@@ -13,7 +13,7 @@ func _run() -> void:
 	if Arsenal.selected(base) != "PISTOLA" or not Arsenal.owned(base,"PISTOLA") or Career.craft_weapon("SMG",PATH)["ok"] or Career.equip_weapon("ESCOPETA",PATH)["ok"]:
 		fail("starter and locked weapons")
 		return
-	Career.record(true,0,0,75,PATH,1,1000,{"scrap":300,"iron":150,"steel":30,"copper":20})
+	Career.record(true,0,0,75,PATH,1,1250,{"scrap":425,"iron":210,"steel":43,"copper":22})
 	var bench = load("res://scenes/arsenal.tscn").instantiate()
 	bench.career_path = PATH
 	root.add_child(bench)
