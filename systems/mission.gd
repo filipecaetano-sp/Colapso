@@ -3,6 +3,7 @@ const Operation = preload("res://systems/operation.gd")
 const Boss = preload("res://systems/boss.gd")
 var active_boss
 var boss_defeated := 0
+var survival_bosses := 0
 var boss_panel: VBoxContainer
 var boss_title: Label
 var boss_health: ProgressBar
@@ -333,8 +334,11 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "brute"
 		else:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
-	var enemy: CharacterBody2D = Boss.new() if kind=="warden" else Enemy.new()
-	enemy.kind = "brute" if kind=="warden" else kind
+	var is_boss := kind in ["warden","herald"]
+	var enemy: CharacterBody2D = Boss.new() if is_boss else Enemy.new()
+	if is_boss:
+		enemy.variant = kind
+	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
 	next_horde_slot += 1
 	enemy.position = chosen if mission_mode=="operation" else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
@@ -343,15 +347,17 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.z_index = 2
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
-	if kind=="warden":
+	if is_boss:
 		active_boss = enemy
 		enemy.shockwave.connect(_boss_shockwave)
 		tactical_map.boss = enemy
-		gear_notice = "AMEAÇA CRÍTICA · CARCEREIRO"
+		gear_notice = "AMEAÇA CRÍTICA · "+str(enemy.display_name())
 		gear_notice_left = 3.0
 	if mission_mode=="endless":
 		enemy.health *= minf(2.4,1.0+0.055*float(director.wave-1))
 		enemy.damage *= minf(1.65,1.0+0.025*float(director.wave-1))
+		if is_boss:
+			enemy.max_health = enemy.health
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
@@ -391,7 +397,8 @@ func _advance_endless(delta: float) -> void:
 		return
 	spawn_timer -= delta
 	if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
-		spawn_enemy()
+		var last_slot: bool = director.is_boss_wave() and sector_spawned==_quota()-1
+		spawn_enemy("herald" if last_slot else "")
 		spawn_timer = director.interval()
 	if sector_kills>=_quota() and enemies.is_empty():
 		director.next_wave(player.health,elapsed)
@@ -495,15 +502,20 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO) -> void:
 		if enemy==active_boss:
 			active_boss = null
 			tactical_map.boss = null
-			boss_defeated += 1
-			# The rare reward is usable now, but only extraction banks it.
-			var reward_index := 5
-			var reward_tier := 3
-			player.set_rarity(reward_index,reward_tier)
-			recovered_weapons.append({"weapon":reward_index,"tier":reward_tier})
-			gear_notice = "CARCEREIRO ABATIDO · RIFLE ÉPICO"
+			if mission_mode=="endless":
+				survival_bosses += 1
+				gear_notice = "ARAUTO ABATIDO · CONCLUA A ONDA"
+				player.resupply(2)
+			else:
+				boss_defeated += 1
+				# The rare reward is usable now, but only extraction banks it.
+				var reward_index := 5
+				var reward_tier := 3
+				player.set_rarity(reward_index,reward_tier)
+				recovered_weapons.append({"weapon":reward_index,"tier":reward_tier})
+				gear_notice = "CARCEREIRO ABATIDO · RIFLE ÉPICO"
+				player.resupply(2)
 			gear_notice_left = 5.0
-			player.resupply(2)
 			_update_hud()
 		if enemy.kind=="bloater":
 			fx.blast(pos)
@@ -704,7 +716,7 @@ func finish(won: bool) -> void:
 	decline_revive.hide()
 	controls.reset()
 	sound.set_paused(true)
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
@@ -714,6 +726,9 @@ func finish(won: bool) -> void:
 		result_text.text += "\nBÔNUS CARCEREIRO: +$150 · +150 XP · +5 PEÇAS"
 	if mission_mode=="endless":
 		result_text.text = "SOBREVIVÊNCIA ENCERRADA\n%d ONDAS · %d ABATES · %d TOKENS" % [director.completed,kills,earned_tokens]+("" if saved else "\nFalha ao salvar")
+		var banked := mini(survival_bosses,director.boss_reward())
+		if banked>0:
+			result_text.text += "\n%d ARAUTO(S) · +%d PEÇAS · +%d XP" % [banked,3*banked,100*banked]
 	action.text = "JOGAR NOVAMENTE"
 	overlay.show()
 func _build_hud() -> void:
@@ -879,7 +894,7 @@ func _button(parent: Control,value: String,callback: Callable) -> Button:
 func _update_hud() -> void:
 	boss_panel.visible = is_instance_valid(active_boss) and not active_boss.dead
 	if boss_panel.visible:
-		boss_title.text = "%s · FASE %d/3" % [Boss.TITLE,active_boss.phase]
+		boss_title.text = "%s · FASE %d/3" % [active_boss.display_name(),active_boss.phase]
 		boss_health.max_value = active_boss.max_health
 		boss_health.value = active_boss.health
 	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
@@ -892,6 +907,8 @@ func _update_hud() -> void:
 	if mission_mode=="endless":
 		stats.text = "SOBREVIVÊNCIA · ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 		objective.text = "Próxima onda em %.1fs" % director.rest if director.rest>0.0 else "Elimine infectados %d / %d" % [sector_kills,_quota()]
+			if director.is_boss_wave() and director.rest<=0.0:
+			objective.text = "ONDA DE CHEFE · %d / %d" % [sector_kills,_quota()]
 	elif mission_mode=="rescue":
 		if not vip.released:
 			objective.text = "Localize e libere o VIP" if sector==2 else objective.text

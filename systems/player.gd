@@ -19,6 +19,8 @@ var reserves: Array[int] = []
 var available_weapons: Array[bool] = []
 var cached_specs: Array[Dictionary] = []
 var cached_rapid_fire := false
+var weapon_mods: Array[String] = []
+var weapon_mod_ranks: Array[int] = []
 var cooldown := 0.0
 var reload_left := 0.0
 var hit_guard := 0.0
@@ -72,7 +74,12 @@ func configure_weaponry(data: Dictionary) -> void:
 	magazines.clear()
 	reserves.clear()
 	available_weapons.clear()
+	weapon_mods.clear()
+	weapon_mod_ranks.clear()
 	for i in range(Weapons.DATA.size()):
+		var mod := Weapons.mod_choice(data,i)
+		weapon_mods.append(mod)
+		weapon_mod_ranks.append(Weapons.mod_rank(data,i,mod))
 		weapon_tiers.append(clampi(int(data.get("weapon_tier_"+str(i),0)),0,4))
 		weapon_ranks.append(clampi(int(data.get("weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE))
 		var owned := Weapons.unlocked(i,data)
@@ -98,6 +105,7 @@ func weapon_spec(index: int=-1) -> Dictionary:
 		cached_specs.clear()
 		for j in range(Weapons.DATA.size()):
 			var spec := Weapons.effective(j,weapon_tiers[j],weapon_ranks[j])
+			Weapons.apply_mod(spec,weapon_mods[j],weapon_mod_ranks[j])
 			if class_id=="assault":
 				spec["damage"] *= 1.0+0.04*passive_rank
 				if rapid:

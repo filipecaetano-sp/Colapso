@@ -107,6 +107,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Sprite vetorial original, barra de vida/fase e marcador no minimapa. Recompensa: rifle de precisão épico durante missão; extração concede +150 dinheiro, +150 XP, +5 peças e registra chefe. Persistência somente em sucesso, sem duplicação por chamada repetida de finish.
 - Capacete, colete e botas com cinco níveis de aprimoramento. Custos crescentes em peças e dinheiro, proteção efetiva aumenta 1/2/1 ponto percentual por nível; mantém base e dados antigos. Interface permite aprimorar apenas equipamentos obtidos.
 - Testes de fases, esquiva, leque, bloqueio de terminal, recompensa única, armadura e conservação de moeda; captura dedicada. CI pendente, balanceamento e teste físico ainda necessários. Uma luta de chefe, não campanha ou paridade artística completa.
+## Entrega 0.17.0 — oficina e sobrevivência
+- Oficina: três módulos por arma (estabilizador, recarga rápida e impacto), três níveis, compra com dinheiro e peças, instalação gratuita de um por vez, efeitos reais em atributos e cache; preserva saves e impede compras em armas bloqueadas.
+- Arauto a cada quinta onda, substituindo o último slot da quota; vida escalada de forma coerente com a barra, ataque radial de 8/10/12 projéteis e pulso maior. Reutiliza silhueta do Carcereiro com paleta distinta; sem alegação de novo sprite completo.
+- Bônus de 3 peças e 100 XP por chefe de sobrevivência cuja onda foi concluída, limitado pelo número de ondas; contabilização única no encerramento. Recompensas de extração do Carcereiro permanecem distintas.
+- Testes de compra/instalação, migração, atributos, ataque radial, avanço de onda e recompensa sem duplicação. CI e playtest pendentes.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

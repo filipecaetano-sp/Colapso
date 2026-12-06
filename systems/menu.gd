@@ -56,6 +56,11 @@ func _ready() -> void:
 	inventory.add_theme_font_size_override("font_size",22)
 	list.add_child(inventory)
 	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
+	var workshop := Button.new()
+	workshop.text = "OFICINA · MODIFICAÇÕES"
+	workshop.custom_minimum_size.y = 48
+	list.add_child(workshop)
+	workshop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/workshop.tscn"))
 	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
 	_label(list,"Versão "+str(ProjectSettings.get_setting("application/config/version"))+" · Offline",16)

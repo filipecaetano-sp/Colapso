@@ -11,7 +11,7 @@ static func read(path: String = PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var data := {}
-	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave","boss_kills"]:
+	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave","boss_kills","survival_bosses"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	for slot in SLOTS:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
@@ -21,6 +21,12 @@ static func read(path: String = PATH) -> Dictionary:
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
 		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
+		for id in Weapons.MOD_IDS:
+			var mod_key: String = "weapon_mod_"+str(i)+"_"+id
+			data[mod_key] = clampi(int(cfg.get_value("weapons",mod_key,0)),0,Weapons.MOD_MAX)
+		var selected_key := "weapon_mod_selected_"+str(i)
+		data[selected_key] = str(cfg.get_value("weapons",selected_key,""))
+		data[selected_key] = Weapons.mod_choice(data,i)
 	if not Weapons.unlocked(int(data["weapon_start"]),data):
 		data["weapon_start"] = 0
 	data["class_id"] = Classes.valid(str(cfg.get_value("training","class_id","assault")))
@@ -44,7 +50,7 @@ static func train(id: String,skill: String,path: String=PATH) -> Error:
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
@@ -57,6 +63,10 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 		data["cash"] += 150
 		data["xp"] += 150
 		data["parts"] += 5
+	var banked_elites := clampi(survival_elites,0,maxi(0,floori(float(completed_waves)/5.0)))
+	data["survival_bosses"] += banked_elites
+	data["parts"] += 3*banked_elites
+	data["xp"] += 100*banked_elites
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
 	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))
 	if won:
@@ -118,6 +128,28 @@ static func upgrade_weapon(index: int,path: String=PATH) -> Error:
 	data["cash"] -= cost["cash"]
 	data["parts"] -= cost["parts"]
 	data[key] = rank+1
+	return _save(data,path)
+static func upgrade_mod(index: int,id: String,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	var rank := Weapons.mod_rank(data,index,id)
+	if not Weapons.unlocked(index,data) or rank>=Weapons.MOD_MAX:
+		return ERR_UNAVAILABLE
+	var cost := Weapons.mod_cost(rank)
+	if data["cash"]<cost["cash"] or data["parts"]<cost["parts"]:
+		return ERR_UNAVAILABLE
+	data["cash"] -= cost["cash"]
+	data["parts"] -= cost["parts"]
+	data["weapon_mod_"+str(index)+"_"+id] = rank+1
+	return _save(data,path)
+static func select_mod(index: int,id: String,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size() or (id!="" and id not in Weapons.MOD_IDS):
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	if not Weapons.unlocked(index,data) or (id!="" and Weapons.mod_rank(data,index,id)<=0):
+		return ERR_UNAVAILABLE
+	data["weapon_mod_selected_"+str(index)] = id
 	return _save(data,path)
 static func armor_protection(slot: String,rank: int=0) -> float:
 	if slot not in SLOTS:

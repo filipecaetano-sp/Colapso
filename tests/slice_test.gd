@@ -929,6 +929,60 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(boss_path)
 	print("PASS 0.16 three-phase boss, extraction reward and armor upgrades")
+	var workshop_path := "user://workshop_survival_test.cfg"
+	if FileAccess.file_exists(workshop_path):
+		DirAccess.remove_absolute(workshop_path)
+	if Profile.upgrade_mod(0,"power",workshop_path)==OK or Profile.select_mod(0,"power",workshop_path)==OK:
+		fail("mod purchase and installation guards")
+		return
+	if Profile.record(true,80,500,workshop_path)!=OK or Profile.upgrade_mod(0,"power",workshop_path)!=OK or Profile.select_mod(0,"power",workshop_path)!=OK:
+		fail("mod purchase and persistent selection")
+		return
+	var workshop_data := Profile.read(workshop_path)
+	if workshop_data["cash"]!=405 or workshop_data["parts"]!=6 or Weapons.mod_choice(workshop_data,0)!="power":
+		fail("mod currency conservation")
+		return
+	var arena_mod = load("res://scenes/endless.tscn").instantiate()
+	arena_mod.profile_path = workshop_path
+	root.add_child(arena_mod)
+	arena_mod.set_physics_process(false)
+	await physics_frame
+	if not is_equal_approx(float(arena_mod.player.weapon_spec(0)["damage"]),27.3):
+		fail("mod effect in gameplay")
+		return
+	arena_mod.director.wave = 5
+	arena_mod.director.completed = 4
+	arena_mod.sector_spawned = arena_mod._quota()-1
+	arena_mod.sector_kills = arena_mod._quota()-1
+	arena_mod.spawn_timer = 0.0
+	arena_mod._advance_endless(0.016)
+	if not is_instance_valid(arena_mod.active_boss) or arena_mod.active_boss.variant!="herald" or arena_mod.active_boss.health!=arena_mod.active_boss.max_health:
+		fail("survival boss and scaled health")
+		return
+	var herald = arena_mod.active_boss
+	herald.begin_special("nova")
+	herald.advance(1.2)
+	if arena_mod.projectiles.shots.size()!=8:
+		fail("herald radial attack")
+		return
+	arena_mod._damage(herald,10000.0)
+	arena_mod._advance_endless(0.016)
+	if arena_mod.director.completed!=5 or arena_mod.survival_bosses!=1:
+		fail("survival boss wave completion")
+		return
+	arena_mod.finish(false)
+	var bank := Profile.read(workshop_path)
+	if bank["survival_bosses"]!=1 or bank["parts"]!=9:
+		fail("completed survival elite reward")
+		return
+	arena_mod.finish(false)
+	if Profile.read(workshop_path)["parts"]!=9:
+		fail("survival reward duplicate")
+		return
+	arena_mod.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(workshop_path)
+	print("PASS 0.17 workshop modules and recurring survival bosses")
 
 
 

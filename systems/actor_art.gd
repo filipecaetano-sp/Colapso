@@ -17,6 +17,7 @@ const ACTORS = {"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
 var boss_skin := false
+var herald_skin := false
 var facing := 0.0
 var motion := Vector2.ZERO
 var time := 0.0
@@ -143,7 +144,7 @@ func _draw() -> void:
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
 	var texture: Texture2D = WARDEN if boss_skin else ACTORS.get(kind,WALKER)
-	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
+	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint*Color(0.68,0.92,0.64) if herald_skin else tint)
 	if kind=="shielded" and not dead:
 		draw_rect(Rect2(18,-21,7,42),Color("#343f39"))
 		draw_rect(Rect2(18,-21,7,42),Color("#899587"),false,1.5)

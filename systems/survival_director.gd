@@ -9,6 +9,10 @@ func quota() -> int:
 	return mini(76,10+wave*4)
 func interval() -> float:
 	return clampf(0.9-float(wave-1)*0.035,0.32,0.9)/pressure
+func is_boss_wave() -> bool:
+	return wave>=5 and wave%5==0
+func boss_reward() -> int:
+	return floori(float(completed)/5.0)
 func choose(rng: RandomNumberGenerator) -> String:
 	var roll := rng.randf()
 	if wave>=7 and roll<0.08:

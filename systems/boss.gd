@@ -4,7 +4,14 @@ const TITLE := "CARCEREIRO"
 const BASE_HEALTH := 950.0
 const PULSE_RADIUS := 145.0
 const RECOVERY := 0.65
+var variant := "warden"
 var max_health := BASE_HEALTH
+
+func display_name() -> String:
+	return "ARAUTO" if variant=="herald" else TITLE
+
+func pulse_radius() -> float:
+	return 170.0 if variant=="herald" else PULSE_RADIUS
 var phase := 1
 var special_timer := 2.5
 var warning_left := 0.0
@@ -19,10 +26,12 @@ signal shockwave(at: Vector2)
 func _ready() -> void:
 	kind = "brute"
 	super._ready()
-	health = BASE_HEALTH
+	max_health = 760.0 if variant=="herald" else BASE_HEALTH
+	health = max_health
 	speed = 62.0
 	damage = 24.0
 	art.boss_skin = true
+	art.herald_skin = variant=="herald"
 	art.queue_redraw()
 	for child in get_children():
 		if child is CollisionShape2D and child.shape is CircleShape2D:
@@ -38,7 +47,7 @@ func begin_special(pattern: String) -> void:
 	locked_aim = global_position.direction_to(target.global_position)
 	if locked_aim.length_squared()<0.01:
 		locked_aim = Vector2.RIGHT
-	warning_total = 1.15 if pattern=="pulse" else 0.85
+	warning_total = 1.15 if pattern=="pulse" or pattern=="nova" else 0.85
 	warning_left = warning_total
 	velocity = Vector2.ZERO
 	windup = 0.0
@@ -72,15 +81,22 @@ func advance(delta: float) -> void:
 		var distance := global_position.distance_to(target.global_position)
 		if distance<380.0:
 			attack_index += 1
-			begin_special("pulse" if distance<160.0 or (phase>=2 and attack_index%2==0) else "fan")
+			var pattern := "pulse" if distance<160.0 or (phase>=2 and attack_index%2==0) else "fan"
+			if variant=="herald" and attack_index%2==1:
+				pattern = "nova"
+			begin_special(pattern)
 			return
 	super.advance(delta)
 
 func _resolve_special() -> void:
 	if special=="pulse":
 		shockwave.emit(anchor_point)
-		if target.global_position.distance_to(anchor_point)<=PULSE_RADIUS and _clear_attack():
+		if target.global_position.distance_to(anchor_point)<=pulse_radius() and _clear_attack():
 			target.take_damage(28.0 if phase<3 else 35.0)
+	elif special=="nova":
+		var total := 6+phase*2
+		for i in range(total):
+			spit.emit(global_position,locked_aim.rotated(TAU*float(i)/float(total)),10.0+phase*2.0)
 	elif special=="fan":
 		var count := 3 if phase==1 else (5 if phase==2 else 7)
 		for i in range(count):
@@ -111,9 +127,15 @@ func _draw() -> void:
 	var progress := 1.0-warning_left/maxf(warning_total,0.01)
 	var tint := Color(0.97,0.28,0.19,0.7)
 	if special=="pulse":
-		draw_circle(Vector2.ZERO,PULSE_RADIUS,Color(0.85,0.14,0.10,0.10+progress*0.16))
-		draw_arc(Vector2.ZERO,PULSE_RADIUS,0.0,TAU,64,tint,3.0,true)
-		draw_arc(Vector2.ZERO,PULSE_RADIUS*progress,0.0,TAU,48,tint,2.0,true)
+		draw_circle(Vector2.ZERO,pulse_radius(),Color(0.85,0.14,0.10,0.10+progress*0.16))
+		draw_arc(Vector2.ZERO,pulse_radius(),0.0,TAU,64,tint,3.0,true)
+		draw_arc(Vector2.ZERO,pulse_radius()*progress,0.0,TAU,48,tint,2.0,true)
+	elif special=="nova":
+		var total := 6+phase*2
+		for i in range(total):
+			var direction := locked_aim.rotated(TAU*float(i)/float(total))
+			draw_line(Vector2.ZERO,direction*350.0,Color(0.74,0.85,0.32,0.6),2.0,true)
+		draw_arc(Vector2.ZERO,58.0,0.0,TAU,32,Color(0.74,0.85,0.32,0.8),3.0,true)
 	else:
 		var angle := locked_aim.angle()
 		draw_arc(Vector2.ZERO,350.0,angle-0.57,angle+0.57,30,tint,2.0,true)
