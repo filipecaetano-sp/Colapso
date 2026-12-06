@@ -4,6 +4,8 @@ Optional assets fail closed to bundled original art, with explicit provenance.
 from pathlib import Path
 from urllib.request import Request, urlopen
 import hashlib, io, json, re, subprocess, tempfile, zipfile
+from html.parser import HTMLParser
+from urllib.parse import urljoin, unquote, urlparse
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets/art/generated"
@@ -17,7 +19,7 @@ def download(url):
 def cc0(page):
     if b"creativecommons.org/publicdomain/zero/1.0" not in download(page):
         raise ValueError("CC0 license verification failed")
-def convert(blob, name, filters, source, page):
+def convert(blob, name, filters, source, page, license='CC0', author=None):
     with tempfile.TemporaryDirectory() as tmp:
         src=Path(tmp)/"source"; src.write_bytes(blob)
         dst=Path(tmp)/"out.png"
@@ -25,7 +27,7 @@ def convert(blob, name, filters, source, page):
         data=dst.read_bytes()
         if not data.startswith(b"\x89PNG\r\n\x1a\n"): raise ValueError("invalid PNG")
         (OUT/name).write_bytes(data)
-        REPORT[name]={"source":source,"page":page,"license":"CC0","sha256":hashlib.sha256(data).hexdigest()}
+        REPORT[name]={"source":source,"page":page,"license":license,"author":author,"transformation":filters,"sha256":hashlib.sha256(data).hexdigest()}
 def natural(s):
     return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)",s)]
 def asphalt():
@@ -51,11 +53,54 @@ def zombie():
                 n=frames[round(i*(len(frames)-1)/7)]
                 convert(archive.read(n),f"zombie_{state}_{i:02}.png","format=rgba,scale=256:256:force_original_aspect_ratio=decrease:flags=lanczos,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page)
         print("PASS 24 imported zombie animation frames",flush=True)
-for action in [asphalt,zombie]:
+def survivor():
+    page="https://opengameart.org/node/38111"
+    html=download(page).decode("utf-8","replace")
+    if not re.search(r"creativecommons\.org/licenses/by/3\.0",html,re.I):
+        raise ValueError("CC BY 3.0 license not verified")
+    class Links(HTMLParser):
+        def __init__(self): super().__init__(); self.links=[]
+        def handle_starttag(self,tag,attrs):
+            if tag=="a": self.links.append(dict(attrs).get("href",""))
+    links=Links(); links.feed(html)
+    urls=[urljoin(page,x) for x in links.links if re.search(r"Top_Down_Survivor\.zip$",unquote(urlparse(x).path),re.I)]
+    if not urls: raise ValueError("Survivor archive not located")
+    url=urls[0]
+    with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
+        names=[i.filename for i in archive.infolist() if i.filename.lower().endswith(".png") and i.file_size<4*1024*1024 and "__MACOSX" not in i.filename and re.search(r"\d+\.png$",i.filename,re.I)]
+        print("Survivor PNG candidates:",names[:35],flush=True)
+        groups={}
+        for gun in ["handgun","rifle","shotgun"]:
+            for state,count in [("idle",8),("move",8),("shoot",3),("reload",15)]:
+                frames=sorted([n for n in names if gun in n.lower() and state in n.lower() and "sheet" not in n.lower()],key=natural)
+                if len(frames)<count: raise ValueError(f"Missing {gun}/{state}: {frames[:6]}")
+                groups[f"survivor_{gun}_{state}"]=(frames,count,256)
+        for state in ["walk","run"]:
+            frames=sorted([n for n in names if "feet" in n.lower() and state in n.lower() and "sheet" not in n.lower()],key=natural)
+            if len(frames)<8: raise ValueError("Missing feet "+state)
+            groups["survivor_feet_"+state]=(frames,8,128)
+        for prefix,(frames,count,size) in groups.items():
+            for i in range(count):
+                n=frames[round(i*(len(frames)-1)/(count-1))]
+                convert(archive.read(n),f"{prefix}_{i:02}.png",f"format=rgba,scale={size}:{size}:force_original_aspect_ratio=decrease:flags=lanczos,pad={size}:{size}:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page,"CC-BY-3.0","Riley Gombart")
+        print("PASS survivor torso and separate feet sequences",flush=True)
+def material(asset,filename):
+    page="https://ambientcg.com/view?id="+asset
+    if b"CC0" not in download(page): raise ValueError("material license not verified")
+    url="https://ambientcg.com/get?file="+asset+"_1K-JPG.zip"
+    with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
+        names=[i.filename for i in archive.infolist() if re.search(r"_Color\.(jpg|jpeg)$",i.filename,re.I) and i.file_size<8*1024*1024]
+        if len(names)!=1: raise ValueError("missing material color map")
+        convert(archive.read(names[0]),filename,"scale=512:512:flags=lanczos,format=rgba",url+"#"+names[0],page)
+def concrete():
+    material("Concrete007","concrete_hd.png")
+def interior():
+    material("Concrete031","interior_hd.png")
+for action in [asphalt,zombie,survivor,concrete,interior]:
     try: action()
     except Exception as exc:
         print("ART FALLBACK",action.__name__,str(exc),flush=True)
-        prefix="asphalt_hd" if action==asphalt else "zombie_"
+        prefix={asphalt:"asphalt_hd",zombie:"zombie_",survivor:"survivor_",concrete:"concrete_hd",interior:"interior_hd"}[action]
         for p in OUT.glob(prefix+"*.png"):
             p.unlink()
             REPORT.pop(p.name,None)
