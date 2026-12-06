@@ -1,0 +1,129 @@
+extends Control
+# Compact portrait overlay. Input passes through everything except the dodge button.
+signal dodge_requested
+
+const INK := Color(0.91,0.91,0.85)
+const MUTED := Color(0.68,0.72,0.66)
+const GREEN := Color(0.38,0.68,0.42)
+const RED := Color(0.83,0.30,0.22)
+var health_bar: ProgressBar
+var progress_bar: ProgressBar
+var ammo_bar: ProgressBar
+var health_label: Label
+var timer_label: Label
+var weapon_label: Label
+var ammo_label: Label
+var stats_label: Label
+var notice: Label
+var dodge: Button
+var last_notice := ""
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel := Panel.new()
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	panel.offset_left = 18
+	panel.offset_right = -18
+	panel.offset_top = 18
+	panel.offset_bottom = 148
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",_style(Color(0.075,0.09,0.075,0.88),Color(0.37,0.43,0.33,0.75),14))
+	var top := HBoxContainer.new()
+	panel.add_child(top)
+	top.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	top.offset_left = 17
+	top.offset_right = -17
+	top.offset_top = 11
+	top.offset_bottom = -12
+	top.add_theme_constant_override("separation",18)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var left := VBoxContainer.new()
+	var right := VBoxContainer.new()
+	for column in [left,right]:
+		top.add_child(column)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_theme_constant_override("separation",4)
+	_label(left,"SUBÚRBIO  /  FASE 01",20,MUTED)
+	health_label = _label(left,"VIDA 100%",24,INK)
+	health_bar = _bar(left,GREEN,10)
+	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
+	timer_label = _label(right,"01:15",29,INK)
+	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	progress_bar = _bar(right,Color(0.64,0.59,0.39),7)
+	weapon_label = _label(right,"PISTOLA",18,MUTED)
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_label = _label(right,"12 / 12",24,INK)
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_bar = _bar(right,Color(0.66,0.59,0.36),6)
+	notice = Label.new()
+	add_child(notice)
+	notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	notice.offset_left = 30
+	notice.offset_right = -30
+	notice.offset_top = 162
+	notice.offset_bottom = 228
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.add_theme_font_size_override("font_size",25)
+	notice.add_theme_constant_override("outline_size",7)
+	notice.add_theme_color_override("font_outline_color",Color(0.06,0.07,0.06,0.95))
+	dodge = Button.new()
+	add_child(dodge)
+	dodge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	dodge.offset_left = -166
+	dodge.offset_top = -132
+	dodge.offset_right = -26
+	dodge.offset_bottom = -28
+	dodge.focus_mode = Control.FOCUS_NONE
+	dodge.add_theme_font_size_override("font_size",22)
+	dodge.add_theme_stylebox_override("normal",_style(Color(0.11,0.15,0.11,0.90),Color(0.61,0.67,0.46),22))
+	dodge.add_theme_stylebox_override("pressed",_style(Color(0.30,0.38,0.20,0.95),GREEN,22))
+	dodge.add_theme_stylebox_override("disabled",_style(Color(0.13,0.14,0.12,0.83),Color(0.30,0.32,0.28),22))
+	dodge.pressed.connect(func(): dodge_requested.emit())
+	dodge.text = "ESQUIVA"
+
+func _style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(radius)
+	return style
+
+func _label(parent: Control, value: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",color)
+	parent.add_child(label)
+	return label
+
+func _bar(parent: Control, color: Color, height: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	parent.add_child(bar)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.show_percentage = false
+	bar.max_value = 100.0
+	bar.custom_minimum_size.y = height
+	bar.add_theme_stylebox_override("background",_style(Color(0.19,0.22,0.18),Color.TRANSPARENT,4))
+	bar.add_theme_stylebox_override("fill",_style(color,Color.TRANSPARENT,4))
+	return bar
+
+func update_state(hp: float, elapsed: float, duration: float, weapon: String, ammo: int, capacity: int, reload_left: float, reload_total: float, kills: int, collected: int, cooldown: float, finished: bool) -> void:
+	health_bar.value = hp
+	health_label.text = "VIDA %d%%" % ceili(hp)
+	health_label.add_theme_color_override("font_color",RED if hp <= 25.0 else INK)
+	var left: int = maxi(0,ceili(duration-elapsed))
+	timer_label.text = "%02d:%02d" % [floori(float(left)/60.0),left%60]
+	progress_bar.value = 100.0*clampf(elapsed/maxf(duration,0.1),0,1)
+	weapon_label.text = weapon
+	ammo_label.text = "RECARREGANDO" if reload_left > 0.0 else "%d / %d" % [ammo,capacity]
+	ammo_bar.value = 100.0*(1.0-clampf(reload_left/maxf(reload_total,0.1),0,1)) if reload_left > 0.0 else 100.0*float(ammo)/maxf(float(capacity),1.0)
+	stats_label.text = "%d ABATES  •  %d PLACAS" % [kills,collected]
+	dodge.disabled = cooldown > 0.0 or finished
+	dodge.text = "%.1fs" % cooldown if cooldown > 0.0 else "ESQUIVA"
