@@ -1,0 +1,138 @@
+name: Android 2D build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.gd'
+      - '**.tscn'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/android.yml'
+      - 'assets/**'
+      - 'shaders/**'
+      - 'tools/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: colapso-android
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: "4.6-stable"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Godot engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+      - name: Import licensed audio and game resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -q && sudo apt-get install -y ffmpeg; fi
+          python3 -u tools/import_audio.py | tee /tmp/godot-audio-import.log
+          godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log; then exit 1; fi
+      - name: Validate twin-stick gameplay
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60 godot --headless --path . --script res://tests/slice_test.gd 2>&1 | tee /tmp/godot-slice.log
+          grep -F "PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence" /tmp/godot-slice.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
+          godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
+      - name: Capture game preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update -q && sudo apt-get install -y xvfb xauth libgl1-mesa-dri; fi
+          mkdir -p build
+          export COLAPSO_CAPTURE_DIR="$PWD/build"
+          timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/visual_capture.gd 2>&1 | tee /tmp/godot-visual.log
+          grep -F "PASS real 2D render" /tmp/godot-visual.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
+      - name: Install Android export templates after validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.6.stable"
+          test -s "$HOME/.local/share/godot/export_templates/4.6.stable/android_debug.apk"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+      - name: Restore development signing key
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: colapso-debug-signing-v1
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1"
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            echo "::error::Development signing key unavailable; refusing incompatible update."
+            exit 1
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          printf 'export/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$HOME/.android/debug.keystore" >> "$HOME/.config/godot/editor_settings-4.6.tres"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Export and verify debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          godot --headless --verbose --path . --export-debug Android build/Colapso-debug.apk 2>&1 | tee /tmp/godot-export.log
+          test -s build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-debug.apk | tee /tmp/godot-signature.log
+          grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-debug.apk > /tmp/godot-zipalign.log
+          unzip -tq build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
+          if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
+          sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
+      - name: Publish verified development APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
+          test -n "$version"
+          tag="dev-${version}-${GITHUB_RUN_ID}"
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png assets/audio/generated/provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+      - name: Summarize diagnostics
+        if: always()
+        shell: bash
+        run: |
+          for log in /tmp/godot-*.log; do
+            [ -f "$log" ] || continue
+            printf '\n--- %s ---\n' "$log"
+            tail -n 30 "$log"
+          done
