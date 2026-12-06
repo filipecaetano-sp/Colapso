@@ -17,6 +17,7 @@ var timer_label: Label
 var weapon_label: Label
 var ammo_label: Label
 var stats_label: Label
+var cash_label: Label
 var notice: Label
 var dodge: Button
 var pause_button: Button
@@ -36,7 +37,7 @@ func _ready() -> void:
 	panel.offset_left = 18
 	panel.offset_right = -18
 	panel.offset_top = 18
-	panel.offset_bottom = 148
+	panel.offset_bottom = 164
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel",_style(Color(0.075,0.09,0.075,0.88),Color(0.37,0.43,0.33,0.75),14))
 	var top := HBoxContainer.new()
@@ -59,6 +60,7 @@ func _ready() -> void:
 	health_label = _label(left,"VIDA 100%",24,INK)
 	health_bar = _bar(left,GREEN,10)
 	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
+	cash_label = _label(left,"$ 0",19,Color(0.73,0.82,0.51))
 	timer_label = _label(right,"01:15",29,INK)
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	progress_bar = _bar(right,Color(0.64,0.59,0.39),7)
@@ -72,8 +74,8 @@ func _ready() -> void:
 	notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	notice.offset_left = 30
 	notice.offset_right = -30
-	notice.offset_top = 162
-	notice.offset_bottom = 228
+	notice.offset_top = 174
+	notice.offset_bottom = 238
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,8 +139,8 @@ func _ready() -> void:
 	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	boss_panel.offset_left = 90
 	boss_panel.offset_right = -90
-	boss_panel.offset_top = 232
-	boss_panel.offset_bottom = 284
+	boss_panel.offset_top = 244
+	boss_panel.offset_bottom = 296
 	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var boss_label := _label(boss_panel,"COLOSSO",22,INK)
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -198,3 +200,6 @@ func update_actions(focus_left: float, focus_cooldown: float, reload_available: 
 	focus_button.disabled = finished or focus_cooldown > 0.0
 	focus_button.text = "FOCO\n%.1fs" % focus_left if focus_left > 0 else ("%.1fs" % focus_cooldown if focus_cooldown > 0 else "FOCO")
 	reload_button.disabled = finished or not reload_available
+
+func update_cash(value: int) -> void:
+	cash_label.text = "$ %d" % value
