@@ -60,6 +60,7 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-weapons.log; then exit 1; fi
           godot --headless --path . --script res://tests/presentation_test.gd 2>&1 | tee /tmp/godot-presentation.log
           grep -F "PASS HUD state transitions and articulated animation" /tmp/godot-presentation.log
+          grep -F "PASS textured anatomical meshes and shared raster materials" /tmp/godot-presentation.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-presentation.log; then exit 1; fi
           timeout 30 godot --headless --path . --script res://tests/menu_test.gd 2>&1 | tee /tmp/godot-menu.log
           grep -F "PASS menu navigation and offline preferences" /tmp/godot-menu.log
@@ -116,6 +117,8 @@ jobs:
           grep -F "PASS real engine render" /tmp/godot-visual.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Shader compilation failed|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
           test -s build/suburb-gameplay.png
+          test -s build/actor-preview.png
+          grep -F "PASS real engine actor preview" /tmp/godot-visual.log
       - name: Install Android export templates after validation
         shell: bash
         run: |
@@ -179,7 +182,7 @@ jobs:
           version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png assets/audio/generated/provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png build/actor-preview.png assets/audio/generated/provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash
