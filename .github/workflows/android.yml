@@ -25,11 +25,7 @@ jobs:
       GODOT_VERSION: "4.6-stable"
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install Godot and matching templates
+      - name: Install Godot engine
         shell: bash
         run: |
           set -euo pipefail
@@ -37,35 +33,7 @@ jobs:
           curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
-          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.6.stable"
           godot --version
-      - name: Install Android command-line tools
-        uses: android-actions/setup-android@v4
-        with:
-          cmdline-tools-version: 12266719
-      - name: Restore development signing key
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: colapso-debug-signing-v1
-      - name: Configure Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1"
-          mkdir -p "$HOME/.config/godot" "$HOME/.android"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=COLAPSO Debug"
-          fi
-          "$ANDROID_HOME/platform-tools/adb" start-server
-          printf 'export/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$HOME/.android/debug.keystore" >> "$HOME/.config/godot/editor_settings-4.6.tres"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Import and run smoke test
         shell: bash
         run: |
@@ -82,7 +50,8 @@ jobs:
           godot --headless --path . --script res://tests/suburb_test.gd 2>&1 | tee /tmp/godot-suburb.log
           grep -F "PASS suburb geometry" /tmp/godot-suburb.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-suburb.log; then exit 1; fi
-          godot --headless --path . --quit-after 10
+          godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Render real gameplay preview
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -98,6 +67,46 @@ jobs:
           grep -F "PASS real engine render" /tmp/godot-visual.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Shader compilation failed|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
           test -s build/suburb-gameplay.png
+      - name: Install Android export templates after validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.6.stable"
+          test -s "$HOME/.local/share/godot/export_templates/4.6.stable/android_debug.apk"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+      - name: Restore development signing key
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: colapso-debug-signing-v1
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1"
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            echo "::error::Development signing key unavailable; refusing incompatible update."
+            exit 1
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          printf 'export/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$HOME/.android/debug.keystore" >> "$HOME/.config/godot/editor_settings-4.6.tres"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Export and verify debug APK
         shell: bash
         run: |
@@ -105,7 +114,10 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug Android build/Colapso-debug.apk 2>&1 | tee /tmp/godot-export.log
           test -s build/Colapso-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-debug.apk | tee /tmp/godot-signature.log
+          grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-debug.apk > /tmp/godot-zipalign.log
+          unzip -tq build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
@@ -119,10 +131,12 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/suburb-gameplay.png --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
-      - uses: actions/upload-artifact@v6
+      - name: Summarize diagnostics
         if: always()
-        continue-on-error: true
-        with:
-          name: Colapso-diagnostics
-          path: /tmp/godot-*.log
-          if-no-files-found: ignore
+        shell: bash
+        run: |
+          for log in /tmp/godot-*.log; do
+            [ -f "$log" ] || continue
+            printf '\n--- %s ---\n' "$log"
+            tail -n 30 "$log"
+          done
