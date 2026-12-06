@@ -1,4 +1,5 @@
 extends RefCounted
+const Loot = preload("res://systems/loot_catalog.gd")
 const FILE := "user://career.cfg"
 const MAX_STAGE := 5
 const MAX_LEVEL := 5
@@ -18,6 +19,8 @@ static func read(path: String = FILE) -> Dictionary:
 	result["unlocked_stage"] = clampi(int(cfg.get_value("career","unlocked_stage",1)),1,MAX_STAGE)
 	for key in UPGRADES:
 		result["upgrade_"+key] = clampi(int(cfg.get_value("career","upgrade_"+key,0)),0,MAX_LEVEL)
+	for key in Loot.ITEMS:
+		result["loot_"+key] = maxi(0,int(cfg.get_value("career","loot_"+key,0)))
 	return result
 
 static func _save(career: Dictionary, path: String) -> Error:
@@ -55,7 +58,7 @@ static func stage_profile(stage: int) -> Dictionary:
 static func reward(won: bool, kills: int, plates: int, seconds: float) -> int:
 	return (50 if won else 0)+maxi(0,kills)*2+maxi(0,plates)*3+floori(maxf(seconds,0)/5)
 
-static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1, cash: int = 0) -> Dictionary:
+static func record(won: bool, kills: int, plates: int, seconds: float, path: String = FILE, stage: int = 1, cash: int = 0, bag: Dictionary = {}) -> Dictionary:
 	var career: Dictionary = read(path)
 	var earned: int = reward(won,kills,plates,seconds)
 	career["runs"] += 1
@@ -64,9 +67,12 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	career["plates"] += maxi(0,plates)
 	career["supplies"] += earned
 	career["cash"] += maxi(0,cash)
+	var retained: Dictionary = Loot.retained(bag,won)
+	for key in Loot.ITEMS:
+		career["loot_"+key] += int(retained[key])
 	career["best_seconds"] = maxi(int(career["best_seconds"]),floori(maxf(seconds,0)))
 	var unlocked: bool = won and stage == int(career["unlocked_stage"]) and stage < MAX_STAGE
 	if unlocked:
 		career["unlocked_stage"] = stage+1
 	var error := _save(career,path)
-	return {"earned":earned,"cash_earned":maxi(0,cash),"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+	return {"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
