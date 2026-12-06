@@ -9,6 +9,9 @@ const GRASS = preload("res://assets/art/grass.svg")
 const TILE = preload("res://assets/art/interior_tile.svg")
 const FURNITURE = preload("res://assets/art/furniture.svg")
 const SHADOW = preload("res://assets/art/contact_shadow.svg")
+const CARGO = preload("res://assets/art/cargo_container.svg")
+const QUARANTINE = preload("res://assets/art/quarantine_barrier.svg")
+const WRECK = preload("res://assets/art/wrecked_van.svg")
 const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1440
@@ -92,21 +95,21 @@ func _build_operation_sector(index: int) -> void:
 			_house(Rect2(x+690,950,420,340),4)
 			_wall(Rect2(x+720,80,400,245))
 			_wall(Rect2(x+95,1030,425,200))
-			_prop(Rect2(x+270,470,70,190),"crate")
-			_prop(Rect2(x+690,475,220,60),"crate")
+			_prop(Rect2(x+270,470,70,190),"cargo")
+			_prop(Rect2(x+690,475,220,60),"cargo")
 			_prop(Rect2(x+775,765,70,70),"crate")
 			_prop(Rect2(x+995,790,45,45),"barrel")
-			_prop(Rect2(x+550,940,120,62),"car")
+			_prop(Rect2(x+550,940,120,62),"wreck")
 		2:
 			# Quarantine station: open central kill zone, flanking rooms.
 			_house(Rect2(x+75,100,365,300),2)
 			_house(Rect2(x+740,925,365,335),5)
 			_wall(Rect2(x+770,80,345,260))
 			_wall(Rect2(x+100,1000,350,270))
-			_prop(Rect2(x+305,465,58,130),"crate")
-			_prop(Rect2(x+675,700,58,125),"crate")
-			_prop(Rect2(x+945,470,58,110),"crate")
-			_prop(Rect2(x+545,875,110,55),"car")
+			_prop(Rect2(x+305,465,58,130),"barrier")
+			_prop(Rect2(x+675,700,58,125),"barrier")
+			_prop(Rect2(x+945,470,58,110),"barrier")
+			_prop(Rect2(x+545,875,110,55),"wreck")
 			_prop(Rect2(x+1050,820,44,44),"barrel")
 
 func _body(rect: Rect2) -> StaticBody2D:
@@ -333,12 +336,21 @@ func _draw() -> void:
 			draw_rect(Rect2(at,Vector2(9,5)),Color(0.32,0.28,0.22))
 	for p in props:
 		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
+		match p["kind"]:
+			"cargo": tex = CARGO
+			"barrier": tex = QUARANTINE
+			"wreck": tex = WRECK
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
-		draw_texture_rect(tex,rect,false)
+		if p["kind"] in ["cargo","barrier"] and rect.size.y>rect.size.x:
+			draw_set_transform(rect.get_center(),PI/2.0)
+			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)
+			draw_set_transform(Vector2.ZERO)
+		else:
+			draw_texture_rect(tex,rect,false)
 	for item in caches:
 		if not item["taken"]:
 			var at: Vector2 = item["at"]

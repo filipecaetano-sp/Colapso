@@ -99,6 +99,8 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Seis previews licenciados exigidos no CI. Novas armas compartilham pose e gravações por família; ainda faltam animações e sons exclusivos.
 - Cache de especificações invalidado por classe, raridade e habilidade; HUD atualizado até 15 Hz no loop, atualização imediata ao recarregar/trocar; cadáveres estabilizados não redesenham continuamente. Não há medição de ganho em aparelho.
 - Testes de catálogo, migração de saves, desbloqueio apenas com extração, munição, seleção e caches. CI pendente.
+- Três novos objetos originais detalhados: contêiner de carga, barreira de quarentena e furgão danificado, aplicados aos ambientes sem alterar a geometria de colisão. 
+- Benchmark headless: 180 amostras após aquecimento em cenários com 8 e 32 infectados, média/p50/p95/máximo por tick e verificação do orçamento de partículas. JSON publicado junto ao APK. Medição de CPU Linux, não FPS real de Android.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -830,6 +830,13 @@ func _run() -> void:
 	if not new_cache:
 		fail("operation contains new weapons")
 		return
+	var prop_types: Array[String] = []
+	for prop in expanded.level.props:
+		prop_types.append(str(prop["kind"]))
+	for required in ["cargo","barrier","wreck"]:
+		if required not in prop_types:
+			fail("missing distinctive operation prop "+required)
+			return
 	if equipped.weapon_spec(0)["capacity"]!=12 or equipped.weapon_spec(5)["capacity"]!=5:
 		fail("cached weapon stats")
 		return

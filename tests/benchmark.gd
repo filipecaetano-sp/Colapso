@@ -1,0 +1,64 @@
+extends SceneTree
+const Enemy = preload("res://systems/enemy.gd")
+const SAMPLES := 180
+const WARMUP := 30
+func _initialize() -> void:
+	call_deferred("_run")
+func _run() -> void:
+	var output: Array = []
+	for count in [8,32]:
+		var scene = load("res://scenes/mission.tscn").instantiate()
+		scene.profile_path = "user://benchmark_isolated.cfg"
+		root.add_child(scene)
+		scene.set_physics_process(false)
+		scene.player.position = Vector2(570,640)
+		scene.spawn_timer = INF
+		scene.sound.set_paused(true)
+		for i in range(count):
+			var enemy := Enemy.new()
+			enemy.kind = ["walker","runner","brute","spitter"][i%4]
+			enemy.target = scene.player
+			enemy.level = scene.level
+			enemy.horde_slot = i
+			enemy.position = Vector2(160.0+float(i%8)*120.0,530.0+float(i/8)*70.0)
+			scene.add_child(enemy)
+			enemy.spit.connect(scene.projectiles.launch)
+			scene.enemies.append(enemy)
+		await physics_frame
+		var times: Array[float] = []
+		for i in range(SAMPLES+WARMUP):
+			await physics_frame
+			scene.player.health = 100.0
+			scene.state = "active"
+			if i%8==0:
+				scene.fx.blast(Vector2(570,510))
+			if i%3==0:
+				scene.fx.trace(Vector2(570,640),Vector2(890,640))
+			var start := Time.get_ticks_usec()
+			scene._physics_process(1.0/60.0)
+			var cost := float(Time.get_ticks_usec()-start)/1000.0
+			if i>=WARMUP:
+				times.append(cost)
+			if scene.enemies.size()!=count or scene.fx.particles.size()>scene.fx.MAX_PARTICLES:
+				push_error("BENCHMARK FAILED actor or effect budget")
+				quit(1)
+				return
+		times.sort()
+		var sum := 0.0
+		for value in times:
+			sum += value
+		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"note":"Headless Linux CPU simulation, not Android FPS"}
+		output.append(row)
+		print("BENCHMARK ",JSON.stringify(row))
+		scene.queue_free()
+		await process_frame
+		await physics_frame
+	var file := FileAccess.open("res://build/benchmark.json",FileAccess.WRITE)
+	if file==null:
+		push_error("BENCHMARK FAILED cannot save output")
+		quit(1)
+		return
+	file.store_string(JSON.stringify(output,"  "))
+	file.close()
+	print("PASS 0.15 bounded load benchmark")
+	quit(0)

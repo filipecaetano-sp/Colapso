@@ -142,7 +142,7 @@ func reload() -> bool:
 	return true
 func switch_weapon() -> void:
 	for step in range(1,Weapons.DATA.size()+1):
-		var candidate := (weapon+step)%Weapons.DATA.size()
+		var candidate: int = (weapon+step)%Weapons.DATA.size()
 		if available_weapons[candidate]:
 			weapon = candidate
 			break
