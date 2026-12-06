@@ -1,10 +1,12 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion"]
+const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var cursor := 0
 var ambience: AudioStreamPlayer
+var indoor_ambience: AudioStreamPlayer
+var room_mix := 0.0
 var last_impact := 0
 var paused := false
 func _ready() -> void:
@@ -31,6 +33,21 @@ func _ready() -> void:
 			loop.loop_end = int(loop.get_length()*loop.mix_rate)
 		ambience.stream = loop
 		ambience.play()
+	indoor_ambience = AudioStreamPlayer.new()
+	indoor_ambience.volume_db = -60.0
+	add_child(indoor_ambience)
+	if streams.has("indoor"):
+		var room_loop = streams["indoor"].duplicate()
+		if room_loop is AudioStreamWAV:
+			room_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			room_loop.loop_begin = 0
+			room_loop.loop_end = int(room_loop.get_length()*room_loop.mix_rate)
+		indoor_ambience.stream = room_loop
+		indoor_ambience.play()
+func mix_environment(inside: bool,delta: float) -> void:
+	room_mix = move_toward(room_mix,1.0 if inside else 0.0,delta*0.9)
+	ambience.volume_db = linear_to_db(maxf(0.001,0.05*(1.0-room_mix)))
+	indoor_ambience.volume_db = linear_to_db(maxf(0.001,0.07*room_mix))
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 	if paused or not streams.has(key) or voices.is_empty():
 		return
@@ -55,6 +72,8 @@ func set_paused(value: bool) -> void:
 	paused = value
 	if is_instance_valid(ambience):
 		ambience.stream_paused = value
+	if is_instance_valid(indoor_ambience):
+		indoor_ambience.stream_paused = value
 	if value:
 		stop_all()
 func stop_all() -> void:
@@ -66,6 +85,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(ambience):
 		ambience.stop()
 		ambience.stream = null
+	if is_instance_valid(indoor_ambience):
+		indoor_ambience.stop()
+		indoor_ambience.stream = null
 	for voice in voices:
 		voice.stream = null
 	streams.clear()
