@@ -13,9 +13,11 @@
 Android vertical offline, 3D semi-realista simples, armas convencionais, câmera ~55 graus, 60 FPS como meta. Assets externos apenas com licença adequada e origem registrada. Sem anúncios. Não prometer qualidade AAA, APK ou desempenho sem verificação. Capturas do motor real para validação gráfica.
 
 ## Mecânica central: runner com três placas
-- Avanço automático contínuo para a frente durante a fase; controle lateral livre e esquiva ativa. Não transformar em arena de sobrevivência ou shooter estacionário.
-- Três placas atravessáveis, lado a lado no percurso, cada qual com efeito legível antes da escolha. Aplicar somente uma opção por conjunto; efeitos positivos, armas, penalidades e risco/recompensa.
-- Largura física e valores das placas variam conforme a dificuldade, de forma configurável. Proposta inicial de largura relativa à faixa disponível: fácil 90%, normal 75%, difícil 60%, mantendo margem de segurança, distância de reação e passagem fisicamente possível. Nunca tornar a escolha inevitável ou ilegível.
-- Magnitudes das melhorias e penalidades são configuradas separadamente do tamanho físico: bônus graduais, riscos maiores em fases avançadas, recompensas fortes ocasionais. Evitar crescimento excessivo de poder.
-- Gerador considera velocidade, largura do percurso, obstáculos, distância de reação e dificuldade. Placas menores exigem maior precisão; placas largas oferecem escolhas acessíveis. Testar colisões, legibilidade e equilíbrio em celular antes de fixar valores.
-- Implementar já na vertical slice 0.02; parâmetros e probabilidades ajustáveis sem alterar a lógica central.
+- Avanço automático contínuo para a frente; controle lateral livre e esquiva ativa. Não transformar em arena estacionária.
+- Cada conjunto contém três placas atravessáveis lado a lado. Selecionar uma aplica somente seu efeito. O conteúdo e a posição das três opções são sorteados independentemente da posição anterior, sem reservar esquerda, centro ou direita para categorias fixas.
+- Sortear efeitos de um catálogo configurável: melhorias de atributos, armas, cura, penalidades e trocas de risco/recompensa. Evitar opções duplicadas no mesmo conjunto e repetições excessivas entre conjuntos.
+- Balancear por mapa e fase: cada mapa terá perfil próprio de pesos de sorteio por categoria, faixas de intensidade (percentuais de bônus e penalidades), raridades, frequência de placas e limites de acúmulo. A responsabilidade pelo ajuste é do desenvolvedor (ChatGPT), sem configuração manual do jogador.
+- A dificuldade cresce gradualmente: mapas iniciais favorecem melhorias acessíveis e riscos leves; mapas avançados aumentam a variedade de riscos, decisões difíceis e penalidades, sem obrigar todo conjunto a conter uma placa negativa. Recompensas fortes continuam ocasionais.
+- Não usar redução obrigatória do tamanho físico das placas como mecanismo de dificuldade. Manter largura e legibilidade adequadas; adaptar a geometria somente se necessário à pista e aos controles.
+- Garantir pelo menos uma escolha viável em cada conjunto, considerando o estado do jogador, a geometria da pista e a distância de reação. Permitir aleatoriedade com restrições de justiça e RNG com seed reproduzível para testes.
+- Implementar na vertical slice 0.02. Validar distribuição estatística por mapa, ausência de duplicatas, aplicação única, limites de atributos, legibilidade e progressão antes de fixar os pesos e percentuais finais.
