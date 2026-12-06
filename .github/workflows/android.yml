@@ -15,7 +15,7 @@ jobs:
     env:
       GODOT_VERSION: "4.6-stable"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -37,6 +37,11 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: 12266719
+      - name: Restore development signing key
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: colapso-debug-signing-v1
       - name: Configure Android SDK
         shell: bash
         run: |
@@ -44,8 +49,11 @@ jobs:
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1"
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
-          rm -f "$HOME/.android/debug.keystore"
-          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=COLAPSO Debug"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=COLAPSO Debug"
+          fi
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          printf 'export/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$HOME/.android/debug.keystore" >> "$HOME/.config/godot/editor_settings-4.6.tres"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
@@ -53,19 +61,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --editor --import --path .
+          godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log; then exit 1; fi
+          godot --headless --path . --script res://tests/gate_generator_test.gd 2>&1 | tee /tmp/godot-gates.log
+          grep -F "PASS gate generator: 4000 sets" /tmp/godot-gates.log
           godot --headless --path . --quit-after 10
       - name: Export and verify debug APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug Android build/Colapso-debug.apk
+          godot --headless --verbose --path . --export-debug Android build/Colapso-debug.apk 2>&1 | tee /tmp/godot-export.log
           test -s build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
+          if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Colapso-debug
           path: |
@@ -73,3 +86,9 @@ jobs:
             build/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Colapso-diagnostics
+          path: /tmp/godot-*.log
+          if-no-files-found: ignore
