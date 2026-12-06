@@ -6,6 +6,7 @@ const Suburb = preload("res://systems/environment/suburb.gd")
 const CombatFX = preload("res://systems/runner/combat_fx.gd")
 const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 const CombatHUD = preload("res://systems/runner/combat_hud.gd")
+const CombatAudio = preload("res://systems/runner/combat_audio.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -60,6 +61,7 @@ var player_rig: Dictionary = {}
 var obstacles: Array[Dictionary] = []
 var hit_flash := 0.0
 var combat_fx: CombatFX
+var combat_audio: CombatAudio
 
 func _ready() -> void:
 	rng.randomize()
@@ -86,6 +88,8 @@ func _ready() -> void:
 	combat_fx = CombatFX.new()
 	combat_fx.name = "CombatFX"
 	add_child(combat_fx)
+	combat_audio = CombatAudio.new()
+	add_child(combat_audio)
 	player = Node3D.new()
 	add_child(player)
 	player_rig = Visual.build(player,false)
@@ -291,6 +295,7 @@ func _shoot() -> void:
 	var origin: Vector3 = gun.to_global(Vector3(x_offset,0,muzzle_offset))
 	var end: Vector3 = target.position + Vector3(0,1.1,0)
 	combat_fx.shot(origin,end)
+	combat_audio.shot(weapon)
 	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
 	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tracer.look_at(end)
@@ -305,6 +310,7 @@ func _shoot() -> void:
 		kills += 1
 	if ammo == 0:
 		reload_left = reload_duration/reload_factor
+		combat_audio.reload_weapon()
 
 func _physics_process(delta: float) -> void:
 	if finished:
@@ -365,6 +371,11 @@ func _physics_process(delta: float) -> void:
 		elif enemy.position.z > player.position.z+8:
 			enemy.queue_free()
 			enemies.remove_at(i)
+	var closest_enemy: float = INF
+	for entry in enemies:
+		var target: Node3D = entry["node"]
+		closest_enemy = minf(closest_enemy,player.position.distance_to(target.position))
+	combat_audio.advance(delta,SPEED,closest_enemy)
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0:
@@ -378,6 +389,7 @@ func _physics_process(delta: float) -> void:
 		notice.text = ""
 	if elapsed >= DURATION or hp <= 0:
 		finished = true
+		combat_audio.stop_run()
 		notice.text = ("EXTRAÇÃO CONCLUÍDA" if hp > 0 else "VOCÊ FOI INFECTADO")+"\nToque para reiniciar"
 	_update_hud()
 
