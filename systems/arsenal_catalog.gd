@@ -11,7 +11,7 @@ const RECIPES = {
 }
 
 static func ownership_key(kind: String) -> String:
-	return "weapon_"+kind.to_lower().replace(" ","_")
+	return "weapon_"+kind.to_lower().replace(" ","_").replace("ã","a")
 
 static func owned(career: Dictionary, kind: String) -> bool:
 	return RECIPES.has(kind) and (kind == STARTER or bool(career.get(ownership_key(kind),false)))
