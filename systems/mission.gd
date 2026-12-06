@@ -1,0 +1,315 @@
+extends Node2D
+const Level = preload("res://systems/level.gd")
+const Player = preload("res://systems/player.gd")
+const Enemy = preload("res://systems/enemy.gd")
+const Weapons = preload("res://systems/weapons.gd")
+const Controls = preload("res://systems/controls.gd")
+const FX = preload("res://systems/fx.gd")
+const Sound = preload("res://systems/sound.gd")
+const Profile = preload("res://systems/profile.gd")
+const QUOTAS := [12,18,24]
+const MAX_ENEMIES := 32
+var level
+var player
+var controls
+var camera: Camera2D
+var fx
+var sound
+var enemies: Array = []
+var drops: Array[Dictionary] = []
+var sector := 0
+var sector_spawned := 0
+var sector_kills := 0
+var sector_clear := false
+var kills := 0
+var cash := 0
+var spawn_timer := 0.6
+var elapsed := 0.0
+var state := "active"
+var profile_path := Profile.PATH
+var rng := RandomNumberGenerator.new()
+var stats: Label
+var objective: Label
+var ammo_text: Label
+var health_bar: ProgressBar
+var overlay: ColorRect
+var result_text: Label
+var action: Button
+var grenade_button: Button
+var desktop_aim := false
+func _ready() -> void:
+	rng.randomize()
+	level = Level.new()
+	level.z_index = -2
+	add_child(level)
+	fx = FX.new()
+	add_child(fx)
+	player = Player.new()
+	player.position = Vector2(115,640)
+	add_child(player)
+	player.z_index = 2
+	camera = Camera2D.new()
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 9.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = Level.WIDTH
+	camera.limit_bottom = Level.HEIGHT
+	player.add_child(camera)
+	camera.make_current()
+	sound = Sound.new()
+	add_child(sound)
+	_build_hud()
+	_update_hud()
+func _physics_process(delta: float) -> void:
+	if state!="active":
+		return
+	elapsed += delta
+	var movement: Vector2 = controls.movement
+	if controls.left_id < 0:
+		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).limit_length()
+	var aim: Vector2 = controls.aim
+	var fire: bool = controls.aiming
+	if controls.right_id < 0 and desktop_aim and not OS.has_feature("mobile"):
+		aim = player.global_position.direction_to(get_global_mouse_position())
+		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
+	player.advance(delta,movement,aim)
+	if movement.length()>0.2:
+		player.step_timer -= delta
+		if player.step_timer<=0.0:
+			sound.play_at("step_%d"%rng.randi_range(0,3),player.position,-18)
+			player.step_timer = 0.31
+	if fire:
+		if player.magazines[player.weapon]<=0:
+			_reload()
+		else:
+			shoot()
+	for enemy in enemies.duplicate():
+		if is_instance_valid(enemy) and not enemy.dead:
+			enemy.advance(delta)
+	_collect()
+	fx.advance(delta)
+	spawn_timer -= delta
+	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
+		spawn_enemy()
+		spawn_timer = maxf(0.36,0.85-sector*0.17)
+	if not sector_clear and sector_kills>=QUOTAS[sector]:
+		sector_clear = true
+		if sector<2:
+			level.open_door(sector)
+		player.health = minf(100.0,player.health+20.0)
+		for i in range(3):
+			player.reserves[i] += int(Weapons.DATA[i]["capacity"])*2
+		player.grenades = mini(3,player.grenades+1)
+	if sector_clear and sector<2 and player.position.x>(sector+1)*1200+35:
+		sector += 1
+		sector_clear = false
+		sector_spawned = 0
+		sector_kills = 0
+		spawn_timer = 0.7
+	if player.health<=0.0:
+		finish(false)
+	elif sector==2 and sector_clear and player.position.x>3430 and absf(player.position.y-640)<85:
+		finish(true)
+	_update_hud()
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		desktop_aim = true
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_R: _reload()
+			KEY_Q: _switch()
+			KEY_G: grenade()
+			KEY_ESCAPE: toggle_pause()
+func spawn_enemy(kind: String = "") -> void:
+	if enemies.size()>=MAX_ENEMIES or sector_spawned>=QUOTAS[sector]:
+		return
+	var x: float = sector*1200.0
+	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410)]
+	var chosen: Vector2 = candidates[0]
+	var best := -1.0
+	for p in candidates:
+		var distance: float = player.position.distance_to(p)
+		if distance>best and not level.path_between(p,player.position).is_empty():
+			best = distance
+			chosen = p
+	if kind.is_empty():
+		var roll: float = rng.randf()
+		kind = "brute" if sector>0 and roll<0.14 else ("runner" if roll<0.35 else "walker")
+	var enemy := Enemy.new()
+	enemy.kind = kind
+	enemy.position = chosen+Vector2(rng.randf_range(-8,8),rng.randf_range(-12,12))
+	enemy.target = player
+	enemy.level = level
+	enemy.z_index = 2
+	add_child(enemy)
+	enemies.append(enemy)
+	sector_spawned += 1
+	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
+func shoot() -> bool:
+	if state!="active" or not player.consume_shot():
+		return false
+	var spec: Dictionary = Weapons.DATA[player.weapon]
+	var origin: Vector2 = player.position
+	for i in range(int(spec["pellets"])):
+		var dir: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
+		var end: Vector2 = origin+dir*float(spec["range"])
+		var query := PhysicsRayQueryParameters2D.create(origin,end,1|4,[player.get_rid()])
+		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			end = hit["position"]
+			var target = hit["collider"]
+			if is_instance_valid(target) and enemies.has(target):
+				_damage(target,float(spec["damage"]))
+			else:
+				sound.play_at("impact",end,-23)
+		fx.trace(origin,end)
+	sound.play_at(str(spec["sound"]),player.position,-5)
+	return true
+func _damage(enemy,damage: float) -> void:
+	if enemy.dead:
+		return
+	var pos: Vector2 = enemy.position
+	var killed: bool = enemy.hit(damage)
+	fx.blood(pos,killed)
+	if killed:
+		enemies.erase(enemy)
+		kills += 1
+		sector_kills += 1
+		if drops.size()<64:
+			drops.append({"at":pos,"amount":10 if enemy.kind=="brute" else 4})
+			queue_redraw()
+func grenade() -> bool:
+	if state!="active" or player.grenades<=0:
+		return false
+	player.grenades -= 1
+	var target: Vector2 = player.position+player.facing*180.0
+	var wall: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,target,1))
+	if not wall.is_empty():
+		target = wall["position"]-player.facing*8.0
+	fx.blast(target)
+	sound.play_at("collision",target,-2)
+	for enemy in enemies.duplicate():
+		if is_instance_valid(enemy) and enemy.position.distance_to(target)<=155.0:
+			var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(target,enemy.position,1))
+			if cover.is_empty():
+				_damage(enemy,125.0)
+	return true
+func _collect() -> void:
+	for i in range(drops.size()-1,-1,-1):
+		if player.position.distance_to(drops[i]["at"])<42.0:
+			cash += int(drops[i]["amount"])
+			sound.play_at("cash",player.position,-12)
+			drops.remove_at(i)
+			queue_redraw()
+func _draw() -> void:
+	for item in drops:
+		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
+		draw_rect(Rect2(item["at"]-Vector2(7,4),Vector2(14,8)),Color(0.57,0.68,0.36))
+func _reload() -> void:
+	if state=="active" and player.reload():
+		sound.play_at("reload",player.position,-9)
+func _switch() -> void:
+	if state=="active":
+		player.switch_weapon()
+func toggle_pause() -> void:
+	if state=="active":
+		state = "paused"
+		controls.reset()
+		sound.stop_all()
+		result_text.text = "PAUSADO"
+		action.text = "CONTINUAR"
+		overlay.show()
+	elif state=="paused":
+		state = "active"
+		overlay.hide()
+func finish(won: bool) -> void:
+	if state=="finished":
+		return
+	state = "finished"
+	controls.reset()
+	sound.stop_all()
+	var saved: bool = Profile.record(won,kills,cash,profile_path)==OK
+	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
+	action.text = "JOGAR NOVAMENTE"
+	overlay.show()
+func _build_hud() -> void:
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	controls = Controls.new()
+	canvas.add_child(controls)
+	var top := PanelContainer.new()
+	top.position = Vector2(16,14)
+	top.custom_minimum_size = Vector2(320,100)
+	canvas.add_child(top)
+	var col := VBoxContainer.new()
+	top.add_child(col)
+	stats = Label.new()
+	col.add_child(stats)
+	health_bar = ProgressBar.new()
+	health_bar.max_value = 100
+	health_bar.show_percentage = false
+	health_bar.custom_minimum_size = Vector2(300,12)
+	col.add_child(health_bar)
+	objective = Label.new()
+	col.add_child(objective)
+	var right := VBoxContainer.new()
+	canvas.add_child(right)
+	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right.offset_left = -350
+	right.offset_right = -18
+	right.offset_top = 16
+	ammo_text = Label.new()
+	ammo_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_text.add_theme_font_size_override("font_size",22)
+	right.add_child(ammo_text)
+	_button(right,"PAUSA",toggle_pause)
+	var actions := HBoxContainer.new()
+	canvas.add_child(actions)
+	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	actions.offset_left = -210
+	actions.offset_right = 210
+	actions.offset_top = -72
+	actions.offset_bottom = -14
+	_button(actions,"RECARREGAR",_reload)
+	_button(actions,"ARMA",_switch)
+	grenade_button = _button(actions,"GRANADA",grenade)
+	overlay = ColorRect.new()
+	overlay.color = Color(0.03,0.04,0.035,0.93)
+	canvas.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var list := VBoxContainer.new()
+	list.custom_minimum_size.x = 400
+	list.add_theme_constant_override("separation",18)
+	center.add_child(list)
+	result_text = Label.new()
+	result_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_text.add_theme_font_size_override("font_size",30)
+	list.add_child(result_text)
+	action = _button(list,"CONTINUAR",func():
+		if state=="paused":
+			toggle_pause()
+		else:
+			get_tree().reload_current_scene())
+	_button(list,"MENU",func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	overlay.hide()
+func _button(parent: Control,value: String,callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = Vector2(120,50)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",18)
+	parent.add_child(button)
+	button.pressed.connect(callback)
+	return button
+func _update_hud() -> void:
+	stats.text = "SUBÚRBIO · %d/3   |   $ %d   |   %d ABATES" % [sector+1,cash,kills]
+	health_bar.value = player.health
+	objective.text = ("AVANCE PARA O PRÓXIMO SETOR" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
+	ammo_text.text = "%s   %d / %d" % [Weapons.DATA[player.weapon]["name"],player.magazines[player.weapon],player.reserves[player.weapon]]
+	if player.reload_left>0.0:
+		ammo_text.text += "   · RECARGA"
+	grenade_button.text = "GRANADA %d" % player.grenades

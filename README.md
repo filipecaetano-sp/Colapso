@@ -20,6 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-Reinício do projeto. Nenhuma implementação do jogo novo foi iniciada. O próximo passo será especificar e construir a primeira versão jogável.
-
-O protótipo runner anterior não integra esta versão ativa.
+0.1.0 — protótipo 2D twin-stick, primeira missão em três setores, combate, colisões, HUD, progressão local e arte original provisória.

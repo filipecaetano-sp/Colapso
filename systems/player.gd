@@ -1,0 +1,64 @@
+extends CharacterBody2D
+const Art = preload("res://systems/actor_art.gd")
+const Weapons = preload("res://systems/weapons.gd")
+var art: Node2D
+var health := 100.0
+var speed := 230.0
+var weapon := 0
+var magazines: Array[int] = [12,30,6]
+var reserves: Array[int] = [96,180,48]
+var cooldown := 0.0
+var reload_left := 0.0
+var hit_guard := 0.0
+var facing := Vector2.RIGHT
+var step_timer := 0.0
+var grenades := 3
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1|4
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	var shape := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 17.0
+	shape.shape = circle
+	add_child(shape)
+	art = Art.new()
+	add_child(art)
+func take_damage(amount: float) -> void:
+	if hit_guard<=0.0:
+		health = maxf(0.0,health-amount)
+		hit_guard = 0.16
+func reload() -> bool:
+	var spec: Dictionary = Weapons.DATA[weapon]
+	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
+		return false
+	reload_left = float(spec["reload"])
+	return true
+func switch_weapon() -> void:
+	weapon = (weapon+1)%Weapons.DATA.size()
+	reload_left = 0.0
+	cooldown = maxf(cooldown,0.15)
+	art.weapon = weapon
+func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
+	hit_guard = maxf(0.0,hit_guard-delta)
+	cooldown = maxf(0.0,cooldown-delta)
+	velocity = movement.limit_length()*speed
+	move_and_slide()
+	if aim.length_squared()>0.025:
+		facing = aim.normalized()
+	if reload_left>0.0:
+		reload_left -= delta
+		if reload_left<=0.0:
+			var count: int = mini(int(Weapons.DATA[weapon]["capacity"])-magazines[weapon],reserves[weapon])
+			magazines[weapon] += count
+			reserves[weapon] -= count
+			reload_left = 0.0
+	art.update_art(delta,movement,facing)
+func consume_shot() -> bool:
+	if cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
+		return false
+	magazines[weapon] -= 1
+	cooldown = float(Weapons.DATA[weapon]["interval"])
+	art.recoil = 6.0 if weapon==2 else 3.5
+	art.flash = 0.06
+	return true

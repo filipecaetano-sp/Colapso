@@ -1,0 +1,15 @@
+# COLAPSO — roadmap do reinício
+Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, áudio licenciado.
+## Entrega 0.1.0
+- Base de combate twin-stick, 3 armas, 3 arquétipos, linha de visão, navegação e colisão.
+- Uma missão com 3 setores conectados, objetivos, recarga e granadas, coleta, pausa e resultados.
+- Arte SVG original provisória, HUD inicial e salvamento separado do antigo runner.
+- Áudio por amostras licenciadas; gravações e mixagem finais pendentes.
+## Critérios antes de expandir
+- Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
+- Validar animações e assets raster HD coerentes com a perspectiva de referência.
+- Missão completa sem travamento de navegação ou falta de munição.
+- Melhorar gravações distintas por arma, granadas, impactos, ambientação e mixagem.
+- Verificar desempenho real em dispositivo.
+## Campanha
+10 regiões, 10 fases por região, 3 trechos por fase. Apenas uma missão no primeiro protótipo. Não declarar conteúdo futuro implementado.
