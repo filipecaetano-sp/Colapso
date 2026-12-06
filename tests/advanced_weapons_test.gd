@@ -36,7 +36,7 @@ func _run() -> void:
 		return
 	for phase in range(1,5):
 		Career.record(true,0,0,75,PATH,phase)
-	Career.record(true,0,0,95,PATH,5,9000,{"scrap":3000,"iron":1500,"steel":550,"copper":120,"parts":120,"military":20,"blueprint":1})
+	Career.record(true,0,0,95,PATH,5,15000,{"scrap":5400,"iron":2700,"steel":980,"copper":200,"parts":220,"military":30,"blueprint":2})
 	if not Career.craft_weapon("FUZIL",PATH)["ok"] or not Career.craft_weapon("RIFLE DE PRECISÃO",PATH)["ok"] or not Career.equip_weapon("RIFLE DE PRECISÃO",PATH)["ok"]:
 		fail("advanced crafting and equipment")
 		return
