@@ -67,6 +67,9 @@ jobs:
           timeout 30 godot --headless --path . --script res://tests/career_test.gd 2>&1 | tee /tmp/godot-career.log
           grep -F "PASS pause, resume, results and single career reward" /tmp/godot-career.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-career.log; then exit 1; fi
+          timeout 30 godot --headless --path . --script res://tests/progression_test.gd 2>&1 | tee /tmp/godot-progression.log
+          grep -F "PASS progression purchases, stage unlocks and gameplay integration" /tmp/godot-progression.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-progression.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Import licensed sound samples
