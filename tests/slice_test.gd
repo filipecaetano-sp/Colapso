@@ -1,5 +1,6 @@
 extends SceneTree
 const Profile = preload("res://systems/profile.gd")
+const Weapons = preload("res://systems/weapons.gd")
 const PATH := "user://slice_test.cfg"
 func _initialize() -> void:
 	call_deferred("_run")
@@ -233,6 +234,76 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(PATH)
 	print("PASS 0.3 exploration doors, one-time loot, armor and persistent loadout")
+	# Weapon loot, transactional upgrades and next-mission effective stats.
+	var loot_path := "user://weapon_progression_test.cfg"
+	if FileAccess.file_exists(loot_path):
+		DirAccess.remove_absolute(loot_path)
+	if Profile.upgrade_weapon(0,loot_path)==OK or Profile.set_start_weapon(7,loot_path)==OK:
+		fail("invalid upgrade and loadout guards")
+		return
+	if Profile.record(false,16,0,loot_path,[],[{"weapon":0,"tier":4}])!=OK or Profile.read(loot_path)["weapon_tier_0"]!=0:
+		fail("defeat cannot bank weapon rarity")
+		return
+	if Profile.record(true,16,500,loot_path,[],[{"weapon":0,"tier":2},{"weapon":0,"tier":1},{"weapon":7,"tier":4},{"weapon":1,"tier":9}])!=OK:
+		fail("rarity record")
+		return
+	var loot_data := Profile.read(loot_path)
+	if loot_data["weapon_tier_0"]!=2 or loot_data["weapon_tier_1"]!=0 or loot_data["parts"]!=4:
+		fail("rarity maximum, duplicates and invalid loot")
+		return
+	if Profile.upgrade_weapon(0,loot_path)!=OK or Profile.upgrade_weapon(0,loot_path)==OK:
+		fail("upgrade resource limits")
+		return
+	loot_data = Profile.read(loot_path)
+	if loot_data["cash"]!=435 or loot_data["parts"]!=2 or loot_data["weapon_rank_0"]!=1:
+		fail("upgrade deducts exactly once")
+		return
+	if Profile.set_start_weapon(2,loot_path)!=OK:
+		fail("starter save")
+		return
+	var arsenal = load("res://scenes/inventory.tscn").instantiate()
+	arsenal.profile_path = loot_path
+	root.add_child(arsenal)
+	if arsenal.body.get_child_count()!=2 or not arsenal.balance.text.contains("435"):
+		fail("arsenal interface")
+		return
+	arsenal.queue_free()
+	await process_frame
+	var armed = load("res://scenes/mission.tscn").instantiate()
+	armed.profile_path = loot_path
+	root.add_child(armed)
+	armed.set_physics_process(false)
+	if armed.player.weapon!=2 or armed.player.weapon_tiers[0]!=2 or armed.player.weapon_ranks[0]!=1:
+		fail("weapon loadout applied")
+		return
+	var improved: Dictionary = armed.player.weapon_spec(0)
+	if not is_equal_approx(float(improved["damage"]),26.0*1.24) or float(improved["reload"])>=1.15 or int(improved["capacity"])!=12:
+		fail("effective weapon stats")
+		return
+	armed.player.position = armed.level.weapon_caches[1]["at"]
+	armed._collect_weapon_cache()
+	armed._collect_weapon_cache()
+	if armed.recovered_weapons.size()!=1 or armed.player.weapon_tiers[int(armed.recovered_weapons[0]["weapon"])]<1:
+		fail("physical one-time weapon loot")
+		return
+	armed.finish(true)
+	var recovered_item: Dictionary = armed.recovered_weapons[0]
+	if int(Profile.read(loot_path)["weapon_tier_"+str(recovered_item["weapon"])])<int(recovered_item["tier"]):
+		fail("extracted rarity persists")
+		return
+	armed.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(loot_path)
+	var test_rng := RandomNumberGenerator.new()
+	test_rng.seed = 419
+	var count_by_tier := [0,0,0,0,0]
+	for i in range(5000):
+		count_by_tier[Weapons.roll_tier(test_rng,2)] += 1
+	if count_by_tier[0]!=0 or count_by_tier[4]<=0 or count_by_tier[1]<=count_by_tier[2] or count_by_tier[2]<=count_by_tier[3] or count_by_tier[3]<=count_by_tier[4]:
+		fail("rarity distribution")
+		return
+	print("PASS 0.4 weapon rarity, loot, upgrades, arsenal and persistent loadout")
+
 
 
 	scene.sound.stop_all()
