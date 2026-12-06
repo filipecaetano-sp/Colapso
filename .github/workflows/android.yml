@@ -75,6 +75,7 @@ jobs:
           grep -F "PASS gate generator: 4000 sets" /tmp/godot-gates.log
           godot --headless --path . --script res://tests/runner_smoke.gd 2>&1 | tee /tmp/godot-runner.log
           grep -F "PASS runner movement and single gate crossing" /tmp/godot-runner.log
+          grep -F "PASS obstacle damage and dodge protection" /tmp/godot-runner.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-runner.log; then exit 1; fi
           godot --headless --path . --quit-after 10
       - name: Export and verify debug APK
@@ -84,7 +85,7 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug Android build/Colapso-debug.apk 2>&1 | tee /tmp/godot-export.log
           test -s build/Colapso-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose build/Colapso-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
@@ -94,8 +95,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="dev-0.02.0-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt --target "$GITHUB_SHA" --title "COLAPSO 0.02.0 - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
+          version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
+          test -n "$version"
+          tag="dev-${version}-${GITHUB_RUN_ID}"
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Modelos provisórios; não é versão final." --prerelease --latest=false
       - uses: actions/upload-artifact@v6
         if: always()
         continue-on-error: true
