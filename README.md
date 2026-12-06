@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.1.0 — protótipo 2D twin-stick, primeira missão em três setores, combate, colisões, HUD, progressão local e arte original provisória.
+0.2.0 — aprimoramento integrado do primeiro protótipo: ambiente texturizado, ataques antecipados, recuo, destruição, explosões encadeadas, cadáveres temporários, animações em camadas, iluminação e áudio posicional.
