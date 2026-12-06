@@ -7,6 +7,7 @@ const CombatFX = preload("res://systems/runner/combat_fx.gd")
 const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 const CombatHUD = preload("res://systems/runner/combat_hud.gd")
 const CombatAudio = preload("res://systems/runner/combat_audio.gd")
+const Preferences = preload("res://systems/preferences.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -81,7 +82,9 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52,-30,0)
 	sun.light_energy = 1.15
-	sun.shadow_enabled = true
+	var preferences := Preferences.read()
+	Preferences.apply_audio(float(preferences["volume"]))
+	sun.shadow_enabled = bool(preferences["shadows"])
 	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	_build_track()
