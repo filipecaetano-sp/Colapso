@@ -11,11 +11,17 @@ func advance(delta: float,player) -> void:
 		var shot: Dictionary = shots[i]
 		var start: Vector2 = shot["at"]
 		var end: Vector2 = start+shot["velocity"]*delta
-		var query := PhysicsRayQueryParameters2D.create(start,end,1|2)
+		var query := PhysicsRayQueryParameters2D.create(start,end,1)
+		query.hit_from_inside = true
 		var hit := get_world_2d().direct_space_state.intersect_ray(query)
+		# Swept circle contact uses the current actor position, not a stale physics transform.
+		var travel_end: Vector2 = end if hit.is_empty() else hit["position"]
+		var nearest := Geometry2D.get_closest_point_to_segment(player.global_position,start,travel_end)
+		if nearest.distance_to(player.global_position)<=17.0:
+			player.take_damage(float(shot["damage"]))
+			shots.remove_at(i)
+			continue
 		if not hit.is_empty():
-			if hit["collider"]==player:
-				player.take_damage(float(shot["damage"]))
 			shots.remove_at(i)
 			continue
 		shot["life"] -= delta
