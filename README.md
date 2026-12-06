@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.6.0 — três modos na primeira geometria ampliada: extração, escolta de VIP e sobrevivência infinita com diretor adaptativo. Portas interativas animadas, tokens de reviver, sete inimigos, ambiência interna/externa. Auditoria do APK em docs/SAS4_FIDELITY_AUDIT.md. Arte original provisória e validação da versão pendente.
+0.7.0 — importador de recursos raster licenciados, animações por quadros com fallback, missões de geradores e vacina, chuva com ambiência contextual e cinco modos na primeira geometria. Arte final, fidelidade visual/sonora e FPS em aparelho ainda não validados.
