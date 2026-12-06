@@ -18,6 +18,8 @@ var stats_label: Label
 var notice: Label
 var dodge: Button
 var pause_button: Button
+var boss_panel: VBoxContainer
+var boss_bar: ProgressBar
 var stage := 1
 var last_notice := ""
 
@@ -100,6 +102,20 @@ func _ready() -> void:
 	pause_button.add_theme_font_size_override("font_size",30)
 	pause_button.add_theme_stylebox_override("normal",_style(Color(0.11,0.15,0.11,0.90),Color(0.61,0.67,0.46),22))
 	pause_button.pressed.connect(func(): pause_requested.emit())
+	boss_panel = VBoxContainer.new()
+	add_child(boss_panel)
+	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	boss_panel.offset_left = 90
+	boss_panel.offset_right = -90
+	boss_panel.offset_top = 232
+	boss_panel.offset_bottom = 284
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var boss_label := _label(boss_panel,"COLOSSO",22,INK)
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_label.add_theme_constant_override("outline_size",6)
+	boss_bar = _bar(boss_panel,RED,12)
+	boss_bar.max_value = 240.0
+	boss_panel.hide()
 
 func _style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -143,3 +159,7 @@ func update_state(hp: float, elapsed: float, duration: float, weapon: String, am
 	dodge.disabled = cooldown > 0.0 or finished
 	pause_button.disabled = finished
 	dodge.text = "%.1fs" % cooldown if cooldown > 0.0 else "ESQUIVA"
+
+func update_boss(active: bool, health: float) -> void:
+	boss_panel.visible = active
+	boss_bar.value = clampf(health,0.0,boss_bar.max_value)
