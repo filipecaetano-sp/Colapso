@@ -5,6 +5,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Uma missão com 3 setores conectados, objetivos, recarga e granadas, coleta, pausa e resultados.
 - Arte SVG original provisória, HUD inicial e salvamento separado do antigo runner.
 - Áudio por amostras licenciadas; gravações e mixagem finais pendentes.
+## Entrega 0.2.0
+- Animações de passos alternados, mira suave, recarga, ataque, impacto e morte.
+- Caixas e barris destrutíveis, explosões em cadeia, partículas limitadas e cadáveres temporários.
+- Texturas vetoriais originais de telhado, grama, concreto, botas e barris; iluminação dinâmica simples.
+- Ambiência contínua e amostra CC0 dedicada à explosão; mixagem definitiva pendente.
+- Testes automatizados adicionais de ataques, destruição e limpeza de efeitos.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
