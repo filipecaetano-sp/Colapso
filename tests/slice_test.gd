@@ -622,6 +622,17 @@ func _run() -> void:
 	root.add_child(op)
 	op.set_physics_process(false)
 	await physics_frame
+	if not op.level.authored_operation or op.level.interiors.size()!=6:
+		fail("authored operation layout")
+		return
+	for point in [Vector2(470,640),Vector2(1660,800),Vector2(2910,640)]:
+		if not op.level.spawn_cell_clear(point):
+			fail("operation terminal blocked")
+			return
+	if op.level.path_between(Vector2(115,640),Vector2(470,640)).is_empty() or op.level.path_between(Vector2(1255,640),Vector2(1660,800)).is_empty() or op.level.path_between(Vector2(2455,640),Vector2(2910,640)).is_empty() or op.level.path_between(Vector2(2910,640),Vector2(3480,640)).is_empty():
+		fail("operation local routes")
+		return
+	print("PASS 0.10 distinct operation environments and routes")
 	op._advance_operation(5.0)
 	if op.sector_spawned!=0 or op.operation.activated[0]:
 		fail("operation begins with exploration")

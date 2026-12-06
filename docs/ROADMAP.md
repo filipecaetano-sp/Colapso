@@ -64,6 +64,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Operação: spawns a pelo menos 240 px, em células livres e com rota, sem sobreposição imediata com infectados; preferência alternada de lados e cobertura. Tentativa bloqueada não consome a vaga; reposição de granada no terminal. Cadência de grupos ligeiramente mais espaçada.
 - Seis das 16 vozes sonoras reservadas para disparos e recargas; gemidos, passos e impactos de baixa prioridade não interrompem feedback de armas. Mixagem perceptual ainda não testada.
 - Testes de seleção direcional, carregamento de texturas e distância/célula de spawn. CI pendente; não equivale a playthrough completo ou teste em aparelho.
+## Entrega 0.10.0 — revisão de fidelidade
+- 0.9.0 aprovada no build #53, APK publicado.
+- Reinspeção do APK 2.2.2 fornecido: atlas player.png 848×652, front_end.png 1756×1244, ria_weapons_previews.png 832×820, cars.png 912×768 e minimapRoadblock.png 1004×708; HUD usa atlas 972×952. Referência tem armas em camadas, carros texturizados, mapas não uniformes, paleta industrial escura e acentos vermelhos/azuis. Nenhum arquivo proprietário foi incorporado.
+- Operação original com três ambientes diferentes, mantendo gates e progressão; obstáculos e cobertura variam. As outras cinco missões mantêm geometria anterior. Marcas de carga, isolamento e desgaste originais.
+- HUD de combate com vida vermelha, painéis escuros, botões industriais e controles azul/vermelho. Menu corrige versão exibida. Chuva leve na operação.
+- CI passa a testar rotas locais e a gerar três capturas distintas da operação. Validação pendente. Não afirmar paridade visual/sonora, nem desempenho em aparelho.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

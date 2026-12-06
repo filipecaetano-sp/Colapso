@@ -78,6 +78,7 @@ var lamp: PointLight2D
 func _ready() -> void:
 	rng.randomize()
 	level = Level.new()
+	level.authored_operation = mission_mode=="operation"
 	level.z_index = -2
 	add_child(level)
 	devices = Devices.new()
@@ -125,7 +126,7 @@ func _ready() -> void:
 	add_child(sound)
 	weather = Weather.new()
 	weather.z_index = 4
-	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else 0.0)
+	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
 	player.add_child(weather)
 	_build_lighting()
 	_build_hud()
@@ -250,6 +251,8 @@ func spawn_enemy(kind: String = "") -> void:
 		return
 	var x: float = (clampi(floori(player.position.x/1200.0),0,2) if mission_mode=="endless" else sector)*1200.0
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
+	if mission_mode=="operation":
+		candidates.append_array([Vector2(x+110,680),Vector2(x+1050,650),Vector2(x+410,825),Vector2(x+650,570),Vector2(x+190,780),Vector2(x+870,610)])
 	var reachable: Array[Vector2] = []
 	var distant: Array[Vector2] = []
 	for p in candidates:
@@ -616,10 +619,12 @@ func _build_hud() -> void:
 	top.position = Vector2(16,14)
 	top.custom_minimum_size = Vector2(330,100)
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.045,0.065,0.052,0.87)
-	panel_style.border_color = Color(0.35,0.43,0.34,0.65)
+	panel_style.bg_color = Color(0.025,0.028,0.033,0.82)
+	panel_style.border_color = Color(0.47,0.49,0.52,0.65)
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(5)
+	panel_style.set_corner_radius_all(2)
+	panel_style.border_width_left = 3
+	panel_style.border_color = Color("#8d3d3e")
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		panel_style.set_content_margin(side,9.0)
 	top.add_theme_stylebox_override("panel",panel_style)
@@ -637,11 +642,11 @@ func _build_hud() -> void:
 	health_bar.show_percentage = false
 	health_bar.custom_minimum_size = Vector2(300,12)
 	var health_fill := StyleBoxFlat.new()
-	health_fill.bg_color = Color("#789b61")
+	health_fill.bg_color = Color("#b33b42")
 	health_fill.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("fill",health_fill)
 	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color("#232e26")
+	bar_bg.bg_color = Color("#24272c")
 	bar_bg.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
@@ -684,7 +689,9 @@ func _build_hud() -> void:
 	reload_bar.add_theme_stylebox_override("background",bar_bg)
 	reload_bar.add_theme_stylebox_override("fill",health_fill.duplicate())
 	right.add_child(reload_bar)
-	_button(right,"PAUSA",toggle_pause)
+	var pause_button := _button(right,"Ⅱ  PAUSA",toggle_pause)
+	pause_button.custom_minimum_size = Vector2(100,38)
+	pause_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var actions := HBoxContainer.new()
 	canvas.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -731,11 +738,21 @@ func _button(parent: Control,value: String,callback: Callable) -> Button:
 	button.custom_minimum_size = Vector2(120,50)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size",18)
+	for entry in [["normal",Color("#181c22"),Color("#656a72")],["hover",Color("#283039"),Color("#7fa7c1")],["pressed",Color("#4c2429"),Color("#c75a5d")],["disabled",Color("#17191b"),Color("#393d43")]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = entry[1]
+		style.border_color = entry[2]
+		style.set_border_width_all(1)
+		style.border_width_bottom = 3
+		style.set_corner_radius_all(3)
+		button.add_theme_stylebox_override(entry[0],style)
 	parent.add_child(button)
 	button.pressed.connect(callback)
 	return button
 func _update_hud() -> void:
 	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
+	if mission_mode=="operation":
+		stats.text = "%s  %d/3  |  $%d  |  %d ABATES" % [["RESIDENCIAL","DEPÓSITO","QUARENTENA"][sector],sector+1,cash,kills]
 	health_label.text = "VIDA  %d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health

@@ -55,7 +55,12 @@ func _draw() -> void:
 		var active: bool = left_id >= 0 if side == 0 else right_id >= 0
 		var origin: Vector2 = (left_origin if side == 0 else right_origin) if active else Vector2(112 if side == 0 else size.x-112,size.y-104)
 		var offset: Vector2 = (movement if side == 0 else aim)*RADIUS
-		draw_circle(origin,RADIUS,Color(0.07,0.09,0.09,0.38))
-		draw_arc(origin,RADIUS,0,TAU,64,Color(0.67,0.72,0.65,0.55),2.0,true)
-		draw_circle(origin+offset,26,Color(0.52,0.58,0.50,0.43))
-		draw_arc(origin+offset,26,0,TAU,32,Color(0.76,0.8,0.72,0.55),1.5,true)
+		var accent := Color(0.38,0.64,0.78,0.64) if side==0 else Color(0.84,0.30,0.32,0.68)
+		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.36))
+		draw_arc(origin,RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.26),1.5,true)
+		draw_arc(origin,RADIUS-5,0,TAU,64,accent,2.0,true)
+		for i in range(4):
+			var dir := Vector2.from_angle(i*PI/2.0)
+			draw_line(origin+dir*(RADIUS-13),origin+dir*(RADIUS-5),accent,2.0,true)
+		draw_circle(origin+offset,24,Color(0.20,0.23,0.26,0.52))
+		draw_arc(origin+offset,24,0,TAU,32,accent,2.0,true)

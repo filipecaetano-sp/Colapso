@@ -24,12 +24,12 @@ func _draw() -> void:
 		return
 	var area := Rect2(Vector2(7,7),size-Vector2(14,14))
 	var factor: Vector2 = area.size/MAP_SIZE
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0.035,0.052,0.045,0.85))
-	draw_rect(area,Color(0.21,0.26,0.22))
-	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1440)*factor),Color(0.41,0.53,0.37,0.28))
+	draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.027,0.033,0.85))
+	draw_rect(area,Color(0.20,0.21,0.23))
+	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1440)*factor),Color(0.42,0.20,0.22,0.32))
 	for wall in level.walls:
 		var rect: Rect2 = wall
-		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.095,0.12,0.10))
+		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.055,0.06,0.075))
 	for id in level.doors:
 		var rect: Rect2 = level.door_rects[id]
 		draw_rect(Rect2(area.position+rect.position*factor,Vector2(maxf(2.0,rect.size.x*factor.x),rect.size.y*factor.y)),Color(0.76,0.51,0.25))
@@ -48,4 +48,4 @@ func _draw() -> void:
 	var point: Vector2 = area.position+player.position*factor
 	draw_circle(point,4.0,Color(0.91,0.96,0.84))
 	draw_line(point,point+player.facing*9.0,Color(0.85,0.93,0.74),2.0,true)
-	draw_rect(area,Color(0.47,0.55,0.43,0.7),false,1.0)
+	draw_rect(area,Color(0.55,0.57,0.60,0.7),false,1.0)

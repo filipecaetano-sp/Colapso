@@ -53,6 +53,7 @@ jobs:
           grep -F "PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence" /tmp/godot-slice.log
           grep -F "PASS 0.9 licensed survivor: 17 sequences, 135 textures" /tmp/godot-slice.log
           grep -F "PASS 0.9 directional movement and safe operation spawn" /tmp/godot-slice.log
+          grep -F "PASS 0.10 distinct operation environments and routes" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -66,6 +67,7 @@ jobs:
           timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/visual_capture.gd 2>&1 | tee /tmp/godot-visual.log
           grep -F "PASS real 2D render" /tmp/godot-visual.log
           grep -F "Raster survivor sequences: 17" /tmp/godot-visual.log
+          grep -F "PASS 0.10 capture three operation environments" /tmp/godot-visual.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
       - name: Install Android export templates after validation
         shell: bash
@@ -131,7 +133,7 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash

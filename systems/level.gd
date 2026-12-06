@@ -12,6 +12,7 @@ const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1440
 var nav := AStarGrid2D.new()
+var authored_operation := false
 var road_texture: Texture2D = FLOOR
 var pavement_texture: Texture2D = CONCRETE
 var interior_texture: Texture2D = TILE
@@ -49,15 +50,18 @@ func _ready() -> void:
 	for sector in range(3):
 		var x: float = 1200.0*sector
 		var shift: float = 0.0 if sector==0 else (70.0 if sector==1 else -60.0)
-		_house(Rect2(x+190+shift,70,370,330),sector)
-		_wall(Rect2(x+650,70,380,280))
-		_wall(Rect2(x+130,900,370,310))
-		_house(Rect2(x+720+shift,880,330,330),sector+3)
-		_prop(Rect2(x+440+shift,455,110,55),"car")
-		_prop(Rect2(x+760,755,88,66),"crate")
-		_prop(Rect2(x+920,420,65,65),"crate")
-		_prop(Rect2(x+620,720,44,44),"barrel")
-		_prop(Rect2(x+1040,820,44,44),"barrel")
+		if authored_operation:
+			_build_operation_sector(sector)
+		else:
+			_house(Rect2(x+190+shift,70,370,330),sector)
+			_wall(Rect2(x+650,70,380,280))
+			_wall(Rect2(x+130,900,370,310))
+			_house(Rect2(x+720+shift,880,330,330),sector+3)
+			_prop(Rect2(x+440+shift,455,110,55),"car")
+			_prop(Rect2(x+760,755,88,66),"crate")
+			_prop(Rect2(x+920,420,65,65),"crate")
+			_prop(Rect2(x+620,720,44,44),"barrel")
+			_prop(Rect2(x+1040,820,44,44),"barrel")
 		if sector < 2:
 			var boundary: float = x+1200.0
 			_wall(Rect2(boundary-20,40,40,460))
@@ -67,6 +71,43 @@ func _ready() -> void:
 			doors[sector] = _body(rect)
 			_mark(rect,true)
 	queue_redraw()
+func _build_operation_sector(index: int) -> void:
+	# Three original environments connected by the existing mission gates.
+	var x := float(index)*1200.0
+	match index:
+		0:
+			_house(Rect2(185,70,390,325),0)
+			_wall(Rect2(680,80,385,280))
+			_wall(Rect2(100,950,390,300))
+			_house(Rect2(735,905,340,340),3)
+			_prop(Rect2(440,455,110,55),"car")
+			_prop(Rect2(770,760,85,62),"crate")
+			_prop(Rect2(930,420,65,65),"crate")
+			_prop(Rect2(620,720,44,44),"barrel")
+			_prop(Rect2(1040,820,44,44),"barrel")
+		1:
+			# Freight depot: loading bays, separated cargo stacks and a yard.
+			_house(Rect2(x+85,75,510,325),1)
+			_house(Rect2(x+690,950,420,340),4)
+			_wall(Rect2(x+720,80,400,245))
+			_wall(Rect2(x+95,1030,425,200))
+			_prop(Rect2(x+270,470,70,190),"crate")
+			_prop(Rect2(x+690,475,220,60),"crate")
+			_prop(Rect2(x+775,765,70,70),"crate")
+			_prop(Rect2(x+995,790,45,45),"barrel")
+			_prop(Rect2(x+550,940,120,62),"car")
+		2:
+			# Quarantine station: open central kill zone, flanking rooms.
+			_house(Rect2(x+75,100,365,300),2)
+			_house(Rect2(x+740,925,365,335),5)
+			_wall(Rect2(x+770,80,345,260))
+			_wall(Rect2(x+100,1000,350,270))
+			_prop(Rect2(x+305,465,58,130),"crate")
+			_prop(Rect2(x+675,700,58,125),"crate")
+			_prop(Rect2(x+945,470,58,110),"crate")
+			_prop(Rect2(x+545,875,110,55),"car")
+			_prop(Rect2(x+1050,820,44,44),"barrel")
+
 func _body(rect: Rect2) -> StaticBody2D:
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
@@ -263,6 +304,8 @@ func _draw() -> void:
 			var at := Vector2(x+300.0+i*210.0,790.0-45.0*i)
 			draw_line(at,at+Vector2(95,-20),Color(0.11,0.14,0.11,0.20),4.0,true)
 			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
+	if authored_operation:
+		_draw_operation_details()
 	for rect in interiors:
 		draw_texture_rect(interior_texture,rect,true)
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
@@ -306,3 +349,35 @@ func _draw() -> void:
 			draw_line(rect.position+Vector2(0,j*35),rect.position+Vector2(40,j*35+25),Color(0.20,0.21,0.18),5)
 	draw_rect(Rect2(3430,555,100,170),Color(0.26,0.54,0.38,0.28))
 	draw_rect(Rect2(3430,555,100,170),Color(0.50,0.77,0.54),false,3)
+
+func _draw_operation_details() -> void:
+	# Original industrial markings and local contrast, not copied game art.
+	for s in range(3):
+		var x := float(s)*1200.0
+		var accent: Color = [Color("#9e9a75"),Color("#b49a5e"),Color("#a96253")][s]
+		var apron := Rect2(x+46,435,1108,420)
+		if s>0:
+			draw_texture_rect(pavement_texture,apron,true,Color(0.66,0.67,0.63,0.78))
+			for y in [445.0,843.0]:
+				draw_line(Vector2(x+55,y),Vector2(x+1145,y),accent,3.0,true)
+			for i in range(9):
+				var px := x+85.0+i*118.0
+				draw_line(Vector2(px,447),Vector2(px+32,478),accent.darkened(0.25),5.0,true)
+		if s==1:
+			for i in range(4):
+				var bay := Rect2(x+80+i*265,835,210,82)
+				draw_rect(bay,Color(0.18,0.19,0.18,0.3))
+				draw_rect(bay,accent.darkened(0.25),false,2)
+		if s==2:
+			for i in range(8):
+				var px := x+475.0+i*22.0
+				draw_line(Vector2(px,470),Vector2(px+18,490),accent,5.0,true)
+			var zone := Rect2(x+475,505,200,260)
+			draw_rect(zone,accent.darkened(0.3),false,2)
+			draw_line(zone.position,zone.end,Color(0.52,0.25,0.20,0.45),2)
+			draw_line(Vector2(zone.end.x,zone.position.y),Vector2(zone.position.x,zone.end.y),Color(0.52,0.25,0.20,0.45),2)
+		# Hand-placed-looking deterministic scratches and oily patches.
+		for i in range(30):
+			var p := Vector2(x+80.0+float((i*193+s*83)%1040),475.0+float((i*97+s*71)%335))
+			draw_circle(p,3.0+float(i%7),Color(0.11,0.09,0.07,0.13))
+			draw_line(p,p+Vector2(11+i%19,-3+i%7),Color(0.10,0.11,0.10,0.22),1.5,true)

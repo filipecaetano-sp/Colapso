@@ -3,7 +3,13 @@ const Profile = preload("res://systems/profile.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = Color(0.075,0.092,0.085)
+	bg.color = Color(0.045,0.048,0.055)
+	var trim := ColorRect.new()
+	trim.color = Color("#9f343a")
+	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(trim)
+	trim.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	trim.offset_bottom = 4
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scroll := ScrollContainer.new()
@@ -45,7 +51,7 @@ func _ready() -> void:
 	inventory.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/inventory.tscn"))
 	_label(list,"Peças: %d  •  Recupere equipamentos e aprimore suas armas." % career["parts"],16)
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.8.0 · Offline",16)
+	_label(list,"Versão "+str(ProjectSettings.get_setting("application/config/version"))+" · Offline",16)
 	var credits := Button.new()
 	credits.text = "CRÉDITOS E LICENÇAS"
 	credits.custom_minimum_size.y = 42

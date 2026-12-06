@@ -3,7 +3,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
 	root.size = Vector2i(1280,720)
-	var scene = load("res://scenes/power.tscn").instantiate()
+	var scene = load("res://scenes/operation.tscn").instantiate()
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	scene.player.position = Vector2(650,650)
@@ -44,6 +44,19 @@ func _run() -> void:
 		return
 	print("PASS real 2D render ",image.get_size())
 	image = null
+	for sector in [1,2]:
+		scene.player.position = Vector2(1660,800) if sector==1 else Vector2(2910,640)
+		scene.sector = sector
+		scene.camera.reset_smoothing()
+		scene._update_hud()
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		if frame.is_empty() or frame.save_png(out.path_join("operation_sector_%d.png" % (sector+1)))!=OK:
+			push_error("CAPTURE FAILED sector "+str(sector+1))
+			quit(1)
+			return
+	print("PASS 0.10 capture three operation environments")
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
