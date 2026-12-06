@@ -1,21 +1,12 @@
 extends RefCounted
 # Lightweight articulated stand-ins. Final meshes and recorded audio are separate milestones.
-static func part(parent: Node3D, at: Vector3, size: Vector3, color: Color, rounded: bool = false) -> MeshInstance3D:
+const Surface = preload("res://systems/runner/actor_surface.gd")
+
+static func part(parent: Node3D, at: Vector3, size: Vector3, color: Color, rounded: bool = false, shape: String = "", surface: String = "fabric") -> MeshInstance3D:
 	var n := MeshInstance3D.new()
-	if rounded:
-		var mesh := SphereMesh.new()
-		mesh.radial_segments = 10
-		mesh.rings = 5
-		n.mesh = mesh
-		n.scale = size
-	else:
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		n.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.88
-	n.material_override = mat
+	n.mesh = Surface.mesh(shape if not shape.is_empty() else ("round" if rounded else "box"))
+	n.scale = size
+	n.material_override = Surface.material(color,surface)
 	parent.add_child(n)
 	n.position = at
 	return n
@@ -32,33 +23,42 @@ static func build(parent: Node3D, infected: bool, variant: int = 0) -> Dictionar
 	var cloth: Color = [Color(0.37,0.35,0.27),Color(0.40,0.23,0.18),Color(0.34,0.37,0.40)][variant%3] if infected else Color(0.27,0.34,0.23)
 	var pants := Color(0.26,0.27,0.24)
 	var boots := Color(0.13,0.14,0.12)
-	part(torso,Vector3(0,0.24,0),Vector3(0.58,0.65,0.36),cloth,true)
-	part(torso,Vector3(0,0.57,0),Vector3(0.19,0.22,0.19),skin,true)
-	part(torso,Vector3(0,0.73,0),Vector3(0.30,0.34,0.29),skin,true)
+	part(torso,Vector3(0,0.24,0),Vector3(0.58,0.65,0.36),cloth,true,"torso")
+	part(torso,Vector3(0,0.57,0),Vector3(0.19,0.22,0.19),skin,true,"limb","skin")
+	part(torso,Vector3(0,0.73,0),Vector3(0.30,0.34,0.29),skin,true,"head","skin")
 	part(torso,Vector3(0,0.82,0.015),Vector3(0.30,0.16,0.29),Color(0.18,0.17,0.14),true)
-	part(torso,Vector3(0,0.01,0),Vector3(0.46,0.15,0.33),pants,true)
+	part(torso,Vector3(0,0.01,0),Vector3(0.46,0.15,0.33),pants,true,"limb")
+	var face_dir: float = 1.0 if infected else -1.0
+	part(torso,Vector3(0,0.70,face_dir*0.145),Vector3(0.065,0.09,0.075),skin,true,"round","skin")
+	for side in [-1,1]:
+		part(torso,Vector3(float(side)*0.070,0.76,face_dir*0.135),Vector3(0.052,0.028,0.025),Color(0.17,0.18,0.14))
 	if infected:
 		part(torso,Vector3(0.10,0.35,0.17),Vector3(0.16,0.26,0.025),Color(0.33,0.10,0.08))
 	else:
 		part(torso,Vector3(0,0.27,0.24),Vector3(0.44,0.48,0.23),Color(0.32,0.28,0.20),true)
 		part(torso,Vector3(0,0.12,0.36),Vector3(0.30,0.19,0.06),Color(0.44,0.39,0.28))
 		part(torso,Vector3(0,0.50,0),Vector3(0.38,0.09,0.32),Color(0.20,0.23,0.17))
+		for side in [-1,1]:
+			part(torso,Vector3(float(side)*0.16,0.30,-0.19),Vector3(0.055,0.46,0.035),Color(0.15,0.19,0.14),false,"box","leather")
+		part(torso,Vector3(0,0.18,0.38),Vector3(0.30,0.035,0.025),Color(0.17,0.18,0.13),false,"box","leather")
 	var legs: Array[Node3D] = []
 	var arms: Array[Node3D] = []
 	var knees: Array[Node3D] = []
 	var elbows: Array[Node3D] = []
 	for side in [-1,1]:
 		var leg := pivot(parent,Vector3(float(side)*0.15,0.85,0))
-		part(leg,Vector3(0,-0.21,0),Vector3(0.23,0.46,0.25),pants,true)
+		part(leg,Vector3(0,-0.21,0),Vector3(0.23,0.46,0.25),pants,true,"limb")
 		var knee := pivot(leg,Vector3(0,-0.42,0))
-		part(knee,Vector3(0,-0.17,0),Vector3(0.19,0.38,0.21),pants,true)
-		part(knee,Vector3(0,-0.34,-0.07 if not infected else 0.07),Vector3(0.21,0.18,0.32),boots)
+		part(knee,Vector3(0,-0.17,0),Vector3(0.19,0.38,0.21),pants,true,"limb")
+		part(knee,Vector3(0,-0.34,-0.07 if not infected else 0.07),Vector3(0.21,0.18,0.32),boots,false,"box","leather")
+		if not infected:
+			part(knee,Vector3(0,-0.04,-0.105),Vector3(0.15,0.15,0.06),Color(0.18,0.20,0.17),true,"round","leather")
 		knees.append(knee)
 		legs.append(leg)
 		var arm := pivot(torso,Vector3(float(side)*0.29,0.43,0))
-		part(arm,Vector3(0,-0.14,0),Vector3(0.20,0.33,0.21),cloth,true)
+		part(arm,Vector3(0,-0.14,0),Vector3(0.20,0.33,0.21),cloth,true,"limb")
 		var elbow := pivot(arm,Vector3(0,-0.29,0))
-		part(elbow,Vector3(0,-0.12,0),Vector3(0.16,0.27,0.17),skin,true)
+		part(elbow,Vector3(0,-0.12,0),Vector3(0.16,0.27,0.17),skin,true,"limb","skin")
 		part(elbow,Vector3(0,-0.26,0),Vector3(0.15,0.17,0.16),skin if infected else boots,true)
 		elbows.append(elbow)
 		arms.append(arm)
@@ -74,27 +74,27 @@ static func weapon(gun: Node3D, kind: String) -> void:
 	var metal := Color(0.14,0.16,0.16)
 	var grip := Color(0.24,0.22,0.19)
 	if kind == "ESCOPETA":
-		part(gun,Vector3(0,0,-0.12),Vector3(0.15,0.17,0.42),metal)
-		part(gun,Vector3(0,0,-0.52),Vector3(0.085,0.085,0.54),metal)
-		part(gun,Vector3(0,-0.075,-0.45),Vector3(0.075,0.07,0.44),metal)
-		part(gun,Vector3(0,-0.065,-0.40),Vector3(0.16,0.13,0.24),grip)
-		part(gun,Vector3(0,0,0.30),Vector3(0.13,0.18,0.37),grip)
-		part(gun,Vector3(0,0,-0.79),Vector3(0.10,0.10,0.04),metal)
+		part(gun,Vector3(0,0,-0.12),Vector3(0.15,0.17,0.42),metal,false,"box","metal")
+		part(gun,Vector3(0,0,-0.52),Vector3(0.085,0.085,0.54),metal,false,"box","metal")
+		part(gun,Vector3(0,-0.075,-0.45),Vector3(0.075,0.07,0.44),metal,false,"box","metal")
+		part(gun,Vector3(0,-0.065,-0.40),Vector3(0.16,0.13,0.24),grip,false,"box","leather")
+		part(gun,Vector3(0,0,0.30),Vector3(0.13,0.18,0.37),grip,false,"box","leather")
+		part(gun,Vector3(0,0,-0.79),Vector3(0.10,0.10,0.04),metal,false,"box","metal")
 	elif kind == "SMG":
-		part(gun,Vector3(0,0,-0.14),Vector3(0.14,0.19,0.43),metal)
-		part(gun,Vector3(0,0,-0.43),Vector3(0.07,0.07,0.20),metal)
-		part(gun,Vector3(0,-0.17,-0.16),Vector3(0.095,0.28,0.11),metal)
-		part(gun,Vector3(0,0.035,0.22),Vector3(0.10,0.10,0.28),grip)
-		part(gun,Vector3(0,0.115,-0.16),Vector3(0.09,0.045,0.29),grip)
+		part(gun,Vector3(0,0,-0.14),Vector3(0.14,0.19,0.43),metal,false,"box","metal")
+		part(gun,Vector3(0,0,-0.43),Vector3(0.07,0.07,0.20),metal,false,"box","metal")
+		part(gun,Vector3(0,-0.17,-0.16),Vector3(0.095,0.28,0.11),metal,false,"box","metal")
+		part(gun,Vector3(0,0.035,0.22),Vector3(0.10,0.10,0.28),grip,false,"box","leather")
+		part(gun,Vector3(0,0.115,-0.16),Vector3(0.09,0.045,0.29),grip,false,"box","leather")
 	else:
 		_pistol(gun,Vector3.ZERO)
 		if kind == "PISTOLA DUPLA":
 			_pistol(gun,Vector3(-0.56,0,0))
-	part(gun,Vector3(0,-0.10,0.04),Vector3(0.10,0.18,0.10),grip)
+	part(gun,Vector3(0,-0.10,0.04),Vector3(0.10,0.18,0.10),grip,false,"box","leather")
 
 static func _pistol(gun: Node3D, offset: Vector3) -> void:
 	var steel := Color(0.19,0.20,0.20)
-	part(gun,offset+Vector3(0,0,-0.10),Vector3(0.12,0.105,0.29),steel)
+	part(gun,offset+Vector3(0,0,-0.10),Vector3(0.12,0.105,0.29),steel,false,"box","metal")
 	part(gun,offset+Vector3(0,-0.07,-0.03),Vector3(0.10,0.08,0.21),Color(0.12,0.13,0.12))
 	part(gun,offset+Vector3(0,-0.14,0.045),Vector3(0.09,0.18,0.10),Color(0.23,0.22,0.19))
 	part(gun,offset+Vector3(0,0.065,-0.20),Vector3(0.035,0.025,0.045),Color(0.10,0.11,0.10))
@@ -126,17 +126,17 @@ static func build_crawler(parent: Node3D) -> Dictionary:
 	var body := pivot(parent,Vector3(0,0.34,0))
 	var skin := Color(0.52,0.55,0.39)
 	var cloth := Color(0.31,0.28,0.22)
-	part(body,Vector3(0,0,0),Vector3(0.52,0.30,0.65),cloth,true)
-	part(body,Vector3(0,0.11,0.39),Vector3(0.30,0.29,0.32),skin,true)
+	part(body,Vector3(0,0,0),Vector3(0.52,0.30,0.65),cloth,true,"torso")
+	part(body,Vector3(0,0.11,0.39),Vector3(0.30,0.29,0.32),skin,true,"head","skin")
 	part(body,Vector3(0,0.22,0.37),Vector3(0.28,0.12,0.26),Color(0.20,0.18,0.15),true)
 	part(body,Vector3(0.10,0.15,0.05),Vector3(0.17,0.025,0.26),Color(0.32,0.09,0.07))
 	var arms: Array[Node3D] = []
 	var legs: Array[Node3D] = []
 	for side in [-1,1]:
 		var arm := pivot(body,Vector3(float(side)*0.29,0,0.18))
-		part(arm,Vector3(float(side)*0.07,-0.07,0.13),Vector3(0.17,0.18,0.37),cloth,true)
-		part(arm,Vector3(float(side)*0.11,-0.20,0.35),Vector3(0.15,0.14,0.31),skin,true)
-		part(arm,Vector3(float(side)*0.11,-0.23,0.50),Vector3(0.16,0.12,0.18),skin,true)
+		part(arm,Vector3(float(side)*0.07,-0.07,0.13),Vector3(0.17,0.18,0.37),cloth,true,"limb")
+		part(arm,Vector3(float(side)*0.11,-0.20,0.35),Vector3(0.15,0.14,0.31),skin,true,"limb","skin")
+		part(arm,Vector3(float(side)*0.11,-0.23,0.50),Vector3(0.16,0.12,0.18),skin,true,"limb","skin")
 		arms.append(arm)
 		var leg := pivot(body,Vector3(float(side)*0.13,-0.10,-0.30))
 		part(leg,Vector3(0,-0.04,-0.24),Vector3(0.20,0.19,0.48),Color(0.24,0.25,0.22),true)
