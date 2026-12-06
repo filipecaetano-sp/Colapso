@@ -25,6 +25,13 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Sprites de corpo e cabeça de infectados a 512 px, braços modulares animados, clarão de disparo texturizado e interrupção da pose ao receber stagger. Arte original vetorial provisória, não raster pré-renderizada.
 - Duas amostras adicionais CC0 de manuseio de airsoft (SpringySpringo, OpenGameArt), como aproximações de recarga de SMG e escopeta, com proveniência registrada no build.
 - Testes de raridade, coleta única, proteção contra melhorias sem recursos, conversão de duplicatas e persistência entre missões.
+## Entrega 0.5.0
+- Cuspidor com projéteis de velocidade finita, colisão contínua por raycast, cobertura por paredes e limite de 32 projéteis. Investidor com preparação de 0,72 s, corrida comprometida e possibilidade de interrupção.
+- Câmera com antecipação de movimento e mira limitada a 86 px e retorno suave; HUD com vida numérica, arma separada da munição, barra de recarga e mapa tático.
+- Controles preservam arrastos já capturados quando atravessam elementos da interface.
+- Soldado e armas redesenhados, dois novos infectados com silhuetas próprias, marcas de desgaste, bueiros e iluminação preservada. Sprites originais em SVG ainda provisórios, não arte raster final.
+- Testes de projéteis, cobertura, antecipação, interrupção de investida, limites e HUD, além de regressão das versões anteriores.
+- Corrigidos nomes de dois arquivos CC0 no importador, que impediram o primeiro build 0.4.0; segunda compilação 43 aprovada.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
