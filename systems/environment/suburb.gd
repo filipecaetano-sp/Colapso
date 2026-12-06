@@ -22,7 +22,7 @@ func build(parent: Node3D, length: float, seed_value: int, theme: String = "resi
 	grain.generate_mipmaps = true
 	grain.noise = noise
 	var world := Node3D.new()
-	world.name = "AbandonedSquare" if theme == "square" else "WeatheredSuburb"
+	world.name = "AbandonedMarket" if theme == "market" else ("AbandonedSquare" if theme == "square" else "WeatheredSuburb")
 	parent.add_child(world)
 	var asphalt := Color(0.25,0.26,0.25)
 	var grass := Color(0.30,0.34,0.23)
@@ -49,14 +49,17 @@ func build(parent: Node3D, length: float, seed_value: int, theme: String = "resi
 			_add(Vector3(sign_x*4.69,0.045,-4),Vector3(0.32,0.25,23.7),pavement)
 			_add(Vector3(sign_x*5.37,-0.01,-4),Vector3(1.0,0.16,23.7),Color(0.38,0.39,0.35))
 			_add(Vector3(sign_x*6.0,-0.05,-4),Vector3(0.4,0.08,23.6),dirt)
-			if theme == "square":
+			if theme == "market":
+				_market(sign_x,i)
+			elif theme == "square":
 				_square(sign_x,i)
 			else:
 				_house(sign_x,8.0 if i%2==0 else 9.0,-4.0)
 				_yard(sign_x,i)
-			if i%2==int(side>0):
+			if theme != "market" and i%2==int(side>0):
 				_car(Vector3(sign_x*6.6,0.04,-11.0),rng.randf_range(-0.32,0.32))
-			_tree(Vector3(sign_x*7.2,0,5.8),rng.randf_range(0.8,1.2))
+			if theme != "market":
+				_tree(Vector3(sign_x*7.2,0,5.8),rng.randf_range(0.8,1.2))
 			if i%3 == 0:
 				_lamp(Vector3(sign_x*5.7,0,-8),sign_x)
 			for j in range(8):
@@ -266,3 +269,65 @@ func _square(side: float,index: int) -> void:
 		for j in range(3):
 			_tree(Vector3(side*(10.0+j%2*1.3),0,-9+j*4.0),1.0)
 		_add(Vector3(side*10.8,0.20,-4),Vector3(4.8,0.38,6.0),Color(0.32,0.36,0.25))
+
+# Commercial frontage on one side, parking and loading areas on the other.
+func _market(side: float,index: int) -> void:
+	var asphalt := Color(0.24,0.25,0.24)
+	var concrete := Color(0.53,0.51,0.45)
+	var dark := Color(0.17,0.20,0.19)
+	var rust := Color(0.40,0.27,0.18)
+	var faded := Color(0.38,0.46,0.30)
+	var paint := Color(0.64,0.61,0.50)
+	_add(Vector3(side*12.0,0.015,-4),Vector3(11.0,0.12,23.6),asphalt)
+	if side < 0.0:
+		var center := Vector3(side*13.4,0,-4)
+		_add(center+Vector3(0,2.0,0),Vector3(7.4,4.0,22.0),concrete)
+		_add(center+Vector3(0,4.10,0),Vector3(7.8,0.20,22.5),dark)
+		var face: float = center.x-side*3.72
+		_add(Vector3(face-side*0.12,3.30,-4),Vector3(0.24,0.90,21.6),faded)
+		_add(Vector3(face-side*0.66,2.77,-4),Vector3(1.55,0.15,21.0),rust)
+		for post in range(5):
+			_add(Vector3(face-side*1.18,1.36,-13.0+post*4.5),Vector3(0.14,2.72,0.14),dark)
+		for bay in range(4):
+			var z: float = -12.0+5.1*bay
+			_add(Vector3(face-side*0.04,1.45,z),Vector3(0.12,2.35,4.1),dark)
+			if (bay+index)%3 != 0:
+				for shutter in range(7):
+					_add(Vector3(face-side*0.12,0.55+0.29*shutter,z),Vector3(0.10,0.24,4.03),rust)
+			else:
+				_add(Vector3(face-side*0.12,1.45,z),Vector3(0.08,2.35,0.10),concrete)
+				_add(Vector3(face-side*0.12,1.65,z),Vector3(0.09,0.09,4.05),concrete)
+		if index%4 == 0:
+			var sign_label := Label3D.new()
+			sign_label.text = "MERCADO"
+			sign_label.font_size = 64
+			sign_label.pixel_size = 0.018
+			sign_label.modulate = Color(0.79,0.76,0.61)
+			sign_label.outline_size = 5
+			sign_label.position = Vector3(face-side*0.30,3.32,-4)
+			sign_label.rotation.y = PI/2
+			chunk.add_child(sign_label)
+		for j in range(3):
+			var z: float = -12.0+7.0*j
+			_add(Vector3(side*7.0,0.18,z),Vector3(0.90,0.22,0.70),rust)
+			_add(Vector3(side*7.0,0.48,z),Vector3(0.72,0.38,0.55),Color(0.46,0.39,0.28))
+	else:
+		# Marked parking bays, abandoned vehicles and grouped carts.
+		for bay in range(6):
+			var z: float = -14.0+4.0*bay
+			_add(Vector3(side*9.6,0.09,z),Vector3(5.3,0.018,0.09),paint)
+			_add(Vector3(side*12.3,0.17,z+1.8),Vector3(0.25,0.20,2.6),concrete)
+			if (index+bay)%4 == 0:
+				_car(Vector3(side*9.5,0.07,z+1.8),PI/2+rng.randf_range(-0.15,0.15))
+		_add(Vector3(side*15.0,0.18,-4),Vector3(2.0,0.32,17.0),concrete)
+		for j in range(3):
+			_tree(Vector3(side*15.0,0.30,-10.0+6.0*j),0.85)
+		for j in range(3):
+			var cart := Vector3(side*6.7,0.10,-13.0+0.85*j)
+			_add(cart+Vector3(0,0.42,0),Vector3(0.62,0.14,0.90),dark)
+			for edge in [-1,1]:
+				_add(cart+Vector3(float(edge)*0.30,0.67,0),Vector3(0.06,0.50,0.90),rust)
+				_add(cart+Vector3(0,0.67,float(edge)*0.42),Vector3(0.60,0.50,0.06),rust)
+			for sx in [-1,1]:
+				for sz in [-1,1]:
+					_add(cart+Vector3(float(sx)*0.24,0.12,float(sz)*0.33),Vector3(0.18,0.08,0.18),dark,Vector3(0,0,PI/2),"cylinder")
