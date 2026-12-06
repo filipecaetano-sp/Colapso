@@ -49,12 +49,13 @@ func _emit(at: Vector3, velocity: Vector3, life: float, size: Vector3, color: Co
 
 func shot(origin: Vector3, target: Vector3) -> void:
 	var direction: Vector3 = (target-origin).normalized()
-	for i in range(3):
-		_emit(origin+direction*0.07,direction*rng.randf_range(0.5,2.0),0.055,Vector3(0.14,0.12,0.16),Color(1.0,0.75,0.24),0.0,true)
+	for i in range(4):
+		_emit(origin+direction*0.07,direction*rng.randf_range(0.5,2.0),0.055,Vector3(0.14,0.12,0.20),Color(1.0,0.75,0.24),0.0,true)
+	_emit(origin+direction*0.18,direction*0.7+Vector3.UP*0.35,0.32,Vector3(0.12,0.12,0.12),Color(0.39,0.40,0.37),0.0)
 	_emit(origin,Vector3(0.9,1.2,0),0.40,Vector3(0.045,0.035,0.085),Color(0.67,0.47,0.20),8.0)
 
 func impact(at: Vector3, direction: Vector3, lethal: bool) -> void:
-	for i in range(9 if lethal else 4):
+	for i in range(13 if lethal else 6):
 		var velocity: Vector3 = direction*rng.randf_range(0.4,1.8)+Vector3(rng.randf_range(-0.9,0.9),rng.randf_range(0.4,1.7),rng.randf_range(-0.9,0.9))
 		var size: float = rng.randf_range(0.035,0.08)
 		_emit(at,velocity,rng.randf_range(0.22,0.46),Vector3.ONE*size,Color(0.34,0.055,0.045),6.0)
@@ -74,13 +75,13 @@ func _stain(at: Vector3) -> void:
 	node.scale = Vector3(rng.randf_range(0.35,0.75),1,rng.randf_range(0.35,0.75))
 	stains.append({"node":node,"life":8.0})
 
-func fall(body: Node3D, direction: Vector3) -> void:
+func fall(body: Node3D, direction: Vector3, rig: Dictionary = {}, kind: String = "") -> void:
 	if bodies.size() >= MAX_BODIES:
 		var old: Dictionary = bodies.pop_front()
 		_dispose(old["node"])
 	body.reparent(self,true)
 	var angle: float = 1.5 if direction.z >= 0.0 else -1.5
-	bodies.append({"node":body,"age":0.0,"angle":angle,"drift":Vector3(direction.x,0,direction.z)*0.7,"start_y":body.position.y})
+	bodies.append({"node":body,"age":0.0,"angle":angle,"drift":Vector3(direction.x,0,direction.z)*0.7,"start_y":body.position.y,"rig":rig,"kind":kind,"duration":0.58 if kind == "brute" or kind == "boss" else 0.42,"side":clampf(direction.x*0.38,-0.38,0.38)})
 
 func _dispose(node: Node) -> void:
 	if is_instance_valid(node):
@@ -106,9 +107,18 @@ func advance(delta: float, player_z: float) -> void:
 		var b: Dictionary = bodies[i]
 		var node: Node3D = b["node"]
 		b["age"] = float(b["age"])+delta
-		var t: float = clampf(float(b["age"])/0.42,0.0,1.0)
-		node.rotation.x = float(b["angle"])*smoothstep(0.0,1.0,t)
-		node.position.y = float(b["start_y"])+0.15*t
+		var t: float = clampf(float(b["age"])/float(b["duration"]),0.0,1.0)
+		var ease: float = t*t
+		var crawler: bool = b["kind"] == "crawler"
+		node.rotation.x = (0.16 if crawler else float(b["angle"]))*ease
+		node.rotation.z = float(b["side"])*ease
+		node.position.y = float(b["start_y"])+(0.015 if crawler else 0.15)*ease
+		var rig: Dictionary = b["rig"]
+		if not rig.is_empty():
+			for arm in rig.get("arms",[]):
+				arm.rotation.x = lerpf(arm.rotation.x,0.12,minf(delta*7.0,1.0))
+			for knee in rig.get("knees",[]):
+				knee.rotation.x = lerpf(knee.rotation.x,-0.25,minf(delta*5.0,1.0))
 		if t < 1.0:
 			node.position += b["drift"]*delta
 		if float(b["age"]) >= 5.0 or node.global_position.z > player_z+12.0:
