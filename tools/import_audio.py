@@ -23,7 +23,7 @@ def get(url):
     return blob
 def page_links(page):
     html=get(page).decode("utf-8","replace")
-    if not re.search(r"creativecommons\.org/publicdomain/zero/1\.0",html,re.I):
+    if not re.search(r"creativecommons\.org/publicdomain/zero/1\.0",html,re.I) and not (urlparse(page).hostname == "kenney.nl" and re.search(r"CC0",html,re.I)):
         raise ValueError("CC0 license link not found: "+page)
     parser=Links(); parser.feed(html)
     return list(dict.fromkeys(urljoin(page,u) for u in parser.links if u))
@@ -35,7 +35,7 @@ def pack(page,match):
         return [(i.filename,z.read(i)) for i in z.infolist() if i.file_size<=16*1024*1024 and not i.filename.startswith("__MACOSX") and i.filename.lower().endswith((".wav",".ogg",".mp3"))]
 def file_sample(page,filename):
     links=[u for u in page_links(page) if Path(unquote(urlparse(u).path)).name.lower()==filename.lower()]
-    if not links: raise ValueError("Missing file "+filename)
+    if not links: raise ValueError("Missing file "+filename+"; available="+str([u for u in page_links(page) if re.search(r"\.(ogg|wav|mp3|zip)(?:$|\?)",u,re.I)]))
     return filename,get(links[0])
 def pick(samples,pattern):
     matching=[(n,b) for n,b in samples if re.search(pattern,n,re.I)]
@@ -55,12 +55,13 @@ def convert(sample,name,page,seconds,speed=1.0):
                 raise ValueError("Silent or empty clip: "+name)
         data=dst.read_bytes()
         (OUT/name).write_bytes(data)
+        print("Imported",name,"from",source,flush=True)
         REPORT[name]={"page":page,"source_file":source,"license":"CC0","speed":speed,"sha256":hashlib.sha256(data).hexdigest(),"seconds":frames/22050}
 shots="https://opengameart.org/content/gunshot-sounds"
 samples=pack(shots,r"/sounds\.zip$")
-pistol=pick(samples,r"cz.?52|pistol")
+pistol=pick(samples,r"(?:^|/)cz\.wav$|cz.?52|pistol")
 convert(pistol,"pistol.wav",shots,1.3)
-convert(pick(samples,r"shot.?gun|12.?gauge"),"shotgun.wav",shots,1.5)
+convert(pick(samples,r"shotty|shot.?gun|12.?gauge"),"shotgun.wav",shots,1.5)
 # A pitched recording is a game approximation, not a recording of an SMG.
 convert(pistol,"smg.wav",shots,1.0,1.15)
 reload="https://opengameart.org/content/gun-reload-sound-effects"
@@ -70,7 +71,7 @@ z=sorted(pack(zombies,r"/zombies\.zip$"),key=lambda x:x[0])
 if len(z)<4: raise ValueError("Need four zombie samples")
 for i in range(4): convert(z[i],"zombie_%d.wav"%i,zombies,2.7)
 steps="https://kenney.nl/assets/rpg-audio"
-samples=pack(steps,r"kenney[_-]rpg[_-]?audio.*\.zip$")
+samples=pack(steps,r"(?:kenney[_-])?rpg[_-]?audio[^/]*\.zip$")
 for i,index in enumerate((0,2,6,9)):
     convert(pick(samples,rf"footstep{index:02d}\.ogg$"),f"step_{i}.wav",steps,0.5)
 wind="https://opengameart.org/content/wind-whoosh-loop"
