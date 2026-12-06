@@ -20,6 +20,7 @@ static func experience(kind: String) -> int:
 	match kind:
 		"boss": return 60
 		"brute": return 12
+		"armored": return 10
 		"runner": return 7
 		"crawler": return 4
 		_: return 5
