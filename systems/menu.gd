@@ -1,5 +1,6 @@
 extends Control
 const Preferences = preload("res://systems/preferences.gd")
+const Career = preload("res://systems/career.gd")
 const RUNNER := "res://scenes/runner.tscn"
 var volume: HSlider
 var shadows: CheckButton
@@ -33,6 +34,8 @@ func _ready() -> void:
 	var line := HSeparator.new()
 	column.add_child(line)
 	_label(column,"SUBÚRBIO  /  FASE 01",23,Color(0.68,0.72,0.56))
+	var career := Career.read()
+	_label(column,"%d SUPRIMENTOS  •  %d EXTRAÇÕES" % [career["supplies"],career["wins"]],20,Color(0.76,0.78,0.68))
 	play_button = _button(column,"JOGAR")
 	play_button.pressed.connect(_play)
 	options_button = _button(column,"CONFIGURAÇÕES")
