@@ -11,6 +11,9 @@ const WALKER = preload("res://assets/art/infected.svg")
 const RUNNER = preload("res://assets/art/runner.svg")
 const BRUTE = preload("res://assets/art/brute.svg")
 const WARDEN = preload("res://assets/art/warden.svg")
+const HERALD = preload("res://assets/art/herald.svg")
+const CONTACT = preload("res://assets/art/contact_shadow.svg")
+const SHOOT_DURATION := 0.12
 const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
 const REGENERATOR = preload("res://assets/art/regenerator.svg")
@@ -45,6 +48,60 @@ static var survivor_frames: Dictionary = {}
 static var raster_checked := false
 static var raster_users := 0
 var animation_clock := 0.0
+var stride_phase := 0.0
+var move_blend := 0.0
+var moving_visual := false
+var foot_pose := "idle"
+var shot_pose_left := 0.0
+var strike_left := 0.0
+var strike_duration := 0.12
+var reload_active := false
+var impact_offset := Vector2.ZERO
+var death_rotation := 0.0
+var death_duration := 0.30
+var death_facing := 0.0
+
+static func cycle_index(phase: float,count: int,backward: bool=false) -> int:
+	return posmod(floori(phase*float(maxi(1,count)))*(-1 if backward else 1),maxi(1,count))
+
+static func death_progress(progress: float) -> float:
+	return 1.0-pow(1.0-clampf(progress,0.0,1.0),3.0)
+
+func begin_shot() -> void:
+	shot_pose_left = SHOOT_DURATION
+	queue_redraw()
+func begin_reload() -> void:
+	reload_active = true
+	reload_pose = 0.0
+	shot_pose_left = 0.0
+	queue_redraw()
+func end_reload() -> void:
+	reload_active = false
+	reload_pose = 0.0
+	queue_redraw()
+func finish_attack(duration: float=0.12) -> void:
+	strike_duration = maxf(0.03,duration)
+	strike_left = strike_duration
+	queue_redraw()
+func cancel_attack() -> void:
+	attack = 0.0
+	strike_left = 0.0
+	queue_redraw()
+func react_to_hit(force: Vector2) -> void:
+	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
+	queue_redraw()
+func begin_death(force: Vector2,travel: float) -> void:
+	dead = true
+	fall = 0.0
+	death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(facing)
+	death_facing = facing
+	death_travel = clampf(travel,0.0,22.0)
+	death_rotation = clampf(sin(death_direction.angle()-facing)*0.58,-0.58,0.58)
+	death_duration = 0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)
+	impact_offset = Vector2.ZERO
+	cancel_attack()
+	end_reload()
+	queue_redraw()
 func _ready() -> void:
 	raster_users += 1
 	if not raster_checked:
@@ -82,21 +139,34 @@ func _load_survivor_sequence(prefix: String,count: int) -> void:
 		frames.append(texture)
 	survivor_frames[prefix] = frames
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
-	animation_clock += delta
-	time += delta*maxf(0.0,direction.length())*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
-	hurt = maxf(0.0,hurt-delta)
-	attack = maxf(0.0,attack-delta)
 	if dead:
 		if fall<1.0:
-			fall = minf(1.0,fall+delta*3.8)
+			fall = minf(1.0,fall+delta/maxf(death_duration,0.01))
 			queue_redraw()
 		return
+	animation_clock = fposmod(animation_clock+delta,120.0)
+	var strength := clampf(direction.length(),0.0,1.4)
+	move_blend = move_toward(move_blend,strength,delta*8.0)
+	moving_visual = move_blend>0.18 if not moving_visual else move_blend>0.10
+	time += delta*move_blend*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
+	stride_phase = fposmod(stride_phase+delta*move_blend*(2.2 if kind=="runner" else (1.25 if kind=="brute" else 1.75)),1.0)
+	hurt = maxf(0.0,hurt-delta)
+	attack = maxf(0.0,attack-delta)
+	strike_left = maxf(0.0,strike_left-delta)
+	shot_pose_left = maxf(0.0,shot_pose_left-delta)
+	impact_offset = impact_offset.move_toward(Vector2.ZERO,delta*55.0)
 	motion = direction
 	if aim.length_squared()>0.01:
 		aim_angle = aim.angle()
 		facing = lerp_angle(facing,aim_angle,minf(1.0,delta*24.0))
-	if direction.length_squared()>0.08:
+	if direction.length_squared()>0.025:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
+	if not moving_visual:
+		foot_pose = "idle"
+	elif direction.length_squared()>0.025:
+		foot_pose = foot_state(direction,aim_angle)
+		if foot_pose=="idle":
+			foot_pose = "walk"
 	recoil = move_toward(recoil,0.0,delta*36.0)
 	flash = maxf(0.0,flash-delta)
 	queue_redraw()
@@ -106,8 +176,7 @@ func _draw() -> void:
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
 	draw_set_transform(Vector2(3,5),0.0,Vector2.ONE*scale_value)
-	draw_circle(Vector2.ZERO,23,Color(0,0,0,0.20))
-	draw_circle(Vector2(2,2),18,Color(0,0,0,0.16))
+	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,0.65))
 	if attack>0.0 and not dead and kind in ["spitter","charger"]:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
@@ -119,44 +188,49 @@ func _draw() -> void:
 				draw_circle(flame,2.8+sin(animation_clock*9.0+i),Color(1.0,0.63,0.25,0.8))
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
-	var moving: bool = motion.length_squared()>0.1 and not dead
+	var moving: bool = moving_visual and not dead
 	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
 		# Keep the licensed body silhouette during death instead of swapping
 		# to the unrelated provisional vector artwork.
-		var corpse: Texture2D = raster_frames["idle"][0]
-		var settled := 1.0-pow(1.0-fall,3.0)
-		draw_set_transform(death_direction*death_travel*settled,facing+PI/2.0+fall*0.35,Vector2(1.0+fall*0.25,1.0-fall*0.22))
+		var corpse: Texture2D = raster_frames["walk"][cycle_index(stride_phase,8)]
+		var settled := death_progress(fall)
+		draw_set_transform(death_direction*death_travel*settled,death_facing+PI/2.0+death_rotation*settled,Vector2(1.0+settled*0.25,1.0-settled*0.22))
 		draw_texture_rect(corpse,Rect2(-32,-32,64,64),false,tint.darkened(0.12+fall*0.20))
 		draw_set_transform(Vector2.ZERO)
 		return
 	if kind in ["walker","runner"] and not dead and raster_frames.size()==3:
-		var state := "attack" if attack>0.0 else ("walk" if moving else "idle")
-		var frame := clampi(floori((1.0-attack/maxf(attack_length,0.01))*8.0),0,7) if state=="attack" else posmod(floori(animation_clock*(14.0 if kind=="runner" else (10.0 if moving else 5.0))),8)
+		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving else "idle")
+		var frame := cycle_index(stride_phase,8) if moving else posmod(floori(animation_clock*4.0),8)
+		if state=="attack":
+			frame = 7 if strike_left>0.0 else clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
 		var sprite: Texture2D = raster_frames[state][frame]
-		draw_set_transform(Vector2.ZERO,facing+PI/2.0,Vector2.ONE)
+		draw_set_transform(impact_offset,facing+PI/2.0,Vector2.ONE)
 		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
 		draw_set_transform(Vector2.ZERO)
 		return
 	if kind=="soldier" and survivor_frames.size()==17 and not dead:
 		_draw_survivor(moving,tint)
 		return
-	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
-	var lift: float = cos(time)*2.5 if moving else 0.0
+	var stride: float = sin(stride_phase*TAU)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0))*minf(1.0,move_blend) if moving else 0.0
+	var lift: float = cos(stride_phase*TAU)*2.5*minf(1.0,move_blend) if moving else 0.0
 	var leg_angle: float = gait_angle if moving else facing
+	var settled := death_progress(fall) if dead else 0.0
+	var body_offset := death_direction*death_travel*settled if dead else impact_offset
+	var body_angle := death_facing+death_rotation*settled if dead else facing
 	for side in [-1,1]:
-		draw_set_transform(Vector2.ZERO,leg_angle,Vector2.ONE*scale_value)
+		draw_set_transform(body_offset,body_angle if dead else leg_angle,Vector2.ONE*scale_value)
 		draw_texture_rect(BOOT_ARMOR if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
-	var lunge: float = sin(clampf(attack/maxf(attack_length,0.01),0.0,1.0)*PI)*7.0
+	var lunge: float = (1.0-attack/maxf(attack_length,0.01))*7.0 if attack>0.0 else (7.0*strike_left/maxf(strike_duration,0.01) if strike_left>0.0 else 0.0)
 	if kind!="soldier":
 		for side in [-1,1]:
-			var shoulder := Vector2(1.0,float(side)*14.0).rotated(facing)
-			var swing := float(side)*(0.20+sin(time+float(side)*PI/2.0)*0.22) if moving else float(side)*0.25
+			var shoulder := body_offset+Vector2(1.0,float(side)*14.0).rotated(body_angle)
+			var swing := float(side)*(0.20+sin(stride_phase*TAU+float(side)*PI/2.0)*0.22) if moving else float(side)*0.25
 			var extension := lunge*0.75
-			draw_set_transform(shoulder,facing+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+fall*0.65,Vector2.ONE*scale_value)
+			draw_set_transform(shoulder,body_angle+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+settled*float(side)*0.75,Vector2.ONE*scale_value)
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
-	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
-	var texture: Texture2D = WARDEN if boss_skin else ACTORS.get(kind,WALKER)
-	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint*Color(0.68,0.92,0.64) if herald_skin else tint)
+	draw_set_transform(body_offset+Vector2.from_angle(body_angle)*lunge,body_angle,Vector2(scale_value*(1.0+settled*0.35),scale_value*(1.0-settled*0.12)))
+	var texture: Texture2D = (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
+	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
 	if kind=="shielded" and not dead:
 		draw_rect(Rect2(18,-21,7,42),Color("#343f39"))
 		draw_rect(Rect2(18,-21,7,42),Color("#899587"),false,1.5)
@@ -186,23 +260,23 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
 
 func _draw_survivor(moving: bool,tint: Color) -> void:
-	var foot_key := foot_state(motion if moving else Vector2.ZERO,aim_angle)
+	var foot_key := foot_pose if moving else "idle"
 	var feet: Array = survivor_frames["survivor_feet_"+foot_key]
 	var backwards := moving and motion.normalized().dot(Vector2.from_angle(aim_angle)) < -0.707
-	var index_foot := posmod(floori(time*1.25)*(-1 if backwards else 1),feet.size())
+	var index_foot := cycle_index(stride_phase,feet.size(),backwards)
 	var foot: Texture2D = feet[index_foot]
 	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
 	draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint*Color(0.80,0.86,0.76) if equipment.get("boots",false) else tint)
 	var gun: String = Weapons.DATA[weapon]["pose"]
-	var state := "reload" if reload_pose>0.0 else ("shoot" if flash>0.0 else ("move" if moving else "idle"))
+	var state := "reload" if reload_active or reload_pose>0.0 else ("shoot" if shot_pose_left>0.0 or flash>0.0 else ("move" if moving else "idle"))
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
-	var index := posmod(floori(animation_clock*12.0),frames.size())
+	var index := cycle_index(stride_phase,frames.size()) if state=="move" else posmod(floori(animation_clock*5.0),frames.size())
 	if state=="reload":
 		index = clampi(floori(reload_pose*frames.size()),0,frames.size()-1)
 	elif state=="shoot":
-		index = clampi(floori((1.0-flash/0.06)*frames.size()),0,frames.size()-1)
+		index = clampi(floori((1.0-shot_pose_left/SHOOT_DURATION)*frames.size()),0,frames.size()-1)
 	var torso: Texture2D = frames[index]
-	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+	draw_set_transform(impact_offset,aim_angle,Vector2.ONE)
 	draw_texture_rect(torso,Rect2(-38-recoil*0.45,-38,76,76),false,tint)
 	# Keep recovered gear visible without replacing the artist's frame sequences.
 	if equipment.get("vest",false):

@@ -84,6 +84,27 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS 0.16 boss encounter render")
+	scene.active_boss.queue_free()
+	scene.active_boss = null
+	await process_frame
+	scene.sector_spawned = 0
+	scene.spawn_enemy("herald")
+	if not is_instance_valid(scene.active_boss) or not scene.active_boss.art.herald_skin:
+		push_error("CAPTURE FAILED herald spawn")
+		quit(1)
+		return
+	scene.active_boss.position = Vector2(3120,640)
+	scene.active_boss.begin_special("nova")
+	scene.active_boss.art.update_art(0.1,Vector2.ZERO,Vector2.LEFT)
+	scene._update_hud()
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var herald_image := root.get_texture().get_image()
+	if herald_image.is_empty() or herald_image.save_png(out.path_join("herald_encounter.png"))!=OK:
+		push_error("CAPTURE FAILED herald")
+		quit(1)
+		return
+	print("PASS 0.22 distinct herald render")
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame

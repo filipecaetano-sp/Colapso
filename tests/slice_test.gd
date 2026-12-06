@@ -1148,6 +1148,58 @@ func _run() -> void:
 	visual.queue_free()
 	await process_frame
 	print("PASS 0.21 contextual HUD, feedback and bounded blast effects")
+	var animation = load("res://scenes/mission.tscn").instantiate()
+	animation.profile_path = PATH
+	root.add_child(animation)
+	animation.set_physics_process(false)
+	await physics_frame
+	var operator_art = animation.player.art
+	operator_art.update_art(0.10,Vector2.RIGHT,Vector2.RIGHT)
+	if not operator_art.moving_visual or operator_art.foot_pose!="run":
+		fail("velocity-driven animation")
+		return
+	var phase: float = operator_art.stride_phase
+	operator_art.update_art(0.005,Vector2.ZERO,Vector2.RIGHT)
+	if not operator_art.moving_visual or operator_art.stride_phase==phase:
+		fail("movement hysteresis")
+		return
+	operator_art.update_art(0.3,Vector2.ZERO,Vector2.RIGHT)
+	if operator_art.moving_visual or operator_art.foot_pose!="idle":
+		fail("movement settles")
+		return
+	animation.player.consume_shot()
+	operator_art.update_art(0.07,Vector2.ZERO,Vector2.RIGHT)
+	if operator_art.flash!=0.0 or operator_art.shot_pose_left<=0.0:
+		fail("shot recovery outlasts muzzle flash")
+		return
+	if not animation.player.reload() or not operator_art.reload_active:
+		fail("reload first-frame pose")
+		return
+	animation.player.switch_weapon()
+	if operator_art.reload_active or operator_art.reload_pose!=0.0:
+		fail("cancelled reload animation")
+		return
+	animation.spawn_enemy("walker")
+	var animated_enemy = animation.enemies.back()
+	animated_enemy.art.finish_attack()
+	if animated_enemy.art.strike_left<=0.0:
+		fail("attack follow-through")
+		return
+	animated_enemy.hit(25.0,Vector2.RIGHT*120.0)
+	if animated_enemy.art.strike_left!=0.0 or animated_enemy.art.impact_offset.x<=0.0:
+		fail("directional stagger feedback")
+		return
+	animation._damage(animated_enemy,999.0,Vector2.RIGHT*200.0)
+	if not animated_enemy.art.dead or animated_enemy.art.fall!=0.0 or animated_enemy.art.death_travel>22.0:
+		fail("directional death initiation")
+		return
+	animated_enemy.art.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	if animated_enemy.art.fall!=1.0:
+		fail("death settles")
+		return
+	animation.queue_free()
+	await process_frame
+	print("PASS 0.22 animation transitions, follow-through and directional death")
 
 
 

@@ -154,12 +154,14 @@ func take_damage(amount: float) -> void:
 		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction()))
 		hit_guard = 0.16
 		art.hurt = 0.16
+		art.react_to_hit(-facing*75.0)
 		damaged.emit(before-health)
 func reload() -> bool:
 	var spec := weapon_spec()
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
 		return false
 	reload_left = float(spec["reload"])
+	art.begin_reload()
 	return true
 func switch_weapon() -> void:
 	for step in range(1,Weapons.DATA.size()+1):
@@ -168,6 +170,8 @@ func switch_weapon() -> void:
 			weapon = candidate
 			break
 	reload_left = 0.0
+	art.end_reload()
+	art.shot_pose_left = 0.0
 	cooldown = maxf(cooldown,0.15)
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
@@ -188,8 +192,9 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			magazines[weapon] += count
 			reserves[weapon] -= count
 			reload_left = 0.0
+			art.end_reload()
 	art.reload_pose = clampf(1.0-reload_left/float(weapon_spec()["reload"]),0.0,1.0) if reload_left>0.0 else 0.0
-	art.update_art(delta,velocity/maxf(speed,1.0),facing)
+	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
 	if not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
 		return false
@@ -198,5 +203,6 @@ func consume_shot() -> bool:
 	var spec := weapon_spec()
 	art.recoil = float(spec["recoil"])
 	art.flash = 0.06
+	art.begin_shot()
 	kick = -facing*float(spec["kick"])
 	return true

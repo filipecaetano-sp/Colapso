@@ -101,7 +101,7 @@ func advance(delta: float) -> void:
 	if (windup>0.0 or charge_left>0.0) and not is_instance_valid(attack_target):
 		windup = 0.0
 		charge_left = 0.0
-		art.attack = 0.0
+		art.cancel_attack()
 		attack_timer = maxf(attack_timer,0.25)
 	if (windup>0.0 or charge_left>0.0) and is_instance_valid(attack_target):
 		target = attack_target
@@ -113,7 +113,7 @@ func advance(delta: float) -> void:
 		charge_left = maxf(0.0,charge_left-delta)
 		velocity = attack_aim*360.0
 		move_and_slide()
-		art.update_art(delta,attack_aim,attack_aim)
+		art.update_art(delta,get_real_velocity()/maxf(speed,1.0),attack_aim)
 		if global_position.distance_to(target.global_position)<45.0 and _clear_attack():
 			target.take_damage(damage)
 			charge_left = 0.0
@@ -125,6 +125,7 @@ func advance(delta: float) -> void:
 		velocity = Vector2.ZERO
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		if windup<=0.0:
+			art.finish_attack(0.18 if kind=="brute" else 0.12)
 			if kind=="spitter":
 				spit.emit(global_position,attack_aim,damage)
 				attack_timer = 2.2
@@ -205,6 +206,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	health -= amount
 	heal_delay = 2.5
 	art.hurt = 0.12
+	art.react_to_hit(force)
 	impact_meter += maxf(0.0,amount)
 	var resistance := 34.0 if kind in ["brute","bloater"] else 20.0
 	if impact_meter>=resistance:
@@ -213,12 +215,18 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		push = force.limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0
-		art.attack = 0.0
+		art.cancel_attack()
 		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:
 		dead = true
-		art.death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(art.facing)
-		art.death_travel = minf(22.0,force.length()*0.065)
+		var direction := force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(art.facing)
+		var travel := minf(22.0,force.length()*0.065)
+		if travel>0.0:
+			var ray := PhysicsRayQueryParameters2D.create(global_position,global_position+direction*(travel+18.0),1)
+			var wall := get_world_2d().direct_space_state.intersect_ray(ray)
+			if not wall.is_empty():
+				travel = clampf(global_position.distance_to(wall["position"])-18.0,0.0,travel)
+		art.begin_death(force,travel)
 		collision_layer = 0
 		collision_mask = 0
 		return true

@@ -104,6 +104,7 @@ func _resolve_special() -> void:
 			spit.emit(global_position,locked_aim.rotated(angle),12.0 if phase<3 else 15.0)
 	special = ""
 	art.attack = 0.0
+	art.finish_attack(0.22)
 
 func hit(amount: float,force: Vector2=Vector2.ZERO) -> bool:
 	if dead:
@@ -111,6 +112,9 @@ func hit(amount: float,force: Vector2=Vector2.ZERO) -> bool:
 	# Special windups are committed. Ordinary hit feedback still plays,
 	# but continuous SMG fire cannot permanently stun the boss.
 	var killed := super.hit(maxf(0.0,amount),force*0.25)
+	if not killed and warning_left>0.0:
+		art.attack = warning_left
+		art.attack_length = warning_total
 	stagger = 0.0
 	push = Vector2.ZERO
 	if killed:

@@ -132,6 +132,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Retículo contextual, confirmação de impacto/abate, bordas de dano breves e indicador de objetivo fora da área útil. Feedback não intercepta entrada; pausa/revive suspendem controles e feedback, retomada reativa.
 - Explosões com núcleo luminoso original, anel de expansão e até 24 marcas de queimado; partículas, traços e manchas existentes continuam limitados. Efeitos e chuva não redesenham quando ociosos.
 - Testes de waypoint, dano, duração, limites, pausa e retomada, e captura com limites de HUD. 0.19.0 aprovada no CI; 0.20.0 em validação. Arte e performance Android ainda precisam de playtest.
+## Entrega 0.22.0 — transições de animação e inimigos
+- Passada por velocidade efetiva e fase contínua com histerese de parada, torso e pés independentes; evita marcha em parede e saltos de relógio entre estados.
+- Pose de tiro dura 120 ms independentemente do clarão de 60 ms, recarga começa no primeiro quadro e é cancelada ao trocar arma. Ataques mantêm último quadro breve, cancelável por stagger; chefe preserva preparação comprometida.
+- Reação direcional a impactos, morte visual com duração por massa/arquétipo, deslocamento limitado a 22 px e encurtado por raycast de cobertura, pose final estável. Não é ragdoll físico; colisão do cadáver continua desativada.
+- Sprite vetorial original exclusivo do Arauto, sombra de contato suave reaproveitada. Não substitui todas as animações licenciadas nem garante fidelidade artística ao SAS 4.
+- Testes de histerese, tiro, recarga, stagger, morte e captura específica do Arauto; CI pendente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

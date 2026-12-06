@@ -539,7 +539,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 		fx.blood(pos,killed,force)
 	if killed:
 		enemies.erase(enemy)
-		enemy.art.dead = true
+		# Enemy.hit commits a directional visual death once, before removal.
 		enemy.z_index = -1
 		corpses.append({"node":enemy,"age":0.0})
 		if corpses.size()>36:
