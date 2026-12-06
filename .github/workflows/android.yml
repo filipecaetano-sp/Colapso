@@ -70,6 +70,9 @@ jobs:
           timeout 30 godot --headless --path . --script res://tests/progression_test.gd 2>&1 | tee /tmp/godot-progression.log
           grep -F "PASS progression purchases, stage unlocks and gameplay integration" /tmp/godot-progression.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-progression.log; then exit 1; fi
+          timeout 30 godot --headless --path . --script res://tests/enemy_test.gd 2>&1 | tee /tmp/godot-enemies.log
+          grep -F "PASS enemy archetypes, horde windows and Colossus encounter" /tmp/godot-enemies.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-enemies.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Import licensed sound samples
