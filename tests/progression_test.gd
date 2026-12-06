@@ -1,0 +1,58 @@
+extends SceneTree
+const Career = preload("res://systems/career.gd")
+const PATH := "user://progression_test.cfg"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(PATH)
+	if Career.purchase("damage",PATH)["ok"] or Career.read(PATH)["unlocked_stage"] != 1:
+		fail("initial purchase or unlock")
+		return
+	var result := Career.record(true,100,10,75.0,PATH,1)
+	if not result["unlocked"] or result["career"]["unlocked_stage"] != 2:
+		fail("stage unlock")
+		return
+	Career.record(true,0,0,75,PATH,1)
+	Career.record(false,0,0,20,PATH,2)
+	if Career.read(PATH)["unlocked_stage"] != 2:
+		fail("replay or loss unlocked stage")
+		return
+	var before: int = Career.read(PATH)["supplies"]
+	var purchase := Career.purchase("damage",PATH)
+	if not purchase["ok"] or purchase["career"]["supplies"] != before-60 or purchase["career"]["upgrade_damage"] != 1:
+		fail("purchase persistence")
+		return
+	if Career.cost("damage",1) != 120 or Career.cost("damage",5) != -1 or Career.purchase("unknown",PATH)["ok"]:
+		fail("price and cap")
+		return
+	var first := Career.stage_profile(1)
+	var last := Career.stage_profile(5)
+	if last["duration"] <= first["duration"] or last["enemy_health"] <= first["enemy_health"] or last["spawn_scale"] >= first["spawn_scale"]:
+		fail("difficulty profile")
+		return
+	set_meta("colapso_stage",5)
+	var runner = load("res://scenes/runner.tscn").instantiate()
+	runner.career_path = PATH
+	root.add_child(runner)
+	runner.set_physics_process(false)
+	if runner.stage != 2 or not is_equal_approx(runner.damage,21.0) or runner.run_duration != 80.0:
+		fail("gameplay integration and locked-stage protection")
+		return
+	runner.queue_free()
+	await process_frame
+	remove_meta("colapso_stage")
+	DirAccess.remove_absolute(PATH)
+	var shop = load("res://scenes/upgrades.tscn").instantiate()
+	root.add_child(shop)
+	if shop.buttons.size() != 4:
+		fail("shop UI")
+		return
+	print("PASS progression purchases, stage unlocks and gameplay integration")
+	quit(0)
+
+func fail(message: String) -> void:
+	push_error("FAIL progression: "+message)
+	quit(1)
