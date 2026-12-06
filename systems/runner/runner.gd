@@ -14,6 +14,8 @@ const EnemyProfiles = preload("res://systems/runner/enemy_profiles.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
+const FOCUS_DURATION := 4.0
+const FOCUS_COOLDOWN := 14.0
 const FIRST_GATE_TIME := 4.5
 const GATE_INTERVAL := 11.0
 const GATE_LOOKAHEAD := 60.0
@@ -81,6 +83,8 @@ var boss_attack_timer := 3.0
 var boss_attack_x := 0.0
 var boss_warning := false
 var boss_marker: MeshInstance3D
+var focus_left := 0.0
+var focus_cooldown := 0.0
 
 func _ready() -> void:
 	var career := Career.read(career_path)
@@ -162,6 +166,8 @@ func _build_hud() -> void:
 	dash_button = hud.dodge
 	hud.dodge_requested.connect(_dash)
 	hud.pause_requested.connect(_pause_run)
+	hud.focus_requested.connect(_activate_focus)
+	hud.reload_requested.connect(_start_reload)
 	overlay = RunOverlay.new()
 	canvas.add_child(overlay)
 	overlay.resume_requested.connect(_resume_run)
@@ -174,6 +180,22 @@ func _dash() -> void:
 		dash_time = 0.28
 		cooldown = 2.6
 		target_x = clampf(player.position.x + move_dir*2.0,-4.0,4.0)
+
+func _activate_focus() -> void:
+	if finished or paused_run or focus_cooldown > 0.0:
+		return
+	focus_left = FOCUS_DURATION
+	focus_cooldown = FOCUS_COOLDOWN
+	shot_timer = 0.0
+	notice.text = "FOCO ATIVADO"
+	flash_left = 1.5
+	_update_hud()
+
+func _start_reload() -> void:
+	if finished or paused_run or reload_left > 0.0 or ammo >= capacity:
+		return
+	reload_left = reload_duration/reload_factor
+	combat_audio.reload_weapon()
 
 func _pause_run() -> void:
 	if finished or paused_run:
@@ -232,8 +254,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		mouse_drag = event.pressed
 	elif event is InputEventMouseMotion and mouse_drag and touch_id == -1:
 		_move_target(event.relative.x)
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
-		_dash()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE: _dash()
+			KEY_F: _activate_focus()
+			KEY_R: _start_reload()
 
 func _move_target(dx: float) -> void:
 	if absf(dx) > 0.01:
@@ -393,36 +418,58 @@ func _build_obstacles() -> void:
 
 
 func _shoot() -> void:
-	if ammo <= 0 or reload_left > 0:
+	if ammo <= 0 or reload_left > 0 or finished or paused_run:
 		return
 	var best := -1
 	var best_distance: float = weapon_range
+	var lateral_limit: float = weapon_lateral+(1.4 if focus_left > 0 else 0.0)
 	for i in range(enemies.size()):
 		var node: Node3D = enemies[i]["node"]
 		var distance: float = player.position.distance_to(node.position)
-		if node.position.z < player.position.z and absf(node.position.x-player.position.x) < weapon_lateral and distance < best_distance:
+		if node.position.z < player.position.z and absf(node.position.x-player.position.x) < lateral_limit and distance < best_distance:
 			best_distance = distance
 			best = i
 	if best < 0:
 		return
 	ammo -= 1
 	hit_flash = 0.08
-	var target: Node3D = enemies[best]["node"]
+	var primary: Dictionary = enemies[best]
+	var target: Node3D = primary["node"]
 	var gun: Node3D = player_rig["gun"]
 	var x_offset: float = -0.56 if weapon == "PISTOLA DUPLA" and dual_side < 0 else 0.0
 	dual_side *= -1
 	var origin: Vector3 = gun.to_global(Vector3(x_offset,0,muzzle_offset))
-	var end: Vector3 = target.position + Vector3(0,float(enemies[best]["aim"]),0)
+	var end: Vector3 = target.position + Vector3(0,float(primary["aim"]),0)
+	var secondary: Array[Dictionary] = []
+	if weapon == "ESCOPETA":
+		for entry in enemies:
+			var other: Node3D = entry["node"]
+			if other != target and other.position.z < player.position.z and player.position.distance_to(other.position) <= weapon_range and other.position.distance_to(target.position) <= 2.6:
+				secondary.append(entry)
+		secondary.sort_custom(func(left: Dictionary,right: Dictionary): return left["node"].position.distance_squared_to(target.position) < right["node"].position.distance_squared_to(target.position))
 	combat_fx.shot(origin,end)
 	combat_audio.shot(weapon)
-	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
+	_damage_enemy(primary,origin,damage)
+	for i in range(mini(2,secondary.size())):
+		_damage_enemy(secondary[i],origin,damage*0.45)
+	if ammo == 0:
+		_start_reload()
+
+func _damage_enemy(entry: Dictionary, origin: Vector3, amount: float) -> void:
+	var index: int = enemies.find(entry)
+	if index < 0:
+		return
+	var target: Node3D = entry["node"]
+	var end: Vector3 = target.position + Vector3(0,float(entry["aim"]),0)
+	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,maxf(origin.distance_to(end),0.01)),Color(1,0.78,0.27))
 	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tracer.look_at(end)
+	if origin.distance_squared_to(end) > 0.0001:
+		tracer.look_at(end)
 	get_tree().create_timer(0.06,false).timeout.connect(tracer.queue_free)
-	enemies[best]["hp"] = float(enemies[best]["hp"])-damage
-	var lethal: bool = float(enemies[best]["hp"]) <= 0
-	if enemies[best]["kind"] == "boss":
-		boss_hp = maxf(0,float(enemies[best]["hp"]))
+	entry["hp"] = float(entry["hp"])-amount
+	var lethal: bool = float(entry["hp"]) <= 0
+	if entry["kind"] == "boss":
+		boss_hp = maxf(0,float(entry["hp"]))
 		if lethal:
 			boss_defeated = true
 			_clear_boss_warning()
@@ -432,11 +479,8 @@ func _shoot() -> void:
 	combat_fx.impact(end,direction,lethal)
 	if lethal:
 		combat_fx.fall(target,direction)
-		enemies.remove_at(best)
+		enemies.remove_at(index)
 		kills += 1
-	if ammo == 0:
-		reload_left = reload_duration/reload_factor
-		combat_audio.reload_weapon()
 
 func _physics_process(delta: float) -> void:
 	if paused_run:
@@ -445,6 +489,8 @@ func _physics_process(delta: float) -> void:
 		combat_fx.advance(delta,player.position.z)
 		return
 	elapsed += delta
+	focus_left = maxf(0.0,focus_left-delta)
+	focus_cooldown = maxf(0.0,focus_cooldown-delta)
 	cooldown = maxf(0,cooldown-delta)
 	dash_time = maxf(0,dash_time-delta)
 	var key_move: float = Input.get_axis("ui_left","ui_right")
@@ -523,7 +569,7 @@ func _physics_process(delta: float) -> void:
 	shot_timer -= delta
 	if shot_timer <= 0:
 		_shoot()
-		shot_timer = 1.0/rate
+		shot_timer = 1.0/(rate*(1.45 if focus_left > 0.0 else 1.0))
 	flash_left -= delta
 	if flash_left <= 0:
 		notice.text = ""
@@ -534,3 +580,4 @@ func _physics_process(delta: float) -> void:
 func _update_hud() -> void:
 	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
 	hud.update_boss(boss_spawned and not boss_defeated and not finished,boss_hp)
+	hud.update_actions(focus_left,focus_cooldown,ammo < capacity and reload_left <= 0.0,finished)
