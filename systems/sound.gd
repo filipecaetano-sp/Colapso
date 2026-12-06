@@ -1,6 +1,6 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain"]
+const NAMES = ["pistol","smg","shotgun","reload","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var cursor := 0
