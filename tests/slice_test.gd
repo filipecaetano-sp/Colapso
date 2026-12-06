@@ -496,6 +496,100 @@ func _run() -> void:
 		fail("endless adaptation bounds")
 		return
 	print("PASS 0.6 animated doors, rescue extraction, endless adaptation and revive tokens")
+	# Mission script gates and timed recovery cannot be bypassed by kill counts.
+	var objective_path := "user://objective_test.cfg"
+	if FileAccess.file_exists(objective_path):
+		DirAccess.remove_absolute(objective_path)
+	var energy = load("res://scenes/power.tscn").instantiate()
+	energy.profile_path = objective_path
+	root.add_child(energy)
+	energy.set_physics_process(false)
+	await physics_frame
+	energy.spawn_timer = INF
+	energy.sector_spawned = energy.QUOTAS[0]
+	energy.sector_kills = energy.QUOTAS[0]
+	energy._physics_process(0.016)
+	if energy.sector_clear or not energy.level.doors.has(0):
+		fail("power gate must require interaction")
+		return
+	energy.player.position = energy.devices.POWER_POINTS[0]
+	if not energy.interact() or energy.interact():
+		fail("generator interaction is one-time")
+		return
+	energy._physics_process(0.016)
+	if not energy.sector_clear or energy.level.doors.has(0):
+		fail("power objective unlocks gate")
+		return
+	energy.weather.advance(1.0,false)
+	energy.sound.mix_environment(false,1.0,0.85)
+	if energy.weather.intensity<0.8 or energy.sound.rain_mix<=0.0:
+		fail("rain ambience activation")
+		return
+	energy.weather.advance(1.0,true)
+	energy.sound.mix_environment(true,2.0,0.85)
+	if energy.weather.intensity>0.01 or energy.sound.rain_mix>0.01:
+		fail("indoor weather attenuation")
+		return
+	energy.queue_free()
+	await process_frame
+	await physics_frame
+	var vaccine = load("res://scenes/vaccine.tscn").instantiate()
+	vaccine.profile_path = objective_path
+	root.add_child(vaccine)
+	vaccine.set_physics_process(false)
+	await physics_frame
+	vaccine.level.open_door(0)
+	vaccine.level.open_door(1)
+	vaccine.sector = 2
+	vaccine.sector_clear = true
+	vaccine.sector_spawned = vaccine.QUOTAS[2]
+	vaccine.sector_kills = vaccine.QUOTAS[2]
+	vaccine.player.position = Vector2(3480,640)
+	vaccine._physics_process(0.016)
+	if vaccine.state!="active" or vaccine.devices.can_extract():
+		fail("vaccine extraction cannot skip collection")
+		return
+	vaccine.player.position = vaccine.devices.VACCINE_POINT
+	if not vaccine.interact() or not vaccine.devices.can_extract():
+		fail("vaccine pickup starts deadline")
+		return
+	var remaining: float = vaccine.devices.time_left
+	vaccine.toggle_pause()
+	vaccine._physics_process(2.0)
+	if vaccine.devices.time_left!=remaining:
+		fail("vaccine timer pauses")
+		return
+	vaccine.toggle_pause()
+	vaccine.devices.advance(91.0)
+	vaccine._physics_process(0.016)
+	if vaccine.state!="finished" or Profile.read(objective_path)["wins"]!=0:
+		fail("expired vaccine fails mission")
+		return
+	vaccine.queue_free()
+	await process_frame
+	await physics_frame
+	var sample_run = load("res://scenes/vaccine.tscn").instantiate()
+	sample_run.profile_path = objective_path
+	root.add_child(sample_run)
+	sample_run.set_physics_process(false)
+	sample_run.level.open_door(0)
+	sample_run.level.open_door(1)
+	sample_run.sector = 2
+	sample_run.sector_clear = true
+	sample_run.sector_spawned = sample_run.QUOTAS[2]
+	sample_run.sector_kills = sample_run.QUOTAS[2]
+	sample_run.player.position = sample_run.devices.VACCINE_POINT
+	sample_run.interact()
+	sample_run.player.position = Vector2(3480,640)
+	sample_run._physics_process(0.016)
+	if sample_run.state!="finished" or Profile.read(objective_path)["wins"]!=1:
+		fail("successful timed vaccine extraction")
+		return
+	sample_run.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(objective_path)
+	print("PASS 0.7 power gates, timed vaccine recovery and contextual weather")
+
 
 
 
