@@ -95,7 +95,7 @@ func _refresh() -> void:
 		var card := _panel(arsenal)
 		var row := HBoxContainer.new()
 		card.add_child(row)
-		_icon(row,ICONS[i],Vector2(135,78))
+		_icon(row,_weapon_preview(i),Vector2(135,78))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
@@ -143,3 +143,11 @@ func _upgrade(index: int) -> void:
 func _equip_armor(enabled: bool,slot: String) -> void:
 	feedback.text = "Equipamento atualizado." if Profile.set_equipped(slot,enabled,profile_path)==OK else "Equipamento indisponível."
 	_refresh()
+
+func _weapon_preview(index: int) -> Texture2D:
+	var path := "res://assets/art/generated/preview_%s.png" % ["pistol","smg","shotgun"][index]
+	if ResourceLoader.exists(path):
+		var texture = load(path)
+		if texture is Texture2D:
+			return texture
+	return ICONS[index]
