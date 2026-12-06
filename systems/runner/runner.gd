@@ -68,8 +68,21 @@ var combat_audio: CombatAudio
 var overlay: RunOverlay
 var paused_run := false
 var career_path := Career.FILE
+var stage := 1
+var run_duration := DURATION
+var armor_factor := 1.0
+var difficulty_profile: Dictionary = {}
 
 func _ready() -> void:
+	var career := Career.read(career_path)
+	stage = clampi(int(get_tree().get_meta("colapso_stage",1)),1,int(career["unlocked_stage"]))
+	difficulty_profile = Career.stage_profile(stage)
+	run_duration = float(difficulty_profile["duration"])
+	damage_multiplier = 1.0+0.05*int(career["upgrade_damage"])
+	rate_multiplier = 1.0+0.04*int(career["upgrade_rate"])
+	reload_factor = 1.0+0.06*int(career["upgrade_reload"])
+	armor_factor = 1.0-0.04*int(career["upgrade_armor"])
+	_refresh_weapon_stats()
 	rng.randomize()
 	generator.rng.seed = rng.randi()
 	var environment := WorldEnvironment.new()
@@ -128,12 +141,13 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInsta
 
 func _build_track() -> void:
 	var suburb = Suburb.new()
-	suburb.build(self,DURATION*SPEED+80.0,20261206)
+	suburb.build(self,run_duration*SPEED+80.0,20261206+stage-1)
 
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	hud = CombatHUD.new()
+	hud.stage = stage
 	canvas.add_child(hud)
 	notice = hud.notice
 	dash_button = hud.dodge
@@ -183,9 +197,9 @@ func _finish_run() -> void:
 	finished = true
 	combat_audio.stop_run()
 	notice.text = ""
-	var won: bool = hp > 0.0
-	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,DURATION),career_path)
-	overlay.show_results(won,kills,collected,minf(elapsed,DURATION),hp,result)
+	var won: bool = hp > 0.0 and elapsed >= run_duration
+	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage)
+	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if finished or paused_run:
@@ -219,7 +233,7 @@ func _camera_follow() -> void:
 	camera.look_at(center + Vector3(0,0,-CAMERA_LOOKAHEAD))
 
 func _spawn_gate(distance: float) -> void:
-	var gates: Array[Dictionary] = generator.generate(1,1,elapsed/DURATION,ROAD_WIDTH,0.65)
+	var gates: Array[Dictionary] = generator.generate(1,stage,elapsed/run_duration,ROAD_WIDTH,0.65)
 	if gates.size() != 3:
 		return
 	var group := Node3D.new()
@@ -299,14 +313,14 @@ func _spawn_enemy() -> void:
 	var zombie := Node3D.new()
 	add_child(zombie)
 	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-36)
-	var fast: bool = rng.randf() < 0.25
+	var fast: bool = rng.randf() < float(difficulty_profile["fast_chance"])
 	var rig: Dictionary = Visual.build(zombie,true,rng.randi_range(0,2))
-	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":32.0 if fast else 45.0,"speed":2.5 if fast else 1.15})
+	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":(32.0 if fast else 45.0)*float(difficulty_profile["enemy_health"]),"speed":2.5 if fast else 1.15})
 
 func _build_obstacles() -> void:
 	# One modest obstruction per interval, deliberately outside gate approach zones.
 	var time: float = FIRST_GATE_TIME + OBSTACLE_DELAY
-	while time < DURATION-4.0:
+	while time < run_duration-4.0:
 		var distance: float = time * SPEED
 		time += GATE_INTERVAL
 		var x: float = rng.randf_range(-2.8,2.8)
@@ -385,11 +399,11 @@ func _physics_process(delta: float) -> void:
 		var obstacle: Dictionary = obstacles[i]
 		if -player.position.z >= float(obstacle["distance"])-0.65:
 			if absf(player.position.x-float(obstacle["x"])) < 1.18 and dash_time <= 0:
-				hp = maxf(0,hp-14.0)
-				notice.text = "COLISÃO −14 VIDA"
+				hp = maxf(0,hp-14.0*armor_factor)
+				notice.text = "COLISÃO −%d VIDA" % ceili(14.0*armor_factor)
 				flash_left = 1.5
 			obstacles.remove_at(i)
-	if -player.position.z+GATE_LOOKAHEAD >= next_gate and next_gate < DURATION*SPEED-10:
+	if -player.position.z+GATE_LOOKAHEAD >= next_gate and next_gate < run_duration*SPEED-10:
 		_spawn_gate(next_gate)
 		next_gate += GATE_INTERVAL * SPEED
 	for i in range(groups.size()-1,-1,-1):
@@ -404,9 +418,9 @@ func _physics_process(delta: float) -> void:
 				flash_left = 2.0
 			group["node"].queue_free()
 			groups.remove_at(i)
-	if elapsed >= next_enemy and elapsed < DURATION-4 and enemies.size()<20:
+	if elapsed >= next_enemy and elapsed < run_duration-4 and enemies.size()<20:
 		_spawn_enemy()
-		next_enemy = elapsed + maxf(0.85,1.4-elapsed/135.0)
+		next_enemy = elapsed + maxf(0.65,maxf(0.85,1.4-elapsed/135.0)*float(difficulty_profile["spawn_scale"]))
 	for i in range(enemies.size()-1,-1,-1):
 		var enemy: Node3D = enemies[i]["node"]
 		enemy.position.z += float(enemies[i]["speed"])*delta
@@ -414,7 +428,7 @@ func _physics_process(delta: float) -> void:
 		Visual.animate(enemies[i]["rig"],elapsed+float(enemies[i]["phase"]),true,float(enemies[i]["speed"]))
 		if enemy.position.distance_to(player.position)<0.8:
 			if dash_time <= 0:
-				hp = maxf(0,hp-12.0)
+				hp = maxf(0,hp-12.0*armor_factor)
 			enemy.queue_free()
 			enemies.remove_at(i)
 		elif enemy.position.z > player.position.z+8:
@@ -436,9 +450,9 @@ func _physics_process(delta: float) -> void:
 	flash_left -= delta
 	if flash_left <= 0:
 		notice.text = ""
-	if elapsed >= DURATION or hp <= 0:
+	if elapsed >= run_duration or hp <= 0:
 		_finish_run()
 	_update_hud()
 
 func _update_hud() -> void:
-	hud.update_state(hp,elapsed,DURATION,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
+	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
