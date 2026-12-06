@@ -12,6 +12,10 @@ var path := PackedVector2Array()
 var nav_timer := 0.0
 var attack_timer := 0.0
 var dead := false
+var windup := 0.0
+var stagger := 0.0
+var push := Vector2.ZERO
+var attack_aim := Vector2.ZERO
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])
@@ -32,7 +36,24 @@ func advance(delta: float) -> void:
 	if dead or not is_instance_valid(target):
 		return
 	attack_timer = maxf(0.0,attack_timer-delta)
+	stagger = maxf(0.0,stagger-delta)
 	var diff: Vector2 = target.global_position-global_position
+	if windup>0.0:
+		windup = maxf(0.0,windup-delta)
+		velocity = Vector2.ZERO
+		art.update_art(delta,Vector2.ZERO,attack_aim)
+		if windup<=0.0:
+			var range_value: float = 56.0 if kind=="brute" else 44.0
+			if diff.length()<range_value and diff.normalized().dot(attack_aim)>0.35 and _clear_attack():
+				target.take_damage(damage)
+			attack_timer = 1.05 if kind=="brute" else 0.68
+		return
+	if stagger>0.0:
+		velocity = push
+		push = push.move_toward(Vector2.ZERO,delta*480.0)
+		move_and_slide()
+		art.update_art(delta,Vector2.ZERO,diff)
+		return
 	nav_timer -= delta
 	if nav_timer <= 0.0:
 		path = level.path_between(global_position,target.global_position)
@@ -42,22 +63,28 @@ func advance(delta: float) -> void:
 	var direction: Vector2 = diff.normalized()
 	if path.size()>0:
 		direction = global_position.direction_to(path[0])
-	velocity = direction*speed if diff.length()>33.0 else Vector2.ZERO
+	velocity = direction*speed if diff.length()>(43.0 if kind=="brute" else 34.0) else Vector2.ZERO
 	move_and_slide()
 	art.update_art(delta,velocity/maxf(speed,1.0),diff)
-	if diff.length()<41.0 and attack_timer<=0.0:
-		var cover := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,target.global_position,1))
-		if cover.is_empty():
-			target.take_damage(damage)
-			attack_timer = 0.85
-func hit(amount: float) -> bool:
+	if diff.length()<(50.0 if kind=="brute" else 40.0) and attack_timer<=0.0 and _clear_attack():
+		windup = 0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)
+		attack_aim = diff.normalized()
+		art.attack = windup
+func _clear_attack() -> bool:
+	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,target.global_position,1)).is_empty()
+func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if dead:
 		return false
 	health -= amount
+	art.hurt = 0.12
+	if amount>=20.0:
+		stagger = 0.12 if kind=="brute" else 0.19
+		push = force.limit_length(110.0 if kind=="brute" else 220.0)
+		windup = 0.0
+		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:
 		dead = true
 		collision_layer = 0
 		collision_mask = 0
-		queue_free()
 		return true
 	return false
