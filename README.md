@@ -29,3 +29,5 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 0.11.0 refina a resposta dos disparos: impactos agregados por alvo, recoil por arma, stagger cumulativo, traços a partir do cano e cadáveres raster consistentes. CI e teste em aparelho pendentes.
 
 0.12.0 introduz steering de hordas em frequência limitada, aproximação lateral, separação local, recuperação de rotas e compromisso com o alvo do ataque. CI e playtest Android pendentes.
+
+0.13.0 adiciona três classes com habilidades ativas, dois aprimoramentos por classe até nível 5, pontos derivados de XP, seleção persistente e tela de treinamento. Valores originais para COLAPSO, sujeitos a balanceamento. CI pendente.

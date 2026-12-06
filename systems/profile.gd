@@ -1,5 +1,6 @@
 extends RefCounted
 const Weapons = preload("res://systems/weapons.gd")
+const Classes = preload("res://systems/classes.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
@@ -17,7 +18,27 @@ static func read(path: String = PATH) -> Dictionary:
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
 		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
+	data["class_id"] = Classes.valid(str(cfg.get_value("training","class_id","assault")))
+	for id in Classes.IDS:
+		for skill in ["passive","active"]:
+			var key := "skill_"+id+"_"+skill
+			data[key] = clampi(int(cfg.get_value("training",key,0)),0,Classes.MAX_RANK)
 	return data
+static func select_class(id: String,path: String=PATH) -> Error:
+	if id not in Classes.IDS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	data["class_id"] = id
+	return _save(data,path)
+static func train(id: String,skill: String,path: String=PATH) -> Error:
+	if id not in Classes.IDS or skill not in ["passive","active"]:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	var key := "skill_"+id+"_"+skill
+	if Classes.available(data)<=0 or int(data[key])>=Classes.MAX_RANK:
+		return ERR_UNAVAILABLE
+	data[key] += 1
+	return _save(data,path)
 static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0) -> Error:
 	var data := read(path)
 	data["runs"] += 1
@@ -93,6 +114,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
 		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") else "career")
+		if key=="class_id" or key.begins_with("skill_"):
+			section = "training"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

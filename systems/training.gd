@@ -1,0 +1,101 @@
+extends Control
+const Profile = preload("res://systems/profile.gd")
+const Classes = preload("res://systems/classes.gd")
+var profile_path := Profile.PATH
+var cards: HBoxContainer
+var balance: Label
+var feedback: Label
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color("#11151b")
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+side,24)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation",16)
+	margin.add_child(page)
+	var top := HBoxContainer.new()
+	page.add_child(top)
+	_button(top,"‹ MENU",func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var heading := _label(top,"TREINAMENTO / CLASSES",28,Color.WHITE)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	balance = _label(top,"",20,Color("#e5c78e"))
+	feedback = _label(page,"Ganhe 1 ponto a cada 100 XP. As melhorias permanecem ao trocar de classe.",18,Color("#adb9c8"))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	cards = HBoxContainer.new()
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation",12)
+	scroll.add_child(cards)
+	_refresh()
+func _label(parent: Control,value: String,font_size: int,tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
+	parent.add_child(label)
+	return label
+func _button(parent: Control,value: String,callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = Vector2(120,52)
+	button.add_theme_font_size_override("font_size",18)
+	parent.add_child(button)
+	button.pressed.connect(callback)
+	return button
+func _refresh() -> void:
+	for child in cards.get_children():
+		cards.remove_child(child)
+		child.queue_free()
+	var data := Profile.read(profile_path)
+	var points := Classes.available(data)
+	balance.text = "NÍVEL %d  /  %d PONTOS" % [Classes.level(int(data["xp"])),points]
+	for id in Classes.IDS:
+		var spec: Dictionary = Classes.DATA[id]
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#1d242e")
+		style.border_color = spec["color"] if data["class_id"]==id else Color("#46515e")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(5)
+		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+			style.set_content_margin(side,16.0)
+		panel.add_theme_stylebox_override("panel",style)
+		cards.add_child(panel)
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = 290
+		col.add_theme_constant_override("separation",12)
+		panel.add_child(col)
+		_label(col,str(spec["name"]).to_upper(),28,spec["color"])
+		var desc := _label(col,str(spec["description"]),18,Color.WHITE)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label(col,"Recarga: %ds" % int(spec["cooldown"]),16,Color("#b5c1d0"))
+		var pick := _button(col,"SELECIONADA" if data["class_id"]==id else "SELECIONAR",_select.bind(id))
+		pick.disabled = data["class_id"]==id
+		for skill in ["passive","active"]:
+			var rank := Classes.rank(data,id,skill)
+			_label(col,str(spec["passive"] if skill=="passive" else spec["ability"]),20,spec["color"])
+			var detail := _label(col,str(spec[skill+"_description"]),16,Color("#c1cbd7"))
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var meter := ProgressBar.new()
+			meter.max_value = Classes.MAX_RANK
+			meter.value = rank
+			meter.show_percentage = false
+			meter.custom_minimum_size.y = 10
+			col.add_child(meter)
+			var upgrade := _button(col,"NÍVEL %d/%d · +1" % [rank,Classes.MAX_RANK],_train.bind(id,skill))
+			upgrade.disabled = points<=0 or rank>=Classes.MAX_RANK
+func _select(id: String) -> void:
+	feedback.text = "Classe selecionada." if Profile.select_class(id,profile_path)==OK else "Não foi possível salvar."
+	_refresh()
+func _train(id: String,skill: String) -> void:
+	feedback.text = "Melhoria permanente adquirida." if Profile.train(id,skill,profile_path)==OK else "Pontos insuficientes ou falha ao salvar."
+	_refresh()

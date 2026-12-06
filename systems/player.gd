@@ -2,7 +2,13 @@ extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Profile = preload("res://systems/profile.gd")
+const Classes = preload("res://systems/classes.gd")
 var art
+var class_id := "assault"
+var passive_rank := 0
+var active_rank := 0
+var ability_cooldown := 0.0
+var ability_left := 0.0
 var health := 100.0
 var speed := 230.0
 var weapon := 0
@@ -18,6 +24,36 @@ var facing := Vector2.RIGHT
 var step_timer := 0.0
 var grenades := 3
 var equipment: Dictionary = {"helmet":false,"vest":false,"boots":false}
+func configure_class(data: Dictionary) -> void:
+	class_id = Classes.valid(str(data.get("class_id","assault")))
+	passive_rank = Classes.rank(data,class_id,"passive")
+	active_rank = Classes.rank(data,class_id,"active")
+	ability_left = 0.0
+	ability_cooldown = 0.0
+
+func activate_ability() -> bool:
+	if health<=0.0 or ability_cooldown>0.0 or ability_left>0.0:
+		return false
+	match class_id:
+		"medic":
+			if health>=100.0:
+				return false
+			health = minf(100.0,health+30.0+active_rank*5.0)
+		"heavy":
+			ability_left = 7.0+active_rank*0.8
+		_:
+			ability_left = 6.0+active_rank*0.8
+	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])
+	return true
+
+func damage_reduction() -> float:
+	var armor := Profile.protection(equipment)
+	if class_id=="heavy":
+		armor += 0.03*passive_rank
+		if ability_left>0.0:
+			armor = 1.0-(1.0-armor)*0.55
+	return clampf(armor,0.0,0.85)
+
 func configure_weaponry(data: Dictionary) -> void:
 	for i in range(Weapons.DATA.size()):
 		weapon_tiers[i] = clampi(int(data.get("weapon_tier_"+str(i),0)),0,4)
@@ -27,7 +63,14 @@ func configure_weaponry(data: Dictionary) -> void:
 	art.weapon_tier = weapon_tiers[weapon]
 func weapon_spec(index: int=-1) -> Dictionary:
 	var i := weapon if index<0 else clampi(index,0,Weapons.DATA.size()-1)
-	return Weapons.effective(i,weapon_tiers[i],weapon_ranks[i])
+	var spec := Weapons.effective(i,weapon_tiers[i],weapon_ranks[i])
+	if class_id=="assault":
+		spec["damage"] *= 1.0+0.04*passive_rank
+		if ability_left>0.0:
+			spec["interval"] *= 0.70
+	elif class_id=="medic":
+		spec["reload"] *= 1.0-0.03*passive_rank
+	return spec
 func set_rarity(index: int,tier: int) -> void:
 	if index<0 or index>=Weapons.DATA.size():
 		return
@@ -55,7 +98,7 @@ func _ready() -> void:
 	art.equipment = equipment.duplicate()
 func take_damage(amount: float) -> void:
 	if hit_guard<=0.0:
-		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-Profile.protection(equipment)))
+		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction()))
 		hit_guard = 0.16
 		art.hurt = 0.16
 func reload() -> bool:
@@ -71,6 +114,8 @@ func switch_weapon() -> void:
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
+	ability_cooldown = maxf(0.0,ability_cooldown-delta)
+	ability_left = maxf(0.0,ability_left-delta)
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
 	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)+kick

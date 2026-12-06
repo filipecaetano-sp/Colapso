@@ -82,6 +82,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Recalcular rota quando o alvo muda; perseguir diretamente perto do alvo apenas se houver linha de visão. Quando a rota é impossível, aguardar e tentar novamente em vez de empurrar indefinidamente contra parede.
 - Aceleração limitada e detecção de bloqueio por movimento efetivo; manter alvo comprometido durante preparação/arrancada, inclusive no resgate de VIP.
 - Testes de separação, diferenciação de papéis e retomada de rota após abertura do portão. A avaliação de densidade, diversão e desempenho em aparelho continua pendente.
+## Entrega 0.13.0 — classes e treinamento
+- Assalto: fogo rápido temporário e bônus permanente de dano; Médico: cura instantânea e recarga mais rápida; Pesado: fortificação temporária e proteção permanente. Todos usam os três armamentos existentes.
+- Dois aprimoramentos por classe, cinco níveis cada. Um ponto por 100 XP de carreira, contabilizando todos os ranks já comprados; XP anterior preservado. Troca de classe mantém investimentos e equipamento. Valores de balanceamento são originais, não extraídos do SAS 4.
+- Tela de treinamento dedicada, seleção de classe, pontos disponíveis, ranks e descrições. Botão de habilidade no HUD e tecla F no PC; cooldown em tempo ativo, não durante pausa.
+- Testes de migração de XP, bloqueio de gasto sem pontos, persistência, cura limitada, fortificação e fogo rápido. Ainda não é uma árvore completa de habilidades nem expansão do catálogo de armas. CI e playtest pendentes.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

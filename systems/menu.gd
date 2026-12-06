@@ -1,5 +1,6 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
+const Classes = preload("res://systems/classes.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -29,6 +30,12 @@ func _ready() -> void:
 	_label(list,"SUBÚRBIO  /  01 · ROTA DE EXTRAÇÃO",22)
 	var career := Profile.read()
 	_label(list,"XP %d   •   $ %d   •   EXTRAÇÕES %d" % [career["xp"],career["cash"],career["wins"]],18)
+	var training := Button.new()
+	training.text = "%s · NÍVEL %d · %d PONTOS" % [Classes.DATA[career["class_id"]]["name"].to_upper(),Classes.level(int(career["xp"])),Classes.available(career)]
+	training.custom_minimum_size.y = 48
+	training.add_theme_font_size_override("font_size",20)
+	list.add_child(training)
+	training.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/training.tscn"))
 	var play := Button.new()
 	play.text = "INICIAR OPERAÇÃO"
 	play.custom_minimum_size.y = 50

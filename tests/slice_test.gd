@@ -727,6 +727,50 @@ func _run() -> void:
 	arena.queue_free()
 	await process_frame
 	print("PASS 0.12 horde separation, flank roles and blocked-route recovery")
+	var classes = preload("res://systems/classes.gd")
+	var training_path := "user://training_test.cfg"
+	if FileAccess.file_exists(training_path):
+		DirAccess.remove_absolute(training_path)
+	if Profile.train("medic","active",training_path)==OK:
+		fail("training cannot spend unearned points")
+		return
+	if Profile.record(true,40,0,training_path)!=OK or classes.available(Profile.read(training_path))!=3:
+		fail("legacy XP converts to training points")
+		return
+	if Profile.train("medic","active",training_path)!=OK or Profile.select_class("medic",training_path)!=OK:
+		fail("training persistence")
+		return
+	var class_arena = load("res://scenes/mission.tscn").instantiate()
+	class_arena.profile_path = training_path
+	root.add_child(class_arena)
+	class_arena.set_physics_process(false)
+	await physics_frame
+	var trainee = class_arena.player
+	if trainee.class_id!="medic" or trainee.active_rank!=1 or trainee.activate_ability():
+		fail("class load and full-health ability guard")
+		return
+	trainee.health = 50.0
+	if not trainee.activate_ability() or trainee.health!=85.0 or trainee.activate_ability():
+		fail("medic healing and cooldown")
+		return
+	trainee.configure_class({"class_id":"heavy","skill_heavy_passive":1})
+	trainee.health = 100.0
+	if not trainee.activate_ability() or trainee.damage_reduction()<0.45:
+		fail("heavy fortification")
+		return
+	trainee.configure_class({"class_id":"assault"})
+	var normal_interval: float = trainee.weapon_spec()["interval"]
+	if not trainee.activate_ability() or float(trainee.weapon_spec()["interval"])>=normal_interval:
+		fail("assault rapid fire")
+		return
+	trainee.advance(40.0,Vector2.ZERO,Vector2.RIGHT)
+	if trainee.ability_left!=0.0 or trainee.ability_cooldown!=0.0:
+		fail("ability timer expiry")
+		return
+	class_arena.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(training_path)
+	print("PASS 0.13 class selection, training persistence and active abilities")
 
 
 

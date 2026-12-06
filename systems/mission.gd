@@ -29,6 +29,7 @@ const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
+const Classes = preload("res://systems/classes.gd")
 const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
 const QUOTAS := [12,18,24]
 const MAX_ENEMIES := 32
@@ -66,6 +67,7 @@ var overlay: ColorRect
 var result_text: Label
 var action: Button
 var grenade_button: Button
+var ability_button: Button
 var desktop_aim := false
 var corpses: Array[Dictionary] = []
 var pending_blasts: Array[Vector2] = []
@@ -113,6 +115,7 @@ func _ready() -> void:
 		vip.z_index = 2
 		add_child(vip)
 	var career := Profile.read(profile_path)
+	player.configure_class(career)
 	player.configure_weaponry(career)
 	for slot in Profile.SLOTS:
 		player.set_equipment(slot,career["equip_"+slot])
@@ -251,6 +254,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_Q: _switch()
 			KEY_G: grenade()
 			KEY_E: interact()
+			KEY_F: _ability()
 			KEY_ESCAPE: toggle_pause()
 func spawn_enemy(kind: String = "") -> void:
 	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
@@ -571,6 +575,14 @@ func _draw() -> void:
 	for item in drops:
 		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
 		draw_rect(Rect2(item["at"]-Vector2(7,4),Vector2(14,8)),Color(0.57,0.68,0.36))
+func _ability() -> void:
+	if state!="active" or not player.activate_ability():
+		return
+	gear_notice = str(Classes.DATA[player.class_id]["ability"]).to_upper()+" · ATIVADO"
+	gear_notice_left = 2.0
+	fx.emit(player.position,Vector2.ZERO,10,Classes.DATA[player.class_id]["color"],55.0,0.35)
+	_update_hud()
+
 func _reload() -> void:
 	if state=="active" and player.reload():
 		sound.play_at(["reload","reload_smg","reload_shotgun"][player.weapon],player.position,-9)
@@ -720,14 +732,16 @@ func _build_hud() -> void:
 	var actions := HBoxContainer.new()
 	canvas.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	actions.offset_left = -280
-	actions.offset_right = 280
+	actions.offset_left = -350
+	actions.offset_right = 350
 	actions.offset_top = -72
 	actions.offset_bottom = -14
 	reload_button = _button(actions,"RECARREGAR",_reload)
 	_button(actions,"ARMA",_switch)
 	grenade_button = _button(actions,"GRANADA",grenade)
 	interact_button = _button(actions,"AÇÃO",interact)
+	ability_button = _button(actions,"HABILIDADE",_ability)
+	ability_button.add_theme_font_size_override("font_size",15)
 	overlay = ColorRect.new()
 	overlay.color = Color(0.03,0.04,0.035,0.93)
 	canvas.add_child(overlay)
@@ -804,4 +818,7 @@ func _update_hud() -> void:
 	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.text = "GRANADA %d" % player.grenades
-	gear_label.text = gear_notice if gear_notice_left>0.0 else "PROTEÇÃO %d%%" % roundi(Profile.protection(player.equipment)*100.0)
+	gear_label.text = gear_notice if gear_notice_left>0.0 else "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
+	ability_button.text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
+	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
+	ability_button.add_theme_color_override("font_color",Classes.DATA[player.class_id]["color"])
