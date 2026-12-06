@@ -24,3 +24,8 @@ Android vertical offline, 3D semi-realista simples, armas convencionais, câmera
 - Sorteios de conteúdo, posição, magnitude e geometria são dimensões distintas, com restrições de justiça. Não associar automaticamente bônus fortes a placas pequenas ou penalidades a placas largas. Validar alcance lateral a partir da posição atual, distância de reação, ausência de sobreposição e distribuição de tamanhos por fase com seeds reproduzíveis.
 - Garantir pelo menos uma escolha viável em cada conjunto, considerando o estado do jogador, a geometria da pista e a distância de reação. Permitir aleatoriedade com restrições de justiça e RNG com seed reproduzível para testes.
 - Implementar na vertical slice 0.02. Validar distribuição estatística por mapa, ausência de duplicatas, aplicação única, limites de atributos, legibilidade, distribuição das larguras físicas e progressão antes de fixar os pesos e percentuais finais.
+
+## Direção de gameplay aprovada (0.02.2)
+- Ritmo estratégico: avanço inicial de 5,6 m/s, 20% mais lento que o protótipo anterior; manter resposta lateral rápida. Aumentos futuros de dificuldade graduais, sem transformar a experiência em corrida frenética.
+- Câmera elevada em torno de 55°, sobrevivente abaixo do centro da tela, maior área visível à frente para antecipar placas, obstáculos e inimigos. Ajustes atuais: altura 16,5, recuo 6, antecipação 5,6 unidades.
+- Manter 75 segundos na primeira fase; placas a cada 11 segundos, depois do primeiro conjunto aos 4,5 segundos; distâncias de obstáculos e placas calculadas pelo tempo de avanço. Inimigos mais lentos e menos frequentes.
