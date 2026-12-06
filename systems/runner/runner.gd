@@ -325,7 +325,7 @@ func _gate_text(gate: Dictionary) -> String:
 	var category: int = int(gate["category"])
 	var amount: int = int(gate["amount"])
 	if category == 1:
-		return str(gate["label"]).replace("SUBMETRALHADORA","SMG").replace("PISTOLA DUPLA","PISTOLA\nDUPLA")
+		return str(gate["label"]).replace("SUBMETRALHADORA","SMG").replace("PISTOLA DUPLA","PISTOLA\nDUPLA").replace("RIFLE DE PRECISÃO","RIFLE\nPRECISÃO")
 	if category == 2:
 		return "+%d%% %s\n-%d%% VIDA" % [amount, str(gate["label"]).split(" /")[0], int(gate["cost"])]
 	return "%+d%%\n%s" % [amount,gate["label"]]
@@ -341,6 +341,8 @@ func _apply_gate(gate: Dictionary) -> void:
 		"shotgun": _equip_weapon("ESCOPETA")
 		"smg": _equip_weapon("SMG")
 		"dual": _equip_weapon("PISTOLA DUPLA")
+		"rifle": _equip_weapon("FUZIL")
+		"precision": _equip_weapon("RIFLE DE PRECISÃO")
 	_refresh_weapon_stats()
 	if int(gate["cost"]) > 0:
 		hp *= 1.0 - float(gate["cost"])/100.0
@@ -467,11 +469,22 @@ func _shoot() -> void:
 			if other != target and other.position.z < player.position.z and player.position.distance_to(other.position) <= weapon_range and other.position.distance_to(target.position) <= 2.6:
 				secondary.append(entry)
 		secondary.sort_custom(func(left: Dictionary,right: Dictionary): return left["node"].position.distance_squared_to(target.position) < right["node"].position.distance_squared_to(target.position))
+	elif weapon == "RIFLE DE PRECISÃO":
+		# Arcade lane-based bonus: one more enemy behind the primary, never an unlimited chain.
+		for entry in enemies:
+			var other: Node3D = entry["node"]
+			if other != target and other.position.z < target.position.z and absf(other.position.x-target.position.x) < 0.65 and player.position.distance_to(other.position) <= weapon_range:
+				secondary.append(entry)
+		secondary.sort_custom(func(left: Dictionary,right: Dictionary): return left["node"].position.z > right["node"].position.z)
 	combat_fx.shot(origin,end)
 	combat_audio.shot(weapon)
-	_damage_enemy(primary,origin,damage)
-	for i in range(mini(2,secondary.size())):
-		_damage_enemy(secondary[i],origin,damage*0.45)
+	var primary_damage: float = damage
+	if weapon == "FUZIL" and str(primary["kind"]) in ["brute","boss"]:
+		primary_damage *= 1.20
+	_damage_enemy(primary,origin,primary_damage)
+	var limit: int = 1 if weapon == "RIFLE DE PRECISÃO" else 2
+	for i in range(mini(limit,secondary.size())):
+		_damage_enemy(secondary[i],origin,damage*(0.60 if weapon == "RIFLE DE PRECISÃO" else 0.45))
 	if ammo == 0:
 		_start_reload()
 
