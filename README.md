@@ -10,6 +10,14 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 - Priorizar uma única missão jogável e a qualidade do combate antes da expansão de conteúdo.
 - Android, Godot 4, 2D, offline, salvamento local. Meta de fluidez: 60 FPS em dispositivos compatíveis, sujeita a testes.
 
+## Diretrizes obrigatórias de desenvolvimento
+
+- SAS: Zombie Assault 4 (APK 2.2.2 fornecido pelo usuário) é a referência prioritária de experiência. Preservar de forma próxima a perspectiva, escala visual, ritmo, controles twin-stick, peso das armas, resposta dos disparos, recargas, comportamento das hordas, atmosfera, clareza da interface e identidade sonora. Não redesenhar arbitrariamente a proposta nem retornar ao runner.
+- Buscar fidelidade de sensação e estilo, com definição de imagem um pouco superior, sprites consistentes, animações fluidas e sons de qualidade. Implementar código original e usar assets próprios ou licenciados; não redistribuir código, sprites, áudio ou mapas extraídos do jogo de referência sem autorização.
+- A instrução "continue" significa executar uma etapa substancial, reunindo mudanças relacionadas de ponta a ponta. Inspecionar o estado atual, implementar, integrar assets quando disponíveis, revisar regressões, testar, corrigir problemas, atualizar a documentação e enviar as mudanças ao GitHub. Evitar fragmentar o trabalho em alterações pequenas que exigem vários comandos do usuário.
+- Priorizar uma missão completa e divertida em vez de acumular mapas, conteúdo vazio ou versões incrementais sem impacto perceptível.
+- Entregar APK somente após confirmar sua compilação e publicação. Informar testes realmente executados, commit e limitações remanescentes. Não declarar qualidade gráfica, sonora ou desempenho como validados sem evidência.
+
 ## Estado
 
 Reinício do projeto. Nenhuma implementação do jogo novo foi iniciada. O próximo passo será especificar e construir a primeira versão jogável.
