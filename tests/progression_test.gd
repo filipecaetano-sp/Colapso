@@ -1,5 +1,6 @@
 extends SceneTree
 const Career = preload("res://systems/career.gd")
+const Campaign = preload("res://systems/campaign.gd")
 const PATH := "user://progression_test.cfg"
 
 func _initialize() -> void:
@@ -43,6 +44,36 @@ func _run() -> void:
 		return
 	runner.queue_free()
 	await process_frame
+	# The second map remains locked until the final residential stage is won.
+	Career.record(false,0,0,80,PATH,2)
+	if Career.read(PATH)["unlocked_stage"] != 2:
+		fail("campaign loss unlock")
+		return
+	for phase in range(2,6):
+		Career.record(true,0,0,95,PATH,phase)
+	if Career.read(PATH)["unlocked_stage"] != 6 or Campaign.map_index(6) != 2 or Campaign.phase(6) != 1 or not Campaign.boss_stage(10):
+		fail("second map unlock")
+		return
+	set_meta("colapso_stage",10)
+	var plaza = load("res://scenes/runner.tscn").instantiate()
+	plaza.career_path = PATH
+	root.add_child(plaza)
+	plaza.set_physics_process(false)
+	if plaza.stage != 6 or plaza.run_duration != 100.0 or not plaza.has_node("AbandonedSquare") or plaza.has_node("WeatheredSuburb"):
+		fail("second map integration and locked-stage guard")
+		return
+	var plaza_world: Node3D = plaza.get_node("AbandonedSquare")
+	var batches := 0
+	for chunk in plaza_world.get_children():
+		for node in chunk.get_children():
+			if node is MultiMeshInstance3D:
+				batches += 1
+	if batches < 100:
+		fail("plaza geometry")
+		return
+	plaza.queue_free()
+	await process_frame
+	print("PASS second campaign map unlock, geometry and phase progression")
 	remove_meta("colapso_stage")
 	DirAccess.remove_absolute(PATH)
 	var shop = load("res://scenes/upgrades.tscn").instantiate()
