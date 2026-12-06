@@ -3,6 +3,7 @@ const Level = preload("res://systems/level.gd")
 const Player = preload("res://systems/player.gd")
 const Enemy = preload("res://systems/enemy.gd")
 const Weapons = preload("res://systems/weapons.gd")
+const TacticalMap = preload("res://systems/tactical_map.gd")
 const Controls = preload("res://systems/controls.gd")
 const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
@@ -35,6 +36,11 @@ var rng := RandomNumberGenerator.new()
 var stats: Label
 var objective: Label
 var ammo_text: Label
+var weapon_label: Label
+var reload_bar: ProgressBar
+var tactical_map
+var reload_button: Button
+var health_label: Label
 var health_bar: ProgressBar
 var overlay: ColorRect
 var result_text: Label
@@ -98,6 +104,7 @@ func _physics_process(delta: float) -> void:
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
 	player.advance(delta,movement,aim)
 	_update_camera(delta,movement,aim)
+	tactical_map.update_map(delta,sector,sector_clear)
 	if movement.length()>0.2:
 		player.step_timer -= delta
 		if player.step_timer<=0.0:
@@ -181,7 +188,7 @@ func spawn_enemy(kind: String = "") -> void:
 		elif sector>=1 and roll<0.39:
 			kind = "brute"
 		else:
-			kind = "runner" if roll<0.58 else "walker"
+			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
 	var enemy := Enemy.new()
 	enemy.kind = kind
 	enemy.position = chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
@@ -379,32 +386,72 @@ func _build_hud() -> void:
 	canvas.add_child(controls)
 	var top := PanelContainer.new()
 	top.position = Vector2(16,14)
-	top.custom_minimum_size = Vector2(320,100)
+	top.custom_minimum_size = Vector2(330,100)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.045,0.065,0.052,0.87)
+	panel_style.border_color = Color(0.35,0.43,0.34,0.65)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(5)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		panel_style.set_content_margin(side,9.0)
+	top.add_theme_stylebox_override("panel",panel_style)
 	canvas.add_child(top)
 	var col := VBoxContainer.new()
 	top.add_child(col)
 	stats = Label.new()
+	stats.add_theme_font_size_override("font_size",16)
 	col.add_child(stats)
+	health_label = Label.new()
+	health_label.add_theme_font_size_override("font_size",17)
+	col.add_child(health_label)
 	health_bar = ProgressBar.new()
 	health_bar.max_value = 100
 	health_bar.show_percentage = false
 	health_bar.custom_minimum_size = Vector2(300,12)
+	var health_fill := StyleBoxFlat.new()
+	health_fill.bg_color = Color("#789b61")
+	health_fill.set_corner_radius_all(3)
+	health_bar.add_theme_stylebox_override("fill",health_fill)
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color("#232e26")
+	bar_bg.set_corner_radius_all(3)
+	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
 	objective = Label.new()
 	col.add_child(objective)
 	gear_label = Label.new()
 	gear_label.add_theme_font_size_override("font_size",16)
 	col.add_child(gear_label)
+	tactical_map = TacticalMap.new()
+	tactical_map.level = level
+	tactical_map.player = player
+	canvas.add_child(tactical_map)
+	tactical_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	tactical_map.offset_left = -120
+	tactical_map.offset_right = 120
+	tactical_map.offset_top = 14
+	tactical_map.offset_bottom = 104
 	var right := VBoxContainer.new()
 	canvas.add_child(right)
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.offset_left = -350
 	right.offset_right = -18
 	right.offset_top = 16
+	weapon_label = Label.new()
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weapon_label.add_theme_font_size_override("font_size",18)
+	right.add_child(weapon_label)
 	ammo_text = Label.new()
 	ammo_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_text.add_theme_font_size_override("font_size",22)
+	ammo_text.add_theme_font_size_override("font_size",30)
 	right.add_child(ammo_text)
+	reload_bar = ProgressBar.new()
+	reload_bar.max_value = 1.0
+	reload_bar.show_percentage = false
+	reload_bar.custom_minimum_size.y = 6.0
+	reload_bar.add_theme_stylebox_override("background",bar_bg)
+	reload_bar.add_theme_stylebox_override("fill",health_fill.duplicate())
+	right.add_child(reload_bar)
 	_button(right,"PAUSA",toggle_pause)
 	var actions := HBoxContainer.new()
 	canvas.add_child(actions)
@@ -413,7 +460,7 @@ func _build_hud() -> void:
 	actions.offset_right = 210
 	actions.offset_top = -72
 	actions.offset_bottom = -14
-	_button(actions,"RECARREGAR",_reload)
+	reload_button = _button(actions,"RECARREGAR",_reload)
 	_button(actions,"ARMA",_switch)
 	grenade_button = _button(actions,"GRANADA",grenade)
 	overlay = ColorRect.new()
@@ -448,12 +495,18 @@ func _button(parent: Control,value: String,callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	return button
 func _update_hud() -> void:
-	stats.text = "SUBÚRBIO · %d/3   |   $ %d   |   %d ABATES" % [sector+1,cash,kills]
+	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
+	health_label.text = "VIDA  %d / 100" % ceili(player.health)
+	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
 	objective.text = ("AVANCE PARA O PRÓXIMO SETOR" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
-	ammo_text.text = "%s +%d  •  %d / %d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon],player.magazines[player.weapon],player.reserves[player.weapon]]
-	ammo_text.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
-	if player.reload_left>0.0:
-		ammo_text.text += "   · RECARGA"
+	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
+	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
+	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
+	var reloading: bool = player.reload_left>0.0
+	reload_bar.visible = reloading
+	reload_bar.value = clampf(1.0-player.reload_left/float(player.weapon_spec()["reload"]),0.0,1.0) if reloading else 0.0
+	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
+	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.text = "GRANADA %d" % player.grenades
 	gear_label.text = gear_notice if gear_notice_left>0.0 else "PROTEÇÃO %d%%" % roundi(Profile.protection(player.equipment)*100.0)
