@@ -13,6 +13,8 @@ const Career = preload("res://systems/career.gd")
 const RunOverlay = preload("res://systems/runner/run_overlay.gd")
 const EnemyProfiles = preload("res://systems/runner/enemy_profiles.gd")
 const CashPickups = preload("res://systems/runner/cash_pickups.gd")
+const LootPickups = preload("res://systems/runner/loot_pickups.gd")
+const LootCatalog = preload("res://systems/loot_catalog.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -89,6 +91,7 @@ var boss_marker: MeshInstance3D
 var focus_left := 0.0
 var focus_cooldown := 0.0
 var cash: CashPickups
+var loot: LootPickups
 
 func _ready() -> void:
 	var career := Career.read(career_path)
@@ -144,6 +147,8 @@ func _ready() -> void:
 	cash = CashPickups.new()
 	add_child(cash)
 	cash.build(run_duration,SPEED,rng.randi())
+	loot = LootPickups.new()
+	add_child(loot)
 	_update_hud()
 	_camera_follow()
 	_spawn_gate(next_gate)
@@ -242,7 +247,7 @@ func _finish_run() -> void:
 	_clear_boss_warning()
 	notice.text = ""
 	var won: bool = hp > 0.0 and elapsed >= run_duration and (stage != 5 or boss_defeated)
-	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected)
+	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage,cash.collected,loot.bag)
 	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
 	if hp > 0.0 and stage == 5 and not boss_defeated:
 		overlay.heading.text = "EXTRAÇÃO BLOQUEADA"
@@ -492,6 +497,7 @@ func _damage_enemy(entry: Dictionary, origin: Vector3, amount: float) -> void:
 	combat_fx.impact(end,direction,lethal)
 	combat_audio.hit(player.position.distance_to(target.position))
 	if lethal:
+		loot.roll_drop(str(entry["kind"]),stage,target.position)
 		combat_fx.fall(target,direction,entry["rig"],str(entry["kind"]))
 		enemies.remove_at(index)
 		kills += 1
@@ -516,6 +522,10 @@ func _physics_process(delta: float) -> void:
 	player.position.z -= SPEED*delta
 	if cash.advance(previous_position,player.position,elapsed) > 0:
 		combat_audio.pickup()
+	if loot.advance(previous_position,player.position,elapsed) > 0:
+		combat_audio.pickup()
+		hud.show_loot(loot.recent)
+	hud.advance_loot(delta)
 	weather.advance(delta,player.position)
 	combat_audio.mix_weather(delta,weather.mode,weather.intensity)
 	combat_fx.advance(delta,player.position.z)
@@ -607,3 +617,5 @@ func _update_hud() -> void:
 	hud.update_actions(focus_left,focus_cooldown,ammo < capacity and reload_left <= 0.0,finished)
 	if cash != null:
 		hud.update_cash(cash.collected)
+	if loot != null:
+		hud.update_loot(LootCatalog.total(loot.bag))
