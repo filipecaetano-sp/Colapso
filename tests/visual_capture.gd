@@ -13,6 +13,9 @@ func _run() -> void:
 	scene.weather.advance(1.0,false)
 	print("Raster road active: ",scene.level.road_texture.resource_path)
 	print("Raster zombie states: ",scene.player.art.raster_frames.size())
+	print("Raster survivor sequences: ",scene.player.art.survivor_frames.size())
+	print("Pavement texture: ",scene.level.pavement_texture.resource_path)
+	print("Interior texture: ",scene.level.interior_texture.resource_path)
 	for i in range(6):
 		scene.spawn_enemy(["walker","runner","brute","spitter","charger","walker"][i])
 		var enemy = scene.enemies.back()
