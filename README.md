@@ -1,14 +1,17 @@
 # COLAPSO
 
-Jogo Android offline de corrida automática e combate contra hordas de zumbis, com três placas de escolha, armas convencionais e progressão gradual.
+Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação horizontal.
 
-Desenvolvimento conduzido pelo ChatGPT via GitHub e GitHub Actions, sem Codex ou PC do usuário.
+## Direção aprovada
 
-## Direção
-- Godot 4, GDScript, orientação vertical, câmera elevada (~55°).
-- 3D semi-realista simples e consistente; não AAA.
-- Fases curtas (45–150 s), troca de mapa a cada cinco fases.
-- Primeiro marco: vertical slice de 60–90 s no subúrbio, três armas, quatro tipos de zumbis, 12–15 placas.
-- Visão de longo prazo: dez regiões, 40 mapas, 200 fases; expansão condicionada a testes.
+- Twin-stick shooter com visão superior, movimentação livre e mira independente, tendo SAS: Zombie Assault 4 como referência de experiência.
+- Sprites de alta definição, animações fluidas, efeitos de combate e áudio de qualidade, com arte e código próprios ou devidamente licenciados.
+- Campanha planejada: 10 regiões, 10 fases por região, 3 trechos por fase. Cada trecho mantém a temática da região e varia o percurso e o cenário.
+- Priorizar uma única missão jogável e a qualidade do combate antes da expansão de conteúdo.
+- Android, Godot 4, 2D, offline, salvamento local. Meta de fluidez: 60 FPS em dispositivos compatíveis, sujeita a testes.
 
-Status: fundação técnica, ainda sem gameplay validada.
+## Estado
+
+Reinício do projeto. Nenhuma implementação do jogo novo foi iniciada. O próximo passo será especificar e construir a primeira versão jogável.
+
+O protótipo runner anterior não integra esta versão ativa.

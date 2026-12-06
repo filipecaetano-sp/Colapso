@@ -1,9 +1,8 @@
 .godot/
 build/
-*.keystore
-*.jks
 *.apk
 *.aab
+*.jks
+*.keystore
 export_credentials.cfg
-
-/assets/audio/generated/
+.DS_Store
