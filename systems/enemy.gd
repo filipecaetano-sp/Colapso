@@ -1,6 +1,6 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
-const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0}}
+const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0}}
 var kind := "walker"
 var health := 54.0
 var speed := 76.0
@@ -110,6 +110,8 @@ func _clear_attack() -> bool:
 func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if dead:
 		return false
+	if kind=="shielded" and force.length_squared()>0.01 and force.normalized().dot(Vector2.from_angle(art.facing)) < -0.55:
+		amount *= 0.40
 	health -= amount
 	art.hurt = 0.12
 	if amount>=20.0:
