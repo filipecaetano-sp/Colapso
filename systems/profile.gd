@@ -8,7 +8,7 @@ static func read(path: String = PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var data := {}
-	for key in ["runs","wins","kills","cash","xp","parts"]:
+	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	for slot in SLOTS:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
@@ -18,13 +18,15 @@ static func read(path: String = PATH) -> Dictionary:
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
 		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
 	return data
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = []) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
 	data["kills"] += maxi(0,kills)
 	data["cash"] += maxi(0,cash)
 	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
+	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
+	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))
 	if won:
 		for slot in loot:
 			if slot in SLOTS and not data["owned_"+slot]:
@@ -51,6 +53,12 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 					data[key] = tier
 				else:
 					data["parts"] += 1+int(tier)
+	return _save(data,path)
+static func spend_revive(path: String=PATH) -> Error:
+	var data := read(path)
+	if data["tokens"]<1:
+		return ERR_UNAVAILABLE
+	data["tokens"] -= 1
 	return _save(data,path)
 static func set_start_weapon(index: int,path: String=PATH) -> Error:
 	if index<0 or index>=Weapons.DATA.size():
