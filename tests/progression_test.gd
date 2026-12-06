@@ -81,7 +81,7 @@ func _run() -> void:
 		fail("market remains locked on failed extraction")
 		return
 	Career.record(true,0,0,120,PATH,10)
-	if Career.read(PATH)["unlocked_stage"] != 11 or Campaign.MAX_STAGE != 20 or Campaign.phase(11) != 1 or not Campaign.boss_stage(15):
+	if Career.read(PATH)["unlocked_stage"] != 11 or Campaign.MAX_STAGE != 25 or Campaign.phase(11) != 1 or not Campaign.boss_stage(15):
 		fail("market campaign progression")
 		return
 	set_meta("colapso_stage",15)
@@ -142,10 +142,36 @@ func _run() -> void:
 	for phase in range(16,20):
 		Career.record(true,0,0,170,PATH,phase)
 	var completion := Career.record(true,0,0,170,PATH,20)
-	if not completion["region_completed"] or Career.record(true,0,0,170,PATH,20)["region_completed"] or Career.read(PATH)["completed_stage"] != 20 or Career.read(PATH)["unlocked_stage"] != 20:
+	if not completion["region_completed"] or Career.record(true,0,0,170,PATH,20)["region_completed"] or Career.read(PATH)["completed_stage"] != 20 or Career.read(PATH)["unlocked_stage"] != 21:
 		fail("campaign final stage cap")
 		return
 	print("PASS fourth map, avenue geometry and twenty-stage progression")
+	# An existing completed Subúrbio save opens Rodovia automatically.
+	var legacy_path := "user://legacy_region_test.cfg"
+	var legacy := ConfigFile.new()
+	legacy.set_value("career","unlocked_stage",20)
+	legacy.set_value("career","completed_stage",20)
+	legacy.set_value("career","cash",123)
+	if legacy.save(legacy_path) != OK or Career.read(legacy_path)["unlocked_stage"] != 21 or Career.read(legacy_path)["cash"] != 123:
+		fail("completed-region save migration")
+		return
+	DirAccess.remove_absolute(legacy_path)
+	set_meta("colapso_stage",25)
+	var highway = load("res://scenes/runner.tscn").instantiate()
+	highway.career_path = PATH
+	root.add_child(highway)
+	highway.set_physics_process(false)
+	if highway.stage != 21 or highway.run_duration != 100.0 or not highway.has_node("ClosedHighway") or highway.obstacles.is_empty():
+		fail("highway integration")
+		return
+	highway._spawn_enemy("armored")
+	var armored: Dictionary = highway.enemies.back()
+	if armored["kind"] != "armored" or float(armored["hp"]) <= 82.0:
+		fail("armored infected profile")
+		return
+	highway.queue_free()
+	await process_frame
+	print("PASS highway region, legacy save migration and armored infected")
 	# Cross-map regression: recycling and boss rewards keep their old rules.
 	Career.record(true,0,0,75,PATH,1,0,{"scrap":24,"iron":8})
 	if not Career.recycle("iron",2,PATH)["ok"] or Career.recycle("iron",1,PATH)["ok"] or Career.recycle("blueprint",1,PATH)["ok"]:
