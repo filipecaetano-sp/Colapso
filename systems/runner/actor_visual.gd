@@ -29,7 +29,7 @@ static func pivot(parent: Node3D, at: Vector3) -> Node3D:
 static func build(parent: Node3D, infected: bool, variant: int = 0) -> Dictionary:
 	var torso := pivot(parent,Vector3(0,0.88,0))
 	var skin := Color(0.53,0.56,0.40) if infected else Color(0.65,0.49,0.36)
-	var cloth := [Color(0.37,0.35,0.27),Color(0.40,0.23,0.18),Color(0.34,0.37,0.40)][variant%3] if infected else Color(0.27,0.34,0.23)
+	var cloth: Color = [Color(0.37,0.35,0.27),Color(0.40,0.23,0.18),Color(0.34,0.37,0.40)][variant%3] if infected else Color(0.27,0.34,0.23)
 	var pants := Color(0.26,0.27,0.24)
 	var boots := Color(0.13,0.14,0.12)
 	part(torso,Vector3(0,0.24,0),Vector3(0.58,0.65,0.36),cloth,true)
