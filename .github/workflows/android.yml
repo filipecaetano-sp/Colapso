@@ -90,6 +90,9 @@ jobs:
           timeout 30 godot --headless --path . --script res://tests/arsenal_test.gd 2>&1 | tee /tmp/godot-arsenal.log
           grep -F "PASS permanent crafting, resource deductions, loadouts and temporary weapon isolation" /tmp/godot-arsenal.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-arsenal.log; then exit 1; fi
+          timeout 30 godot --headless --path . --script res://tests/advanced_weapons_test.gd 2>&1 | tee /tmp/godot-advanced-weapons.log
+          grep -F "PASS advanced weapon recipes, gate availability and combat mechanics" /tmp/godot-advanced-weapons.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-advanced-weapons.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
       - name: Import licensed sound samples
