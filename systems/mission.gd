@@ -6,6 +6,8 @@ var vip
 var director
 var interact_button: Button
 var earned_tokens := 0
+var revive_used := false
+var decline_revive: Button
 const Level = preload("res://systems/level.gd")
 const Player = preload("res://systems/player.gd")
 const Enemy = preload("res://systems/enemy.gd")
@@ -156,7 +158,7 @@ func _physics_process(delta: float) -> void:
 	if mission_mode=="endless":
 		_advance_endless(delta)
 		if player.health<=0.0:
-			finish(false)
+			_offer_revive()
 		_update_hud()
 		return
 	spawn_timer -= delta
@@ -177,8 +179,10 @@ func _physics_process(delta: float) -> void:
 		sector_spawned = 0
 		sector_kills = 0
 		spawn_timer = 0.7
-	if player.health<=0.0 or (is_instance_valid(vip) and vip.health<=0.0):
+	if is_instance_valid(vip) and vip.health<=0.0:
 		finish(false)
+	elif player.health<=0.0:
+		_offer_revive()
 	elif sector==2 and sector_clear and player.position.x>3430 and absf(player.position.y-640)<85:
 		if not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0):
 			finish(true)
@@ -428,10 +432,38 @@ func toggle_pause() -> void:
 		state = "active"
 		sound.set_paused(false)
 		overlay.hide()
+func _offer_revive() -> void:
+	if revive_used or int(Profile.read(profile_path)["tokens"])<=0:
+		finish(false)
+		return
+	state = "revive_offer"
+	controls.reset()
+	sound.set_paused(true)
+	result_text.text = "SOLDADO ABATIDO\nUsar 1 token para reviver?"
+	action.text = "REVIVER"
+	decline_revive.show()
+	overlay.show()
+func _revive() -> void:
+	if state!="revive_offer":
+		return
+	if Profile.spend_revive(profile_path)!=OK:
+		finish(false)
+		return
+	revive_used = true
+	player.health = 65.0
+	player.hit_guard = 2.5
+	player.grenades = maxi(player.grenades,1)
+	projectiles.shots.clear()
+	state = "active"
+	decline_revive.hide()
+	overlay.hide()
+	sound.set_paused(false)
+	_update_hud()
 func finish(won: bool) -> void:
 	if state=="finished":
 		return
 	state = "finished"
+	decline_revive.hide()
 	controls.reset()
 	sound.set_paused(true)
 	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0)==OK
@@ -547,9 +579,16 @@ func _build_hud() -> void:
 	action = _button(list,"CONTINUAR",func():
 		if state=="paused":
 			toggle_pause()
+		elif state=="revive_offer":
+			_revive()
 		else:
 			get_tree().reload_current_scene())
-	_button(list,"MENU",func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	decline_revive = _button(list,"ENCERRAR PARTIDA",func(): finish(false))
+	decline_revive.hide()
+	_button(list,"MENU",func():
+		if state=="revive_offer":
+			finish(false)
+		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	overlay.hide()
 func _button(parent: Control,value: String,callback: Callable) -> Button:
 	var button := Button.new()
