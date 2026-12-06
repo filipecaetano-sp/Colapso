@@ -2,6 +2,8 @@ extends RefCounted
 const Loot = preload("res://systems/loot_catalog.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
 const Mastery = preload("res://systems/mastery.gd")
+const Recycling = preload("res://systems/recycling_catalog.gd")
+const PROJECT_MILESTONE := 12
 const FILE := "user://career.cfg"
 const MAX_STAGE := 5
 const MAX_LEVEL := 5
@@ -16,7 +18,7 @@ static func read(path: String = FILE) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
 	var result: Dictionary = {}
-	for key in ["runs","wins","kills","plates","supplies","best_seconds","cash"]:
+	for key in ["runs","wins","kills","plates","supplies","best_seconds","cash","colossus_extractions"]:
 		result[key] = maxi(0,int(cfg.get_value("career",key,0)))
 	result["unlocked_stage"] = clampi(int(cfg.get_value("career","unlocked_stage",1)),1,MAX_STAGE)
 	for key in UPGRADES:
@@ -75,6 +77,12 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 	career["supplies"] += earned
 	career["cash"] += maxi(0,cash)
 	var retained: Dictionary = Loot.retained(bag,won)
+	var project_bonus := false
+	if won and stage == MAX_STAGE and int(career["unlocked_stage"]) == MAX_STAGE:
+		career["colossus_extractions"] += 1
+		if int(career["colossus_extractions"])%PROJECT_MILESTONE == 0:
+			retained["blueprint"] += 1
+			project_bonus = true
 	for key in Loot.ITEMS:
 		career["loot_"+key] += int(retained[key])
 	career["best_seconds"] = maxi(int(career["best_seconds"]),floori(maxf(seconds,0)))
@@ -95,7 +103,7 @@ static func record(won: bool, kills: int, plates: int, seconds: float, path: Str
 			if Mastery.level(after) > Mastery.level(before):
 				level_ups[kind] = Mastery.level(after)
 	var error := _save(career,path)
-	return {"mastery_earned":gained if error == OK else {},"mastery_levels":level_ups if error == OK else {},"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
+	return {"project_bonus":project_bonus and error == OK,"mastery_earned":gained if error == OK else {},"mastery_levels":level_ups if error == OK else {},"earned":earned,"cash_earned":maxi(0,cash),"loot_earned":retained,"career":career,"saved":error == OK,"unlocked":unlocked and error == OK}
 
 static func craft_weapon(kind: String,path: String = FILE) -> Dictionary:
 	var career := read(path)
@@ -118,3 +126,15 @@ static func equip_weapon(kind: String,path: String = FILE) -> Dictionary:
 	if _save(career,path) != OK:
 		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
 	return {"ok":true,"message":"Arma inicial selecionada.","career":career}
+
+static func recycle(id: String,batches: int = 1,path: String = FILE) -> Dictionary:
+	var career := read(path)
+	if not Recycling.can_exchange(career,id,batches):
+		return {"ok":false,"message":"Reciclagem indisponível ou materiais insuficientes.","career":career}
+	var recipe: Dictionary = Recycling.RECIPES[id]
+	for key in recipe["cost"]:
+		career["loot_"+key] -= int(recipe["cost"][key])*batches
+	career["loot_"+id] += int(recipe["output"])*batches
+	if _save(career,path) != OK:
+		return {"ok":false,"message":"Não foi possível salvar.","career":read(path)}
+	return {"ok":true,"message":"Materiais reciclados.","career":career}
