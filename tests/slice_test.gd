@@ -176,6 +176,64 @@ func _run() -> void:
 	combat.queue_free()
 	await process_frame
 	print("PASS 0.2 combat attack timing, chain destruction, corpses and particle budgets")
+	# A fresh isolated profile: exploration and extraction equipment banking.
+	var gear = load("res://scenes/mission.tscn").instantiate()
+	gear.profile_path = PATH
+	root.add_child(gear)
+	gear.set_physics_process(false)
+	await physics_frame
+	if gear.level.interiors.size()!=6 or gear.level.interior_doors.size()!=6 or gear.level.caches.size()!=6:
+		fail("explorable interior count")
+		return
+	var cache: Vector2 = gear.level.caches[0]["at"]
+	var entry: Vector2 = Vector2(cache.x,465)
+	if not gear.level.path_between(entry,cache).is_empty():
+		fail("closed house navigation")
+		return
+	var door = gear.level.interior_doors[0]
+	gear._hit_prop(door,100.0)
+	await physics_frame
+	if gear.level.interior_doors.has(0) or gear.level.path_between(entry,cache).is_empty():
+		fail("house entrance opens after destruction")
+		return
+	gear.player.position = cache
+	gear._collect_cache()
+	gear._collect_cache()
+	if gear.recovered.size()!=1 or not gear.player.equipment["helmet"] or not gear.player.art.equipment["helmet"]:
+		fail("collect once and visual equipment")
+		return
+	gear.player.take_damage(20.0)
+	if not is_equal_approx(gear.player.health,81.2):
+		fail("armor reduces incoming damage")
+		return
+	gear.finish(false)
+	if Profile.read(PATH)["owned_helmet"]:
+		fail("defeat cannot bank equipment")
+		return
+	gear.queue_free()
+	await process_frame
+	if Profile.record(true,0,0,PATH,["helmet","vest","boots","unknown"])!=OK:
+		fail("successful equipment save")
+		return
+	var equipment := Profile.read(PATH)
+	if not equipment["owned_helmet"] or not equipment["equip_vest"] or not equipment["owned_boots"] or equipment.has("owned_unknown"):
+		fail("equipment whitelist")
+		return
+	if Profile.set_equipped("helmet",false,PATH)!=OK or Profile.read(PATH)["equip_helmet"] or Profile.set_equipped("unknown",true,PATH)==OK:
+		fail("equipment selection validation")
+		return
+	var next = load("res://scenes/mission.tscn").instantiate()
+	next.profile_path = PATH
+	root.add_child(next)
+	next.set_physics_process(false)
+	if next.player.equipment["helmet"] or not next.player.equipment["vest"] or not next.player.equipment["boots"]:
+		fail("persistent loadout on next mission")
+		return
+	next.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(PATH)
+	print("PASS 0.3 exploration doors, one-time loot, armor and persistent loadout")
+
 
 	scene.sound.stop_all()
 	scene.queue_free()
