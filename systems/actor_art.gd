@@ -10,6 +10,9 @@ const SOLDIER = preload("res://assets/art/soldier.svg")
 const WALKER = preload("res://assets/art/infected.svg")
 const RUNNER = preload("res://assets/art/runner.svg")
 const BRUTE = preload("res://assets/art/brute.svg")
+const SPITTER = preload("res://assets/art/spitter.svg")
+const CHARGER = preload("res://assets/art/charger.svg")
+const ACTORS = {"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER}
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
 var facing := 0.0
@@ -46,13 +49,16 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	flash = maxf(0.0,flash-delta)
 	queue_redraw()
 func _draw() -> void:
-	var scale_value := 1.28 if kind == "brute" else 1.0
+	var scale_value := 1.28 if kind == "brute" else (1.15 if kind=="charger" else 1.0)
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else Color.WHITE
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
 	draw_set_transform(Vector2(3,5),0.0,Vector2.ONE*scale_value)
 	draw_circle(Vector2.ZERO,23,Color(0,0,0,0.20))
 	draw_circle(Vector2(2,2),18,Color(0,0,0,0.16))
+	if attack>0.0 and not dead and kind in ["spitter","charger"]:
+		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
+		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
 	var moving: bool = motion.length_squared()>0.1 and not dead
 	var stride: float = sin(time)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0)) if moving else 0.0
 	var lift: float = cos(time)*2.5 if moving else 0.0
@@ -69,7 +75,7 @@ func _draw() -> void:
 			draw_set_transform(shoulder,facing+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+fall*0.65,Vector2.ONE*scale_value)
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(Vector2.from_angle(facing)*lunge,facing+fall*0.65,Vector2(scale_value*(1.0+fall*0.35),scale_value*(1.0-fall*0.12)))
-	var texture: Texture2D = SOLDIER if kind == "soldier" else (BRUTE if kind == "brute" else (RUNNER if kind == "runner" else WALKER))
+	var texture: Texture2D = ACTORS.get(kind,WALKER)
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
 	if kind == "soldier":
 		if equipment.get("vest",false):
