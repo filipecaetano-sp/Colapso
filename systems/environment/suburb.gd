@@ -7,9 +7,20 @@ var materials: Dictionary = {}
 var meshes: Dictionary = {}
 var batches: Dictionary = {}
 var chunk: Node3D
+var grain: NoiseTexture2D
 
 func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
 	rng.seed = seed_value
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = 0.07
+	noise.fractal_octaves = 3
+	grain = NoiseTexture2D.new()
+	grain.width = 256
+	grain.height = 256
+	grain.seamless = true
+	grain.generate_mipmaps = true
+	grain.noise = noise
 	var world := Node3D.new()
 	world.name = "WeatheredSuburb"
 	parent.add_child(world)
@@ -32,12 +43,14 @@ func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
 			var z: float = 8.0-float(line)*8.0
 			_add(Vector3(0,0.015,z),Vector3(0.10,0.025,rng.randf_range(1.8,2.6)),stripe)
 			_add(Vector3(rng.randf_range(-3.7,3.7),0.018,z-2.0),Vector3(rng.randf_range(0.3,1.1),0.012,0.035),Color(0.13,0.14,0.13),Vector3(0,rng.randf_range(-1.2,1.2),0))
+		_road_details()
 		for side in [-1,1]:
 			var sign_x: float = float(side)
 			_add(Vector3(sign_x*4.69,0.045,-4),Vector3(0.32,0.25,23.7),pavement)
 			_add(Vector3(sign_x*5.37,-0.01,-4),Vector3(1.0,0.16,23.7),Color(0.38,0.39,0.35))
 			_add(Vector3(sign_x*6.0,-0.05,-4),Vector3(0.4,0.08,23.6),dirt)
 			_house(sign_x,8.0 if i%2==0 else 9.0,-4.0)
+			_yard(sign_x,i)
 			if i%2==int(side>0):
 				_car(Vector3(sign_x*6.6,0.04,-11.0),rng.randf_range(-0.32,0.32))
 			_tree(Vector3(sign_x*7.2,0,5.8),rng.randf_range(0.8,1.2))
@@ -51,20 +64,10 @@ func build(parent: Node3D, length: float, seed_value: int) -> Node3D:
 	return world
 
 func _weathered(color: Color, scale_value: float, strength_value: float) -> ShaderMaterial:
-	var noise := FastNoiseLite.new()
-	noise.seed = rng.randi_range(1,1000000)
-	noise.frequency = 0.07
-	noise.fractal_octaves = 3
-	var texture := NoiseTexture2D.new()
-	texture.width = 128
-	texture.height = 128
-	texture.seamless = true
-	texture.generate_mipmaps = true
-	texture.noise = noise
 	var mat := ShaderMaterial.new()
 	mat.shader = Surface
 	mat.set_shader_parameter("tint",color)
-	mat.set_shader_parameter("grain",texture)
+	mat.set_shader_parameter("grain",grain)
 	mat.set_shader_parameter("texture_scale",scale_value)
 	mat.set_shader_parameter("strength",strength_value)
 	return mat
@@ -83,10 +86,7 @@ func _add(at: Vector3, size: Vector3, color: Color, rotation: Vector3 = Vector3.
 	if not batches.has(key):
 		batches[key] = []
 	if not materials.has(key):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 0.94
-		materials[key] = mat
+		materials[key] = _weathered(color,0.70,0.38)
 	var basis := Basis.from_euler(rotation).scaled_local(size)
 	batches[key].append(Transform3D(basis,at))
 
@@ -102,6 +102,13 @@ func _flush() -> void:
 				ball.radial_segments = 8
 				ball.rings = 4
 				mesh = ball
+			elif shape == "cylinder":
+				var cylinder := CylinderMesh.new()
+				cylinder.top_radius = 0.5
+				cylinder.bottom_radius = 0.5
+				cylinder.height = 1.0
+				cylinder.radial_segments = 12
+				mesh = cylinder
 			else:
 				var box := BoxMesh.new()
 				box.size = Vector3.ONE
@@ -127,12 +134,21 @@ func _house(side: float, distance: float, z: float) -> void:
 	var dark := Color(0.17,0.19,0.17)
 	var boards := Color(0.38,0.32,0.24)
 	_add(Vector3(x,h/2,z),Vector3(4.4,h,6.2),wall)
-	_add(Vector3(x,h+0.15,z-1.55),Vector3(4.8,0.22,3.45),roof,Vector3(-0.32,0,0))
-	_add(Vector3(x,h+0.15,z+1.55),Vector3(4.8,0.22,3.45),roof,Vector3(0.32,0,0))
+	# Fill the roof gable and align both slopes above the eaves.
+	for step in range(4):
+		_add(Vector3(x,h+0.11+0.20*step,z),Vector3(4.4,0.24,5.7-1.35*step),wall)
+	_add(Vector3(x,h+0.56,z-1.55),Vector3(4.8,0.19,3.45),roof,Vector3(-0.32,0,0))
+	_add(Vector3(x,h+0.56,z+1.55),Vector3(4.8,0.19,3.45),roof,Vector3(0.32,0,0))
+	_add(Vector3(x,h+1.11,z),Vector3(4.85,0.13,0.21),roof)
+	_add(Vector3(x+side*1.25,h+0.84,z-0.8),Vector3(0.55,1.28,0.56),Color(0.38,0.29,0.23))
 	var face: float = x-side*2.22
 	_add(Vector3(face,0.99,z),Vector3(0.08,1.95,0.94),dark)
+	_add(Vector3(face-side*0.07,0.98,z),Vector3(0.05,1.84,0.80),boards)
+	_add(Vector3(face-side*0.11,1.01,z+0.29),Vector3(0.06,0.08,0.06),Color(0.54,0.47,0.29))
 	for dz in [-2.1,2.1]:
 		_add(Vector3(face,1.72,z+float(dz)),Vector3(0.085,0.85,1.10),dark)
+		_add(Vector3(face-side*0.06,1.28,z+float(dz)),Vector3(0.24,0.11,1.24),pavement_color())
+		_add(Vector3(face-side*0.05,1.72,z+float(dz)),Vector3(0.07,0.83,0.07),boards)
 		_add(Vector3(face-side*0.05,1.65,z+float(dz)),Vector3(0.10,0.17,1.20),boards,Vector3(0.18,0,0))
 		_add(Vector3(face-side*0.06,1.9,z+float(dz)),Vector3(0.10,0.15,1.20),boards,Vector3(-0.14,0,0))
 	_add(Vector3(face-side*0.12,0.08,z),Vector3(0.55,0.18,1.3),Color(0.40,0.39,0.36))
@@ -144,22 +160,29 @@ func _car(at: Vector3, angle: float) -> void:
 	var rotation := Vector3(0,angle,0)
 	var basis := Basis(Vector3.UP,angle)
 	var tire := Color(0.13,0.14,0.13)
-	var glass := Color(0.20,0.25,0.25)
+	var glass := Color(0.15,0.20,0.21)
 	_add(at+basis*Vector3(0,0.42,0),Vector3(1.65,0.60,3.7),body,rotation)
 	_add(at+basis*Vector3(0,0.91,0.15),Vector3(1.38,0.48,1.80),glass,rotation)
 	_add(at+basis*Vector3(0,1.16,0.15),Vector3(1.45,0.12,1.78),body,rotation)
 	_add(at+basis*Vector3(0,0.57,-1.35),Vector3(1.47,0.12,0.73),Color(0.35,0.25,0.18),rotation)
+	_add(at+basis*Vector3(0,0.32,-1.9),Vector3(1.72,0.16,0.14),tire,rotation)
+	_add(at+basis*Vector3(0,0.32,1.9),Vector3(1.72,0.16,0.14),tire,rotation)
 	for sx in [-1,1]:
 		for sz in [-1,1]:
-			_add(at+basis*Vector3(float(sx)*0.79,0.25,float(sz)*1.14),Vector3(0.23,0.55,0.55),tire,rotation,"sphere")
+			_add(at+basis*Vector3(float(sx)*0.79,0.25,float(sz)*1.14),Vector3(0.55,0.23,0.55),tire,Vector3(0,angle,PI/2),"cylinder")
+			_add(at+basis*Vector3(float(sx)*0.92,0.25,float(sz)*1.14),Vector3(0.31,0.04,0.31),Color(0.39,0.40,0.36),Vector3(0,angle,PI/2),"cylinder")
+		_add(at+basis*Vector3(float(sx)*0.71,0.90,0.15),Vector3(0.055,0.49,0.13),body,rotation)
+		_add(at+basis*Vector3(float(sx)*0.84,0.60,0.36),Vector3(0.05,0.07,0.27),tire,rotation)
 		_add(at+basis*Vector3(float(sx)*0.54,0.46,-1.87),Vector3(0.38,0.16,0.08),Color(0.70,0.65,0.48),rotation)
 		_add(at+basis*Vector3(float(sx)*0.54,0.46,1.87),Vector3(0.35,0.14,0.08),Color(0.38,0.10,0.08),rotation)
 
 func _tree(at: Vector3, scale_value: float) -> void:
 	var trunk := Color(0.32,0.26,0.19)
-	_add(at+Vector3(0,1.25*scale_value,0),Vector3(0.27,2.5,0.28)*scale_value,trunk,Vector3(0,0,0.04))
-	for i in range(3):
-		var at_top := at+Vector3(float(i-1)*0.54,2.5+float(i%2)*0.48,float(i%2)*0.3)*scale_value
+	_add(at+Vector3(0,1.25*scale_value,0),Vector3(0.27,2.5,0.28)*scale_value,trunk,Vector3(0,0,0.04),"cylinder")
+	for branch in [-1,1]:
+		_add(at+Vector3(float(branch)*0.27,1.95,0)*scale_value,Vector3(0.14,1.1,0.14)*scale_value,trunk,Vector3(0,0,-float(branch)*0.55),"cylinder")
+	for i in range(5):
+		var at_top := at+Vector3(float(i-2)*0.37,2.5+float(i%2)*0.48,float(i%3-1)*0.42)*scale_value
 		_add(at_top,Vector3(1.5,1.35,1.5)*scale_value,Color(0.25+0.035*float(i),0.34+0.025*float(i),0.18),Vector3.ZERO,"sphere")
 
 func _lamp(at: Vector3, side: float) -> void:
@@ -167,3 +190,35 @@ func _lamp(at: Vector3, side: float) -> void:
 	_add(at+Vector3(0,1.75,0),Vector3(0.12,3.5,0.12),metal)
 	_add(at+Vector3(-side*0.5,3.45,0),Vector3(1.1,0.11,0.13),metal)
 	_add(at+Vector3(-side,3.36,0),Vector3(0.30,0.13,0.24),Color(0.41,0.40,0.34))
+
+func pavement_color() -> Color:
+	return Color(0.47,0.46,0.42)
+
+func _road_details() -> void:
+	var dark := Color(0.18,0.19,0.18)
+	var patch := Color(0.30,0.31,0.29)
+	for i in range(4):
+		var z: float = rng.randf_range(-15.0,7.0)
+		var x: float = rng.randf_range(-3.8,3.8)
+		_add(Vector3(x,0.012,z),Vector3(rng.randf_range(0.40,0.9),0.014,rng.randf_range(0.35,1.15)),patch,Vector3(0,rng.randf()*TAU,0))
+		for j in range(3):
+			_add(Vector3(x+0.16*j,0.025,z+0.12*j),Vector3(0.36,0.012,0.025),dark,Vector3(0,rng.randf_range(-1.2,1.2),0))
+	# Edge paint, worn and irregular, never a gameplay obstacle.
+	for side in [-1,1]:
+		for j in range(4):
+			_add(Vector3(float(side)*4.24,0.017,7.0-j*6.0),Vector3(0.075,0.018,3.2),Color(0.52,0.51,0.46))
+
+func _yard(side: float,index: int) -> void:
+	var wood := Color(0.34,0.29,0.22)
+	var green := Color(0.29,0.36,0.21)
+	for j in range(5):
+		var z: float = -15.0+j*2.25
+		if (j+index)%4 != 0:
+			_add(Vector3(side*7.0,0.48,z),Vector3(0.12,0.95,0.13),wood)
+			_add(Vector3(side*7.0,0.63,z+0.9),Vector3(0.08,0.13,1.8),wood,Vector3(rng.randf_range(-0.13,0.13),0,0))
+		for leaf in range(3):
+			var x: float = side*(6.15+float(leaf)*0.12)
+			_add(Vector3(x,0.16,z+0.4),Vector3(0.035,0.35,0.07),green,Vector3(rng.randf_range(-0.4,0.4),rng.randf()*TAU,rng.randf_range(-0.4,0.4)))
+	if index%3 == 1:
+		_add(Vector3(side*6.2,0.35,1.1),Vector3(0.48,0.70,0.48),Color(0.30,0.27,0.21),Vector3(0,0,0.12),"cylinder")
+		_add(Vector3(side*6.2,0.70,1.1),Vector3(0.52,0.07,0.52),Color(0.23,0.24,0.22),Vector3(0,0,0.12),"cylinder")
