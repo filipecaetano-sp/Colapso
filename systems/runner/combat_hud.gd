@@ -2,6 +2,8 @@ extends Control
 # Compact portrait overlay. Input passes through everything except the dodge button.
 signal dodge_requested
 signal pause_requested
+signal focus_requested
+signal reload_requested
 
 const INK := Color(0.91,0.91,0.85)
 const MUTED := Color(0.68,0.72,0.66)
@@ -18,6 +20,8 @@ var stats_label: Label
 var notice: Label
 var dodge: Button
 var pause_button: Button
+var focus_button: Button
+var reload_button: Button
 var boss_panel: VBoxContainer
 var boss_bar: ProgressBar
 var stage := 1
@@ -102,6 +106,32 @@ func _ready() -> void:
 	pause_button.add_theme_font_size_override("font_size",30)
 	pause_button.add_theme_stylebox_override("normal",_style(Color(0.11,0.15,0.11,0.90),Color(0.61,0.67,0.46),22))
 	pause_button.pressed.connect(func(): pause_requested.emit())
+	focus_button = Button.new()
+	add_child(focus_button)
+	focus_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	focus_button.offset_left = -166
+	focus_button.offset_right = -26
+	focus_button.offset_top = -246
+	focus_button.offset_bottom = -144
+	focus_button.focus_mode = Control.FOCUS_NONE
+	focus_button.add_theme_font_size_override("font_size",22)
+	focus_button.add_theme_stylebox_override("normal",_style(Color(0.22,0.25,0.13,0.94),Color(0.82,0.72,0.34),22))
+	focus_button.add_theme_stylebox_override("disabled",_style(Color(0.13,0.14,0.12,0.83),Color(0.30,0.32,0.28),22))
+	focus_button.text = "FOCO"
+	focus_button.pressed.connect(func(): focus_requested.emit())
+	reload_button = Button.new()
+	add_child(reload_button)
+	reload_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	reload_button.offset_left = 26
+	reload_button.offset_right = 176
+	reload_button.offset_top = -214
+	reload_button.offset_bottom = -144
+	reload_button.focus_mode = Control.FOCUS_NONE
+	reload_button.add_theme_font_size_override("font_size",20)
+	reload_button.add_theme_stylebox_override("normal",_style(Color(0.11,0.15,0.11,0.90),Color(0.61,0.67,0.46),16))
+	reload_button.add_theme_stylebox_override("disabled",_style(Color(0.13,0.14,0.12,0.72),Color(0.30,0.32,0.28),16))
+	reload_button.text = "RECARREGAR"
+	reload_button.pressed.connect(func(): reload_requested.emit())
 	boss_panel = VBoxContainer.new()
 	add_child(boss_panel)
 	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -163,3 +193,8 @@ func update_state(hp: float, elapsed: float, duration: float, weapon: String, am
 func update_boss(active: bool, health: float) -> void:
 	boss_panel.visible = active
 	boss_bar.value = clampf(health,0.0,boss_bar.max_value)
+
+func update_actions(focus_left: float, focus_cooldown: float, reload_available: bool, finished: bool) -> void:
+	focus_button.disabled = finished or focus_cooldown > 0.0
+	focus_button.text = "FOCO\n%.1fs" % focus_left if focus_left > 0 else ("%.1fs" % focus_cooldown if focus_cooldown > 0 else "FOCO")
+	reload_button.disabled = finished or not reload_available
