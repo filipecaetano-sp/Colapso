@@ -280,7 +280,7 @@ func spawn_enemy(kind: String = "") -> void:
 		var prefer_left := sector_spawned%2==1
 		var best_score := -INF
 		for point in safe:
-			var score := player.position.distance_to(point)*0.15
+			var score: float = player.position.distance_to(point)*0.15
 			if (point.x<player.position.x)==prefer_left:
 				score += 100.0
 			if not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,point,1)).is_empty():
