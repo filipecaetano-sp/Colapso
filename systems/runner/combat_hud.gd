@@ -18,6 +18,7 @@ var stats_label: Label
 var notice: Label
 var dodge: Button
 var pause_button: Button
+var stage := 1
 var last_notice := ""
 
 func _ready() -> void:
@@ -48,7 +49,7 @@ func _ready() -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		column.add_theme_constant_override("separation",4)
-	_label(left,"SUBÚRBIO  /  FASE 01",20,MUTED)
+	_label(left,"SUBÚRBIO  /  FASE %02d" % stage,20,MUTED)
 	health_label = _label(left,"VIDA 100%",24,INK)
 	health_bar = _bar(left,GREEN,10)
 	stats_label = _label(left,"0 ABATES   •   0 PLACAS",18,MUTED)
