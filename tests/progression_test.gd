@@ -107,6 +107,25 @@ func _run() -> void:
 	market.queue_free()
 	await process_frame
 	print("PASS third map unlock, market geometry and mission progression")
+	# Cross-map regression: recycling and boss rewards keep their old rules.
+	Career.record(true,0,0,75,PATH,1,0,{"scrap":24,"iron":8})
+	if not Career.recycle("iron",2,PATH)["ok"] or Career.recycle("iron",1,PATH)["ok"] or Career.recycle("blueprint",1,PATH)["ok"]:
+		fail("recycling regression")
+		return
+	var recycled := Career.read(PATH)
+	if recycled["loot_scrap"] != 0 or recycled["loot_iron"] != 14:
+		fail("recycling resource deduction")
+		return
+	var remaining: int = Career.PROJECT_MILESTONE-int(recycled["colossus_extractions"])%Career.PROJECT_MILESTONE
+	for i in range(remaining-1):
+		if Career.record(true,0,0,95,PATH,5)["project_bonus"]:
+			fail("early project milestone")
+			return
+	Career.record(false,0,0,95,PATH,5)
+	if not Career.record(true,0,0,120,PATH,10)["project_bonus"] or Career.read(PATH)["loot_blueprint"] != 1:
+		fail("cross-map guaranteed project milestone")
+		return
+	print("PASS cross-map recycling and guaranteed project reward")
 	remove_meta("colapso_stage")
 	DirAccess.remove_absolute(PATH)
 	var shop = load("res://scenes/upgrades.tscn").instantiate()
