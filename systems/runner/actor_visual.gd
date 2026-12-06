@@ -120,3 +120,39 @@ static func animate(rig: Dictionary, time: float, infected: bool, speed: float, 
 	torso.position.y = 0.88 + absf(swing)*0.045
 	torso.rotation.z = clampf(lean*0.06,-0.15,0.15)
 	torso.rotation.x = 0.12 if not infected else -0.08
+
+# Low silhouette, alternating arm pulls, trailing legs. Faces +Z like other infected.
+static func build_crawler(parent: Node3D) -> Dictionary:
+	var body := pivot(parent,Vector3(0,0.34,0))
+	var skin := Color(0.52,0.55,0.39)
+	var cloth := Color(0.31,0.28,0.22)
+	part(body,Vector3(0,0,0),Vector3(0.52,0.30,0.65),cloth,true)
+	part(body,Vector3(0,0.11,0.39),Vector3(0.30,0.29,0.32),skin,true)
+	part(body,Vector3(0,0.22,0.37),Vector3(0.28,0.12,0.26),Color(0.20,0.18,0.15),true)
+	part(body,Vector3(0.10,0.15,0.05),Vector3(0.17,0.025,0.26),Color(0.32,0.09,0.07))
+	var arms: Array[Node3D] = []
+	var legs: Array[Node3D] = []
+	for side in [-1,1]:
+		var arm := pivot(body,Vector3(float(side)*0.29,0,0.18))
+		part(arm,Vector3(float(side)*0.07,-0.07,0.13),Vector3(0.17,0.18,0.37),cloth,true)
+		part(arm,Vector3(float(side)*0.11,-0.20,0.35),Vector3(0.15,0.14,0.31),skin,true)
+		part(arm,Vector3(float(side)*0.11,-0.23,0.50),Vector3(0.16,0.12,0.18),skin,true)
+		arms.append(arm)
+		var leg := pivot(body,Vector3(float(side)*0.13,-0.10,-0.30))
+		part(leg,Vector3(0,-0.04,-0.24),Vector3(0.20,0.19,0.48),Color(0.24,0.25,0.22),true)
+		part(leg,Vector3(0,-0.07,-0.51),Vector3(0.19,0.18,0.24),Color(0.14,0.15,0.13))
+		legs.append(leg)
+	return {"body":body,"arms":arms,"legs":legs}
+
+static func animate_crawler(rig: Dictionary,time: float) -> void:
+	var cycle: float = sin(time*5.5)
+	var body: Node3D = rig["body"]
+	body.position.y = 0.34+absf(cycle)*0.035
+	body.rotation.z = cycle*0.11
+	for i in range(2):
+		var arm: Node3D = rig["arms"][i]
+		var leg: Node3D = rig["legs"][i]
+		var sign_value: float = 1.0 if i == 0 else -1.0
+		arm.position.z = 0.18+cycle*sign_value*0.16
+		arm.rotation.x = cycle*sign_value*0.25
+		leg.rotation.y = cycle*sign_value*0.12
