@@ -3,13 +3,16 @@ func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
 	root.size = Vector2i(1280,720)
-	var scene = load("res://scenes/mission.tscn").instantiate()
+	var scene = load("res://scenes/power.tscn").instantiate()
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	scene.player.position = Vector2(650,650)
 	for slot in ["helmet","vest","boots"]:
 		scene.player.set_equipment(slot,true)
 	scene.camera.reset_smoothing()
+	scene.weather.advance(1.0,false)
+	print("Raster road active: ",scene.level.road_texture.resource_path)
+	print("Raster zombie states: ",scene.player.art.raster_frames.size())
 	for i in range(6):
 		scene.spawn_enemy(["walker","runner","brute","spitter","charger","walker"][i])
 		var enemy = scene.enemies.back()
