@@ -19,7 +19,7 @@ static func empty() -> Dictionary:
 static func roll(rng: RandomNumberGenerator, kind: String, stage: int) -> Dictionary:
 	if kind == "boss":
 		return {"id":"military","count":2}
-	var bonus: float = (1.35 if kind == "brute" else 1.0)*(1.0+0.035*clampi(stage-1,0,4))
+	var bonus: float = (1.20 if kind == "brute" else 1.0)*(1.0+0.035*clampi(stage-1,0,4))
 	var rare_bonus: float = 1.6 if kind == "brute" else 1.0
 	var value: float = rng.randf()
 	# Rare entries first; probabilities remain mutually exclusive.
