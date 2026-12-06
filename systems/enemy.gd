@@ -16,6 +16,8 @@ var windup := 0.0
 var stagger := 0.0
 var push := Vector2.ZERO
 var attack_aim := Vector2.ZERO
+var previous_position := Vector2.ZERO
+var stuck := 0.0
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])
@@ -65,7 +67,15 @@ func advance(delta: float) -> void:
 		direction = global_position.direction_to(path[0])
 	velocity = direction*speed if diff.length()>(43.0 if kind=="brute" else 34.0) else Vector2.ZERO
 	move_and_slide()
-	art.update_art(delta,velocity/maxf(speed,1.0),diff)
+	if velocity.length()>10.0 and global_position.distance_to(previous_position)<0.5:
+		stuck += delta
+		if stuck>0.35:
+			nav_timer = 0.0
+			stuck = 0.0
+	else:
+		stuck = 0.0
+	previous_position = global_position
+	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),diff)
 	if diff.length()<(50.0 if kind=="brute" else 40.0) and attack_timer<=0.0 and _clear_attack():
 		windup = 0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)
 		attack_aim = diff.normalized()
