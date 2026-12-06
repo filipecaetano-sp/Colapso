@@ -12,6 +12,11 @@ func _run() -> void:
 	scene.next_enemy = 999.0
 	for i in range(165):
 		scene._physics_process(1.0/60.0)
+	for i in range(3):
+		scene._spawn_enemy(["walker","runner","crawler"][i])
+		var entry: Dictionary = scene.enemies.back()
+		var enemy: Node3D = entry["node"]
+		enemy.position = scene.player.position+Vector3((i-1)*2.4,0,-6.5-i*3.0)
 	await create_timer(1.5).timeout
 	await RenderingServer.frame_post_draw
 	var out: String = OS.get_environment("COLAPSO_CAPTURE_DIR")
