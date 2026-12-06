@@ -1,6 +1,7 @@
 extends SceneTree
 const Profile = preload("res://systems/profile.gd")
 const Weapons = preload("res://systems/weapons.gd")
+const Director = preload("res://systems/survival_director.gd")
 const PATH := "user://slice_test.cfg"
 func _initialize() -> void:
 	call_deferred("_run")
@@ -385,6 +386,117 @@ func _run() -> void:
 	threat.queue_free()
 	await process_frame
 	print("PASS 0.5 special attacks, projectile cover, bounded camera and reload HUD")
+	# New mode integration, including extraction conditions and independent token persistence.
+	var mode_path := "user://mode_test.cfg"
+	if FileAccess.file_exists(mode_path):
+		DirAccess.remove_absolute(mode_path)
+	var rescue = load("res://scenes/rescue.tscn").instantiate()
+	rescue.profile_path = mode_path
+	root.add_child(rescue)
+	rescue.set_physics_process(false)
+	await physics_frame
+	if rescue.mission_mode!="rescue" or rescue.level.HEIGHT!=1440 or not is_instance_valid(rescue.vip):
+		fail("rescue scene and expanded map")
+		return
+	var door = rescue.level.interior_doors[0]
+	rescue.player.position = door.position+Vector2(0,55)
+	if not rescue.interact() or not rescue.level.opening_doors.has(door):
+		fail("nearby door interaction")
+		return
+	rescue.level.advance_doors(0.2)
+	if not rescue.level.interior_doors.has(0):
+		fail("door collision persists during opening")
+		return
+	rescue.level.advance_doors(0.4)
+	if rescue.level.interior_doors.has(0):
+		fail("door opens after animation")
+		return
+	rescue.level.open_door(0)
+	rescue.level.open_door(1)
+	rescue.sector = 2
+	rescue.sector_clear = true
+	rescue.sector_kills = rescue.QUOTAS[2]
+	rescue.sector_spawned = rescue.QUOTAS[2]
+	rescue.player.position = Vector2(3480,640)
+	rescue._physics_process(0.016)
+	if rescue.state!="active":
+		fail("no extraction without rescued VIP")
+		return
+	rescue.player.position = rescue.vip.position+Vector2(0,45)
+	if not rescue.interact() or not rescue.vip.released:
+		fail("VIP release")
+		return
+	rescue.vip.take_damage(30.0)
+	if rescue.vip.health!=70.0:
+		fail("VIP health")
+		return
+	rescue.vip.position = Vector2(3400,640)
+	rescue.player.position = Vector2(3480,640)
+	rescue._physics_process(0.016)
+	if rescue.state!="finished" or Profile.read(mode_path)["wins"]!=1:
+		fail("VIP extraction")
+		return
+	rescue.queue_free()
+	await process_frame
+	await physics_frame
+	var survival = load("res://scenes/endless.tscn").instantiate()
+	survival.profile_path = mode_path
+	root.add_child(survival)
+	survival.set_physics_process(false)
+	await physics_frame
+	if survival.mission_mode!="endless" or not survival.level.doors.is_empty():
+		fail("endless arena access")
+		return
+	for wave_index in range(3):
+		var quota: int = survival._quota()
+		survival.director.rest = 0.0
+		survival.sector_spawned = quota
+		survival.sector_kills = quota
+		survival.elapsed += 20.0
+		survival._advance_endless(0.016)
+		if survival.director.completed!=wave_index+1 or survival.sector_spawned!=0:
+			fail("endless wave advancement")
+			return
+	if survival.earned_tokens!=1 or survival.director.wave!=4:
+		fail("endless milestone reward")
+		return
+	survival.finish(false)
+	survival.finish(false)
+	if Profile.read(mode_path)["tokens"]!=1 or Profile.read(mode_path)["best_wave"]!=3:
+		fail("endless record and idempotent tokens")
+		return
+	survival.queue_free()
+	await process_frame
+	await physics_frame
+	var revival = load("res://scenes/mission.tscn").instantiate()
+	revival.profile_path = mode_path
+	root.add_child(revival)
+	revival.set_physics_process(false)
+	revival.player.health = 0.0
+	revival._offer_revive()
+	if revival.state!="revive_offer" or Profile.read(mode_path)["tokens"]!=1:
+		fail("revive choice before spending")
+		return
+	revival._revive()
+	if revival.state!="active" or revival.player.health!=65.0 or Profile.read(mode_path)["tokens"]!=0 or not revival.revive_used:
+		fail("revive transaction")
+		return
+	revival.player.health = 0.0
+	revival._offer_revive()
+	if revival.state!="finished":
+		fail("single revive guard")
+		return
+	revival.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(mode_path)
+	var adaptive := Director.new()
+	for i in range(100):
+		adaptive.next_wave(10.0 if i%2==0 else 100.0,100.0+i*10.0)
+	if adaptive.quota()>76 or adaptive.pressure<0.78 or adaptive.pressure>1.3 or adaptive.interval()<=0.0:
+		fail("endless adaptation bounds")
+		return
+	print("PASS 0.6 animated doors, rescue extraction, endless adaptation and revive tokens")
+
 
 
 
