@@ -231,7 +231,7 @@ func _process_blasts() -> void:
 		count += 1
 		var at: Vector2 = pending_blasts.pop_front()
 		fx.blast(at)
-		sound.play_at("collision",at,-2)
+		sound.play_at("explosion",at,-5)
 		for enemy in enemies.duplicate():
 			if is_instance_valid(enemy) and enemy.position.distance_to(at)<=155.0:
 				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))
