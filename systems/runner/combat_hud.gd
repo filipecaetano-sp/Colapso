@@ -237,3 +237,7 @@ func show_loot(message: String) -> void:
 func advance_loot(delta: float) -> void:
 	loot_time = maxf(0.0,loot_time-delta)
 	loot_notice.visible = loot_time > 0.0
+
+func update_mastery(rank: int,owned: bool) -> void:
+	if owned and rank > 1:
+		weapon_label.text += "  •  NV %d" % rank
