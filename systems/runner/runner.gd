@@ -10,6 +10,7 @@ const CombatAudio = preload("res://systems/runner/combat_audio.gd")
 const Preferences = preload("res://systems/preferences.gd")
 const Career = preload("res://systems/career.gd")
 const RunOverlay = preload("res://systems/runner/run_overlay.gd")
+const EnemyProfiles = preload("res://systems/runner/enemy_profiles.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
 const SPEED := 5.6
@@ -72,6 +73,14 @@ var stage := 1
 var run_duration := DURATION
 var armor_factor := 1.0
 var difficulty_profile: Dictionary = {}
+var horde_active := false
+var boss_spawned := false
+var boss_defeated := false
+var boss_hp := 0.0
+var boss_attack_timer := 3.0
+var boss_attack_x := 0.0
+var boss_warning := false
+var boss_marker: MeshInstance3D
 
 func _ready() -> void:
 	var career := Career.read(career_path)
@@ -196,10 +205,14 @@ func _finish_run() -> void:
 		return
 	finished = true
 	combat_audio.stop_run()
+	_clear_boss_warning()
 	notice.text = ""
-	var won: bool = hp > 0.0 and elapsed >= run_duration
+	var won: bool = hp > 0.0 and elapsed >= run_duration and (stage != 5 or boss_defeated)
 	var result: Dictionary = Career.record(won,kills,collected,minf(elapsed,run_duration),career_path,stage)
 	overlay.show_results(won,kills,collected,minf(elapsed,run_duration),hp,result)
+	if hp > 0.0 and stage == 5 and not boss_defeated:
+		overlay.heading.text = "EXTRAÇÃO BLOQUEADA"
+		overlay.detail.text += "\nDerrote o Colosso antes do fim."
 
 func _unhandled_input(event: InputEvent) -> void:
 	if finished or paused_run:
@@ -309,13 +322,58 @@ func _equip_weapon(kind: String) -> void:
 	_refresh_weapon_stats()
 	Visual.weapon(player_rig["gun"],weapon)
 
-func _spawn_enemy() -> void:
+func _spawn_enemy(kind: String = "") -> void:
+	if enemies.size() >= EnemyProfiles.MAX_ENEMIES:
+		return
+	if kind.is_empty():
+		kind = EnemyProfiles.choose(rng,stage,float(difficulty_profile["fast_chance"]))
+	var profile: Dictionary = EnemyProfiles.profile(kind,float(difficulty_profile["enemy_health"]))
 	var zombie := Node3D.new()
 	add_child(zombie)
-	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-36)
-	var fast: bool = rng.randf() < float(difficulty_profile["fast_chance"])
-	var rig: Dictionary = Visual.build(zombie,true,rng.randi_range(0,2))
-	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":(32.0 if fast else 45.0)*float(difficulty_profile["enemy_health"]),"speed":2.5 if fast else 1.15})
+	zombie.position = Vector3(0.0 if kind == "boss" else rng.randf_range(-3.8,3.8),0,player.position.z-(16.0 if kind == "boss" else 36.0))
+	zombie.scale = profile["size"]
+	var rig: Dictionary = Visual.build(zombie,true,int(profile["variant"]))
+	if kind == "brute" or kind == "boss":
+		var torso: Node3D = rig["torso"]
+		Visual.part(torso,Vector3(0,0.29,0.22),Vector3(0.47,0.36,0.12),Color(0.19,0.21,0.19))
+		if kind == "boss":
+			for side in [-1,1]:
+				Visual.part(torso,Vector3(float(side)*0.30,0.39,0.01),Vector3(0.28,0.26,0.32),Color(0.32,0.25,0.18),true)
+	var entry: Dictionary = profile.duplicate()
+	entry.merge({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"kind":kind})
+	enemies.append(entry)
+	if kind == "boss":
+		boss_spawned = true
+		boss_hp = float(entry["hp"])
+		boss_attack_timer = 3.0
+		notice.text = "COLOSSO — DERROTE PARA EXTRAIR"
+		flash_left = 3.0
+
+func _advance_boss(entry: Dictionary, delta: float) -> void:
+	var node: Node3D = entry["node"]
+	node.position.z = move_toward(node.position.z,player.position.z-8.0,(SPEED+3.0)*delta)
+	node.position.x = move_toward(node.position.x,player.position.x,float(entry["lateral"])*delta)
+	boss_attack_timer -= delta
+	if not boss_warning and boss_attack_timer <= 1.2:
+		boss_warning = true
+		boss_attack_x = player.position.x
+		boss_marker = _box(self,Vector3(boss_attack_x,0.05,player.position.z-2.0),Vector3(2.5,0.035,7.0),Color(0.65,0.13,0.09))
+		boss_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		notice.text = "ATAQUE — DESVIE!"
+		flash_left = 1.2
+	if is_instance_valid(boss_marker):
+		boss_marker.position.z = player.position.z-2.0
+	if boss_attack_timer <= 0.0:
+		if absf(player.position.x-boss_attack_x) < 1.25 and dash_time <= 0.0:
+			hp = maxf(0,hp-float(entry["damage"])*armor_factor)
+		_clear_boss_warning()
+		boss_attack_timer = 4.0
+
+func _clear_boss_warning() -> void:
+	boss_warning = false
+	if is_instance_valid(boss_marker):
+		boss_marker.queue_free()
+	boss_marker = null
 
 func _build_obstacles() -> void:
 	# One modest obstruction per interval, deliberately outside gate approach zones.
@@ -354,7 +412,7 @@ func _shoot() -> void:
 	var x_offset: float = -0.56 if weapon == "PISTOLA DUPLA" and dual_side < 0 else 0.0
 	dual_side *= -1
 	var origin: Vector3 = gun.to_global(Vector3(x_offset,0,muzzle_offset))
-	var end: Vector3 = target.position + Vector3(0,1.1,0)
+	var end: Vector3 = target.position + Vector3(0,float(enemies[best]["aim"]),0)
 	combat_fx.shot(origin,end)
 	combat_audio.shot(weapon)
 	var tracer := _box(self,(origin+end)/2,Vector3(0.032,0.032,origin.distance_to(end)),Color(1,0.78,0.27))
@@ -363,6 +421,13 @@ func _shoot() -> void:
 	get_tree().create_timer(0.06,false).timeout.connect(tracer.queue_free)
 	enemies[best]["hp"] = float(enemies[best]["hp"])-damage
 	var lethal: bool = float(enemies[best]["hp"]) <= 0
+	if enemies[best]["kind"] == "boss":
+		boss_hp = maxf(0,float(enemies[best]["hp"]))
+		if lethal:
+			boss_defeated = true
+			_clear_boss_warning()
+			notice.text = "COLOSSO ELIMINADO"
+			flash_left = 3.0
 	var direction: Vector3 = (end-origin).normalized()
 	combat_fx.impact(end,direction,lethal)
 	if lethal:
@@ -418,17 +483,29 @@ func _physics_process(delta: float) -> void:
 				flash_left = 2.0
 			group["node"].queue_free()
 			groups.remove_at(i)
-	if elapsed >= next_enemy and elapsed < run_duration-4 and enemies.size()<20:
+	var horde_now: bool = EnemyProfiles.is_horde(elapsed,run_duration)
+	if horde_now and not horde_active:
+		notice.text = "HORDA SE APROXIMANDO"
+		flash_left = 2.0
+	horde_active = horde_now
+	if stage == 5 and not boss_spawned and elapsed >= run_duration-24.0:
+		_spawn_enemy("boss")
+	if elapsed >= next_enemy and elapsed < run_duration-4 and enemies.size() < EnemyProfiles.MAX_ENEMIES-(1 if stage == 5 and not boss_spawned else 0):
 		_spawn_enemy()
-		next_enemy = elapsed + maxf(0.65,maxf(0.85,1.4-elapsed/135.0)*float(difficulty_profile["spawn_scale"]))
+		var interval: float = maxf(0.65,maxf(0.85,1.4-elapsed/135.0)*float(difficulty_profile["spawn_scale"]))
+		next_enemy = elapsed + interval*(0.65 if horde_active else 1.0)
 	for i in range(enemies.size()-1,-1,-1):
-		var enemy: Node3D = enemies[i]["node"]
-		enemy.position.z += float(enemies[i]["speed"])*delta
-		enemy.position.x = move_toward(enemy.position.x,player.position.x,0.48*delta)
-		Visual.animate(enemies[i]["rig"],elapsed+float(enemies[i]["phase"]),true,float(enemies[i]["speed"]))
-		if enemy.position.distance_to(player.position)<0.8:
+		var entry: Dictionary = enemies[i]
+		var enemy: Node3D = entry["node"]
+		if entry["kind"] == "boss":
+			_advance_boss(entry,delta)
+		else:
+			enemy.position.z += float(entry["speed"])*delta
+			enemy.position.x = move_toward(enemy.position.x,player.position.x,float(entry["lateral"])*delta)
+		Visual.animate(entry["rig"],elapsed+float(entry["phase"]),true,float(entry["speed"]))
+		if entry["kind"] != "boss" and enemy.position.distance_to(player.position)<float(entry["radius"]):
 			if dash_time <= 0:
-				hp = maxf(0,hp-12.0*armor_factor)
+				hp = maxf(0,hp-float(entry["damage"])*armor_factor)
 			enemy.queue_free()
 			enemies.remove_at(i)
 		elif enemy.position.z > player.position.z+8:
@@ -456,3 +533,4 @@ func _physics_process(delta: float) -> void:
 
 func _update_hud() -> void:
 	hud.update_state(hp,elapsed,run_duration,weapon,ammo,capacity,reload_left,reload_duration/reload_factor,kills,collected,cooldown,finished)
+	hud.update_boss(boss_spawned and not boss_defeated and not finished,boss_hp)
