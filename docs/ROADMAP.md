@@ -11,6 +11,13 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Texturas vetoriais originais de telhado, grama, concreto, botas e barris; iluminação dinâmica simples.
 - Ambiência contínua e amostra CC0 dedicada à explosão; mixagem definitiva pendente.
 - Testes automatizados adicionais de ataques, destruição e limpeza de efeitos.
+## Entrega 0.3.0
+- Seis interiores mobiliados com portas destrutíveis, caminhos recalculados e caches de equipamento.
+- Capacete, colete e botas visíveis no personagem, com proteção e bônus de velocidade das botas.
+- Desbloqueio de equipamentos após extração bem-sucedida e seleção persistente no menu. Equipamentos anteriores preservados em caso de derrota.
+- Variações de passada por arquétipo e transição de iluminação interior/exterior.
+- Testes adicionais de acesso, coleta única, defesa, derrota e seleção de equipamento.
+- Substituição de texturas de luz geradas em runtime por recurso compartilhado importado; verificar limpeza na compilação.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
