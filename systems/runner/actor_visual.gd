@@ -86,6 +86,19 @@ static func weapon(gun: Node3D, kind: String) -> void:
 		part(gun,Vector3(0,-0.17,-0.16),Vector3(0.095,0.28,0.11),metal,false,"box","metal")
 		part(gun,Vector3(0,0.035,0.22),Vector3(0.10,0.10,0.28),grip,false,"box","leather")
 		part(gun,Vector3(0,0.115,-0.16),Vector3(0.09,0.045,0.29),grip,false,"box","leather")
+	elif kind in ["FUZIL","RIFLE DE PRECISÃO"]:
+		var precision: bool = kind == "RIFLE DE PRECISÃO"
+		var length: float = 0.98 if precision else 0.79
+		var finish := Color(0.20,0.23,0.17) if precision else Color(0.25,0.22,0.16)
+		part(gun,Vector3(0,0,-0.15),Vector3(0.17,0.18,0.46),metal,false,"box","metal")
+		part(gun,Vector3(0,0,-0.45),Vector3(0.14,0.14,0.30),finish,false,"box","leather")
+		part(gun,Vector3(0,0,-(length+0.52)*0.5),Vector3(0.065,0.065,length-0.52),metal,false,"box","metal")
+		part(gun,Vector3(0,0.01,0.27),Vector3(0.12,0.17,0.35),finish,false,"box","leather")
+		part(gun,Vector3(0,-0.15,-0.15),Vector3(0.10,0.22 if precision else 0.29,0.12),metal,false,"box","metal")
+		if precision:
+			part(gun,Vector3(0,0.15,-0.15),Vector3(0.11,0.09,0.32),metal,true,"round","metal")
+		else:
+			part(gun,Vector3(0,0.13,-0.15),Vector3(0.08,0.07,0.09),metal,false,"box","metal")
 	else:
 		_pistol(gun,Vector3.ZERO)
 		if kind == "PISTOLA DUPLA":
