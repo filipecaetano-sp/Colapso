@@ -1,6 +1,7 @@
 extends Control
 const Career = preload("res://systems/career.gd")
 const Arsenal = preload("res://systems/arsenal_catalog.gd")
+const Mastery = preload("res://systems/mastery.gd")
 const Loot = preload("res://systems/loot_catalog.gd")
 const Weapons = preload("res://systems/runner/weapon_profiles.gd")
 var career_path := Career.FILE
@@ -52,11 +53,17 @@ func _ready() -> void:
 		_label(info,str(recipe["description"]),20,Color(0.73,0.76,0.68))
 		var stats: Dictionary = Weapons.get_profile(kind)
 		_label(info,"Dano %.0f  •  Tiros/s %.1f  •  Munição %d" % [stats["damage"],stats["rate"],stats["capacity"]],19,Color(0.78,0.81,0.71))
+		var mastery := _label(info,"",20,Color(0.76,0.84,0.57))
+		var mastery_bar := ProgressBar.new()
+		mastery_bar.max_value = 100.0
+		mastery_bar.show_percentage = false
+		mastery_bar.custom_minimum_size.y = 10
+		info.add_child(mastery_bar)
 		var requirement := _label(info,"",20,Color(0.78,0.81,0.71))
 		requirement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var action := _button(info,"FABRICAR")
 		action.pressed.connect(_act.bind(str(kind)))
-		cards[kind] = {"requirement":requirement,"action":action}
+		cards[kind] = {"requirement":requirement,"action":action,"mastery":mastery,"mastery_bar":mastery_bar}
 	status = _label(column,"",20,Color(0.78,0.84,0.57))
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var back := _button(column,"VOLTAR")
@@ -71,9 +78,18 @@ func refresh() -> void:
 		var recipe: Dictionary = Arsenal.RECIPES[kind]
 		var req: Label = card["requirement"]
 		var action: Button = card["action"]
-		if Arsenal.owned(career,kind):
+		var mastery: Label = card["mastery"]
+		var bar: ProgressBar = card["mastery_bar"]
+		var owned: bool = Arsenal.owned(career,kind)
+		mastery.visible = owned
+		bar.visible = owned
+		if owned:
+			var xp: int = int(career[Mastery.key(kind)])
+			var rank: int = Mastery.level(xp)
+			mastery.text = "MAESTRIA %02d / %02d  •  %d / %d XP" % [rank,Mastery.MAX_LEVEL,xp,Mastery.threshold(rank+1)] if rank < Mastery.MAX_LEVEL else "MAESTRIA MÁXIMA  •  %d XP" % xp
+			bar.value = Mastery.progress(xp)*100.0
 			var selected: bool = Arsenal.selected(career) == kind
-			req.text = "DESBLOQUEADA PERMANENTEMENTE"
+			req.text = "PERMANENTE  •  +%d%% dano  •  +%d%% cadência\n+%.1f%% velocidade de recarga" % [(rank-1)*2,rank-1,(rank-1)*1.5]
 			action.text = "EQUIPADA" if selected else "EQUIPAR"
 			action.disabled = selected
 		else:
