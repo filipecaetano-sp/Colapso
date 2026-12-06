@@ -20,4 +20,4 @@ Novo projeto de jogo de sobrevivência e ação 2D para Android, em orientação
 
 ## Estado
 
-0.2.0 — aprimoramento integrado do primeiro protótipo: ambiente texturizado, ataques antecipados, recuo, destruição, explosões encadeadas, cadáveres temporários, animações em camadas, iluminação e áudio posicional.
+0.3.0 — primeira missão com seis interiores exploráveis, portas destrutíveis, coleta e extração de equipamentos, armaduras modulares persistentes, seleção de equipamento e iluminação interior/exterior. Arte original vetorial ainda provisória; qualidade final e FPS no Android pendentes.
