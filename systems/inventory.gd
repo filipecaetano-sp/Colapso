@@ -52,7 +52,13 @@ func _ready() -> void:
 		var amount := _label(row,str(career["loot_"+key]),32,Color(0.94,0.94,0.86))
 		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		quantities[key] = amount
-	_label(column,"Materiais serão usados na fabricação de armas.",19,Color(0.71,0.74,0.65))
+	_label(column,"Use os materiais na bancada de armas.",19,Color(0.71,0.74,0.65))
+	var bench := Button.new()
+	bench.text = "BANCADA DE ARMAS"
+	bench.custom_minimum_size.y = 68
+	bench.add_theme_font_size_override("font_size",24)
+	column.add_child(bench)
+	bench.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/arsenal.tscn"))
 	var back := Button.new()
 	back.text = "VOLTAR"
 	back.custom_minimum_size.y = 76
