@@ -27,6 +27,9 @@ func _input(event: InputEvent) -> void:
 			aim = Vector2.ZERO
 			aiming = false
 		queue_redraw()
+	elif event is InputEventScreenDrag and (event.index == left_id or event.index == right_id):
+		_drag(event)
+		get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		if event.position.y < size.y*0.47:
@@ -39,12 +42,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			right_origin = event.position
 		queue_redraw()
 	elif event is InputEventScreenDrag:
-		if event.index == left_id:
-			movement = ((event.position-left_origin)/RADIUS).limit_length()
-		elif event.index == right_id:
-			aim = ((event.position-right_origin)/RADIUS).limit_length()
-			aiming = aim.length()>0.18
-		queue_redraw()
+		_drag(event)
+func _drag(event: InputEventScreenDrag) -> void:
+	if event.index == left_id:
+		movement = ((event.position-left_origin)/RADIUS).limit_length()
+	elif event.index == right_id:
+		aim = ((event.position-right_origin)/RADIUS).limit_length()
+		aiming = aim.length()>0.18
+	queue_redraw()
 func _draw() -> void:
 	for side in [0,1]:
 		var active: bool = left_id >= 0 if side == 0 else right_id >= 0
