@@ -148,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	_collect_weapon_cache()
 	gear_notice_left = maxf(0.0,gear_notice_left-delta)
 	var inside: bool = level.is_inside(player.position)
+	sound.mix_environment(inside,delta)
 	ambient_light.color = ambient_light.color.lerp(Color(0.56,0.59,0.56) if inside else Color(0.76,0.78,0.74),minf(1.0,delta*2.0))
 	lamp.energy = lerpf(lamp.energy,0.55 if inside else 0.32,minf(1.0,delta*2.0))
 	_advance_corpses(delta)
@@ -264,7 +265,7 @@ func interact() -> bool:
 		gear_notice_left = 4.0
 		return true
 	if level.request_nearby_door(player.position):
-		sound.play_at("collision",player.position,-13)
+		sound.play_at("door_open",player.position,-10)
 		return true
 	return false
 func _update_camera(delta: float,movement: Vector2,aim: Vector2) -> void:
