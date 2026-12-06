@@ -25,7 +25,7 @@ func _ready() -> void:
 	list.add_child(play)
 	play.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/mission.tscn"))
 	_label(list,"WASD + mouse no PC | Dois controles no celular",17)
-	_label(list,"Protótipo 0.1.0 · Offline",16)
+	_label(list,"Protótipo 0.2.0 · Offline",16)
 func _label(parent: Control,value: String,font: int) -> void:
 	var label := Label.new()
 	label.text = value
