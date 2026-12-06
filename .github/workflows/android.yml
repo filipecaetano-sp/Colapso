@@ -38,9 +38,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          command -v ffmpeg
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
           python3 -m py_compile tools/import_audio.py
-          python3 tools/import_audio.py | tee /tmp/godot-audio-import.log
+          python3 -u tools/import_audio.py 2>&1 | tee /tmp/godot-audio-import.log
           grep -F "PASS 13 distinct CC0 sample-based sounds" /tmp/godot-audio-import.log
       - name: Import and run smoke test
         shell: bash
@@ -142,7 +146,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
-      - name: Publish verified development APK to private repository release
+      - name: Publish verified development APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
