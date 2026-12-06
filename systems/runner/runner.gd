@@ -4,7 +4,14 @@ const Generator = preload("res://systems/gates/gate_generator.gd")
 const Visual = preload("res://systems/runner/actor_visual.gd")
 const ROAD_WIDTH := 9.0
 const DURATION := 75.0
-const SPEED := 7.0
+const SPEED := 5.6
+const FIRST_GATE_TIME := 4.5
+const GATE_INTERVAL := 11.0
+const GATE_LOOKAHEAD := 60.0
+const OBSTACLE_DELAY := 4.5
+const CAMERA_HEIGHT := 16.5
+const CAMERA_BACK := 6.0
+const CAMERA_LOOKAHEAD := 5.6
 const COLORS = [Color(0.18,0.56,0.32), Color(0.18,0.4,0.72), Color(0.72,0.45,0.15), Color(0.66,0.18,0.18)]
 var generator = Generator.new()
 var rng := RandomNumberGenerator.new()
@@ -17,8 +24,8 @@ var groups: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var materials: Dictionary = {}
 var elapsed := 0.0
-var next_gate := 26.0
-var next_enemy := 0.8
+var next_gate := FIRST_GATE_TIME * SPEED
+var next_enemy := 1.5
 var shot_timer := 0.0
 var cooldown := 0.0
 var dash_time := 0.0
@@ -71,7 +78,7 @@ func _ready() -> void:
 	_build_obstacles()
 	_camera_follow()
 	_spawn_gate(next_gate)
-	next_gate += 70.0
+	next_gate += GATE_INTERVAL * SPEED
 
 func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -172,9 +179,9 @@ func _move_target(dx: float) -> void:
 	target_x = clampf(target_x + dx / maxf(get_viewport().get_visible_rect().size.x,1.0)*10.5,-4.0,4.0)
 
 func _camera_follow() -> void:
-	var center := Vector3(player.position.x * 0.15,0,player.position.z)
-	camera.position = center + Vector3(0,14,7.4)
-	camera.look_at(center + Vector3(0,0,-2.4))
+	var center := Vector3(player.position.x * 0.10,0,player.position.z)
+	camera.position = center + Vector3(0,CAMERA_HEIGHT,CAMERA_BACK)
+	camera.look_at(center + Vector3(0,0,-CAMERA_LOOKAHEAD))
 
 func _spawn_gate(distance: float) -> void:
 	var gates: Array[Dictionary] = generator.generate(1,1,elapsed/DURATION,ROAD_WIDTH,0.65)
@@ -250,14 +257,17 @@ func _apply_gate(gate: Dictionary) -> void:
 func _spawn_enemy() -> void:
 	var zombie := Node3D.new()
 	add_child(zombie)
-	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-30)
+	zombie.position = Vector3(rng.randf_range(-3.8,3.8),0,player.position.z-36)
 	var fast: bool = rng.randf() < 0.25
 	var rig: Dictionary = Visual.build(zombie,true,rng.randi_range(0,2))
-	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":32.0 if fast else 45.0,"speed":3.3 if fast else 1.5})
+	enemies.append({"node":zombie,"rig":rig,"phase":rng.randf_range(0,4),"hp":32.0 if fast else 45.0,"speed":2.5 if fast else 1.15})
 
 func _build_obstacles() -> void:
 	# One modest obstruction per interval, deliberately outside gate approach zones.
-	for distance in [54.0,124.0,194.0,264.0,334.0,404.0,474.0]:
+	var time: float = FIRST_GATE_TIME + OBSTACLE_DELAY
+	while time < DURATION-4.0:
+		var distance: float = time * SPEED
+		time += GATE_INTERVAL
 		var x: float = rng.randf_range(-2.8,2.8)
 		var wreck := Node3D.new()
 		add_child(wreck)
@@ -324,9 +334,9 @@ func _physics_process(delta: float) -> void:
 				notice.text = "COLISÃO −14 VIDA"
 				flash_left = 1.5
 			obstacles.remove_at(i)
-	if -player.position.z+55.0 >= next_gate and next_gate < DURATION*SPEED-10:
+	if -player.position.z+GATE_LOOKAHEAD >= next_gate and next_gate < DURATION*SPEED-10:
 		_spawn_gate(next_gate)
-		next_gate += 70.0
+		next_gate += GATE_INTERVAL * SPEED
 	for i in range(groups.size()-1,-1,-1):
 		var group: Dictionary = groups[i]
 		if -player.position.z >= float(group["distance"]):
@@ -339,13 +349,13 @@ func _physics_process(delta: float) -> void:
 				flash_left = 2.0
 			group["node"].queue_free()
 			groups.remove_at(i)
-	if elapsed >= next_enemy and elapsed < DURATION-4 and enemies.size()<24:
+	if elapsed >= next_enemy and elapsed < DURATION-4 and enemies.size()<20:
 		_spawn_enemy()
-		next_enemy = elapsed + maxf(0.38,1.0-elapsed/120.0)
+		next_enemy = elapsed + maxf(0.85,1.4-elapsed/135.0)
 	for i in range(enemies.size()-1,-1,-1):
 		var enemy: Node3D = enemies[i]["node"]
 		enemy.position.z += float(enemies[i]["speed"])*delta
-		enemy.position.x = move_toward(enemy.position.x,player.position.x,0.65*delta)
+		enemy.position.x = move_toward(enemy.position.x,player.position.x,0.48*delta)
 		Visual.animate(enemies[i]["rig"],elapsed+float(enemies[i]["phase"]),true,float(enemies[i]["speed"]))
 		if enemy.position.distance_to(player.position)<0.8:
 			if dash_time <= 0:
