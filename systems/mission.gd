@@ -57,6 +57,8 @@ const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
+const Graphics = preload("res://systems/graphics.gd")
+var graphics_tier := 3
 const Classes = preload("res://systems/classes.gd")
 const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
 const QUOTAS := [12,18,24]
@@ -116,7 +118,7 @@ var local_shadow_index := -1
 var lighting_refresh_left := 0.0
 
 func _configure_soft_shadows(light: PointLight2D) -> void:
-	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5 if graphics_tier==3 else Light2D.SHADOW_FILTER_PCF3
 	light.shadow_filter_smooth = 1.2
 	light.shadow_color = Color(0.035,0.055,0.05,0.62)
 	light.shadow_item_cull_mask = 1
@@ -133,7 +135,10 @@ var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
+	graphics_tier = Graphics.read(profile_path)
+	shadow_quality_enabled = graphics_tier>=2
 	level = Level.new()
+	level.graphics_tier = graphics_tier
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
 	level.open_campaign = campaign_stage>=0 and campaign_stage<4
@@ -193,6 +198,7 @@ func _ready() -> void:
 	sound.listener = player
 	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
+	weather.particle_limit = int(Graphics.RAIN_COUNT[graphics_tier])
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
 	if Campaign.valid(campaign_stage):
@@ -829,7 +835,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	var refresh_lighting := lighting_refresh_left<=0.0
 	if refresh_lighting:
-		lighting_refresh_left = 0.125
+		lighting_refresh_left = 0.125 if graphics_tier==3 else 0.25
 		if shadow_quality_enabled:
 			level.refresh_shadow_occluders(player.position)
 	light_clock = fposmod(light_clock+delta,60.0)
@@ -879,12 +885,12 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		var flicker := 0.055*sin(light_clock*3.4+i)+0.022*sin(light_clock*11.0) if emergency and i==0 else 0.0
 		local_light.energy = (0.52 if inside and i==0 else 0.36)+flicker
 		var distance: float = local_light.position.distance_to(player.position)
-		local_light.visible = distance<850.0
+		local_light.visible = i<int(Graphics.LIGHT_COUNT[graphics_tier]) and distance<850.0
 		if local_light.visible and distance<nearest_distance:
 			nearest_shadow = i
 			nearest_distance = distance
 	# At most two shadow maps: the player lamp plus one nearby fixture.
-	local_shadow_index = nearest_shadow if shadow_quality_enabled else -1
+	local_shadow_index = nearest_shadow if shadow_quality_enabled and graphics_tier==3 else -1
 	for i in range(scene_lights.size()):
 		scene_lights[i].shadow_enabled = i==local_shadow_index
 func _collect() -> void:

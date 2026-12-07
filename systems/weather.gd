@@ -1,5 +1,6 @@
 extends Node2D
 const COUNT := 84
+var particle_limit := COUNT
 var intensity := 0.0
 var target_intensity := 0.0
 var time := 0.0
@@ -19,6 +20,7 @@ func advance(delta: float,indoors: bool) -> void:
 func _draw() -> void:
 	if intensity<0.01:
 		return
-	for at in offsets:
+	for i in range(mini(particle_limit,offsets.size())):
+		var at := offsets[i]
 		var p := Vector2(fposmod(at.x+760.0+time*90.0,1520.0)-760.0,fposmod(at.y+470.0+time*570.0,940.0)-470.0)
 		draw_line(p,p+Vector2(-4,-19),Color(0.69,0.79,0.80,0.22*intensity),1.1,true)

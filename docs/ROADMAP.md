@@ -262,6 +262,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Quatro modelos construídos em geometria 3D original: mesa cirúrgica segmentada, carrinho médico com gavetas e utensílios, bancada de laboratório com instrumento, amostras e terminal, cápsula de contenção com reforços e indicadores. Materiais procedurais PBR com rugosidade, metalicidade, microdesgaste, bevel e iluminação ortográfica no Blender.
 - Reutiliza renderizador Cycles e seleção temática dos 52 interiores. Substitui quatro ilustrações provisórias existentes por sprites raster de até 1024 px; total previsto de 19 modelos, incluindo 15 externos CC0 e quatro originais. Nenhuma nova colisão, nem malha 3D em runtime. Proveniência por arquivo e SHA-256. CI exige resolução, transparência e presença dos quatro estilos em campanha.
 - Não houve renderização local (Blender indisponível). Qualidade visual e desempenho no aparelho ainda precisam de verificação. Integração preparada em branch até aprovação da build 100.
+## Preparação 0.47 — perfis gráficos configuráveis
+- Seleção Baixo, Médio, Alto, Ultra no menu, persistida em arquivo separado para preservar a carreira. Ultra padrão para manter a apresentação atual; mudança aplicada na próxima missão.
+- 60 derivados reais dos 7 materiais, 19 sprites renderizados e 4 atlas: Baixo 512/384/900 px, Médio 1024/512/1800 px, Alto/Ultra 2048/1024/3600 px (limite de dimensão). Apenas a variante escolhida é carregada; níveis baixos evitam intermediários raster HD de fallback.
+- Sombras dinâmicas desativadas nos dois níveis econômicos, Alto com PCF3 e orçamento 48 occluders/luz do jogador, Ultra PCF5 e até 96 occluders/duas sombras. Luzes locais 0/1/2/3, chuva 24/42/64/84 traços. Gameplay e saves não alterados.
+- Derivados adicionam tamanho ao APK; economia real de RAM, VRAM e FPS ainda precisa de medição no aparelho. Testes de persistência, resolução carregada, orçamento de sombras e geração; validação pendente. Preparação em branch até aprovação da 0.45.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

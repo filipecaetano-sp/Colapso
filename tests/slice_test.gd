@@ -2062,6 +2062,37 @@ func _run() -> void:
 			fail("original medical prop not integrated "+key_046)
 			return
 	print("PASS 0.46 nineteen rendered props including four medical themes")
+	var graphics_047 = load("res://systems/graphics.gd")
+	var temp_047 := "user://colapso_graphics_test.cfg"
+	DirAccess.remove_absolute(temp_047+".graphics")
+	if graphics_047.read(temp_047)!=3 or graphics_047.save(temp_047,1)!=OK or graphics_047.read(temp_047)!=1:
+		fail("graphics setting persistence")
+		return
+	DirAccess.remove_absolute(temp_047+".graphics")
+	for tier_047 in range(4):
+		var quality_world_047 = level_script_032.new()
+		quality_world_047.graphics_tier = tier_047
+		quality_world_047.campaign_stage = 1
+		quality_world_047.open_campaign = true
+		root.add_child(quality_world_047)
+		await physics_frame
+		var limit_047: int = [512,1024,2048,2048][tier_047]
+		var atlas_047: int = [900,1800,3600,3600][tier_047]
+		var model_047: int = [384,512,1024,1024][tier_047]
+		if quality_world_047.environment_materials["industrial"].get_width()!=limit_047 or quality_world_047.room_art_atlas.get_width()!=atlas_047:
+			fail("graphics tier physical texture resolution")
+			return
+		for tex_047 in quality_world_047.model_textures.values():
+			if maxi(tex_047.get_width(),tex_047.get_height())>model_047:
+				fail("graphics tier model texture budget")
+				return
+		quality_world_047.refresh_shadow_occluders(quality_world_047.world_entry,true)
+		if quality_world_047.active_occluders>graphics_047.SHADOW_BUDGET[tier_047]:
+			fail("graphics tier shadow budget")
+			return
+		quality_world_047.queue_free()
+		await process_frame
+	print("PASS 0.47 persisted graphics quality and real texture and shadow budgets")
 
 
 

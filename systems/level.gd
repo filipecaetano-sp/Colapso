@@ -1,4 +1,6 @@
 extends Node2D
+const Graphics = preload("res://systems/graphics.gd")
+var graphics_tier := 3
 const FLOOR = preload("res://assets/art/asphalt.svg")
 const CRATE = preload("res://assets/art/crate.svg")
 const CAR = preload("res://assets/art/car.svg")
@@ -68,7 +70,7 @@ func refresh_shadow_occluders(at: Vector2,force: bool=false) -> void:
 			candidates.append({"node":occluder,"distance":distance})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
 	var selected := {}
-	for i in range(mini(MAX_ACTIVE_OCCLUDERS,candidates.size())):
+	for i in range(mini(int(Graphics.SHADOW_BUDGET[Graphics.valid(graphics_tier)]),candidates.size())):
 		selected[candidates[i]["node"]] = true
 	for occluder in shadow_occluders:
 		if is_instance_valid(occluder):
@@ -220,7 +222,7 @@ var room_art_atlas: Texture2D
 
 func _load_photographic_art() -> void:
 	for id in ["industrial","clinical","wall","roof","grass","road","rubble"]:
-		var path := "res://assets/art/generated/photo_%s.png" % id
+		var path := Graphics.asset_path("photo_"+str(id),graphics_tier)
 		if ResourceLoader.exists(path):
 			var image = load(path)
 			if image is Texture2D:
@@ -230,7 +232,7 @@ func _load_photographic_art() -> void:
 				else:
 					environment_materials[id] = image
 	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart","surgical_table","med_cart","lab_station","containment_pod"]:
-		var path := "res://assets/art/generated/render_%s.png" % kind
+		var path := Graphics.asset_path("render_"+str(kind),graphics_tier)
 		if ResourceLoader.exists(path):
 			var image = load(path)
 			if image is Texture2D:
@@ -329,7 +331,7 @@ func _load_environment_materials() -> void:
 	for id in fallback:
 		var path := "res://assets/art/generated/env_%s.png" % id
 		var texture: Texture2D = fallback[id]
-		if ResourceLoader.exists(path):
+		if (graphics_tier>=2 or id=="oil") and ResourceLoader.exists(path):
 			var raster = load(path)
 			if raster is Texture2D:
 				texture = raster
@@ -486,7 +488,7 @@ func _ready() -> void:
 	_load_environment_materials()
 	_load_photographic_art()
 	if open_campaign:
-		var atlas_path := "res://assets/art/generated/room_art_%d.png" % campaign_stage
+		var atlas_path := Graphics.asset_path("room_art_"+str(campaign_stage),graphics_tier)
 		if ResourceLoader.exists(atlas_path):
 			room_art_atlas = load(atlas_path) as Texture2D
 	_load_prop_detail()

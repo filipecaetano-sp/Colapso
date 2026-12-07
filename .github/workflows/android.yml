@@ -76,6 +76,8 @@ jobs:
           grep -F "PASS 0.46 twenty-five modular architectural installations baked into HD atlas" /tmp/godot-room-art.log
           grep -F "PASS four original baked campaign room atlases" /tmp/godot-room-art.log
           grep -F "PASS HD native 3600x2640 room composition within 37 MiB active atlas budget" /tmp/godot-room-art.log
+          /usr/bin/python3 -u tools/generate_graphics_tiers.py | tee /tmp/godot-graphics.log
+          grep -F "PASS 0.47 60 reduced-resolution graphics assets" /tmp/godot-graphics.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
           godot --headless --path . --script res://systems/items.gd --check-only 2>&1 | tee /tmp/godot-items-check.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log /tmp/godot-items-check.log; then exit 1; fi
@@ -122,6 +124,7 @@ jobs:
           grep -F "PASS 0.42 nine licensed props and themed render selection" /tmp/godot-slice.log
           grep -F "PASS 0.45 fifteen models, thematic placement and aspect preservation" /tmp/godot-slice.log
           grep -F "PASS 0.46 nineteen rendered props including four medical themes" /tmp/godot-slice.log
+          grep -F "PASS 0.47 persisted graphics quality and real texture and shadow budgets" /tmp/godot-slice.log
           grep -F "PASS 0.43 109 additional authored furniture placements with physical bodies and room routes" /tmp/godot-slice.log
           grep -F "PASS 0.44 nine infected motion profiles and continuous attack recovery" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
