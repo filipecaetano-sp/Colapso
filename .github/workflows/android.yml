@@ -48,12 +48,18 @@ jobs:
           set -euo pipefail
           echo "cb8ecc602eaf0dc6160cd8b2093f6c67b08b203af04c8a89e4c69ae466b0f431  assets/art/infected01/civilian.png" | sha256sum -c -
           python3 -c 'import struct; f=open("assets/art/infected01/civilian.png","rb"); h=f.read(29); assert h[:8]==bytes.fromhex("89504e470d0a1a0a"); assert struct.unpack(">IIBB",h[16:26])==(1536,1024,8,6), "Original RGBA8 resolution changed"'
-      - name: Verify exact approved Predator atlas
+      - name: Verify approved Predator source and prepare atlas
         shell: bash
         run: |
           set -euo pipefail
-          test -f assets/art/predador02/predador.png || { echo "::error::Upload approved predador.png to assets/art/predador02/"; exit 1; }
-          echo "62e4f5872e91ae46f09e155bf0e1f7021d54f36a2a603053893a55ed089c4370  assets/art/predador02/predador.png" | sha256sum -c -
+          echo "77ae62328c37b7c04c034c8d961131c6c1c720843381ce7c30e7815c8679a2bb  assets/art/predador02/file_000000005e90820e9713dc29f10b9618.png" | sha256sum -c -
+          if ! /usr/bin/python3 -c 'from PIL import Image'; then
+            sudo apt-get update -q
+            sudo apt-get install -y python3-pil
+          fi
+          /usr/bin/python3 -u tools/prepare_predador.py | tee /tmp/godot-predator.log
+          grep -F "PASS predator 176 native-size extracted poses; approved RGBA pixels verified" /tmp/godot-predator.log
+          sha256sum assets/art/predador02/predador.png > /tmp/predator-atlas.sha256
       - name: Restore processed asset bundle
         id: processed_assets
         uses: actions/cache/restore@v4
@@ -216,6 +222,7 @@ jobs:
           grep -F "PASS 0.58 primordial distinct attacks, dodge and preserved pressure" /tmp/godot-slice.log
           grep -F "PASS 0.59 primordial warning geometry, cancellation and planted recovery" /tmp/godot-slice.log
           grep -F "PASS 0.60 exclusive custom monster atlases through attack and death" /tmp/godot-slice.log
+          sha256sum -c /tmp/predator-atlas.sha256
           grep -F "PASS 0.61 two-family live roster and predator 176 native atlas cells" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log

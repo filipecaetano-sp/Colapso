@@ -2402,6 +2402,7 @@ func _run() -> void:
 	mission_061.profile_path = PATH
 	root.add_child(mission_061)
 	mission_061.set_physics_process(false)
+	await physics_frame
 	for old_kind_061 in ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
 		if mission_061.live_monster_kind(old_kind_061) not in ["predator","brute"]:
 			fail("live roster contains retired monster")

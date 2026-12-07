@@ -11,6 +11,8 @@ on:
       - 'assets/art/**'
       - 'tools/prepare_runner02.py'
       - 'tools/prepare_primordial.py'
+      - 'tools/prepare_predador.py'
+      - 'systems/boss.gd'
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +38,8 @@ jobs:
           echo "cb8ecc602eaf0dc6160cd8b2093f6c67b08b203af04c8a89e4c69ae466b0f431  assets/art/infected01/civilian.png" | sha256sum -c -
           /usr/bin/python3 tools/prepare_runner02.py
           /usr/bin/python3 tools/prepare_primordial.py
-          echo "62e4f5872e91ae46f09e155bf0e1f7021d54f36a2a603053893a55ed089c4370  assets/art/predador02/predador.png" | sha256sum -c -
+          /usr/bin/python3 -u tools/prepare_predador.py | tee /tmp/predator-preflight.log
+          grep -F "PASS predator 176 native-size extracted poses; approved RGBA pixels verified" /tmp/predator-preflight.log
       - name: Install Godot
         shell: bash
         run: |

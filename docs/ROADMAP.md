@@ -398,3 +398,8 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 - Transferência binária do PNG local bloqueada: CI exige o arquivo exato assets/art/predador02/predador.png, verifica SHA-256 e não publica APK parcial. Integração de código preparada, testes novos ainda pendentes. Build #119 da 0.60.0 anterior aprovada, não contém esta mudança. Fontes/rotinas antigas não apagadas fisicamente por dependências de testes e preloads.
 
 - Capturas de lineup e movimento agora mostram apenas as duas famílias, além de captura própria das oito direções e ações do Predador. Teste adicional verifica spawn real dos dois monstros em missão. A compilação está condicionada ao upload do PNG exato.
+
+
+## 0.61.1 — importação automática do Predador
+- O usuário enviou a folha original de apresentação, não o atlas processado. Blob Git 4a5f5679f27bd769933a6dc8ed6d854dc2837b7e, 2042500 bytes; corresponde ao original local de 2079×756 RGB. Build #121 e preflight #4 falharam na ausência do PNG processado. Agora ambos executam a extração determinística em CI, verificam SHA-256 da fonte e dos pixels RGBA, 176 células e margens; PNGs podem ter bytes comprimidos diferentes dependendo da versão do codificador. Fonte de apresentação não entra no APK. Não é necessário novo upload.
+- Versão 0.61.1/código 92; integração dos dois atlas mantida. Teste de spawn aguarda o primeiro frame de física. Verificação do PNG antes e depois dos testes. Validação Godot e APK desta versão pendentes.
