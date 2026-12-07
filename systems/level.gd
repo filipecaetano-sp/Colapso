@@ -229,7 +229,7 @@ func _load_photographic_art() -> void:
 					rubble_texture = image
 				else:
 					environment_materials[id] = image
-	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart"]:
+	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart","surgical_table","med_cart","lab_station","containment_pod"]:
 		var path := "res://assets/art/generated/render_%s.png" % kind
 		if ResourceLoader.exists(path):
 			var image = load(path)

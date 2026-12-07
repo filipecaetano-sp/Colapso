@@ -1,9 +1,15 @@
 """Render a licensed glTF model to a real top-down sprite; Blender build script."""
-import bpy,sys,math,os
+import bpy,sys,math,os,runpy
+from pathlib import Path
 from mathutils import Vector
 model,output=sys.argv[sys.argv.index("--")+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=model)
+if model.startswith("original:"):
+    factory=runpy.run_path(str(Path(__file__).resolve().with_name("medical_models.py")))
+    factory["make"](model.split(":",1)[1])
+else:
+    bpy.ops.import_scene.gltf(filepath=model)
+bpy.context.view_layer.update()
 scene=bpy.context.scene
 meshes=[o for o in scene.objects if o.type=="MESH"]
 if not meshes: raise RuntimeError("No renderable model")

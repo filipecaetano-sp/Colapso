@@ -258,6 +258,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - 25 trechos de instalações em 18 salas (7/8/6/4 por capítulo), com afastamento de 110 px do centro das portas, ausência de sobreposição com móveis e faixa de parede. Tubulação com válvulas e flanges, eletrodutos com caixas, trilhos médicos com tomadas e canaletas. Arte original raster usa amostras do metal fotográfico licenciado existente para acabamento.
 - Integrados ao atlas 3600×2640 já carregado, sem adicionar texturas em tempo de jogo, nós ou obstáculos. Não são tubulações 3D interativas nem equipamento médico completo; elementos de parede não alteram gameplay.
 - Testes offline de distribuição, margens, portas, móveis, determinismo e alfa, mais verificação de geração no CI. Geometria verificada previamente; testes Python e captura visual pendentes. Branch separada até a aprovação da 0.45.
+## Preparação 0.46 — equipamento médico e laboratorial original
+- Quatro modelos construídos em geometria 3D original: mesa cirúrgica segmentada, carrinho médico com gavetas e utensílios, bancada de laboratório com instrumento, amostras e terminal, cápsula de contenção com reforços e indicadores. Materiais procedurais PBR com rugosidade, metalicidade, microdesgaste, bevel e iluminação ortográfica no Blender.
+- Reutiliza renderizador Cycles e seleção temática dos 52 interiores. Substitui quatro ilustrações provisórias existentes por sprites raster de até 1024 px; total previsto de 19 modelos, incluindo 15 externos CC0 e quatro originais. Nenhuma nova colisão, nem malha 3D em runtime. Proveniência por arquivo e SHA-256. CI exige resolução, transparência e presença dos quatro estilos em campanha.
+- Não houve renderização local (Blender indisponível). Qualidade visual e desempenho no aparelho ainda precisam de verificação. Integração preparada em branch até aprovação da build 100.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

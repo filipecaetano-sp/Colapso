@@ -1993,7 +1993,7 @@ func _run() -> void:
 	root.add_child(hd_scene_041)
 	hd_scene_041.set_physics_process(false)
 	await physics_frame
-	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=15:
+	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=19:
 		fail("photographic art and rendered meshes loaded")
 		return
 	for key_041 in hd_scene_041.level.model_textures:
@@ -2027,7 +2027,7 @@ func _run() -> void:
 		world_042.open_campaign = true
 		root.add_child(world_042)
 		await physics_frame
-		if world_042.model_textures.size()!=15:
+		if world_042.model_textures.size()!=19:
 			fail("complete model library")
 			return
 		for item_042 in world_042.props:
@@ -2057,6 +2057,11 @@ func _run() -> void:
 		fail("rendered prop aspect ratio")
 		return
 	print("PASS 0.45 fifteen models, thematic placement and aspect preservation")
+	for key_046 in ["surgical_table","med_cart","lab_station","containment_pod"]:
+		if not rendered_042.has(key_046):
+			fail("original medical prop not integrated "+key_046)
+			return
+	print("PASS 0.46 nineteen rendered props including four medical themes")
 
 
 
