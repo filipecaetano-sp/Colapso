@@ -80,6 +80,8 @@ var premium_buy_button: Button
 var premium_buy_label: Label
 var crate_summary_button: Button
 var premium_rounds: Dictionary = {}
+var hud_slots: Control
+const HUDSlots = preload("res://systems/hud_slots.gd")
 const PREMIUM_MULTIPLIER := 1.30
 var hud_cash: Label
 var hud_boxes: Label
@@ -1285,8 +1287,15 @@ func _build_hud() -> void:
 	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	weapon_panel.offset_left = -116
 	weapon_panel.offset_right = 116
-	weapon_panel.offset_top = -106
-	weapon_panel.offset_bottom = -12
+	weapon_panel.offset_top = -116
+	weapon_panel.offset_bottom = -22
+	hud_slots = HUDSlots.new()
+	canvas.add_child(hud_slots)
+	hud_slots.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hud_slots.offset_left = -100
+	hud_slots.offset_right = 100
+	hud_slots.offset_top = -19
+	hud_slots.offset_bottom = -3
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation",0)
 	weapon_panel.add_child(right)
@@ -1583,6 +1592,7 @@ func _update_hud() -> void:
 		weapon_label.text += " · "+("FOGO" if equipped_mod=="fire" else "GELO")
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
+	hud_slots.call("sync",player.available_weapons,player.weapon)
 	if displayed_weapon!=player.weapon:
 		displayed_weapon = player.weapon
 		weapon_icon.texture = Weapons.preview_texture(player.weapon)

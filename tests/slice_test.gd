@@ -1981,6 +1981,10 @@ func _run() -> void:
 	if hud_scene_048.shoot() or int(hud_scene_048.premium_rounds[0])!=premium_before_051-1:
 		fail("failed shot must not consume premium charge")
 		return
+	hud_scene_048._update_hud()
+	if hud_scene_048.hud_slots.get("current")!=hud_scene_048.player.weapon or hud_scene_048.hud_slots.get("available").size()!=hud_scene_048.player.available_weapons.count(true):
+		fail("live weapon slot markers")
+		return
 	hud_scene_048.show_crate_summary()
 	if hud_scene_048.gear_notice_left<=0.0:
 		fail("interactive crate summary")
