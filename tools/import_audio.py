@@ -48,7 +48,7 @@ def convert(sample,name,page,seconds,speed=1.0):
         dst=Path(temp)/"output.wav"
         # Preserve more bandwidth for short combat recordings; long loops
         # retain the previous compact format to limit APK growth.
-        rate=44100 if name.startswith(("pistol","smg","shotgun","rifle_alt","reload","dry_fire","explosion")) else 22050
+        rate=44100 if name.startswith(("pistol","smg","shotgun","rifle_alt","rifle_heavy","reload","dry_fire","explosion")) else 22050
         filters=f"aresample=44100,asetrate={round(44100*speed)},aresample={rate},highpass=f=40,alimiter=limit=0.85"
         subprocess.run(["ffmpeg","-v","error","-y","-i",str(src),"-t",str(seconds),"-af",filters,"-ac","1","-ar",str(rate),"-c:a","pcm_s16le",str(dst)],check=True,timeout=35)
         with wave.open(str(dst)) as w:
@@ -73,6 +73,8 @@ zombies="https://opengameart.org/content/zombies-sound-pack"
 z=sorted(pack(zombies,r"/zombies\.zip$"),key=lambda x:x[0])
 if len(z)<4: raise ValueError("Need four zombie samples")
 for i in range(4): convert(z[i],"zombie_%d.wav"%i,zombies,2.7)
+# Keep the original 22-clip baseline assertion below. Extra clips are imported
+# after that assertion, preserving the already verified audio contract.
 # The author's OpenGameArt upload avoids Kenney's donation-modal HTML response.
 steps="https://opengameart.org/content/50-rpg-sound-effects"
 samples=pack(steps,r"/RPGsounds_Kenney\.zip$")
@@ -119,6 +121,31 @@ try:
 except Exception as exc:
     print("AUDIO FALLBACK rifle_alt",str(exc),flush=True)
 (OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
+# Reuse existing downloaded packs and actual distinct source members.
+z_unique=[]
+z_hashes=set()
+for member,blob in z:
+    digest=hashlib.sha256(blob).hexdigest()
+    if digest not in z_hashes:
+        z_unique.append((member,blob))
+        z_hashes.add(digest)
+if len(z_unique)<12:
+    raise ValueError("Need twelve distinct infected recordings")
+for i in range(4,12):
+    convert(z_unique[i],f"zombie_{i}.wav",zombies,2.7)
+# Additional rifle recording, not a claim that the fictional weapons are real.
+gun_samples=pack(shots,r"/sounds\.zip$")
+convert(pick(gun_samples,r"mosin|nagant"),"rifle_heavy.wav",shots,1.5)
+convert(file_sample(reload,"clipload1.wav"),"reload_alt.wav",reload,1.5)
+convert(file_sample(reload,"singlebullet1.wav"),"reload_single.wav",reload,1.5)
+bang_page="https://opengameart.org/content/100-cc0-sfx"
+bangs=pack(bang_page,r"100-CC0-SFX\.zip$")
+convert(pick(bangs,r"explosion"),"explosion_alt.wav",bang_page,2.5)
+required=[f"zombie_{i}.wav" for i in range(12)]+["rifle_heavy.wav","reload_alt.wav","reload_single.wav","explosion_alt.wav"]
+if len({REPORT[k]["sha256"] for k in required})!=len(required):
+    raise ValueError("Duplicate extended combat sounds")
+(OUT/"provenance.json").write_text(json.dumps(REPORT,indent=2),encoding="utf-8")
+print("PASS 0.47 twelve infected clips and four additional combat samples",flush=True)
 print("Total audio clips:",len(REPORT),flush=True)
 
 subprocess.run(["python3",str(ROOT/"tools/import_art.py")],check=True,timeout=420)

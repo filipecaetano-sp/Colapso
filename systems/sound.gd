@@ -1,6 +1,6 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt","theme_industry","theme_hospital","theme_lab","metalstep_0","metalstep_1","metalstep_2","metalstep_3","impact_metal_0","impact_metal_1","impact_wood_0","impact_wood_1","impact_concrete_0","impact_concrete_1"]
+const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt","theme_industry","theme_hospital","theme_lab","metalstep_0","metalstep_1","metalstep_2","metalstep_3","impact_metal_0","impact_metal_1","impact_wood_0","impact_wood_1","impact_concrete_0","impact_concrete_1","zombie_4","zombie_5","zombie_6","zombie_7","zombie_8","zombie_9","zombie_10","zombie_11","rifle_heavy","reload_alt","reload_single","explosion_alt"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var combat_cursor := 0
@@ -34,6 +34,10 @@ var rain_mix := 0.0
 var room_mix := 0.0
 var last_impact := -1000
 var surface_cursor := {}
+var variant_cursor: Dictionary = {}
+var vocal_order: Array[String] = []
+var last_vocal := ""
+const SAMPLE_GROUPS := {"pistol":["pistol"],"smg":["smg","rifle_alt"],"rifle_alt":["rifle_alt"],"rifle_heavy":["rifle_heavy","rifle_alt"],"reload":["reload","reload_alt"],"reload_single":["reload_single","reload"],"explosion":["explosion","explosion_alt"]}
 var room_bus: StringName
 var blocked_bus: StringName
 var room_reverb: AudioEffectReverb
@@ -138,11 +142,41 @@ func mix_environment(inside: bool,delta: float,rain: float=0.0) -> void:
 	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
 	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix*ambience_gain))
 	chapter_ambience.volume_db = linear_to_db(maxf(0.001,0.085*(0.45+0.55*room_mix)*ambience_gain))
+func next_sample(key: String) -> String:
+	if key.begins_with("zombie_"):
+		if vocal_order.is_empty():
+			for i in range(12):
+				var candidate := "zombie_%d" % i
+				if streams.has(candidate):
+					vocal_order.append(candidate)
+			vocal_order.shuffle()
+			if vocal_order.size()>1 and vocal_order.back()==last_vocal:
+				var first_clip: String = vocal_order[0]
+				vocal_order[0] = vocal_order.back()
+				vocal_order[vocal_order.size()-1] = first_clip
+		if not vocal_order.is_empty():
+			last_vocal = vocal_order.pop_back()
+			return last_vocal
+		return key
+	if not SAMPLE_GROUPS.has(key):
+		return key
+	var available: Array[String] = []
+	for candidate in SAMPLE_GROUPS[key]:
+		if streams.has(candidate):
+			available.append(candidate)
+	if available.is_empty():
+		return "smg" if key=="rifle_alt" or key=="rifle_heavy" else key
+	var index := int(variant_cursor.get(key,0))%available.size()
+	variant_cursor[key] = (index+1)%available.size()
+	return available[index]
+
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
+	if paused:
+		return
+	var event_key := key
 	if key=="dry_fire" and not streams.has(key):
 		key = "reload"
-	if key=="smg" and streams.has("rifle_alt"):
-		key = "rifle_alt"
+	key = next_sample(key)
 	if paused or not streams.has(key) or voices.is_empty():
 		return
 	if key.begins_with("impact"):
@@ -152,8 +186,8 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 		last_impact = now
 	# Reserve six voices for the player's weapon and reload. Crowds and
 	# repeated impacts cannot interrupt the player's feedback.
-	var weapon_sound := key in ["pistol","smg","rifle_alt","shotgun"]
-	var reload_sound := key in ["reload","reload_smg","reload_shotgun","dry_fire"]
+	var weapon_sound := event_key in ["pistol","smg","rifle_alt","rifle_heavy","shotgun"]
+	var reload_sound := event_key in ["reload","reload_smg","reload_shotgun","reload_single","dry_fire"]
 	var combat := weapon_sound or reload_sound
 	var first := 0 if weapon_sound else (4 if reload_sound else 6)
 	var last := 4 if weapon_sound else (6 if reload_sound else voices.size())
@@ -184,7 +218,7 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 		var query := PhysicsRayQueryParameters2D.create(listener.global_position,at,1)
 		blocked = not get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 		attenuation_db = occlusion_gain(blocked,listener.global_position.distance_to(at))
-	if key=="explosion":
+	if event_key=="explosion":
 		duck = 1.0
 	voice.bus = blocked_bus if blocked else room_bus
 	voice.volume_db = volume+attenuation_db
@@ -222,6 +256,8 @@ func _exit_tree() -> void:
 	for voice in voices:
 		voice.stream = null
 	streams.clear()
+	vocal_order.clear()
+	variant_cursor.clear()
 	voices.clear()
 	for name_bus in [blocked_bus,room_bus]:
 		var index := AudioServer.get_bus_index(name_bus)

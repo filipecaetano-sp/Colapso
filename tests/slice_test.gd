@@ -836,6 +836,25 @@ func _run() -> void:
 	if int(audio_047.surface_cursor.get("wood",-1))!=1:
 		fail("material sound selection")
 		return
+	var vocal_keys_047 := {}
+	var previous_vocal_047 := ""
+	for i_vocal_047 in range(24):
+		var vocal_047: String = audio_047.next_sample("zombie_0")
+		if vocal_047==previous_vocal_047:
+			fail("immediate vocal repetition")
+			return
+		vocal_keys_047[vocal_047] = true
+		previous_vocal_047 = vocal_047
+		if i_vocal_047==11 and vocal_keys_047.size()!=12:
+			fail("complete infected sample rotation")
+			return
+	if audio_047.next_sample("explosion")==audio_047.next_sample("explosion") or audio_047.next_sample("reload")==audio_047.next_sample("reload"):
+		fail("combat sample rotation")
+		return
+	if audio_047.next_sample("rifle_heavy")!="rifle_heavy" or audio_047.next_sample("reload_single")!="reload_single":
+		fail("dedicated rifle and revolver reload samples")
+		return
+	print("PASS 0.47 expanded combat sample rotation")
 	audio_047.queue_free()
 	await process_frame
 	if AudioServer.bus_count!=bus_count_047:
