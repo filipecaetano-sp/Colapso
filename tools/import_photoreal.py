@@ -7,17 +7,18 @@ from urllib.request import Request,urlopen
 from urllib.parse import urlparse,unquote
 import hashlib, io, json, tempfile, subprocess, time
 from PIL import Image, ImageChops
+import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets/art/generated"
 MATERIALS={
  "industrial":("concrete_floor_02",2048),
  "clinical":("large_floor_tiles_02",2048),
- "wall":("cracked_concrete_wall",1024),
- "roof":("corrugated_iron_04",1024),
- "grass":("sparse_grass",1024),
+ "wall":("cracked_concrete_wall",2048),
+ "roof":("corrugated_iron_04",2048),
+ "grass":("sparse_grass",2048),
  "road":("asphalt_floor",2048),
- "rubble":("cracked_concrete",1024),
+ "rubble":("cracked_concrete",2048),
 }
 MODELS={"push_crate":"wooden_military_crate","barrel":"barrel_03","rack":"painted_wooden_cabinet_02",
         "crate":"wooden_crate_02","desk":"metal_office_desk","sofa":"sofa_02",
@@ -59,7 +60,7 @@ def verified(entry):
     return data
 def map_entry(info,kind,res):
     aliases={"diff":("diffuse","diff","color","colour","albedo","basecolor","basecolour","col"),
-             "ao":("ao","ambientocclusion")}
+             "ao":("ao","ambientocclusion"),"normal":("nor_gl","normalgl","normalopengl")}
     def normalize(key):
         return "".join(c for c in key.lower() if c.isalnum())
     groups={normalize(k):v for k,v in info.items() if isinstance(v,dict)}
@@ -74,13 +75,39 @@ def map_entry(info,kind,res):
 def record(report,path,asset,sources,method):
     img=Image.open(path)
     report[path.name]={"source":"https://polyhaven.com/a/"+asset,"license":"CC0 1.0","author":"Poly Haven contributors","files":sources,"transformation":method,"sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"width":img.width,"height":img.height}
+def shade_normal(image,normal):
+    """Bake restrained directional microrelief from a real OpenGL normal map."""
+    n=np.asarray(normal.convert("RGB").resize(image.size,Image.Resampling.LANCZOS),dtype=np.float32)/127.5-1.0
+    length=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),0.0001)
+    n=n/length
+    light=np.array([-0.38,0.46,0.8025],dtype=np.float32)
+    illumination=np.clip(np.sum(n*light,axis=2),0,1)
+    factor=np.clip(1.0+(illumination-light[2])*0.34,0.76,1.13)
+    linear=np.asarray(image.convert("RGB"),dtype=np.float32)/255
+    linear=np.power(linear,2.2)*factor[...,None]
+    return Image.fromarray(np.uint8(np.round(np.clip(linear,0,1)**(1/2.2)*255)),"RGB")
+
 def material(report,kind,asset,size):
     info=files(asset)
     print("Resolving material",asset,"channels",sorted(info),flush=True)
+    source_res="2k"
     entry=map_entry(info,"diff","2k")
-    img=Image.open(io.BytesIO(verified(entry))).convert("RGB")
+    if kind in ("industrial","clinical","road"):
+        try:
+            candidate=map_entry(info,"diff","4k")
+            candidate_image=Image.open(io.BytesIO(verified(candidate))).convert("RGB")
+            if min(candidate_image.size)<4096:
+                raise ValueError("4K source smaller than advertised")
+            entry=candidate
+            source_res="4k"
+            img=candidate_image
+        except (OSError,ValueError,KeyError) as exc:
+            print("4K source unavailable; using verified 2K",asset,str(exc),flush=True)
+    if source_res=="2k":
+        img=Image.open(io.BytesIO(verified(entry))).convert("RGB")
     # Retain true 2K source; downsample only small-scale materials.
-    if min(img.size)<size:
+    source_size=img.size
+    if min(img.size)<max(size,4096 if source_res=="4k" else 2048):
         raise ValueError(f"Source {asset} smaller than required {size}: {img.size}")
     img=img.resize((size,size),Image.Resampling.LANCZOS)
     sources=[entry["url"]]
@@ -92,10 +119,20 @@ def material(report,kind,asset,size):
         sources.append(ao["url"])
     except (KeyError,ValueError) as exc:
         print("Optional AO unavailable",asset,str(exc),flush=True)
+    normal_baked=False
+    if kind in ("industrial","clinical","wall","roof","road","rubble"):
+        try:
+            normal=map_entry(info,"normal","2k")
+            img=shade_normal(img,Image.open(io.BytesIO(verified(normal))))
+            sources.append(normal["url"])
+            normal_baked=True
+        except (OSError,KeyError,ValueError) as exc:
+            print("Optional normal unavailable",asset,str(exc),flush=True)
     path=OUT/f"photo_{kind}.png"
     img.save(path,optimize=True)
     record(report,path,asset,sources,"photographic diffuse map, mild baked AO when available")
-    print("Photographic material",kind,img.size,flush=True)
+    report[path.name].update({"source_resolution":list(source_size),"normal_baked":normal_baked})
+    print("Photographic material",kind,img.size,"source",source_size,"normal baked",normal_baked,flush=True)
 def model(report,kind,asset):
     info=files(asset)
     print("Resolving model",asset,"channels",sorted(info),flush=True)

@@ -182,6 +182,30 @@ func _run() -> void:
 	showcase.queue_free()
 	print("PASS 0.23 character lineup render")
 	await process_frame
+	var infected_showcase := Node2D.new()
+	root.add_child(infected_showcase)
+	var infected_background := ColorRect.new()
+	infected_background.color = Color("#172126")
+	infected_background.size = Vector2(1280,720)
+	infected_showcase.add_child(infected_background)
+	for i_044 in range(9):
+		var actor_044 = actor_script.new()
+		actor_044.kind = ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"][i_044]
+		actor_044.appearance_variant = i_044%4
+		actor_044.position = Vector2(150.0+float(i_044%5)*245.0,200.0+float(i_044/5)*290.0)
+		actor_044.scale = Vector2.ONE*2.5
+		infected_showcase.add_child(actor_044)
+		actor_044.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var infected_frame_044 := root.get_texture().get_image()
+	if infected_frame_044.is_empty() or infected_frame_044.save_png(out.path_join("infected_motion.png"))!=OK:
+		push_error("CAPTURE FAILED infected motion")
+		quit(1)
+		return
+	infected_showcase.queue_free()
+	await process_frame
+	print("PASS 0.44 nine infected motion showcase capture")
 	for stage_030 in range(4):
 		var chapter_view = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
 		root.add_child(chapter_view)

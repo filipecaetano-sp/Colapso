@@ -1208,6 +1208,27 @@ func _run() -> void:
 	animation.queue_free()
 	await process_frame
 	print("PASS 0.22 animation transitions, follow-through and directional death")
+	var art_script_044 = load("res://systems/actor_art.gd")
+	var profiles_044 := {}
+	for kind_044 in ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
+		var actor_044 = art_script_044.new()
+		actor_044.kind = kind_044
+		root.add_child(actor_044)
+		profiles_044[str(actor_044.visual_profile)] = true
+		actor_044.stride_phase = 0.0
+		actor_044.update_art(0.1,Vector2.RIGHT,Vector2.RIGHT)
+		if not actor_044.moving_visual or actor_044.stride_phase<=0.0:
+			fail("infected locomotion profile")
+			return
+		actor_044.queue_free()
+	if profiles_044.size()!=9 or art_script_044.motion_profile("runner")[0]<=art_script_044.motion_profile("brute")[0]:
+		fail("distinct infected gait profiles")
+		return
+	if art_script_044.attack_extension(0.5,1.0,0.0,0.1)!=0.5 or art_script_044.attack_extension(0.0,1.0,0.05,0.1)!=0.5:
+		fail("continuous attack curve")
+		return
+	await process_frame
+	print("PASS 0.44 nine infected motion profiles and continuous attack recovery")
 	var identity = load("res://scenes/mission.tscn").instantiate()
 	identity.profile_path = PATH
 	root.add_child(identity)
@@ -1556,7 +1577,7 @@ func _run() -> void:
 			return
 		for id_031 in material_scene.level.environment_materials:
 			var material_texture: Texture2D = material_scene.level.environment_materials[id_031]
-			if material_texture.get_width()!=(256 if id_031=="oil" else (2048 if id_031 in ["industrial","clinical","road"] else 1024)):
+			if material_texture.get_width()!=(256 if id_031=="oil" else 2048):
 				fail("material raster dimensions")
 				return
 		material_scene.sector = 1
@@ -1926,6 +1947,9 @@ func _run() -> void:
 					return
 		if authored_props_043 != world_040.annex_rooms.size()*2+[17,27,31,34][stage_040]:
 			fail("authored furniture count")
+			return
+		if not is_instance_valid(world_040.room_art_atlas) or world_040.room_art_atlas.get_size()!=Vector2(3600,2640):
+			fail("baked campaign room art")
 			return
 		var landscape_043: Array = load("res://systems/world_plans.gd").landscape(stage_040)
 		if landscape_043.size()!=[12,12,11,12][stage_040]:

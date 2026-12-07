@@ -216,6 +216,7 @@ var environment_materials: Dictionary = {}
 var photo_material_count := 0
 var model_textures: Dictionary = {}
 var rubble_texture: Texture2D
+var room_art_atlas: Texture2D
 
 func _load_photographic_art() -> void:
 	for id in ["industrial","clinical","wall","roof","grass","road","rubble"]:
@@ -476,6 +477,10 @@ func _ready() -> void:
 	chapter_layout = not authored_operation and campaign_stage>=0 and campaign_stage<4
 	_load_environment_materials()
 	_load_photographic_art()
+	if open_campaign:
+		var atlas_path := "res://assets/art/generated/room_art_%d.png" % campaign_stage
+		if ResourceLoader.exists(atlas_path):
+			room_art_atlas = load(atlas_path) as Texture2D
 	_load_prop_detail()
 	if photo_material_count>0 or not ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
 		road_texture = environment_materials["road"]
@@ -1173,11 +1178,14 @@ func _draw_room_identity() -> void:
 		draw_rect(Rect2(bay.end-Vector2(17,3),Vector2(17,3)),Color(0.75,0.68,0.46,0.52))
 
 func _draw_geometry() -> void:
+	if is_instance_valid(room_art_atlas):
+		draw_texture_rect(room_art_atlas,Rect2(0,0,WIDTH,HEIGHT),false)
 	for rect in interiors:
 		var floor_art: Texture2D = environment_materials["clinical"] if chapter_layout and campaign_stage in [2,3] else (environment_materials["industrial"] if chapter_layout and campaign_stage==1 else interior_texture)
 		if room_metadata.has(rect):
 			floor_art = environment_materials[room_metadata[rect]["floor"]]
-		draw_texture_rect(floor_art,rect,true,Color(0.90,0.91,0.87) if room_metadata.has(rect) else Color(0.79,0.81,0.78))
+		if not is_instance_valid(room_art_atlas) or not room_metadata.has(rect):
+			draw_texture_rect(floor_art,rect,true,Color(0.90,0.91,0.87) if room_metadata.has(rect) else Color(0.79,0.81,0.78))
 		if room_metadata.has(rect):
 			draw_string(ThemeDB.fallback_font,rect.position+Vector2(34,35),str(room_metadata[rect]["name"]).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#adb9ad"))
 			draw_rect(rect.grow(-28),Color(0.48,0.56,0.49,0.20),false,2)

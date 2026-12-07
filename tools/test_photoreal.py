@@ -18,6 +18,16 @@ class MetadataTests(unittest.TestCase):
     def test_ao(self):
         entry={"url":"https://dl.polyhaven.org/ao.png"}
         self.assertEqual(map_entry({"AO":{"1k":{"png":entry}}},"ao","1k"),entry)
+    def test_normal_alias(self):
+        entry={"url":"normal"}
+        self.assertEqual(map_entry({"nor_gl":{"2k":{"png":entry}}},"normal","2k"),entry)
+    def test_normal_shading_preserves_flat_surface(self):
+        base=Image.new("RGB",(8,8),(110,120,130))
+        flat=Image.new("RGB",(8,8),(128,128,255))
+        side=Image.new("RGB",(8,8),(255,128,128))
+        out=importer.shade_normal(base,flat)
+        self.assertTrue(all(abs(a-b)<=1 for a,b in zip(out.getpixel((0,0)),base.getpixel((0,0)))))
+        self.assertLess(importer.shade_normal(base,side).getpixel((0,0))[0],110)
     def test_missing_is_explicit(self):
         with self.assertRaisesRegex(ValueError,"API keys"):
             map_entry({"Rough":{"2k":{"jpg":{"url":"bad"}}}},"diff","2k")

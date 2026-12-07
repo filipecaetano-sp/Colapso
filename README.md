@@ -93,3 +93,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.42.0: corrige descoberta do canal Diffuse na API Poly Haven (builds #91/#92 falharam na importação). Biblioteca planejada passa a nove modelos 3D CC0, com seis novos modelos e prioridade de sprite temático, câmera levemente oblíqua e enquadramento pelos vértices projetados. Cache de fontes com MD5, testes de contrato offline e captura de oficina. CI pendente; não afirmar assets renderizados até confirmação.
 
 0.42.0: build #97 integralmente aprovada, APK assinado publicado (71.381.095 bytes). 0.43.0 integra 109 móveis físicos adicionais, 47 superfícies fotográficas externas e quatro capturas de ambientes mobiliados. CI pendente; sem alegação de paridade visual ou FPS Android.
+
+0.43.0 aprovada integralmente na build #98. 0.44.0 integra animações específicas de infectados, composição nativa dos 52 interiores e sete materiais fotográficos 2K, com fonte 4K quando disponível e microrelevo de normais pré-calculado. Testes e APK 0.44 pendentes; orçamento bruto de texturas aumentado e desempenho Android a medir.
