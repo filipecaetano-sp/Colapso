@@ -62,6 +62,20 @@ const TacticalMap = preload("res://systems/tactical_map.gd")
 const Controls = preload("res://systems/controls.gd")
 const TouchAction = preload("res://systems/hud_touch_button.gd")
 const COMBAT_ZOOM := 0.84
+const WEAPON_FRAME = preload("res://assets/art/hud/weapon_frame.svg")
+const STATUS_FRAME = preload("res://assets/art/hud/status_frame.svg")
+const HEALTH_ICON = preload("res://assets/art/hud/health.svg")
+const VEST_ICON = preload("res://assets/art/hud/vest.svg")
+const CASH_ICON = preload("res://assets/art/hud/cash.svg")
+const CRATE_ICON = preload("res://assets/art/hud/crate.svg")
+const GRENADE_PRICE := 60
+var hud_vest: Label
+var ammo_buy_button: Button
+var grenade_buy_button: Button
+var ammo_buy_label: Label
+var grenade_buy_label: Label
+var run_rare_count := 0
+var boss_cache_count := 0
 var hud_cash: Label
 var hud_boxes: Label
 var hud_time: Label
@@ -969,6 +983,8 @@ func _collect() -> void:
 		if player.position.distance_to(permanent_drops[i]["at"])<42.0:
 			var reward: Dictionary = permanent_drops.pop_at(i)
 			recovered_weapons.append({"weapon":reward["weapon"],"tier":reward["tier"]})
+			run_rare_count += 1
+			boss_cache_count += 1
 			player.grant_run_weapon(int(reward["weapon"]),int(reward["tier"]))
 			gear_notice = "CAIXA RARA · EXTRAIA PARA GUARDAR "+str(Weapons.DATA[int(reward["weapon"])]["name"])
 			gear_notice_left = 5.0
@@ -1011,6 +1027,7 @@ func _collect_weapon_cache() -> void:
 		var permanent := bool(item.get("permanent",false))
 		player.grant_run_weapon(index,run_tier)
 		if permanent:
+			run_rare_count += 1
 			recovered_weapons.append({"weapon":index,"tier":maxi(1,run_tier)})
 		gear_notice = str(Weapons.DATA[index]["name"])+" · "+Weapons.TIERS[run_tier]+(" · RARA: EXTRAIA PARA GUARDAR" if permanent else " · SOMENTE NESTA MISSÃO")
 		gear_notice_left = 5.0
@@ -1182,7 +1199,7 @@ func _build_hud() -> void:
 	var col := VBoxContainer.new()
 	top.add_child(col)
 	col.add_theme_constant_override("separation",2)
-	health_label = _hud_label(col,"",16,Color("#eeeeea"))
+	health_label = _hud_icon_label(col,HEALTH_ICON,"",16,Color("#eeeeea"))
 	health_bar = ProgressBar.new()
 	health_bar.max_value = 100
 	health_bar.show_percentage = false
@@ -1190,7 +1207,8 @@ func _build_hud() -> void:
 	health_bar.add_theme_stylebox_override("fill",health_fill)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
-	gear_label = _hud_label(col,"",13,Color("#a6c5dc"))
+	hud_vest = _hud_icon_label(col,VEST_ICON,"",14,Color("#a6dafa"))
+	gear_label = _hud_label(col,"",12,Color("#a6c5dc"))
 	hud_time = _hud_label(col,"00:00",22,Color.WHITE)
 	stats = _hud_label(col,"",13,Color("#c1c1be"))
 	objective_panel = PanelContainer.new()
@@ -1224,8 +1242,14 @@ func _build_hud() -> void:
 	resources.offset_left = -265
 	resources.offset_right = -75
 	resources.offset_top = 12
-	hud_cash = _hud_label(resources,"",23,Color("#e6e6df"))
-	hud_boxes = _hud_label(resources,"",15,Color("#5cdbef"))
+	var resource_frame := PanelContainer.new()
+	resource_frame.add_theme_stylebox_override("panel",_hud_frame(STATUS_FRAME,8))
+	resources.add_child(resource_frame)
+	var resource_col := VBoxContainer.new()
+	resource_col.add_theme_constant_override("separation",2)
+	resource_frame.add_child(resource_col)
+	hud_cash = _hud_icon_label(resource_col,CASH_ICON,"",21,Color("#e6e6df"))
+	hud_boxes = _hud_icon_label(resource_col,CRATE_ICON,"",13,Color("#5cdbef"))
 	hud_cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hud_boxes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ignore_hud_input(resources)
@@ -1247,12 +1271,12 @@ func _build_hud() -> void:
 	boss_panel.add_child(boss_health)
 	boss_panel.hide()
 	weapon_panel = PanelContainer.new()
-	weapon_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.15,0.035,0.04,0.55),Color("#a74a4a"),4.0))
+	weapon_panel.add_theme_stylebox_override("panel",_hud_frame(WEAPON_FRAME,8))
 	canvas.add_child(weapon_panel)
 	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	weapon_panel.offset_left = -116
 	weapon_panel.offset_right = 116
-	weapon_panel.offset_top = -91
+	weapon_panel.offset_top = -106
 	weapon_panel.offset_bottom = -12
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation",0)
@@ -1285,12 +1309,16 @@ func _build_hud() -> void:
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
 	_hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
-	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(202,-79),Vector2(70,70),Control.PRESET_BOTTOM_LEFT,_reload)
+	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(225,-79),Vector2(70,70),Control.PRESET_BOTTOM_LEFT,_reload)
 	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-302,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
 	interact_button = _hud_action(canvas,"action","Interagir",Vector2(-235,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,interact)
 	ability_button = _hud_action(canvas,"ability","Habilidade",Vector2(244,-205),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_ability)
 	if is_instance_valid(field_objectives):
 		knife_button = _hud_action(canvas,"knife","Faca",Vector2(145,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,melee)
+	ammo_buy_button = _hud_action(canvas,"buy_ammo","Comprar munição",Vector2(-281,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_ammo)
+	grenade_buy_button = _hud_action(canvas,"buy_grenade","Comprar granada",Vector2(209,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_grenade)
+	ammo_buy_label = _hud_supply_label(canvas,Vector2(-315,-119))
+	grenade_buy_label = _hud_supply_label(canvas,Vector2(175,-119))
 	gear_panel = PanelContainer.new()
 	canvas.add_child(gear_panel)
 	gear_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.06,0.88),Color("#779084"),8.0))
@@ -1337,6 +1365,74 @@ func _build_hud() -> void:
 			finish(false)
 		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else "res://scenes/menu.tscn"))
 	overlay.hide()
+func _hud_frame(texture: Texture2D,margin: int) -> StyleBoxTexture:
+	var skin := StyleBoxTexture.new()
+	skin.texture = texture
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
+		skin.set_texture_margin(side,16.0)
+		skin.set_content_margin(side,float(margin))
+	return skin
+
+func _hud_supply_label(parent: Node,offset: Vector2) -> Label:
+	var label := Label.new()
+	parent.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	label.offset_left = offset.x
+	label.offset_right = offset.x+140
+	label.offset_top = offset.y
+	label.offset_bottom = offset.y+26
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size",15)
+	label.add_theme_color_override("font_color",Color("#b9e9ff"))
+	label.add_theme_color_override("font_outline_color",Color.BLACK)
+	label.add_theme_constant_override("outline_size",5)
+	return label
+
+func _hud_icon_label(parent: Control,icon: Texture2D,value: String,points: int,tint: Color) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",5)
+	parent.add_child(row)
+	var art := TextureRect.new()
+	art.texture = icon
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(22,22)
+	art.modulate = tint
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(art)
+	var label := _hud_label(row,value,points,tint)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+func ammo_offer() -> Dictionary:
+	var index: int = player.weapon
+	var cap := int(Weapons.DATA[index]["reserve"])*2
+	var count := clampi(cap-player.reserves[index],0,int(Weapons.DATA[index]["capacity"])*2)
+	var unit_price := 2 if int(Weapons.DATA[index]["family"])==2 or index>=5 else 1
+	return {"count":count,"price":count*unit_price}
+
+func buy_ammo() -> bool:
+	if state!="active":
+		return false
+	var offer := ammo_offer()
+	if int(offer["count"])<=0 or cash<int(offer["price"]):
+		return false
+	cash -= int(offer["price"])
+	player.reserves[player.weapon] += int(offer["count"])
+	sound.play_at("cash",player.position,-10)
+	_update_hud()
+	return true
+
+func buy_grenade() -> bool:
+	if state!="active" or cash<GRENADE_PRICE or player.grenades>=player.grenade_capacity():
+		return false
+	cash -= GRENADE_PRICE
+	player.grenades += 1
+	sound.play_at("cash",player.position,-10)
+	_update_hud()
+	return true
+
 func _hud_label(parent: Control,value: String,points: int,tint: Color) -> Label:
 	var label := Label.new()
 	label.text = value
@@ -1416,7 +1512,7 @@ func _update_hud() -> void:
 		stats.text = "%s  %d/3  |  $%d  |  %d ABATES" % [["RESIDENCIAL","DEPÓSITO","QUARENTENA"][sector],sector+1,cash,kills]
 	if Campaign.valid(campaign_stage):
 		stats.text = "CAP %02d · SETOR %d/3 · $%d · %d ABATES" % [campaign_stage+1,sector+1,cash,kills]
-	health_label.text = "+ %d / 100" % ceili(player.health)
+	health_label.text = "%d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
 	objective.text = ("SIGA UMA PASSAGEM LIBERADA" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
@@ -1441,7 +1537,7 @@ func _update_hud() -> void:
 		if field_objectives.can_extract() and is_instance_valid(vip):
 			objective.text = "LIBERE O SOBREVIVENTE" if not vip.released else "ESCOLTE O VIP · VIDA %d%%" % ceili(vip.health)
 	hud_cash.text = "$ %d" % cash
-	hud_boxes.text = "CAIXAS %d  |  RARAS %d" % [run_cache_count+collected_boxes.size(),recovered_weapons.size()]
+	hud_boxes.text = "CAIXAS %d · RARAS %d" % [run_cache_count+collected_boxes.size()+boss_cache_count,run_rare_count] if is_instance_valid(field_objectives) else "CAIXAS %d" % [run_cache_count+collected_boxes.size()]
 	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
 	stats.text = "%d ABATES · Nv.%d" % [kills,operator_level]
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
@@ -1470,7 +1566,15 @@ func _update_hud() -> void:
 		knife_button.tooltip_text = "Faca (ilimitada)"
 		knife_button.set("counter","∞")
 		knife_button.queue_redraw()
-	gear_label.text = "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
+	hud_vest.text = "COLETE %d%%" % roundi(player.slot_protection("vest")*100.0) if player.equipment.get("vest",false) else "SEM COLETE"
+	gear_label.text = "PROTEÇÃO TOTAL %d%%" % roundi(player.damage_reduction()*100.0)
+	var offer := ammo_offer()
+	ammo_buy_button.disabled = int(offer["count"])<=0 or cash<int(offer["price"])
+	ammo_buy_label.text = "MUNIÇÃO %d · $%d" % [offer["count"],offer["price"]] if int(offer["count"])>0 else "MUNIÇÃO CHEIA"
+	grenade_buy_button.disabled = cash<GRENADE_PRICE or player.grenades>=player.grenade_capacity()
+	grenade_buy_label.text = "GRANADA +1 · $%d" % GRENADE_PRICE if player.grenades<player.grenade_capacity() else "GRANADAS CHEIAS"
+	ammo_buy_button.queue_redraw()
+	grenade_buy_button.queue_redraw()
 	gear_panel.visible = gear_notice_left>0.0
 	if gear_panel.visible:
 		gear_panel.get_node("Notice").text = gear_notice

@@ -76,4 +76,10 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([c+player.facing*9,c+player.facing.rotated(2.45)*6,c+player.facing.rotated(-2.45)*6]),Color("#f5f5e8"))
 	draw_arc(c,r,0,TAU,64,Color("#dc5b5f"),2,true)
 	var life := clampf(player.health/100.0,0.0,1.0)
-	draw_arc(c,r+5,PI*0.66,PI*0.66+PI*1.08*life,36,Color("#52b6ff"),4,true)
+	for i in range(20):
+		var start := PI*0.66+float(i)*PI*1.08/20.0
+		var end := start+PI*1.08/20.0*0.70
+		draw_arc(c,r+5,start,end,4,Color("#52b6ff") if float(i)/20.0<life else Color(0.18,0.22,0.27,0.65),3,true)
+	var protection := clampf(player.damage_reduction(),0.0,0.85)/0.85
+	if protection>0.0:
+		draw_arc(c,r-7,-PI*0.35,-PI*0.35+PI*0.7*protection,24,Color("#a2ddf8"),2,true)

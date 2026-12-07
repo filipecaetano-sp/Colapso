@@ -4,3 +4,6 @@ Original COLAPSO AI-generated reference artwork, produced in the user's conversa
 - thumb.png: 64×64, Git blob 9411864775900ebb93b9711aee04b6013d14e8dc
 - button.png: 96×96, Git blob 18a4dae34e70529c47ab34017ee436545711a755
 These are compact derived assets, not the original full-resolution overlay. The joystick thumb is a separate movable texture.
+
+## Additional original scalable assets (0.50)
+weapon_frame.svg, status_frame.svg, supply_button.svg, health.svg, vest.svg, cash.svg, crate.svg, ammo.svg, grenade.svg. Original vector artwork inspired by the approved reference's palette; no copied commercial sprites. Runtime controls and text remain separate.

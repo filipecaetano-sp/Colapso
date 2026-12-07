@@ -88,13 +88,17 @@ func activate_ability() -> bool:
 	art.queue_redraw()
 	return true
 
+func slot_protection(slot: String) -> float:
+	if not equipment.get(slot,false):
+		return 0.0
+	var item: Dictionary = armor_items.get(slot,{})
+	var extra := Items.bonus(item) if item.get("trait","")=="protection" else 0.0
+	return Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))*(1.0+extra)
+
 func damage_reduction() -> float:
 	var armor := 0.0
 	for slot in Profile.SLOTS:
-		if equipment.get(slot,false):
-			var item: Dictionary = armor_items.get(slot,{})
-			var extra := Items.bonus(item) if item.get("trait","")=="protection" else 0.0
-			armor += Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))*(1.0+extra)
+		armor += slot_protection(slot)
 	armor += 0.01*resilience_rank
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank

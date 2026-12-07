@@ -105,3 +105,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.48.0: HUD de combate reformulado com radar circular, controles vermelhos, botões independentes, armas e munição inferiores e contadores superiores. CI e teste Android pendentes. Menu e economia ainda serão revisados.
 
 0.49.0: três PNGs de HUD derivados da arte gerada, controles funcionais e câmera 0,84×. Correção do teste de oito botões e limpeza de toque na pausa. CI pendente.
+
+0.50.0: nine scalable HUD assets, actual vest protection and mission-cash ammo/grenade purchases. Prepared while 0.49 CI runs; device validation pending.

@@ -1895,7 +1895,7 @@ func _run() -> void:
 	hud_scene_048.set_physics_process(false)
 	await process_frame
 	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
-	if hud_scene_048.hud_actions.size()!=8 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+	if hud_scene_048.hud_actions.size()!=10 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
 		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
 	for button_048 in hud_scene_048.hud_actions:
@@ -1942,8 +1942,34 @@ func _run() -> void:
 	if not grenade_048.get("touch_enabled"):
 		fail("resume enables HUD touches")
 		return
+	hud_scene_048.cash = 200
+	hud_scene_048.player.reserves[0] = 0
+	hud_scene_048.player.grenades = 0
+	hud_scene_048.player.health = 37.0
+	hud_scene_048.player.set_equipment("vest",true)
+	hud_scene_048._update_hud()
+	var offer_050: Dictionary = hud_scene_048.ammo_offer()
+	if not hud_scene_048.health_label.text.contains("37") or not hud_scene_048.hud_vest.text.begins_with("COLETE") or hud_scene_048.player.slot_protection("vest")<=0.0:
+		fail("live health and equipped vest protection")
+		return
+	if not hud_scene_048.buy_ammo() or hud_scene_048.player.reserves[0]!=int(offer_050["count"]) or hud_scene_048.cash!=200-int(offer_050["price"]):
+		fail("ammo purchase exact debit and credit")
+		return
+	if not hud_scene_048.buy_grenade() or hud_scene_048.player.grenades!=1:
+		fail("grenade purchase")
+		return
+	hud_scene_048.cash = 0
+	if hud_scene_048.buy_ammo() or hud_scene_048.buy_grenade():
+		fail("cannot purchase with insufficient money")
+		return
+	hud_scene_048.player.reserves[0] = int(Weapons.DATA[0]["reserve"])*2
+	hud_scene_048.cash = 200
+	if hud_scene_048.buy_ammo() or hud_scene_048.cash!=200:
+		fail("no charge on full ammo")
+		return
 	hud_scene_048.queue_free()
 	await process_frame
+	print("PASS 0.50 live health vest and consumable purchases")
 	print("PASS 0.48 circular reference HUD and independent touch action")
 	print("PASS 0.49 generated transparent skins and wider camera")
 	var detail_world_037 = level_script_032.new()
