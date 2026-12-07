@@ -2201,6 +2201,76 @@ func _run() -> void:
 	nurse_054.queue_free()
 	await process_frame
 	print("PASS 0.53.1 runner 02 atlas selector and fallback")
+	var primordial_055 = art_script.new()
+	primordial_055.kind = "brute"
+	root.add_child(primordial_055)
+	for row_055 in range(8):
+		var angle_055 := float(row_055-2)*PI/4.0
+		if primordial_055.primordial_direction(angle_055)!=row_055:
+			fail("primordial directional row")
+			return
+	if primordial_055.primordial_region(7,21)!=Rect2(2688,896,128,128):
+		fail("primordial atlas cell mapping")
+		return
+	primordial_055.animation_clock = 0.0
+	if primordial_055.primordial_frame()!=0:
+		fail("primordial idle")
+		return
+	primordial_055.moving_visual = true
+	primordial_055.move_blend = 0.5
+	primordial_055.stride_phase = 0.5
+	if primordial_055.primordial_frame()!=4:
+		fail("primordial walk")
+		return
+	primordial_055.move_blend = 1.0
+	if primordial_055.primordial_frame()!=7:
+		fail("primordial run")
+		return
+	primordial_055.attack = 0.05
+	primordial_055.attack_length = 0.4
+	primordial_055.primordial_attack_variant = 0
+	if primordial_055.primordial_frame()!=11:
+		fail("primordial first attack")
+		return
+	primordial_055.primordial_attack_variant = 1
+	if primordial_055.primordial_frame()!=14:
+		fail("primordial second attack")
+		return
+	primordial_055.hurt = 0.1
+	if primordial_055.primordial_frame()!=15:
+		fail("primordial hit priority")
+		return
+	primordial_055.begin_death(Vector2.RIGHT,10.0)
+	if primordial_055.primordial_frame()!=19:
+		fail("primordial death start")
+		return
+	primordial_055.update_art(0.6,Vector2.ZERO,Vector2.ZERO)
+	if primordial_055.primordial_frame()!=21:
+		fail("primordial death end")
+		return
+	if ResourceLoader.exists(primordial_055.PRIMORDIAL_PATH):
+		if not primordial_055.uses_primordial_atlas():
+			fail("primordial texture not active")
+			return
+		var prim_image_055: Image = primordial_055.primordial_atlas.get_image()
+		if prim_image_055.get_size()!=Vector2i(2816,1024) or prim_image_055.detect_alpha()!=Image.ALPHA_BLEND:
+			fail("primordial atlas format")
+			return
+		for row_055 in range(8):
+			for col_055 in range(22):
+				var bounds_055 := prim_image_055.get_region(Rect2i(col_055*128,row_055*128,128,128)).get_used_rect()
+				if bounds_055.size.x<10 or bounds_055.size.y<10 or bounds_055.position.x<2 or bounds_055.position.y<2 or bounds_055.end.x>126 or bounds_055.end.y>126:
+					fail("primordial empty or unpadded cell")
+					return
+		print("PASS primordial 176 extracted poses and texture active")
+	else:
+		if primordial_055.uses_primordial_atlas():
+			fail("primordial fallback")
+			return
+		print("PENDING primordial asset upload")
+	primordial_055.queue_free()
+	await process_frame
+	print("PASS 0.55 primordial eight direction and combat state selection")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

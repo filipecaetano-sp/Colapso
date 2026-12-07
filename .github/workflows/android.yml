@@ -140,6 +140,13 @@ jobs:
           test -s assets/art/infected02/infectada02_runner.png
           sha256sum -c /tmp/runner-atlas.sha256
           grep -F "PASS runner 02 actual native RGBA atlas active" /tmp/godot-slice.log
+          grep -F "PASS 0.55 primordial eight direction and combat state selection" /tmp/godot-slice.log
+          if test -f assets/art/primordial01/primordial.png; then
+            echo "aa1afaffff7d85a12575573c583fca4387742835239de6b309c37c24910d3a62  assets/art/primordial01/primordial.png" | sha256sum -c -
+            grep -F "PASS primordial 176 extracted poses and texture active" /tmp/godot-slice.log
+          else
+            echo "::warning::Primordial prototype atlas not uploaded; existing brute artwork retained"
+          fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log

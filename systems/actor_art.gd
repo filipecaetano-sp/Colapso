@@ -20,6 +20,13 @@ const CIVILIAN_CELL := 256
 # Infectada hospitalar 02: user-supplied transparent PNG, packed into
 # padded native RGBA cells by tools/prepare_runner02.py before import.
 const RUNNER_ATLAS_PATH := "res://assets/art/infected02/infectada02_runner.png"
+const PRIMORDIAL_PATH := "res://assets/art/primordial01/primordial.png"
+const PRIMORDIAL_CELL := 128
+const PRIMORDIAL_COLUMNS := 22
+const PRIMORDIAL_DRAW_SIZE := 144.0
+var primordial_atlas: Texture2D
+var primordial_attack_variant := 0
+var primordial_attack_active := false
 const RUNNER_CELL := 272
 const RUNNER_DRAW_SIZE := 86.0
 var runner_atlas: Texture2D
@@ -46,6 +53,42 @@ func uses_civilian_atlas() -> bool:
 
 func uses_runner_atlas() -> bool:
 	return kind=="runner" and not boss_skin and runner_atlas!=null
+
+func uses_primordial_atlas() -> bool:
+	return kind=="brute" and not boss_skin and primordial_atlas!=null
+
+static func primordial_direction(heading: float) -> int:
+	# The eight authored rows are N, NE, E, SE, S, SW, W, NW.
+	return posmod(roundi(heading/(PI/4.0))+2,8)
+
+static func primordial_region(direction: int,frame: int) -> Rect2:
+	return Rect2(Vector2(clampi(frame,0,21),posmod(direction,8))*PRIMORDIAL_CELL,Vector2.ONE*PRIMORDIAL_CELL)
+
+func primordial_frame() -> int:
+	if dead:
+		return 19+mini(2,floori(clampf(fall,0.0,1.0)*3.0))
+	if hurt>0.0:
+		return 15 if hurt>0.06 else 16
+	if attack>0.0 or strike_left>0.0:
+		return 9+primordial_attack_variant*3+civilian_attack_frame(attack,attack_length,strike_left,strike_duration)-10
+	if impact_offset.length_squared()>4.0 and not moving_visual:
+		return 17 if impact_offset.length_squared()>16.0 else 18
+	if moving_visual:
+		return (6 if move_blend>=0.92 else 3)+cycle_index(stride_phase,3)
+	return posmod(floori(animation_clock*3.0),3)
+
+func _draw_primordial(tint: Color) -> void:
+	var frame := primordial_frame()
+	# Lock the death row to avoid a perspective flip halfway through the fall.
+	var heading := death_facing if dead else facing
+	var region := primordial_region(primordial_direction(heading),frame)
+	var center := civilian_body_offset()
+	# All final prone poses in the reference point right; compensate only that pose.
+	var angle := heading if frame==21 else 0.0
+	draw_set_transform(center,angle,Vector2.ONE)
+	var rect := Rect2(-Vector2.ONE*PRIMORDIAL_DRAW_SIZE*0.5,Vector2.ONE*PRIMORDIAL_DRAW_SIZE)
+	draw_texture_rect_region(primordial_atlas,rect,region,tint,false,true)
+	draw_set_transform(Vector2.ZERO)
 
 func uses_native_infected_atlas() -> bool:
 	return uses_civilian_atlas() or uses_runner_atlas()
@@ -88,7 +131,7 @@ static func civilian_attack_frame(windup: float,length: float,recovery: float,du
 func civilian_visual_heading(direction: Vector2,aim: Vector2) -> Vector2:
 	# Pathfinding can move sideways relative to the target. Animate the actual
 	# travel direction except during committed attacks and hit reactions.
-	if uses_native_infected_atlas() and attack<=0.0 and strike_left<=0.0 and hurt<=0.0 and direction.length_squared()>0.025:
+	if (uses_native_infected_atlas() or uses_primordial_atlas()) and attack<=0.0 and strike_left<=0.0 and hurt<=0.0 and direction.length_squared()>0.025:
 		return direction
 	return aim
 
@@ -315,7 +358,13 @@ func _ready() -> void:
 			runner_atlas = candidate
 		else:
 			push_warning("Infectada 02 atlas inválido; usando arte anterior")
-	if uses_native_infected_atlas():
+	if kind=="brute" and not boss_skin and ResourceLoader.exists(PRIMORDIAL_PATH):
+		var monster_texture := load(PRIMORDIAL_PATH) as Texture2D
+		if monster_texture!=null and monster_texture.get_size()==Vector2(PRIMORDIAL_COLUMNS*PRIMORDIAL_CELL,8*PRIMORDIAL_CELL):
+			primordial_atlas = monster_texture
+		else:
+			push_warning("Primordial atlas inválido; usando arte anterior")
+	if uses_native_infected_atlas() or uses_primordial_atlas():
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if appearance_variant<0:
 		appearance_variant = posmod(get_instance_id(),INFECTED_PALETTES.size())
@@ -380,6 +429,11 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	moving_visual = move_blend>0.18 if not moving_visual else move_blend>0.10
 	time += delta*move_blend*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
 	stride_phase = fposmod(stride_phase+delta*move_blend*float(visual_profile[0]),1.0)
+	if uses_primordial_atlas():
+		var attacking_now := attack>0.0 or strike_left>0.0
+		if attacking_now and not primordial_attack_active:
+			primordial_attack_variant = 1-primordial_attack_variant
+		primordial_attack_active = attacking_now
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
 	strike_left = maxf(0.0,strike_left-delta)
@@ -412,7 +466,7 @@ func _draw() -> void:
 	var shadow_center := Vector2(3,5)
 	var shadow_scale := Vector2.ONE*scale_value
 	var shadow_alpha := 0.65
-	if uses_native_infected_atlas():
+	if uses_native_infected_atlas() or uses_primordial_atlas():
 		shadow_center += civilian_body_offset()
 		if uses_runner_atlas():
 			shadow_scale *= Vector2(0.82,0.92)
@@ -439,6 +493,9 @@ func _draw() -> void:
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
 	var moving: bool = moving_visual and not dead
+	if uses_primordial_atlas():
+		_draw_primordial(tint)
+		return
 	if uses_native_infected_atlas():
 		_draw_native_infected(tint if not dead else Color(0.89,0.84,0.79,0.98))
 		return
