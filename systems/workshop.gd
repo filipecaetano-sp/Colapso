@@ -77,7 +77,7 @@ func _refresh() -> void:
 	var choice := Weapons.mod_choice(data,selected)
 	var spec := Weapons.effective(selected,int(data["weapon_tier_"+str(selected)]),int(data["weapon_rank_"+str(selected)]))
 	Weapons.apply_mod(spec,choice,Weapons.mod_rank(data,selected,choice))
-	info.text = "Dano %.1f × %d · Recarga %.2fs · Dispersão %.3f" % [spec["damage"],spec["pellets"],spec["reload"],spec["spread"]] if owned else "Arma bloqueada: extraia-a antes de modificar."
+	info.text = "Dano %.1f × %d · Recarga %.2fs · DPS ideal %.1f / a 250 px %.1f" % [spec["damage"],spec["pellets"],spec["reload"],Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))] if owned else "Arma bloqueada: extraia-a antes de modificar."
 	for id in Weapons.MOD_IDS:
 		var mod: Dictionary = Weapons.MOD_DATA[id]
 		var rank := Weapons.mod_rank(data,selected,id)

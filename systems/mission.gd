@@ -1,6 +1,7 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const Balance = preload("res://systems/balance.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Feedback = preload("res://systems/combat_feedback.gd")
 var feedback_layer
@@ -397,11 +398,12 @@ func spawn_enemy(kind: String = "") -> void:
 		gear_notice = "AMEAÇA CRÍTICA · "+str(enemy.display_name())
 		gear_notice_left = 3.0
 	if mission_mode=="endless":
-		enemy.health *= minf(2.4,1.0+0.055*float(director.wave-1))
-		enemy.damage *= minf(1.65,1.0+0.025*float(director.wave-1))
+		enemy.health *= director.health_multiplier()
+		enemy.damage *= director.damage_multiplier()
 		enemy.health_ceiling = enemy.health
 		if is_boss:
 			enemy.max_health = enemy.health
+			enemy.special_damage_scale = director.damage_multiplier()
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
@@ -811,6 +813,9 @@ func finish(won: bool) -> void:
 		result_text.text += "\nBÔNUS CARCEREIRO: +$150 · +150 XP · +5 PEÇAS"
 	if mission_mode=="endless":
 		result_text.text = "SOBREVIVÊNCIA ENCERRADA\n%d ONDAS · %d ABATES · %d TOKENS" % [director.completed,kills,earned_tokens]+("" if saved else "\nFalha ao salvar")
+		var wave_parts := Balance.wave_parts(director.completed)
+		if wave_parts>0:
+			result_text.text += "\nONDAS CONCLUÍDAS · +%d PEÇAS" % wave_parts
 		var banked := mini(survival_bosses,director.boss_reward())
 		if banked>0:
 			result_text.text += "\n%d ARAUTO(S) · +%d PEÇAS · +%d XP" % [banked,3*banked,100*banked]
@@ -824,6 +829,8 @@ func _build_hud() -> void:
 	feedback_layer.camera = camera
 	canvas.add_child(feedback_layer)
 	player.damaged.connect(feedback_layer.notify_damage)
+	if mission_mode=="endless":
+		player.damaged.connect(director.track_damage)
 	controls = Controls.new()
 	canvas.add_child(controls)
 	var top := PanelContainer.new()

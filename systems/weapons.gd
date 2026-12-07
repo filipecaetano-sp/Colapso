@@ -3,9 +3,9 @@ const DATA = [
 	{"name":"Pistola","damage":26.0,"capacity":12,"interval":0.28,"reload":1.15,"range":650.0,"pellets":1,"spread":0.035,"reserve":96,"sound":"pistol","impact_force":155.0,"recoil":3.8,"kick":14.0,"muzzle":32.0,"trace_width":1.6,"pose":"handgun","preview":"pistol","reload_sound":"reload","family":0},
 	{"name":"Submetralhadora","damage":15.0,"capacity":30,"interval":0.09,"reload":1.65,"range":540.0,"pellets":1,"spread":0.11,"reserve":180,"sound":"smg","impact_force":95.0,"recoil":2.6,"kick":9.0,"muzzle":38.0,"trace_width":1.3,"pose":"rifle","preview":"smg","reload_sound":"reload_smg","family":1},
 	{"name":"Escopeta","damage":16.0,"capacity":6,"interval":0.72,"reload":2.0,"range":380.0,"pellets":7,"spread":0.24,"reserve":48,"sound":"shotgun","impact_force":85.0,"recoil":8.0,"kick":48.0,"muzzle":42.0,"trace_width":2.0,"pose":"shotgun","preview":"shotgun","reload_sound":"reload_shotgun","family":2},
-	{"name":"Carabina","damage":29.0,"capacity":24,"interval":0.16,"reload":1.85,"range":760.0,"pellets":1,"spread":0.045,"reserve":144,"sound":"rifle_alt","impact_force":170.0,"recoil":4.8,"kick":18.0,"muzzle":43.0,"trace_width":1.7,"pose":"rifle","preview":"rifle","reload_sound":"reload_smg","family":1},
-	{"name":"Revólver pesado","damage":62.0,"capacity":6,"interval":0.52,"reload":2.05,"range":590.0,"pellets":1,"spread":0.025,"reserve":48,"sound":"pistol","impact_force":240.0,"recoil":7.0,"kick":32.0,"muzzle":34.0,"trace_width":2.2,"pose":"handgun","preview":"revolver","reload_sound":"reload","family":0},
-	{"name":"Rifle de precisão","damage":96.0,"capacity":5,"interval":0.90,"reload":2.4,"range":950.0,"pellets":1,"spread":0.012,"reserve":35,"sound":"rifle_alt","impact_force":260.0,"recoil":9.0,"kick":40.0,"muzzle":49.0,"trace_width":2.3,"pose":"rifle","preview":"sniper","reload_sound":"reload_smg","family":1}
+	{"name":"Carabina","damage":27.0,"capacity":24,"interval":0.17,"reload":1.95,"range":760.0,"pellets":1,"spread":0.045,"reserve":144,"sound":"rifle_alt","impact_force":170.0,"recoil":4.8,"kick":18.0,"muzzle":43.0,"trace_width":1.7,"pose":"rifle","preview":"rifle","reload_sound":"reload_smg","family":1},
+	{"name":"Revólver pesado","damage":72.0,"capacity":6,"interval":0.48,"reload":1.85,"range":590.0,"pellets":1,"spread":0.025,"reserve":48,"sound":"pistol","impact_force":240.0,"recoil":7.0,"kick":32.0,"muzzle":34.0,"trace_width":2.2,"pose":"handgun","preview":"revolver","reload_sound":"reload","family":0},
+	{"name":"Rifle de precisão","damage":125.0,"capacity":5,"interval":0.78,"reload":2.2,"range":950.0,"pellets":1,"spread":0.012,"reserve":35,"sound":"rifle_alt","impact_force":260.0,"recoil":9.0,"kick":40.0,"muzzle":49.0,"trace_width":2.3,"pose":"rifle","preview":"sniper","reload_sound":"reload_smg","family":1}
 ]
 const STARTER_COUNT := 3
 
@@ -64,6 +64,25 @@ static func effective(index: int,tier: int=0,rank: int=0) -> Dictionary:
 	spec["tier"] = tier
 	spec["rank"] = rank
 	return spec
+# Theoretical ceiling for sustained direct damage, with auto-reload and
+# the same 60 Hz cooldown quantization as the game. No cover or aim errors.
+static func sustained_dps(spec: Dictionary,hit_fraction: float=1.0) -> float:
+	var capacity := maxi(1,int(spec["capacity"]))
+	var interval_ticks := maxi(1,ceili(float(spec["interval"])*60.0-0.00001))
+	var reload_ticks := maxi(1,ceili(float(spec["reload"])*60.0-0.00001))
+	var cycle := float((capacity-1)*interval_ticks+maxi(interval_ticks,1+reload_ticks))/60.0
+	return float(spec["damage"])*int(spec["pellets"])*capacity*clampf(hit_fraction,0.0,1.0)/cycle
+
+# Expected fraction of a uniform angular spread striking a stationary,
+# centered circular target. This is a geometric estimate, not hit telemetry.
+static func centered_hit_fraction(spec: Dictionary,distance: float,radius: float=18.0) -> float:
+	if distance>float(spec["range"]):
+		return 0.0
+	if distance<=radius:
+		return 1.0
+	var half_angle := asin(clampf(radius/maxf(distance,0.01),0.0,1.0))
+	return clampf(half_angle/maxf(float(spec["spread"]),0.0001),0.0,1.0)
+
 static func upgrade_cost(rank: int) -> Dictionary:
 	var next_rank := clampi(rank,0,MAX_UPGRADE)+1
 	return {"cash":65*next_rank,"parts":2*next_rank}

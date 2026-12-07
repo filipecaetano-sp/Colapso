@@ -2,6 +2,7 @@ extends RefCounted
 const Weapons = preload("res://systems/weapons.gd")
 const Classes = preload("res://systems/classes.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const Balance = preload("res://systems/balance.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
@@ -82,7 +83,7 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 		data["parts"] += 5
 	var banked_elites := clampi(survival_elites,0,maxi(0,floori(float(completed_waves)/5.0)))
 	data["survival_bosses"] += banked_elites
-	data["parts"] += 3*banked_elites
+	data["parts"] += 3*banked_elites+Balance.wave_parts(completed_waves)
 	data["xp"] += 100*banked_elites
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
 	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))

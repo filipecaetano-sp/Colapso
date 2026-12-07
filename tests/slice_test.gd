@@ -972,11 +972,11 @@ func _run() -> void:
 		return
 	arena_mod.finish(false)
 	var bank := Profile.read(workshop_path)
-	if bank["survival_bosses"]!=1 or bank["parts"]!=9:
+	if bank["survival_bosses"]!=1 or bank["parts"]!=11:
 		fail("completed survival elite reward")
 		return
 	arena_mod.finish(false)
-	if Profile.read(workshop_path)["parts"]!=9:
+	if Profile.read(workshop_path)["parts"]!=11:
 		fail("survival reward duplicate")
 		return
 	arena_mod.queue_free()

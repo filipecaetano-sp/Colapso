@@ -1,4 +1,6 @@
 extends RefCounted
+const Balance = preload("res://systems/balance.gd")
+var damage_taken := 0.0
 var wave := 1
 var completed := 0
 var rest := 0.0
@@ -14,31 +16,23 @@ func is_boss_wave() -> bool:
 func boss_reward() -> int:
 	return floori(float(completed)/5.0)
 func choose(rng: RandomNumberGenerator) -> String:
-	var roll := rng.randf()
-	if wave>=9 and roll<0.06:
-		return "frostguard"
-	if wave>=6 and roll<0.12:
-		return "regenerator"
-	if wave>=7 and roll<0.20:
-		return "shielded"
-	if wave>=4 and roll<0.25:
-		return "bloater"
-	if wave>=5 and roll<0.33:
-		return "charger"
-	if wave>=3 and roll<0.42:
-		return "spitter"
-	if wave>=2 and roll<0.52:
-		return "brute"
-	return "runner" if roll<0.57 else "walker"
+	return Balance.choose(Balance.composition(wave),rng.randf())
+func track_damage(amount: float) -> void:
+	damage_taken += maxf(0.0,amount)
+func health_multiplier() -> float:
+	return Balance.health_scale(wave)
+func damage_multiplier() -> float:
+	return Balance.damage_scale(wave)
 func next_wave(health: float,elapsed: float) -> void:
 	completed += 1
 	var duration := maxf(1.0,elapsed-started_at)
-	var damage := maxf(0.0,start_health-health)
+	var damage := maxf(damage_taken,maxf(0.0,start_health-health))
+	damage_taken = 0.0
 	# Adapt spawn cadence, never lower the wave number or count.
 	if damage>35.0 or health<30.0:
-		pressure = maxf(0.78,pressure-0.09)
+		pressure = maxf(Balance.MIN_PRESSURE,pressure-0.09)
 	elif duration<float(quota())*1.8 and damage<15.0:
-		pressure = minf(1.30,pressure+0.07)
+		pressure = minf(Balance.MAX_PRESSURE,pressure+0.07)
 	wave += 1
 	start_health = minf(100.0,health+12.0)
 	started_at = elapsed

@@ -160,7 +160,8 @@ func _build_operation_sector(index: int) -> void:
 			_prop(Rect2(x+690,475,220,60),"cargo")
 			_prop(Rect2(x+775,765,70,70),"crate")
 			_prop(Rect2(x+995,790,45,45),"barrel")
-			_prop(Rect2(x+450,780,112,24),"barricade")
+			# Leave the beacon at (1660,800) and its clearance unobstructed.
+			_prop(Rect2(x+450,875,112,24),"barricade")
 			_prop(Rect2(x+550,940,120,62),"wreck")
 		2:
 			# Quarantine station: open central kill zone, flanking rooms.

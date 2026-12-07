@@ -1,0 +1,94 @@
+extends SceneTree
+const Weapons = preload("res://systems/weapons.gd")
+const Balance = preload("res://systems/balance.gd")
+const Director = preload("res://systems/survival_director.gd")
+const Profile = preload("res://systems/profile.gd")
+const Classes = preload("res://systems/classes.gd")
+func _initialize() -> void:
+	call_deferred("_run")
+func _fail(reason: String) -> void:
+	push_error("BALANCE FAILED "+reason)
+	quit(1)
+func _run() -> void:
+	var rows: Array = []
+	var configs := 0
+	for i in range(Weapons.DATA.size()):
+		var base := Weapons.effective(i)
+		var maxed := Weapons.effective(i,4,5)
+		var base_dps := Weapons.sustained_dps(base)
+		var top_dps := Weapons.sustained_dps(maxed)
+		if base_dps<=0.0 or top_dps<=base_dps or top_dps/base_dps>2.5:
+			_fail("base/max DPS bounds")
+			return
+		var distances := {}
+		for distance in [80.0,250.0,500.0,750.0]:
+			distances[str(int(distance))] = Weapons.sustained_dps(base,Weapons.centered_hit_fraction(base,distance))
+		rows.append({"weapon":base["name"],"ideal_dps":base_dps,"maxed_ideal_dps":top_dps,"estimated_centered_dps":distances})
+		for tier in range(5):
+			for rank in range(6):
+				for id in Weapons.MOD_IDS:
+					for mod_rank in range(4):
+						var spec := Weapons.effective(i,tier,rank)
+						Weapons.apply_mod(spec,id,mod_rank)
+						var dps := Weapons.sustained_dps(spec)
+						if not is_finite(dps) or dps<=0.0 or dps/base_dps>2.8 or float(spec["reload"])<=0.0:
+							_fail("weapon modifier bound")
+							return
+						configs += 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 250
+	var waves: Array = []
+	var prev_hp := 0.0
+	var prev_damage := 0.0
+	for wave in range(1,121):
+		var hp := Balance.health_scale(wave)
+		var damage := Balance.damage_scale(wave)
+		if hp<prev_hp or damage<prev_damage or hp>Balance.HEALTH_CAP or damage>Balance.DAMAGE_CAP:
+			_fail("nonmonotonic or unbounded wave curve")
+			return
+		prev_hp = hp
+		prev_damage = damage
+		var weights := Balance.composition(wave)
+		if wave==1 and (weights["brute"]!=0.0 or weights["charger"]!=0.0):
+			_fail("early elite gating")
+			return
+		if wave==2 and float(weights["brute"])/Balance.total_weight(weights)>0.15:
+			_fail("early brute saturation")
+			return
+		if wave in [1,2,5,10,20,40,80,120]:
+			var counts := {}
+			for i in range(2000):
+				var kind := Balance.choose(weights,rng.randf())
+				counts[kind] = int(counts.get(kind,0))+1
+			waves.append({"wave":wave,"health_multiplier":hp,"damage_multiplier":damage,"weights":weights,"sampled_counts":counts})
+	var director := Director.new()
+	director.track_damage(48.0)
+	director.next_wave(100.0,10.0)
+	if director.pressure>=1.0 or director.damage_taken!=0.0:
+		_fail("healing must not hide received damage")
+		return
+	var economy := []
+	for completed in [0,1,2,5,10,20,40]:
+		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})
+	var costs := {"weapon_max_cash":0,"weapon_max_parts":0,"armor_max_cash":0,"armor_max_parts":0,"module_max_cash":0,"module_max_parts":0}
+	for rank in range(5):
+		var weapon := Weapons.upgrade_cost(rank)
+		var armor := Profile.armor_cost(rank)
+		costs["weapon_max_cash"] += int(weapon["cash"])
+		costs["weapon_max_parts"] += int(weapon["parts"])
+		costs["armor_max_cash"] += int(armor["cash"])
+		costs["armor_max_parts"] += int(armor["parts"])
+	for rank in range(3):
+		var mod := Weapons.mod_cost(rank)
+		costs["module_max_cash"] += int(mod["cash"])
+		costs["module_max_parts"] += int(mod["parts"])
+	var report := {"model":"60Hz ideal auto-reload DPS; geometric spread estimate, not actual gameplay hit rate; seeded wave sampling","weapon_configurations":configs,"weapons":rows,"waves":waves,"economy":economy,"upgrade_costs":costs}
+	DirAccess.make_dir_recursive_absolute("res://build")
+	var file := FileAccess.open("res://build/balance.json",FileAccess.WRITE)
+	if file==null:
+		_fail("report write")
+		return
+	file.store_string(JSON.stringify(report,"  "))
+	file.close()
+	print("PASS 0.25 balance ",configs," configurations; 120 waves; 16000 seeded spawns")
+	quit(0)

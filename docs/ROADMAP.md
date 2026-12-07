@@ -148,6 +148,12 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Três novos assets vetoriais (barricada, destroços madeira/concreto), efeitos por material, fragmentos visuais com trajetória limitada por raycast, máximo de 64 fragmentos transitórios e 64 remanescentes persistentes. Sem física de corpos rígidos.
 - Explosões mantêm potência anterior, cadeia limitada; cobertura de objetos fotografada antes de aplicar dano da mesma explosão, evitando dependência da ordem de iteração. Barricadas e barreiras não geram dinheiro. 
 - Correção da captura do Arauto: remover referência da lista de inimigos e minimapa antes de liberar o Carcereiro. Proteções adicionais em spawn e som. Build #70 passou gameplay e falhou em captura. Testes novos de dano parcial, liberação de rota, resistência, duplicação e limites; captura específica. CI pendente.
+## Entrega 0.25.0 — balanceamento e regressão
+- Build #72 falhou por barricada sobre o terminal do depósito; reposicionada para y=875, testes de acesso preservados.
+- DPS sustentado teórico inclui intervalo, capacidade e recarga quantizados a 60 Hz; estimativa geométrica de acerto por dispersão a 250 px, não telemetria. Arsenal e oficina mostram ambos. Carabina reduzida para 27 de dano / 0,17 s / 1,95 s; revólver aumentado para 72 / 0,48 s / 1,85 s; precisão para 125 / 0,78 s / 2,2 s; armas iniciais preservadas.
+- Pesos de composição por onda, evita 52% brutos na onda 2; elites entram progressivamente. Curvas assintóticas até 2,4× HP e 1,65× dano, incluindo especiais do Arauto. Pressão usa dano efetivo recebido, mesmo com cura. Campanha mantém encontros autorais.
+- Uma peça por duas ondas concluídas, bônus de chefes mantido, sem alterar custos antigos, saves ou moeda acumulada. Teste de recompensa de cinco ondas atualizado de 9 para 11 peças totais na fixture.
+- CI gera balance.json: 3600 combinações de arma/raridade/rank/módulo, 120 ondas, 16000 sorteios fixos, custos e recompensas. Ainda não é simulação integral de partida ou verificação em celular. 
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

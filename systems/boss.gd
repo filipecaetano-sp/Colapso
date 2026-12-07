@@ -6,6 +6,7 @@ const PULSE_RADIUS := 145.0
 const RECOVERY := 0.65
 var variant := "warden"
 var max_health := BASE_HEALTH
+var special_damage_scale := 1.0
 
 func display_name() -> String:
 	return "ARAUTO" if variant=="herald" else TITLE
@@ -92,16 +93,16 @@ func _resolve_special() -> void:
 	if special=="pulse":
 		shockwave.emit(anchor_point)
 		if target.global_position.distance_to(anchor_point)<=pulse_radius() and _clear_attack():
-			target.take_damage(28.0 if phase<3 else 35.0)
+			target.take_damage((28.0 if phase<3 else 35.0)*special_damage_scale)
 	elif special=="nova":
 		var total := 6+phase*2
 		for i in range(total):
-			spit.emit(global_position,locked_aim.rotated(TAU*float(i)/float(total)),10.0+phase*2.0)
+			spit.emit(global_position,locked_aim.rotated(TAU*float(i)/float(total)),(10.0+phase*2.0)*special_damage_scale)
 	elif special=="fan":
 		var count := 3 if phase==1 else (5 if phase==2 else 7)
 		for i in range(count):
 			var angle := (float(i)-float(count-1)/2.0)*0.18
-			spit.emit(global_position,locked_aim.rotated(angle),12.0 if phase<3 else 15.0)
+			spit.emit(global_position,locked_aim.rotated(angle),(12.0 if phase<3 else 15.0)*special_damage_scale)
 	special = ""
 	art.attack = 0.0
 	art.finish_attack(0.22)

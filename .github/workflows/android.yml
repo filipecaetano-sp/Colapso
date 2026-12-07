@@ -71,6 +71,14 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
+      - name: Validate weapon balance and survival economy
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60 godot --headless --path . --script res://tests/balance_test.gd 2>&1 | tee /tmp/godot-balance.log
+          grep -F "PASS 0.25 balance 3600 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
+          test -s build/balance.json
+          if grep -E "SCRIPT ERROR|Parse Error|BALANCE FAILED" /tmp/godot-balance.log; then exit 1; fi
       - name: Measure CPU simulation with 8 and 32 infectados
         shell: bash
         run: |
@@ -162,6 +170,7 @@ jobs:
             build/SHA256SUMS.txt
             build/*.png
             build/benchmark.json
+            build/balance.json
             assets/art/generated/provenance.json
             assets/audio/generated/provenance.json
             /tmp/godot-*.log
@@ -177,7 +186,7 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/benchmark.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash
