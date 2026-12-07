@@ -2134,6 +2134,70 @@ func _run() -> void:
 	print("PASS 0.53 civilian path heading attack recovery and corpse anchor")
 	print("PASS 0.51 original civilian atlas 23 frames and progressive inactive states")
 	print("PASS 0.52 native RGBA civilian atlas and aligned fall orientation")
+	# Verify the runner's selector even before the optional source is uploaded.
+	var nurse_054 = art_script.new()
+	nurse_054.kind = "runner"
+	root.add_child(nurse_054)
+	nurse_054.animation_clock = 0.0
+	if nurse_054.runner_frame()!=0 or nurse_054.runner_frame_region(22)!=Rect2(1088,816,272,272):
+		fail("runner idle or atlas region")
+		return
+	nurse_054.moving_visual = true
+	nurse_054.stride_phase = 0.6
+	nurse_054.move_blend = 0.5
+	if nurse_054.runner_frame()!=4:
+		fail("runner walk")
+		return
+	nurse_054.move_blend = 1.0
+	if nurse_054.runner_frame()!=8:
+		fail("runner normal speed selects run")
+		return
+	nurse_054.attack = 0.02
+	nurse_054.attack_length = 0.20
+	if nurse_054.runner_frame()!=12:
+		fail("runner attack")
+		return
+	nurse_054.cancel_attack()
+	nurse_054.hurt = 0.1
+	if nurse_054.runner_frame()!=13:
+		fail("runner impact")
+		return
+	if ResourceLoader.exists(nurse_054.RUNNER_ATLAS_PATH):
+		if not nurse_054.uses_runner_atlas() or nurse_054.uses_civilian_atlas():
+			fail("runner native texture not active")
+			return
+		var nurse_image_054: Image = nurse_054.runner_atlas.get_image()
+		if nurse_image_054.is_empty() or nurse_image_054.get_size()!=Vector2i(1632,1088) or nurse_image_054.detect_alpha()!=Image.ALPHA_BLEND:
+			fail("runner atlas format")
+			return
+		for frame_054 in range(24):
+			var cell_054: Image = nurse_image_054.get_region(Rect2i((frame_054%6)*272,floori(float(frame_054)/6.0)*272,272,272))
+			var used_054 := cell_054.get_used_rect()
+			if frame_054==23:
+				if used_054.has_area():
+					fail("runner last cell not blank")
+					return
+			elif used_054.size.x<50 or used_054.size.y<50 or used_054.position.x<1 or used_054.position.y<1 or used_054.end.x>=272 or used_054.end.y>=272:
+				fail("runner empty or unpadded frame %d" % frame_054)
+				return
+		print("PASS runner 02 actual native RGBA atlas active")
+	else:
+		if nurse_054.uses_runner_atlas():
+			fail("runner fallback unexpected")
+			return
+		print("PENDING runner 02 PNG upload; previous runner art retained")
+	nurse_054.begin_death(Vector2.RIGHT,8.0)
+	if nurse_054.runner_frame()!=15:
+		fail("runner fall starts")
+		return
+	nurse_054.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	nurse_054.corpse_age = 21.0
+	if nurse_054.runner_frame()!=22:
+		fail("runner last inactive state")
+		return
+	nurse_054.queue_free()
+	await process_frame
+	print("PASS 0.53.1 runner 02 atlas selector and fallback")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

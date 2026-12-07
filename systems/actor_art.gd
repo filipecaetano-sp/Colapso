@@ -17,6 +17,12 @@ const SHOOT_DURATION := 0.12
 # Original, user-approved generated artwork, isolated and arranged in 6x4 cells.
 const CIVILIAN_ATLAS = preload("res://assets/art/infected01/civilian.png")
 const CIVILIAN_CELL := 256
+# Infectada hospitalar 02: original user-supplied JPEG, extracted losslessly
+# into padded RGBA cells. Optional until the exact PNG has been uploaded.
+const RUNNER_ATLAS_PATH := "res://assets/art/infected02/infectada02_runner.png"
+const RUNNER_CELL := 272
+const RUNNER_DRAW_SIZE := 86.0
+var runner_atlas: Texture2D
 const CIVILIAN_DRAW_SIZE := 92.0
 const CIVILIAN_FRAME_COUNT := 23
 const CIVILIAN_COLUMNS := 6
@@ -37,6 +43,26 @@ static func civilian_frame_region(index: int) -> Rect2:
 
 func uses_civilian_atlas() -> bool:
 	return kind=="walker" and not boss_skin
+
+func uses_runner_atlas() -> bool:
+	return kind=="runner" and not boss_skin and runner_atlas!=null
+
+func uses_native_infected_atlas() -> bool:
+	return uses_civilian_atlas() or uses_runner_atlas()
+
+static func runner_frame_region(index: int) -> Rect2:
+	var i := clampi(index,0,CIVILIAN_FRAME_COUNT-1)
+	return Rect2(Vector2(i%CIVILIAN_COLUMNS,floori(float(i)/float(CIVILIAN_COLUMNS)))*RUNNER_CELL,Vector2.ONE*RUNNER_CELL)
+
+func runner_frame() -> int:
+	# Movement strength is relative to each actor's own speed; a normal
+	# runner at 144 px/s is already running, not walking.
+	if dead or hurt>0.0 or attack>0.0 or strike_left>0.0 or not moving_visual:
+		return civilian_frame()
+	return (6 if move_blend>=0.72 else 2)+cycle_index(stride_phase,4)
+
+func native_infected_frame() -> int:
+	return runner_frame() if uses_runner_atlas() else civilian_frame()
 
 func civilian_frame() -> int:
 	if dead:
@@ -62,7 +88,7 @@ static func civilian_attack_frame(windup: float,length: float,recovery: float,du
 func civilian_visual_heading(direction: Vector2,aim: Vector2) -> Vector2:
 	# Pathfinding can move sideways relative to the target. Animate the actual
 	# travel direction except during committed attacks and hit reactions.
-	if uses_civilian_atlas() and attack<=0.0 and strike_left<=0.0 and hurt<=0.0 and direction.length_squared()>0.025:
+	if uses_native_infected_atlas() and attack<=0.0 and strike_left<=0.0 and hurt<=0.0 and direction.length_squared()>0.025:
 		return direction
 	return aim
 
@@ -77,8 +103,9 @@ static func civilian_frame_angle(frame: int,heading: float) -> float:
 		return heading-PI
 	return heading-PI/2.0
 
-func _draw_civilian(tint: Color) -> void:
-	var frame := civilian_frame()
+func _draw_native_infected(tint: Color) -> void:
+	var is_runner := uses_runner_atlas()
+	var frame := native_infected_frame()
 	var settled := death_progress(fall) if dead else 0.0
 	var center := civilian_body_offset()
 	var heading := death_facing+death_rotation*settled if dead else facing
@@ -86,8 +113,11 @@ func _draw_civilian(tint: Color) -> void:
 	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
 	var breathing := 1.0+sin(animation_clock*TAU*0.65)*0.008 if frame<2 else 1.0
 	draw_set_transform(center,angle+sway,Vector2.ONE*breathing)
-	var rect := Rect2(-Vector2.ONE*CIVILIAN_DRAW_SIZE*0.5,Vector2.ONE*CIVILIAN_DRAW_SIZE)
-	draw_texture_rect_region(CIVILIAN_ATLAS,rect,civilian_frame_region(frame),tint)
+	var draw_size := RUNNER_DRAW_SIZE if is_runner else CIVILIAN_DRAW_SIZE
+	var rect := Rect2(-Vector2.ONE*draw_size*0.5,Vector2.ONE*draw_size)
+	var atlas: Texture2D = runner_atlas if is_runner else CIVILIAN_ATLAS
+	var region := runner_frame_region(frame) if is_runner else civilian_frame_region(frame)
+	draw_texture_rect_region(atlas,rect,region,tint,false,true)
 	draw_set_transform(Vector2.ZERO)
 
 # Visual-only locomotion profiles: cycles/s, stride, lift, turn rate, reach,
@@ -251,7 +281,7 @@ func react_to_hit(force: Vector2) -> void:
 	queue_redraw()
 func begin_death(force: Vector2,travel: float) -> void:
 	corpse_age = 0.0
-	if not uses_civilian_atlas() and kind in ["walker","runner"] and raster_frames.size()==3:
+	if not uses_native_infected_atlas() and kind in ["walker","runner"] and raster_frames.size()==3:
 		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving_visual else "idle")
 		var frame := _infected_frame(state,moving_visual)
 		death_sprite = raster_frames[state][frame]
@@ -261,14 +291,20 @@ func begin_death(force: Vector2,travel: float) -> void:
 	death_facing = facing
 	death_travel = clampf(travel,0.0,22.0)
 	death_rotation = clampf(sin(death_direction.angle()-facing)*0.58,-0.58,0.58)
-	death_duration = 0.42 if uses_civilian_atlas() else (0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30))
+	death_duration = 0.32 if uses_runner_atlas() else (0.42 if uses_civilian_atlas() else (0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)))
 	impact_offset = Vector2.ZERO
 	cancel_attack()
 	end_reload()
 	queue_redraw()
 func _ready() -> void:
 	visual_profile = motion_profile(kind,boss_skin)
-	if uses_civilian_atlas():
+	if kind=="runner" and not boss_skin and ResourceLoader.exists(RUNNER_ATLAS_PATH):
+		var candidate := load(RUNNER_ATLAS_PATH) as Texture2D
+		if candidate!=null and candidate.get_size()==Vector2(RUNNER_CELL*6,RUNNER_CELL*4):
+			runner_atlas = candidate
+		else:
+			push_warning("Infectada 02 atlas inválido; usando arte anterior")
+	if uses_native_infected_atlas():
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if appearance_variant<0:
 		appearance_variant = posmod(get_instance_id(),INFECTED_PALETTES.size())
@@ -318,12 +354,12 @@ func _load_survivor_sequence(prefix: String,count: int) -> void:
 	survivor_frames[prefix] = frames
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	if dead:
-		var previous_frame := civilian_frame() if uses_civilian_atlas() else -1
+		var previous_frame := native_infected_frame() if uses_native_infected_atlas() else -1
 		corpse_age += delta
 		if fall<1.0:
 			fall = minf(1.0,fall+delta/maxf(death_duration,0.01))
 			queue_redraw()
-		elif uses_civilian_atlas() and previous_frame!=civilian_frame():
+		elif uses_native_infected_atlas() and previous_frame!=native_infected_frame():
 			queue_redraw()
 		return
 	animation_clock = fposmod(animation_clock+delta,120.0)
@@ -360,13 +396,15 @@ func _draw() -> void:
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
-	if kind in ["walker","runner"]:
+	if kind in ["walker","runner"] and not uses_runner_atlas():
 		tint *= _infected_tint()
 	var shadow_center := Vector2(3,5)
 	var shadow_scale := Vector2.ONE*scale_value
 	var shadow_alpha := 0.65
-	if uses_civilian_atlas():
+	if uses_native_infected_atlas():
 		shadow_center += civilian_body_offset()
+		if uses_runner_atlas():
+			shadow_scale *= Vector2(0.82,0.92)
 		if dead:
 			shadow_scale *= Vector2(1.0+0.28*death_progress(fall),1.0-0.32*death_progress(fall))
 			shadow_alpha *= 1.0-0.08*float(civilian_decay_stage(corpse_age))
@@ -390,8 +428,8 @@ func _draw() -> void:
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
 	var moving: bool = moving_visual and not dead
-	if uses_civilian_atlas():
-		_draw_civilian(tint if not dead else Color(0.89,0.84,0.79,0.98))
+	if uses_native_infected_atlas():
+		_draw_native_infected(tint if not dead else Color(0.89,0.84,0.79,0.98))
 		return
 	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
 		# Keep the licensed body silhouette during death instead of swapping
