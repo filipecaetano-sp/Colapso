@@ -74,6 +74,35 @@ var flank_offset := Vector2.ZERO
 var attack_target: Node2D
 var previous_target: Node2D
 signal spit(origin: Vector2,direction: Vector2,damage: float)
+signal primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2)
+# The alternate attacks have nearly identical average pressure to the
+# original brute. Keep these values independent of the visual asset.
+const PRIMORDIAL_ATTACKS := [
+	{"windup":0.48,"cooldown":0.95,"recovery":0.16,"range":54.0,"arc_dot":0.50,"damage_scale":0.90},
+	{"windup":0.84,"cooldown":1.24,"recovery":0.25,"range":60.0,"arc_dot":0.35,"damage_scale":1.25}
+]
+const PRIMORDIAL_STEP_DISTANCE := 29.0
+var primordial_next_attack := 0
+var primordial_attack_index := 0
+var primordial_step_progress := 0.0
+
+static func primordial_attack_profile(index: int) -> Dictionary:
+	return PRIMORDIAL_ATTACKS[posmod(index,PRIMORDIAL_ATTACKS.size())].duplicate()
+
+func is_primordial() -> bool:
+	return kind=="brute" and is_instance_valid(art) and not art.boss_skin
+
+func _start_primordial_attack(heading: Vector2) -> void:
+	primordial_attack_index = primordial_next_attack
+	primordial_next_attack = 1-primordial_next_attack
+	var spec := primordial_attack_profile(primordial_attack_index)
+	windup = float(spec["windup"])
+	art.begin_attack(windup,heading,primordial_attack_index)
+	primordial_cue.emit(global_position,"windup",primordial_attack_index,heading)
+
+static func primordial_contact(diff: Vector2,heading: Vector2,variant: int) -> bool:
+	var spec := primordial_attack_profile(variant)
+	return diff.length()<float(spec["range"]) and (diff.length_squared()<0.01 or diff.normalized().dot(heading)>float(spec["arc_dot"]))
 func attack_distance() -> float:
 	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else 40.0))
 func _ready() -> void:
@@ -126,6 +155,15 @@ func advance(delta: float) -> void:
 		velocity = Vector2.ZERO
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		if windup<=0.0:
+			if is_primordial():
+				var spec := primordial_attack_profile(primordial_attack_index)
+				art.finish_attack(float(spec["recovery"]))
+				var contact := primordial_contact(diff,attack_aim,primordial_attack_index) and _clear_attack()
+				if contact:
+					target.take_damage(damage*float(spec["damage_scale"]))
+				primordial_cue.emit(global_position,"hit" if contact else "miss",primordial_attack_index,attack_aim)
+				attack_timer = float(spec["cooldown"])
+				return
 			art.finish_attack(0.18 if kind=="brute" else 0.12)
 			if kind=="spitter":
 				spit.emit(global_position,attack_aim,damage)
@@ -182,7 +220,10 @@ func advance(delta: float) -> void:
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:
-		velocity = velocity.move_toward(desired,delta*speed*12.0)
+		var acceleration := 12.0
+		if is_primordial():
+			acceleration = 5.5 if desired.length_squared()>velocity.length_squared() else 8.0
+		velocity = velocity.move_toward(desired,delta*speed*acceleration)
 	var before_move := global_position
 	move_and_slide()
 	if desired.length()>10.0 and global_position.distance_to(before_move)<delta*speed*0.12:
@@ -193,12 +234,20 @@ func advance(delta: float) -> void:
 	else:
 		stuck = 0.0
 	previous_position = global_position
+	if is_primordial():
+		primordial_step_progress += global_position.distance_to(before_move)
+		if primordial_step_progress>=PRIMORDIAL_STEP_DISTANCE:
+			primordial_step_progress = fposmod(primordial_step_progress,PRIMORDIAL_STEP_DISTANCE)
+			primordial_cue.emit(global_position,"step",posmod(int(art.animation_clock*4.0),4),direction)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
 		attack_target = target
-		art.begin_attack(windup,attack_aim)
+		if is_primordial():
+			_start_primordial_attack(attack_aim)
+		else:
+			art.begin_attack(windup,attack_aim)
 func _clear_attack() -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,target.global_position,1)).is_empty()
 func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:

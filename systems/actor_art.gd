@@ -80,11 +80,11 @@ static func primordial_stable_direction(heading: float,previous: int) -> int:
 
 # Select the animation at the actual attack event, not on the next
 # visual tick. Retain the committed view throughout the strike.
-func begin_attack(windup: float,aim: Vector2) -> void:
+func begin_attack(windup: float,aim: Vector2,variant: int=-1) -> void:
 	attack = maxf(0.01,windup)
 	attack_length = attack
 	if uses_primordial_atlas():
-		primordial_attack_variant = 1-primordial_attack_variant
+		primordial_attack_variant = clampi(variant,0,1) if variant>=0 else 1-primordial_attack_variant
 		primordial_attack_active = true
 		primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
 	queue_redraw()

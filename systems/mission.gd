@@ -547,6 +547,8 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.z_index = 2
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
+	if not is_boss and kind=="brute":
+		enemy.primordial_cue.connect(_primordial_cue)
 	if is_boss:
 		active_boss = enemy
 		encounter_boss_role = role
@@ -570,6 +572,25 @@ func spawn_enemy(kind: String = "") -> void:
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
+func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2) -> void:
+	# Existing licensed clips, tuned per action. Distance gate and the
+	# shared voice pool bound CPU/audio pressure in crowded encounters.
+	if not is_instance_valid(player) or player.global_position.distance_to(at)>700.0:
+		return
+	match event:
+		"step":
+			var key := "metalstep_%d" % (variant%4) if level.is_inside(at) else "step_%d" % (variant%4)
+			if not sound.streams.has(key):
+				key = "step_%d" % (variant%4)
+			sound.play_at(key,at,-19.0,0.72)
+		"windup":
+			sound.play_at("zombie_%d" % (1+variant),at,-16.0,0.82 if variant==0 else 0.68)
+		"hit":
+			sound.play_at("collision",at,-15.0 if variant==0 else -11.0,0.84 if variant==0 else 0.70)
+		"miss":
+			# No hit sound or false damage feedback on a successful dodge.
+			pass
+
 func _boss_shockwave(at: Vector2) -> void:
 	fx.blast(at)
 	sound.play_at("explosion",at,-8)

@@ -222,6 +222,45 @@ func _run() -> void:
 	combat.queue_free()
 	await process_frame
 	print("PASS 0.2 combat attack timing, chain destruction, corpses and particle budgets")
+	var heavy_058 = load("res://systems/enemy.gd")
+	var quick_058: Dictionary = heavy_058.primordial_attack_profile(0)
+	var strong_058: Dictionary = heavy_058.primordial_attack_profile(1)
+	if float(quick_058["windup"])>=float(strong_058["windup"]) or float(quick_058["damage_scale"])>=float(strong_058["damage_scale"]):
+		fail("primordial distinct attack profiles")
+		return
+	var old_pressure_058 := 20.0/(0.62+1.05)
+	var new_pressure_058 := 20.0*(float(quick_058["damage_scale"])+float(strong_058["damage_scale"]))/(float(quick_058["windup"])+float(quick_058["cooldown"])+float(strong_058["windup"])+float(strong_058["cooldown"]))
+	if absf(new_pressure_058/old_pressure_058-1.0)>0.10:
+		fail("primordial average pressure budget")
+		return
+	if not heavy_058.primordial_contact(Vector2(57,0),Vector2.RIGHT,1) or heavy_058.primordial_contact(Vector2(57,0),Vector2.RIGHT,0) or heavy_058.primordial_contact(Vector2(-20,0),Vector2.RIGHT,1):
+		fail("primordial contact reach and dodge")
+		return
+	var heavy_actor_058 = heavy_058.new()
+	heavy_actor_058.kind = "brute"
+	root.add_child(heavy_actor_058)
+	if not heavy_actor_058.is_primordial():
+		fail("primordial archetype detection")
+		return
+	heavy_actor_058._start_primordial_attack(Vector2.RIGHT)
+	if not is_equal_approx(heavy_actor_058.windup,0.48) or heavy_actor_058.primordial_attack_index!=0:
+		fail("primordial quick attack start")
+		return
+	heavy_actor_058.art.cancel_attack()
+	heavy_actor_058._start_primordial_attack(Vector2.DOWN)
+	if not is_equal_approx(heavy_actor_058.windup,0.84) or heavy_actor_058.primordial_attack_index!=1:
+		fail("primordial heavy attack start")
+		return
+	if heavy_actor_058.art.uses_primordial_atlas() and (heavy_actor_058.art.primordial_attack_variant!=1 or heavy_actor_058.art.primordial_direction_index!=4):
+		fail("primordial gameplay and animation synchronization")
+		return
+	heavy_actor_058.art.boss_skin = true
+	if heavy_actor_058.is_primordial():
+		fail("boss excluded from primordial behavior")
+		return
+	heavy_actor_058.queue_free()
+	await process_frame
+	print("PASS 0.58 primordial distinct attacks, dodge and preserved pressure")
 	print("PASS 0.11 muzzle traces, weapon recoil and cumulative impacts")
 	# A fresh isolated profile: exploration and extraction equipment banking.
 	var gear = load("res://scenes/mission.tscn").instantiate()

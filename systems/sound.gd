@@ -98,7 +98,7 @@ func mix_environment(inside: bool,delta: float,rain: float=0.0,wind: float=0.0) 
 	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
 	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix*ambience_gain))
 	chapter_ambience.volume_db = linear_to_db(maxf(0.001,0.085*(0.45+0.55*room_mix)*ambience_gain))
-func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
+func play_at(key: String,at: Vector2,volume: float = -7.0,pitch: float=1.0) -> void:
 	if key=="dry_fire" and not streams.has(key):
 		key = "reload"
 	if key=="smg" and streams.has("rifle_alt"):
@@ -137,7 +137,7 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 	voice.stop()
 	voice.global_position = at
 	voice.stream = streams[key]
-	voice.pitch_scale = randf_range(0.97,1.03) if weapon_sound else randf_range(0.94,1.06)
+	voice.pitch_scale = (randf_range(0.97,1.03) if weapon_sound else randf_range(0.94,1.06))*clampf(pitch,0.65,1.35)
 	var attenuation_db := 0.0
 	if not combat and is_instance_valid(listener) and listener.global_position.distance_to(at)>65.0:
 		var query := PhysicsRayQueryParameters2D.create(listener.global_position,at,1)
