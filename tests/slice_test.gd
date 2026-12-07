@@ -1259,6 +1259,23 @@ func _run() -> void:
 	identity.queue_free()
 	await process_frame
 	print("PASS 0.23 unique class kits, armor ranks and infected silhouettes")
+	var gear_actor_048 = load("res://systems/actor_art.gd").new()
+	root.add_child(gear_actor_048)
+	if gear_actor_048.gear_textures.size()!=6:
+		fail("six tactical equipment renders")
+		return
+	for key_048 in gear_actor_048.GEAR_KEYS:
+		var texture_048: Texture2D = gear_actor_048.gear_textures[key_048]
+		if maxi(texture_048.get_width(),texture_048.get_height())<256 or maxi(texture_048.get_width(),texture_048.get_height())>512:
+			fail("tactical texture budget")
+			return
+	gear_actor_048.configure_identity("medic",{"vest":3})
+	if gear_actor_048.identity_texture()!=gear_actor_048.gear_textures["class_medic"]:
+		fail("rendered equipment selection")
+		return
+	gear_actor_048.queue_free()
+	await process_frame
+	print("PASS 0.48 rendered class kits and three armor pieces")
 	var demolition = load("res://scenes/mission.tscn").instantiate()
 	demolition.profile_path = PATH
 	root.add_child(demolition)

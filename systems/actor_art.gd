@@ -70,6 +70,11 @@ var armor_ranks: Dictionary = {}
 var ability_glow := 0.0
 var armor_overlay := true
 var death_sprite: Texture2D
+static var gear_textures: Dictionary = {}
+const GEAR_KEYS := ["class_assault","class_medic","class_heavy","vest","helmet","boots"]
+
+func gear_texture(key: String,fallback: Texture2D) -> Texture2D:
+	return gear_textures.get(key,fallback)
 
 func configure_identity(id: String,ranks: Dictionary) -> void:
 	class_id = id if CLASS_GEAR.has(id) else "assault"
@@ -77,7 +82,7 @@ func configure_identity(id: String,ranks: Dictionary) -> void:
 	queue_redraw()
 
 func identity_texture() -> Texture2D:
-	return CLASS_GEAR[class_id]
+	return gear_texture("class_"+class_id,CLASS_GEAR[class_id])
 
 func body_texture() -> Texture2D:
 	return (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
@@ -91,12 +96,12 @@ func _draw_operator_kit(tint: Color) -> void:
 			draw_rect(Rect2(-21,float(side)*7.0-4.0,10,8),Color("#566969")*tint)
 	draw_texture_rect(identity_texture(),Rect2(-24,-22,34,44),false,tint)
 	if equipment.get("vest",false):
-		draw_texture_rect(VEST,Rect2(-17,-15,24,30),false,tint)
+		draw_texture_rect(gear_texture("vest",VEST),Rect2(-17,-15,24,30),false,tint)
 		var rank := clampi(int(armor_ranks.get("vest",0)),0,5)
 		for i in range(rank):
 			draw_rect(Rect2(-17+float(i)*3.1,-15,2.2,3.0),Color("#b9b8a0")*tint)
 	if equipment.get("helmet",false):
-		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint)
+		draw_texture_rect(gear_texture("helmet",HELMET),Rect2(-7,-10,20,20),false,tint)
 		if int(armor_ranks.get("helmet",0))>0:
 			draw_line(Vector2(-5,-8),Vector2(5,-8),Color("#b3c0bd")*tint,1.5,true)
 var boss_skin := false
@@ -207,6 +212,12 @@ func _ready() -> void:
 		if raster_frames.size()!=3:
 			raster_frames.clear()
 	if raster_users==1:
+		for key in GEAR_KEYS:
+			var gear_path := "res://assets/art/generated/gear_%s.png" % key
+			if ResourceLoader.exists(gear_path):
+				var texture = load(gear_path)
+				if texture is Texture2D:
+					gear_textures[key] = texture
 		for gun in ["handgun","rifle","shotgun"]:
 			for state in ["idle","move","shoot","reload"]:
 				var count: int = 3 if state=="shoot" else (15 if state=="reload" else 8)
@@ -313,7 +324,7 @@ func _draw() -> void:
 	var body_angle := death_facing+death_rotation*settled if dead else facing
 	for side in [-1,1]:
 		draw_set_transform(body_offset,body_angle if dead else leg_angle,Vector2.ONE*scale_value)
-		draw_texture_rect(BOOT_ARMOR if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
+		draw_texture_rect(gear_texture("boots",BOOT_ARMOR) if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
 	var extension_ratio := attack_extension(attack,attack_length,strike_left,strike_duration)
 	var lunge := extension_ratio*float(visual_profile[4])
 	var torso_sway := sin(stride_phase*TAU)*float(visual_profile[5])*minf(1.0,move_blend) if moving else 0.0
@@ -363,7 +374,7 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	if equipment.get("boots",false) and int(armor_ranks.get("boots",0))>0:
 		var step := sin(stride_phase*TAU)*5.0 if moving else 0.0
 		for side in [-1,1]:
-			draw_texture_rect(BOOT_ARMOR,Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint)
+			draw_texture_rect(gear_texture("boots",BOOT_ARMOR),Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint)
 	var gun: String = Weapons.DATA[weapon]["pose"]
 	var state := "reload" if reload_active or reload_pose>0.0 else ("shoot" if shot_pose_left>0.0 or flash>0.0 else ("move" if moving else "idle"))
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
@@ -385,4 +396,5 @@ func _exit_tree() -> void:
 	if raster_users==0:
 		raster_frames.clear()
 		survivor_frames.clear()
+		gear_textures.clear()
 		raster_checked = false

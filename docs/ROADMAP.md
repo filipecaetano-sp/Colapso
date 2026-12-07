@@ -267,6 +267,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - 60 derivados reais dos 7 materiais, 19 sprites renderizados e 4 atlas: Baixo 512/384/900 px, Médio 1024/512/1800 px, Alto/Ultra 2048/1024/3600 px (limite de dimensão). Apenas a variante escolhida é carregada; níveis baixos evitam intermediários raster HD de fallback.
 - Sombras dinâmicas desativadas nos dois níveis econômicos, Alto com PCF3 e orçamento 48 occluders/luz do jogador, Ultra PCF5 e até 96 occluders/duas sombras. Luzes locais 0/1/2/3, chuva 24/42/64/84 traços. Gameplay e saves não alterados.
 - Derivados adicionam tamanho ao APK; economia real de RAM, VRAM e FPS ainda precisa de medição no aparelho. Testes de persistência, resolução carregada, orçamento de sombras e geração; validação pendente. Preparação em branch até aprovação da 0.45.
+## Preparação 0.48 — equipamentos táticos em 3D
+- Seis peças de arte original: três kits específicos (assalto, médico e pesado), colete balístico, capacete e bota. Geometria com bordas arredondadas, placas, bolsas, fechos, trilhos, proteção e materiais procedurais PBR com desgaste. Câmera ortográfica diretamente superior, eixo +X alinhado à mira. Sprites transparentes até 512 px; não reutiliza recursos proprietários do SAS 4.
+- Integrados às camadas existentes do operador e do preview do menu, com cache compartilhado por atores, preservando classes, animações, posições, hitboxes, equipamentos recuperados e regras de carreira. Fallback SVG local preservado.
+- CI exige seis renders, transparência, resolução, carregamento e seleção do kit. Renderização e testes pendentes; não houve Blender/Godot local neste ambiente. Não são novos personagens completos, nem uma substituição de todas as animações. Próxima prioridade: silhuetas dos infectados especiais, animações e validação real da fidelidade.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

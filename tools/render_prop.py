@@ -7,6 +7,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 if model.startswith("original:"):
     factory=runpy.run_path(str(Path(__file__).resolve().with_name("medical_models.py")))
     factory["make"](model.split(":",1)[1])
+elif model.startswith("gear:"):
+    factory=runpy.run_path(str(Path(__file__).resolve().with_name("tactical_models.py")))
+    factory["make"](model.split(":",1)[1])
 else:
     bpy.ops.import_scene.gltf(filepath=model)
 bpy.context.view_layer.update()
@@ -27,8 +30,11 @@ cam=bpy.context.object
 # horizontal axis aligned and frame the projected mesh, including tall props.
 roll=math.pi/2 if ext.y>ext.x else 0
 offset=Vector((0,-0.36,1)) if ext.x>=ext.y else Vector((0.36,0,1))
+if model.startswith("gear:"):
+    roll=0
+    offset=Vector((0,0,1))
 cam.location=center+offset.normalized()*span*3
-cam.rotation_euler=(center-cam.location).to_track_quat("-Z","Y").to_euler()
+cam.rotation_euler=(0,0,0) if model.startswith("gear:") else (center-cam.location).to_track_quat("-Z","Y").to_euler()
 cam.rotation_euler.rotate_axis("Z",roll)
 bpy.context.view_layer.update()
 projected=[cam.matrix_world.inverted()@(o.matrix_world@Vector(p)) for o in meshes for p in o.bound_box]
@@ -64,8 +70,8 @@ def configure_sampling(denoise):
     scene.cycles.seed=0
     print("Cycles sampling:", scene.cycles.samples, "denoise:", denoise, flush=True)
 configure_sampling(os.environ.get("COLAPSO_CYCLES_DENOISE","1")!="0")
-scene.render.resolution_x=1024
-scene.render.resolution_y=1024
+scene.render.resolution_x=512 if model.startswith("gear:") else 1024
+scene.render.resolution_y=scene.render.resolution_x
 scene.render.resolution_percentage=100
 scene.render.film_transparent=True
 scene.render.image_settings.file_format="PNG"
