@@ -444,7 +444,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F: _ability()
 			KEY_V: melee()
 			KEY_ESCAPE: toggle_pause()
-func spawn_enemy(kind: String = "") -> void:
+const LIVE_MONSTERS := ["predator","brute"]
+
+static func live_monster_kind(requested: String) -> String:
+	# Preserve encounter boss slots, but their visuals use the same two atlases.
+	if requested in ["warden","herald","brute"]:
+		return requested
+	if requested in ["shielded","bloater","frostguard"]:
+		return "brute"
+	return "predator"
+
+func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
 		return
 	var x: float = (clampi(floori(player.position.x/1200.0),0,2) if mission_mode=="endless" else sector)*1200.0
@@ -534,6 +544,9 @@ func spawn_enemy(kind: String = "") -> void:
 			kind = "brute"
 		else:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
+	# Explicit legacy mechanics are accessible only to isolated headless tests.
+	if not legacy_test or not OS.has_feature("editor"):
+		kind = live_monster_kind(kind)
 	var is_boss := kind in ["warden","herald"]
 	var enemy: CharacterBody2D = Boss.new() if is_boss else Enemy.new()
 	if is_boss:

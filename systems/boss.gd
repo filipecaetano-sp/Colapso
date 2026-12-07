@@ -27,6 +27,8 @@ signal shockwave(at: Vector2)
 func configure_actor_art() -> void:
 	art.boss_skin = true
 	art.herald_skin = variant=="herald"
+	art.elite_directional_visual = true
+	art.predator_visual = variant=="herald"
 
 func _ready() -> void:
 	kind = "brute"
@@ -55,8 +57,7 @@ func begin_special(pattern: String) -> void:
 	velocity = Vector2.ZERO
 	windup = 0.0
 	charge_left = 0.0
-	art.attack = warning_left
-	art.attack_length = warning_total
+	art.begin_attack(warning_left,locked_aim,attack_index%2)
 	queue_redraw()
 
 func advance(delta: float) -> void:

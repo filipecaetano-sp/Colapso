@@ -36,6 +36,7 @@ jobs:
           echo "cb8ecc602eaf0dc6160cd8b2093f6c67b08b203af04c8a89e4c69ae466b0f431  assets/art/infected01/civilian.png" | sha256sum -c -
           /usr/bin/python3 tools/prepare_runner02.py
           /usr/bin/python3 tools/prepare_primordial.py
+          echo "62e4f5872e91ae46f09e155bf0e1f7021d54f36a2a603053893a55ed089c4370  assets/art/predador02/predador.png" | sha256sum -c -
       - name: Install Godot
         shell: bash
         run: |
@@ -48,12 +49,13 @@ jobs:
         run: |
           set -euo pipefail
           sandbox="$(mktemp -d)"
-          mkdir -p "$sandbox/systems" "$sandbox/assets/art/infected01" "$sandbox/assets/art/infected02" "$sandbox/assets/art/primordial01"
+          mkdir -p "$sandbox/systems" "$sandbox/assets/art/infected01" "$sandbox/assets/art/infected02" "$sandbox/assets/art/primordial01" "$sandbox/assets/art/predador02"
           cp systems/{actor_art,enemy,weapons}.gd "$sandbox/systems/"
           cp assets/art/*.svg "$sandbox/assets/art/"
           cp assets/art/infected01/civilian.png "$sandbox/assets/art/infected01/"
           cp assets/art/infected02/infectada02_runner.png "$sandbox/assets/art/infected02/"
           cp assets/art/primordial01/primordial.png "$sandbox/assets/art/primordial01/"
+          cp assets/art/predador02/predador.png "$sandbox/assets/art/predador02/"
           cp .github/validation/monster_smoke.gd.txt "$sandbox/monster_smoke.gd"
           printf 'config_version=5\n[application]\nconfig/name="COLAPSO Monster Preflight"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n' > "$sandbox/project.godot"
           timeout 120 godot --headless --editor --import --path "$sandbox" 2>&1 | tee /tmp/monster-import.log

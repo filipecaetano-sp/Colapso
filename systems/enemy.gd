@@ -1,6 +1,6 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
-const TYPES = {"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
+const TYPES = {"predator":{"hp":54.0,"speed":125.0,"damage":8.0},"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
 var kind := "walker"
 var health := 54.0
 var health_ceiling := 54.0
@@ -81,6 +81,10 @@ const PRIMORDIAL_ATTACKS := [
 	{"windup":0.48,"cooldown":0.95,"recovery":0.16,"range":54.0,"arc_dot":0.50,"damage_scale":0.90},
 	{"windup":0.84,"cooldown":1.24,"recovery":0.25,"range":60.0,"arc_dot":0.35,"damage_scale":1.25}
 ]
+const PREDATOR_ATTACKS := [
+	{"windup":0.24,"cooldown":0.70,"recovery":0.12,"range":44.0,"arc_dot":0.50,"damage_scale":1.0},
+	{"windup":0.42,"cooldown":0.84,"recovery":0.18,"range":50.0,"arc_dot":0.45,"damage_scale":1.35}
+]
 const PRIMORDIAL_STEP_DISTANCE := 29.0
 var primordial_next_attack := 0
 var primordial_attack_index := 0
@@ -92,10 +96,16 @@ static func primordial_attack_profile(index: int) -> Dictionary:
 func is_primordial() -> bool:
 	return kind=="brute" and is_instance_valid(art) and not art.boss_skin
 
+func is_directional_fighter() -> bool:
+	return is_primordial() or (kind=="predator" and is_instance_valid(art) and not art.boss_skin)
+
+func directional_attack_profile(index: int) -> Dictionary:
+	return PREDATOR_ATTACKS[posmod(index,2)].duplicate() if kind=="predator" else primordial_attack_profile(index)
+
 func _start_primordial_attack(heading: Vector2) -> void:
 	primordial_attack_index = primordial_next_attack
 	primordial_next_attack = 1-primordial_next_attack
-	var spec := primordial_attack_profile(primordial_attack_index)
+	var spec := directional_attack_profile(primordial_attack_index)
 	windup = float(spec["windup"])
 	attack_aim = heading.normalized() if heading.length_squared()>0.01 else Vector2.from_angle(art.facing)
 	velocity = Vector2.ZERO
@@ -162,10 +172,10 @@ func advance(delta: float) -> void:
 		velocity = Vector2.ZERO
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		if windup<=0.0:
-			if is_primordial():
-				var spec := primordial_attack_profile(primordial_attack_index)
+			if is_directional_fighter():
+				var spec := directional_attack_profile(primordial_attack_index)
 				art.finish_attack(float(spec["recovery"]))
-				var contact := primordial_contact(diff,attack_aim,primordial_attack_index) and _clear_attack()
+				var contact := diff.length()<float(spec["range"]) and (diff.length_squared()<0.01 or diff.normalized().dot(attack_aim)>float(spec["arc_dot"])) and _clear_attack()
 				if contact:
 					target.take_damage(damage*float(spec["damage_scale"]))
 				primordial_cue.emit(global_position,"hit" if contact else "miss",primordial_attack_index,attack_aim)
@@ -194,7 +204,7 @@ func advance(delta: float) -> void:
 	# Recovery is part of the committed strike, not a sliding walk pose.
 	# Cooldown is already decremented above, so this adds no extra delay
 	# to the configured attack cycle.
-	if is_primordial() and art.strike_left>0.0:
+	if is_directional_fighter() and art.strike_left>0.0:
 		velocity = Vector2.ZERO
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		return
@@ -258,7 +268,7 @@ func advance(delta: float) -> void:
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
 		attack_target = target
-		if is_primordial():
+		if is_directional_fighter():
 			_start_primordial_attack(attack_aim)
 		else:
 			art.begin_attack(windup,attack_aim)

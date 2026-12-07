@@ -19,11 +19,11 @@ func _run() -> void:
 	var enemy_script = load("res://systems/enemy.gd")
 	if not require(art_script!=null and enemy_script!=null,"scripts load"):
 		return
-	for kind in ["walker","runner","brute"]:
+	for kind in ["walker","runner","brute","predator"]:
 		var actor = art_script.new()
 		actor.kind = kind
 		root.add_child(actor)
-		var active: bool = actor.uses_civilian_atlas() if kind=="walker" else (actor.uses_runner_atlas() if kind=="runner" else actor.uses_primordial_atlas())
+		var active: bool = actor.uses_civilian_atlas() if kind=="walker" else (actor.uses_runner_atlas() if kind=="runner" else (actor.uses_predator_atlas() if kind=="predator" else actor.uses_primordial_atlas()))
 		if not require(active and actor.requires_custom_atlas(),kind+" actual atlas active"):
 			return
 		var texture: Texture2D = actor.body_texture()

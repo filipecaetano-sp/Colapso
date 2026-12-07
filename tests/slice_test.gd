@@ -78,7 +78,7 @@ func _run() -> void:
 		fail("independent movement and aim")
 		return
 	scene.player.position = Vector2(115,640)
-	scene.spawn_enemy("walker")
+	scene.spawn_enemy("walker",true)
 	var enemy = scene.enemies[0]
 	enemy.position = Vector2(250,640)
 	await physics_frame
@@ -156,7 +156,7 @@ func _run() -> void:
 	combat.profile_path = PATH
 	root.add_child(combat)
 	combat.set_physics_process(false)
-	combat.spawn_enemy("walker")
+	combat.spawn_enemy("walker",true)
 	var attacker = combat.enemies[0]
 	combat.player.position = Vector2(300,640)
 	attacker.position = Vector2(336,640)
@@ -418,7 +418,7 @@ func _run() -> void:
 	root.add_child(threat)
 	threat.set_physics_process(false)
 	threat.player.position = Vector2(400,640)
-	threat.spawn_enemy("spitter")
+	threat.spawn_enemy("spitter",true)
 	var spitter = threat.enemies.back()
 	spitter.position = Vector2(200,640)
 	await physics_frame
@@ -443,7 +443,7 @@ func _run() -> void:
 		fail("wall blocks ranged shot")
 		return
 	threat.player.position = Vector2(400,640)
-	threat.spawn_enemy("charger")
+	threat.spawn_enemy("charger",true)
 	var charger = threat.enemies.back()
 	charger.position = Vector2(260,640)
 	await physics_frame
@@ -718,7 +718,7 @@ func _run() -> void:
 		return
 	op.player.position = op.operation.BEACONS[0]
 	op._advance_operation(0.2)
-	if not op.operation.activated[0] or op.sector_spawned!=1 or op.enemies[0].kind!="walker":
+	if not op.operation.activated[0] or op.sector_spawned!=1 or op.enemies[0].kind!="predator":
 		fail("proximity activates authored encounter")
 		return
 	if op.enemies[0].position.distance_to(op.player.position)<240.0 or not op.level.spawn_cell_clear(op.enemies[0].position):
@@ -764,11 +764,11 @@ func _run() -> void:
 	root.add_child(arena)
 	arena.set_physics_process(false)
 	arena.player.position = Vector2(1300,640)
-	arena.spawn_enemy("walker")
+	arena.spawn_enemy("walker",true)
 	# Spawn explicitly in the closed first sector for this isolated test.
 	if arena.enemies.is_empty():
 		arena.player.position = Vector2(300,640)
-		arena.spawn_enemy("walker")
+		arena.spawn_enemy("walker",true)
 		arena.player.position = Vector2(1300,640)
 	if arena.enemies.is_empty():
 		fail("horde test fixture")
@@ -1066,7 +1066,7 @@ func _run() -> void:
 	if elemental.player.mastery_rank!=1 or elemental.player.weapon_spec()["element"]!="fire":
 		fail("mastery and elemental loadout")
 		return
-	elemental.spawn_enemy("regenerator")
+	elemental.spawn_enemy("regenerator",true)
 	var regen = elemental.enemies.back()
 	regen.hit(20.0)
 	var wounded: float = regen.health
@@ -1084,7 +1084,7 @@ func _run() -> void:
 		fail("burn is bounded and strongest wins")
 		return
 	regen.apply_element("frost",3)
-	elemental.spawn_enemy("frostguard")
+	elemental.spawn_enemy("frostguard",true)
 	var guard = elemental.enemies.back()
 	guard.apply_element("frost",3)
 	if not is_equal_approx(regen.frost_slow,0.24) or not is_equal_approx(guard.frost_slow,0.084):
@@ -1250,7 +1250,7 @@ func _run() -> void:
 	if operator_art.reload_active or operator_art.reload_pose!=0.0:
 		fail("cancelled reload animation")
 		return
-	animation.spawn_enemy("walker")
+	animation.spawn_enemy("walker",true)
 	var animated_enemy = animation.enemies.back()
 	animated_enemy.art.finish_attack()
 	if animated_enemy.art.strike_left<=0.0:
@@ -1314,7 +1314,7 @@ func _run() -> void:
 		return
 	var textures: Array[Texture2D] = []
 	for enemy_kind in ["brute","bloater","charger","shielded"]:
-		identity.spawn_enemy(enemy_kind)
+		identity.spawn_enemy(enemy_kind,true)
 		textures.append(identity.enemies.back().art.body_texture())
 	if textures[0]==textures[1] or textures[2]==textures[3]:
 		fail("distinct special infected assets")
@@ -2398,6 +2398,39 @@ func _run() -> void:
 		art_060.queue_free()
 	await process_frame
 	print("PASS 0.60 exclusive custom monster atlases through attack and death")
+	var mission_061 = load("res://scenes/mission.tscn").instantiate()
+	mission_061.profile_path = PATH
+	root.add_child(mission_061)
+	mission_061.set_physics_process(false)
+	for old_kind_061 in ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
+		if mission_061.live_monster_kind(old_kind_061) not in ["predator","brute"]:
+			fail("live roster contains retired monster")
+			return
+	var predator_061 = art_script.new()
+	predator_061.kind = "predator"
+	root.add_child(predator_061)
+	if not predator_061.uses_predator_atlas() or predator_061.body_texture().get_size()!=Vector2(2816,1024):
+		fail("predator native atlas not active")
+		return
+	var pred_image_061: Image = predator_061.body_texture().get_image()
+	for row_061 in range(8):
+		for col_061 in range(22):
+			var bounds_061 := pred_image_061.get_region(Rect2i(predator_061.primordial_region(row_061,col_061))).get_used_rect()
+			if bounds_061.size.x<10 or bounds_061.size.y<10 or bounds_061.position.x<2 or bounds_061.position.y<2 or bounds_061.end.x>126 or bounds_061.end.y>126:
+				fail("predator invalid cell")
+				return
+	predator_061.begin_attack(0.24,Vector2.RIGHT,0)
+	if predator_061.primordial_frame()!=9 or predator_061.primordial_direction_index!=2:
+		fail("predator shared animation selection")
+		return
+	predator_061.begin_attack(0.42,Vector2.DOWN,1)
+	if predator_061.primordial_frame()!=12 or predator_061.primordial_direction_index!=4:
+		fail("predator second attack selection")
+		return
+	predator_061.queue_free()
+	mission_061.queue_free()
+	await process_frame
+	print("PASS 0.61 two-family live roster and predator 176 native atlas cells")
 	print("PASS 0.55 primordial eight direction and combat state selection")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
