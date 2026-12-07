@@ -25,6 +25,11 @@ var elite_directional_visual := false
 const PRIMORDIAL_CELL := 128
 const PRIMORDIAL_COLUMNS := 22
 const PRIMORDIAL_DRAW_SIZE := 144.0
+const PREDATOR_DRAW_SIZE := 120.0
+# Presentation-only scale. Atlas pixels, actor transform, collision and
+# attack geometry deliberately remain independent of sprite size.
+const PRIMORDIAL_VISUAL_SCALE := 1.40
+const PREDATOR_VISUAL_SCALE := 1.25
 var primordial_atlas: Texture2D
 var primordial_attack_variant := 0
 var primordial_death_row := -1
@@ -158,6 +163,20 @@ func primordial_frame() -> int:
 		return (6 if move_blend>=0.92 else 3)+cycle_index(stride_phase,3)
 	return posmod(floori(animation_clock*3.0),3)
 
+func directional_visual_scale() -> float:
+	return PREDATOR_VISUAL_SCALE if uses_predator_atlas() else PRIMORDIAL_VISUAL_SCALE
+
+func directional_draw_size() -> float:
+	var base_size := PREDATOR_DRAW_SIZE if uses_predator_atlas() else PRIMORDIAL_DRAW_SIZE
+	return base_size*directional_visual_scale()*(1.25 if boss_skin else 1.0)
+
+func directional_draw_rect() -> Rect2:
+	var size_value := directional_draw_size()
+	return Rect2(-Vector2.ONE*size_value*0.5,Vector2.ONE*size_value)
+
+func directional_shadow_scale(base_scale: Vector2) -> Vector2:
+	return base_scale*directional_visual_scale()
+
 func _draw_primordial(tint: Color) -> void:
 	var frame := primordial_frame()
 	# Lock the death row to avoid a perspective flip halfway through the fall.
@@ -174,10 +193,7 @@ func _draw_primordial(tint: Color) -> void:
 	if dead:
 		modulation.a *= primordial_corpse_opacity(corpse_age)
 	draw_set_transform(center,angle,Vector2.ONE)
-	var draw_size := 120.0 if uses_predator_atlas() else PRIMORDIAL_DRAW_SIZE
-	if boss_skin:
-		draw_size *= 1.25
-	var rect := Rect2(-Vector2.ONE*draw_size*0.5,Vector2.ONE*draw_size)
+	var rect := directional_draw_rect()
 	draw_texture_rect_region(directional_texture(),rect,region,modulation,false,true)
 	draw_set_transform(Vector2.ZERO)
 
@@ -561,6 +577,8 @@ func _draw() -> void:
 	var shadow_alpha := 0.65
 	if uses_native_infected_atlas() or uses_directional_atlas():
 		shadow_center += civilian_body_offset()
+		if uses_directional_atlas():
+			shadow_scale = directional_shadow_scale(shadow_scale)
 		if uses_runner_atlas():
 			shadow_scale *= Vector2(0.82,0.92)
 		if dead:

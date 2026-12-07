@@ -2416,6 +2416,33 @@ func _run() -> void:
 	if mission_061.enemies.size()!=2 or mission_061.enemies[1].kind!="brute" or not mission_061.enemies[1].art.uses_primordial_atlas():
 		fail("primordial real mission spawn")
 		return
+	# Validate scale in actual spawned enemies, not merely an isolated preview.
+	for live_062 in mission_061.enemies:
+		var expected_062 := 150.0 if live_062.kind=="predator" else 201.6
+		var factor_062 := 1.25 if live_062.kind=="predator" else 1.40
+		var radius_062 := 15.0 if live_062.kind=="predator" else 19.0
+		var rect_062: Rect2 = live_062.art.directional_draw_rect()
+		if not is_equal_approx(rect_062.size.x,expected_062) or not is_equal_approx(rect_062.size.y,expected_062) or not rect_062.get_center().is_zero_approx():
+			fail("directional visual scale or center")
+			return
+		if not live_062.art.directional_shadow_scale(Vector2.ONE).is_equal_approx(Vector2.ONE*factor_062) or not live_062.art.scale.is_equal_approx(Vector2.ONE):
+			fail("directional shadow scale or unintended node scaling")
+			return
+		var actual_radius_062 := -1.0
+		for child_062 in live_062.get_children():
+			if child_062 is CollisionShape2D and child_062.shape is CircleShape2D:
+				actual_radius_062 = child_062.shape.radius
+		if not is_equal_approx(actual_radius_062,radius_062) or not live_062.scale.is_equal_approx(Vector2.ONE):
+			fail("physical collision radius changed")
+			return
+		var profile_062: Dictionary = live_062.directional_attack_profile(0)
+		if not is_equal_approx(float(profile_062["range"]),44.0 if live_062.kind=="predator" else 54.0):
+			fail("attack range changed with visual size")
+			return
+	if not mission_061.camera.zoom.is_equal_approx(Vector2.ONE*0.84):
+		fail("game camera changed")
+		return
+	print("PASS 0.62 enlarged monster sprites and shadows without physical scaling")
 	var predator_061 = art_script.new()
 	predator_061.kind = "predator"
 	root.add_child(predator_061)

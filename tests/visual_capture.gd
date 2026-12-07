@@ -13,7 +13,7 @@ func _run() -> void:
 	scene.weather.advance(1.0,false)
 	scene._update_environment_lighting(1.0,false)
 	print("Raster road active: ",scene.level.road_texture.resource_path)
-	print("Custom monster sprites are exclusive for walker, runner and brute")
+	print("Live monsters: Primordial and Predator")
 	print("Raster survivor sequences: ",scene.player.art.survivor_frames.size())
 	print("Pavement texture: ",scene.level.pavement_texture.resource_path)
 	print("Interior texture: ",scene.level.interior_texture.resource_path)
@@ -52,6 +52,27 @@ func _run() -> void:
 		return
 	print("PASS 0.21 gameplay HUD bounds")
 	image = null
+	# Inspect the actual player-to-monster proportions with the existing
+	# gameplay camera and HUD, not a magnified sprite contact sheet.
+	var saved_positions_062: Array[Vector2] = []
+	for live_062 in scene.enemies:
+		saved_positions_062.append(live_062.position)
+	var scale_offsets_062 := [Vector2(-95,-35),Vector2(100,65),Vector2(100,-45),Vector2(-155,110),Vector2(175,100),Vector2(0,-125)]
+	for i_062 in range(scene.enemies.size()):
+		var live_062 = scene.enemies[i_062]
+		live_062.position = scene.player.position+scale_offsets_062[i_062%scale_offsets_062.size()]
+		live_062.art.cancel_attack()
+		live_062.art.update_art(0.25,Vector2.ZERO,live_062.position.direction_to(scene.player.position))
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var scale_capture_062 := root.get_texture().get_image()
+	if scale_capture_062.is_empty() or scale_capture_062.save_png(out.path_join("monster_scale_gameplay.png"))!=OK:
+		push_error("CAPTURE FAILED monster scale gameplay")
+		quit(1)
+		return
+	for i_062 in range(scene.enemies.size()):
+		scene.enemies[i_062].position = saved_positions_062[i_062]
+	print("PASS 0.62 monster scale gameplay capture")
 	for sector in [1,2]:
 		scene.player.position = Vector2(1660,800) if sector==1 else Vector2(2910,640)
 		scene.sector = sector
@@ -169,7 +190,7 @@ func _run() -> void:
 		var actor = actor_script.new()
 		actor.kind = ["brute","predator"][i]
 		actor.position = Vector2(360+i*560,490)
-		actor.scale = Vector2.ONE*3.0
+		actor.scale = Vector2.ONE*2.25
 		showcase.add_child(actor)
 		actor.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
 	await create_timer(0.25).timeout
@@ -192,7 +213,7 @@ func _run() -> void:
 		var actor_044 = actor_script.new()
 		actor_044.kind = "brute" if i_044<4 else "predator"
 		actor_044.position = Vector2(170.0+float(i_044%4)*310.0,190.0+floorf(float(i_044)/4.0)*335.0)
-		actor_044.scale = Vector2.ONE*2.5
+		actor_044.scale = Vector2.ONE*1.8
 		infected_showcase.add_child(actor_044)
 		var heading_044 := float(i_044%4)*PI/2.0
 		actor_044.update_art(0.20,Vector2.from_angle(heading_044),Vector2.from_angle(heading_044))
@@ -218,7 +239,7 @@ func _run() -> void:
 		var monster_057 = actor_script.new()
 		monster_057.kind = "brute"
 		monster_057.position = Vector2(85.0+float(pose_057%8)*158.0,190.0+floorf(float(pose_057)/8.0)*320.0)
-		monster_057.scale = Vector2.ONE*1.35
+		monster_057.scale = Vector2.ONE
 		monster_board_057.add_child(monster_057)
 		if not monster_057.uses_primordial_atlas():
 			push_error("CAPTURE FAILED primordial texture inactive")
@@ -276,7 +297,7 @@ func _run() -> void:
 		var monster_061 = actor_script.new()
 		monster_061.kind = "predator"
 		monster_061.position = Vector2(85.0+float(pose_061%8)*158.0,190.0+floorf(float(pose_061)/8.0)*320.0)
-		monster_061.scale = Vector2.ONE*1.35
+		monster_061.scale = Vector2.ONE
 		monster_board_061.add_child(monster_061)
 		if not monster_061.uses_predator_atlas():
 			push_error("CAPTURE FAILED predator texture inactive")

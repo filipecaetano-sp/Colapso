@@ -33,6 +33,14 @@ func _run() -> void:
 		actor.update_art(0.1,Vector2.ZERO,Vector2.RIGHT)
 		if not require(actor.body_texture()==texture,kind+" same texture in attack"):
 			return
+		if actor.uses_directional_atlas():
+			var expected_size := 150.0 if kind=="predator" else 201.6
+			var expected_scale := 1.25 if kind=="predator" else 1.40
+			var sprite_rect: Rect2 = actor.directional_draw_rect()
+			if not require(is_equal_approx(sprite_rect.size.x,expected_size) and sprite_rect.get_center().is_zero_approx(),kind+" centered enlarged sprite"):
+				return
+			if not require(actor.directional_shadow_scale(Vector2.ONE).is_equal_approx(Vector2.ONE*expected_scale) and actor.scale.is_equal_approx(Vector2.ONE),kind+" shadow enlarged without node scale"):
+				return
 		actor.begin_death(Vector2.RIGHT,6.0)
 		actor.update_art(0.6,Vector2.ZERO,Vector2.ZERO)
 		if not require(actor.body_texture()==texture,kind+" same texture in death"):
@@ -131,6 +139,7 @@ func _run() -> void:
 	predator.queue_free()
 	victim.queue_free()
 	await process_frame
+	print("PASS 0.62 enlarged sprite and centered shadow scale")
 	print("PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death")
 	print("PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption")
 	quit(0)
