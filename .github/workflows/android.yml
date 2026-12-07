@@ -135,7 +135,11 @@ jobs:
           grep -F "PASS 0.53 civilian path heading attack recovery and corpse anchor" /tmp/godot-slice.log
           grep -F "PASS 0.53.1 runner 02 atlas selector and fallback" /tmp/godot-slice.log
           if test -f assets/art/infected02/infectada02_runner.png; then
-            echo "12d872088d216e4cfa34499ddacfd68030c8c1993cbeabbea6b8bb25890c13a4  assets/art/infected02/infectada02_runner.png" | sha256sum -c -
+            runner_sha="$(sha256sum assets/art/infected02/infectada02_runner.png | cut -d ' ' -f1)"
+            case "$runner_sha" in
+              12d872088d216e4cfa34499ddacfd68030c8c1993cbeabbea6b8bb25890c13a4|649fafca4bd33867c79e298fc569a9ff8b91d8c94576a94a81c6023ad149bec0) ;;
+              *) echo "Unrecognized runner atlas checksum: $runner_sha"; exit 1 ;;
+            esac
             grep -F "PASS runner 02 actual native RGBA atlas active" /tmp/godot-slice.log
           else
             echo "::warning::Infectada 02 PNG pending upload; previous runner art retained"
