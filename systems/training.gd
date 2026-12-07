@@ -86,9 +86,13 @@ func _refresh() -> void:
 			UI.primary(pick)
 		for skill in Classes.SKILLS:
 			var rank := Classes.rank(data,id,skill)
-			_label(col,str(spec["ability"] if skill=="active" else spec[skill]),20,spec["color"])
-			var detail := _label(col,str(spec[skill+"_description"]),16,Color("#c1cbd7"))
+			var unlocked := Classes.prerequisites(data,id,skill)
+			_label(col,Classes.skill_name(id,skill),20,spec["color"] if unlocked else UI.MUTED)
+			var detail := _label(col,Classes.skill_description(id,skill),16,Color("#c1cbd7"))
 			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			if not unlocked:
+				var requirement := _label(col,Classes.prerequisite_text(id,skill),14,UI.GOLD)
+				requirement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var meter := ProgressBar.new()
 			meter.max_value = Classes.MAX_RANK
 			meter.value = rank
@@ -97,6 +101,21 @@ func _refresh() -> void:
 			col.add_child(meter)
 			var upgrade := _button(col,"NÍVEL %d/%d · +1" % [rank,Classes.MAX_RANK],_train.bind(id,skill))
 			upgrade.disabled = not Classes.can_train(data,id,skill)
+		var reset := _button(col,"REDISTRIBUIR %d PONTOS" % Classes.spent_in_class(data,id),_confirm_reset.bind(id))
+		reset.disabled = Classes.spent_in_class(data,id)==0
+
+func _confirm_reset(id: String) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Redistribuir treinamento"
+	dialog.dialog_text = "Devolver os pontos desta classe? XP, equipamentos e outras classes serão preservados."
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		feedback.text = "Pontos devolvidos." if Profile.reset_training(id,profile_path)==OK else "Falha ao salvar."
+		_refresh()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(560,190))
+
 func _select(id: String) -> void:
 	feedback.text = "Classe selecionada." if Profile.select_class(id,profile_path)==OK else "Não foi possível salvar."
 	_refresh()

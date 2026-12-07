@@ -43,7 +43,8 @@ jobs:
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -q && sudo apt-get install -y ffmpeg; fi
           python3 -u tools/import_audio.py | tee /tmp/godot-audio-import.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log; then exit 1; fi
+          godot --headless --path . --script res://systems/items.gd --check-only 2>&1 | tee /tmp/godot-items-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log /tmp/godot-items-check.log; then exit 1; fi
       - name: Validate twin-stick gameplay
         shell: bash
         run: |
@@ -71,6 +72,7 @@ jobs:
           grep -F "PASS 0.26 eight weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
           grep -F "PASS 0.27 eight box grades, five armor slots and three simultaneous modules" /tmp/godot-slice.log
           grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log
+          grep -F "PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi

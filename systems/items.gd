@@ -20,24 +20,24 @@ static func normalize(raw: Variant,weapon_count: int) -> Array[Dictionary]:
 			continue
 		var id := int(entry.get("id",0))
 		var kind := str(entry.get("type",""))
-		var trait := str(entry.get("trait",""))
+		var trait_id: String = str(entry.get("trait",""))
 		if id<=0 or seen.has(id) or kind not in ["weapon","armor"]:
 			continue
 		var index := int(entry.get("index",-1))
 		var slot := str(entry.get("slot",""))
-		if kind=="weapon" and (index<0 or index>=weapon_count or trait not in WEAPON_TRAITS):
+		if kind=="weapon" and (index<0 or index>=weapon_count or trait_id not in WEAPON_TRAITS):
 			continue
-		if kind=="armor" and (slot not in SLOTS or trait not in ARMOR_TRAITS):
+		if kind=="armor" and (slot not in SLOTS or trait_id not in ARMOR_TRAITS):
 			continue
 		seen[id] = true
-		result.append({"id":id,"type":kind,"index":index,"slot":slot,"tier":clampi(int(entry.get("tier",1)),1,4),"grade":clampi(int(entry.get("grade",1)),1,10),"trait":trait})
+		result.append({"id":id,"type":kind,"index":index,"slot":slot,"tier":clampi(int(entry.get("tier",1)),1,4),"grade":clampi(int(entry.get("grade",1)),1,10),"trait":trait_id})
 	return result
 
 static func make(reward: Dictionary,id: int,box_grade: int,rng: RandomNumberGenerator) -> Dictionary:
 	var kind := str(reward["type"])
-	var traits := WEAPON_TRAITS if kind=="weapon" else ARMOR_TRAITS
+	var trait_ids: Array = WEAPON_TRAITS if kind=="weapon" else ARMOR_TRAITS
 	var grade := clampi(box_grade+1+rng.randi_range(0,3),1,10)
-	return {"id":id,"type":kind,"index":int(reward.get("index",-1)),"slot":str(reward.get("slot","")),"tier":int(reward["tier"]),"grade":grade,"trait":traits[rng.randi_range(0,traits.size()-1)]}
+	return {"id":id,"type":kind,"index":int(reward.get("index",-1)),"slot":str(reward.get("slot","")),"tier":int(reward["tier"]),"grade":grade,"trait":trait_ids[rng.randi_range(0,trait_ids.size()-1)]}
 
 static func selected(data: Dictionary,key: String) -> Dictionary:
 	var choices = data.get("item_selected",{})

@@ -1446,6 +1446,58 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(items_path)
 	print("PASS 0.28 individual item variants, equip, salvage and gameplay effects")
+	var advanced_path := "user://training_029_test.cfg"
+	if FileAccess.file_exists(advanced_path):
+		DirAccess.remove_absolute(advanced_path)
+	var rules_029 = preload("res://systems/classes.gd")
+	if Profile.record(true,600,0,advanced_path)!=OK or Profile.train("heavy","specialist",advanced_path)==OK:
+		fail("advanced skill prerequisite")
+		return
+	for skill_id in ["passive","passive","mastery","mastery","active","active","active","handling","logistics","logistics","resilience","specialist"]:
+		if Profile.train("heavy",skill_id,advanced_path)!=OK:
+			fail("advanced skill training "+skill_id)
+			return
+	if Profile.select_class("heavy",advanced_path)!=OK:
+		fail("advanced class select")
+		return
+	var advanced_scene = load("res://scenes/mission.tscn").instantiate()
+	advanced_scene.profile_path = advanced_path
+	root.add_child(advanced_scene)
+	advanced_scene.set_physics_process(false)
+	await physics_frame
+	var advanced_player = advanced_scene.player
+	if advanced_player.grenades!=4 or advanced_player.grenade_capacity()!=4 or not is_equal_approx(float(advanced_player.weapon_spec()["recoil"]),float(Weapons.DATA[0]["recoil"])*0.96):
+		fail("heavy skill combat effects")
+		return
+	var armor_before: float = advanced_player.damage_reduction()
+	if not advanced_player.activate_ability() or not is_equal_approx(advanced_player.damage_reduction(),1.0-(1.0-armor_before)*0.53):
+		fail("fortress protection")
+		return
+	advanced_player.configure_class({"class_id":"medic","skill_medic_logistics":5,"skill_medic_handling":5,"skill_medic_specialist":5})
+	advanced_player.health = 40.0
+	advanced_player.checkpoint_heal(20.0)
+	if advanced_player.health!=70.0 or not is_equal_approx(float(advanced_player.weapon_spec()["reload"]),float(Weapons.DATA[0]["reload"])*0.90):
+		fail("medic field treatment and handling")
+		return
+	advanced_player.configure_class({"class_id":"assault","skill_assault_handling":5,"skill_assault_logistics":5,"skill_assault_specialist":5})
+	advanced_player.reserves[0] = 0
+	advanced_player.resupply(2)
+	if advanced_player.reserves[0]!=roundi(float(Weapons.DATA[0]["capacity"])*2.0*1.4) or not is_equal_approx(float(advanced_player.weapon_spec()["spread"]),float(Weapons.DATA[0]["spread"])*0.80):
+		fail("assault logistics and accuracy")
+		return
+	if not advanced_player.activate_ability() or not is_equal_approx(advanced_player.ability_cooldown,26.0*0.85):
+		fail("assault specialist cooldown")
+		return
+	advanced_scene.queue_free()
+	await process_frame
+	var advanced_data := Profile.read(advanced_path)
+	var points_before: int = rules_029.available(advanced_data)
+	var spent_before: int = rules_029.spent_in_class(advanced_data,"heavy")
+	if Profile.reset_training("heavy",advanced_path)!=OK or rules_029.available(Profile.read(advanced_path))!=points_before+spent_before:
+		fail("training reset refunds exactly spent points")
+		return
+	DirAccess.remove_absolute(advanced_path)
+	print("PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds")
 
 
 

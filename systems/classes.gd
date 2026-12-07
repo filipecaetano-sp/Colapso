@@ -1,7 +1,50 @@
 extends RefCounted
 const IDS := ["assault","medic","heavy"]
 const MAX_RANK := 5
-const SKILLS := ["passive","active","mastery"]
+const SKILLS := ["passive","active","mastery","handling","logistics","resilience","specialist"]
+const REQUIREMENTS := {"mastery":{"passive":2},"handling":{"passive":1},"logistics":{"active":1},"resilience":{"mastery":1},"specialist":{"active":3,"mastery":2}}
+const SPECIALIZATIONS := {
+	"assault":{
+		"handling":["Controle de fogo","−4% dispersão por nível."],
+		"logistics":["Suprimento tático","+8% munição recebida nas reposições por nível."],
+		"resilience":["Sobrevivência","+1 ponto percentual de proteção por nível."],
+		"specialist":["Veterano de assalto","−3% recarga de Fogo rápido por nível."]},
+	"medic":{
+		"handling":["Mãos firmes","−2% recarga de armas por nível."],
+		"logistics":["Primeiros socorros","+2 de vida na recuperação entre setores/ondas por nível."],
+		"resilience":["Proteção de campo","+1 ponto percentual de proteção por nível."],
+		"specialist":["Medicina de emergência","−3% recarga do kit médico por nível, acumulável com Triagem."]},
+	"heavy":{
+		"handling":["Controle de recuo","−4% recuo e impulso por nível."],
+		"logistics":["Demolição","Uma granada adicional nos níveis 2 e 4."],
+		"resilience":["Blindagem de cerco","+1 ponto percentual de proteção por nível."],
+		"specialist":["Fortaleza","Fortificação reduz mais 2 pontos percentuais do dano restante por nível."]}
+}
+static func skill_name(id: String,skill: String) -> String:
+	if skill in ["passive","active","mastery"]:
+		return str(DATA[valid(id)]["ability" if skill=="active" else skill])
+	return str(SPECIALIZATIONS[valid(id)][skill][0])
+static func skill_description(id: String,skill: String) -> String:
+	if skill in ["passive","active","mastery"]:
+		return str(DATA[valid(id)][skill+"_description"])
+	return str(SPECIALIZATIONS[valid(id)][skill][1])
+static func prerequisites(data: Dictionary,id: String,skill: String) -> bool:
+	var required: Dictionary = REQUIREMENTS.get(skill,{})
+	for key in required:
+		if rank(data,id,str(key))<int(required[key]):
+			return false
+	return true
+static func prerequisite_text(id: String,skill: String) -> String:
+	var required: Dictionary = REQUIREMENTS.get(skill,{})
+	var labels: PackedStringArray = []
+	for key in required:
+		labels.append(skill_name(id,str(key))+" "+str(required[key]))
+	return "Exige: "+", ".join(labels) if not labels.is_empty() else "Sem pré-requisito"
+static func spent_in_class(data: Dictionary,id: String) -> int:
+	var total := 0
+	for skill in SKILLS:
+		total += rank(data,id,skill)
+	return total
 const XP_PER_POINT := 100
 const DATA := {
 	"assault":{"name":"Assalto","ability":"Fogo rápido","passive":"Precisão letal","description":"Dispare mais rapidamente por 6 segundos.","mastery":"Mobilidade tática","mastery_description":"+3% velocidade por nível. Exige passiva 2.","passive_description":"+4% de dano por nível.","active_description":"+0,8 s de duração por nível.","color":Color("#d97d62"),"cooldown":26.0},
@@ -22,4 +65,4 @@ static func available(data: Dictionary) -> int:
 	return maxi(0,level(int(data.get("xp",0)))-1-spent)
 
 static func can_train(data: Dictionary,id: String,skill: String) -> bool:
-	return id in IDS and skill in SKILLS and available(data)>0 and rank(data,id,skill)<MAX_RANK and (skill!="mastery" or rank(data,id,"passive")>=2)
+	return id in IDS and skill in SKILLS and available(data)>0 and rank(data,id,skill)<MAX_RANK and prerequisites(data,id,skill)

@@ -27,3 +27,6 @@ Nova inspeção direta do APK: 268 XML de atlas em Textures/High; front_end 333 
 
 ## Evolução 0.28.0
 Coleção de instâncias individuais recuperadas de caixas; grau 1–10, atributos variáveis, escolha e reciclagem. Difere do SAS 4: aprimoramentos permanecem por plataforma, apenas um atributo por instância e catálogo de oito armas. Não há equivalência visual ou de conteúdo. Priorizar missões com geometrias próprias, rasterização e habilidades nas próximas etapas.
+
+## Evolução 0.29.0
+Sete habilidades por classe, pré-requisitos e redistribuição, com quatro especializações adicionais por classe. As habilidades originais e pontos já gastos são preservados. Há uma habilidade ativa por classe; não equivalem a todas as habilidades originais do SAS 4. Próxima prioridade: mapas próprios e detalhamento visual.

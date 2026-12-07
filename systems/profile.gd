@@ -77,6 +77,14 @@ static func train(id: String,skill: String,path: String=PATH) -> Error:
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)
+static func reset_training(id: String,path: String=PATH) -> Error:
+	if id not in Classes.IDS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	for skill in Classes.SKILLS:
+		data["skill_"+id+"_"+skill] = 0
+	return _save(data,path)
+
 static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[]) -> Error:
 	var data := read(path)
 	data["runs"] += 1

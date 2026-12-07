@@ -13,6 +13,10 @@ var class_id := "assault"
 var passive_rank := 0
 var active_rank := 0
 var mastery_rank := 0
+var handling_rank := 0
+var logistics_rank := 0
+var resilience_rank := 0
+var specialist_rank := 0
 var ability_cooldown := 0.0
 var ability_left := 0.0
 var health := 100.0
@@ -53,6 +57,11 @@ func configure_class(data: Dictionary) -> void:
 	passive_rank = Classes.rank(data,class_id,"passive")
 	active_rank = Classes.rank(data,class_id,"active")
 	mastery_rank = Classes.rank(data,class_id,"mastery")
+	handling_rank = Classes.rank(data,class_id,"handling")
+	logistics_rank = Classes.rank(data,class_id,"logistics")
+	resilience_rank = Classes.rank(data,class_id,"resilience")
+	specialist_rank = Classes.rank(data,class_id,"specialist")
+	grenades = grenade_capacity()
 	if is_instance_valid(art):
 		art.configure_identity(class_id,armor_ranks)
 	ability_left = 0.0
@@ -72,6 +81,8 @@ func activate_ability() -> bool:
 		_:
 			ability_left = 6.0+active_rank*0.8
 	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])*(1.0-0.05*mastery_rank if class_id=="medic" else 1.0)
+	if class_id in ["assault","medic"]:
+		ability_cooldown *= 1.0-0.03*specialist_rank
 	art.ability_glow = 0.9
 	art.queue_redraw()
 	return true
@@ -83,10 +94,11 @@ func damage_reduction() -> float:
 			var item: Dictionary = armor_items.get(slot,{})
 			var extra := Items.bonus(item) if item.get("trait","")=="protection" else 0.0
 			armor += Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))*(1.0+extra)
+	armor += 0.01*resilience_rank
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank
 		if ability_left>0.0:
-			armor = 1.0-(1.0-armor)*0.55
+			armor = 1.0-(1.0-armor)*(0.55-0.02*specialist_rank)
 	return clampf(armor,0.0,0.85)
 
 func configure_weaponry(data: Dictionary) -> void:
@@ -121,10 +133,20 @@ func configure_weaponry(data: Dictionary) -> void:
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
 
+func grenade_capacity() -> int:
+	return 3+floori(float(logistics_rank)/2.0) if class_id=="heavy" else 3
+
+func checkpoint_heal(amount: float) -> void:
+	if health>0.0:
+		health = minf(100.0,health+amount+(2.0*logistics_rank if class_id=="medic" else 0.0))
+
 func resupply(multiplier: int) -> void:
 	for i in range(Weapons.DATA.size()):
 		if available_weapons[i]:
-			reserves[i] = mini(int(Weapons.DATA[i]["reserve"])*2,reserves[i]+int(Weapons.DATA[i]["capacity"])*multiplier)
+			var amount := int(Weapons.DATA[i]["capacity"])*multiplier
+			if class_id=="assault":
+				amount = roundi(float(amount)*(1.0+0.08*logistics_rank))
+			reserves[i] = mini(int(Weapons.DATA[i]["reserve"])*2,reserves[i]+amount)
 func weapon_spec(index: int=-1) -> Dictionary:
 	var i := weapon if index<0 else clampi(index,0,Weapons.DATA.size()-1)
 	var rapid := class_id=="assault" and ability_left>0.0
@@ -139,10 +161,14 @@ func weapon_spec(index: int=-1) -> Dictionary:
 			spec["reload"] *= 1.0-equipped_handling
 			if class_id=="assault":
 				spec["damage"] *= 1.0+0.04*passive_rank
+				spec["spread"] *= 1.0-0.04*handling_rank
 				if rapid:
 					spec["interval"] *= 0.70
 			elif class_id=="medic":
-				spec["reload"] *= 1.0-0.03*passive_rank
+				spec["reload"] *= (1.0-0.03*passive_rank)*(1.0-0.02*handling_rank)
+			elif class_id=="heavy":
+				spec["recoil"] *= 1.0-0.04*handling_rank
+				spec["kick"] *= 1.0-0.04*handling_rank
 			cached_specs.append(spec)
 	return cached_specs[i]
 func set_rarity(index: int,tier: int) -> void:

@@ -269,9 +269,9 @@ func _physics_process(delta: float) -> void:
 		sector_clear = true
 		if sector<2:
 			level.open_door(sector)
-		player.health = minf(100.0,player.health+20.0)
+		player.checkpoint_heal(20.0)
 		player.resupply(2)
-		player.grenades = mini(3,player.grenades+1)
+		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
 	if sector_clear and sector<2 and player.position.x>(sector+1)*1200+35:
 		sector += 1
 		sector_clear = false
@@ -459,9 +459,9 @@ func _advance_endless(delta: float) -> void:
 		earned_tokens = director.tokens()
 		sector_spawned = 0
 		sector_kills = 0
-		player.health = minf(100.0,player.health+12.0)
+		player.checkpoint_heal(12.0)
 		player.resupply(3)
-		player.grenades = mini(3,player.grenades+1)
+		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
 func interact() -> bool:
 	if state!="active":
 		return false
@@ -469,9 +469,9 @@ func interact() -> bool:
 		sector_clear = true
 		if sector<2:
 			level.open_door(sector)
-		player.health = minf(100.0,player.health+15.0)
+		player.checkpoint_heal(15.0)
 		player.resupply(2)
-		player.grenades = mini(3,player.grenades+1)
+		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
 		gear_notice = "TERMINAL ATIVADO · SUPRIMENTOS REPOSTOS"
 		gear_notice_left = 3.0
 		sound.play_at("door_open",player.position,-10)

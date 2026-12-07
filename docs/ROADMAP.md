@@ -168,6 +168,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Melhor raridade histórica e melhorias permanentes permanecem na plataforma (compatibilidade com saves). Variante selecionada usa sua raridade real, mais atributo; capacidade de módulos depende da melhor raridade histórica. Item de arma pode ser temporariamente substituído por coleta de raridade maior na missão. Não simula aprimoramentos independentes por instância.
 - Bônus arma: até 10% dano, redução de recarga ou dispersão. Armadura: até 10% proteção relativa por peça ou até 2% mobilidade/manuseio por peça, agregados limitados a 10%. Efeitos aplicados em combate, não só UI.
 - Tela de coleção com filtro, paginação, imagem e atributos; acesso pelo arsenal e depósito. Testes novos de instância, persistência, seleção, gameplay e reciclagem. 0.27 aprovada integralmente; 0.28 CI pendente.
+## Entrega 0.29.0 — especialização de classes
+- 21 habilidades de cinco ranks (105 níveis de melhoria no total). Quatro novas por classe, pré-requisitos explícitos, redistribuição gratuita confirmada por classe, pontos/XP e demais classes preservados.
+- Assalto: precisão, suprimentos, proteção e menor cooldown. Médico: recarga, cura entre setores/ondas, proteção e menor cooldown. Pesado: recuo, capacidade de granadas, proteção e fortificação aprimorada. Uma habilidade ativa por classe mantida.
+- Build #76 falhou na importação de items.gd; ajuste conservador de identificadores e tipos e checagem direta no CI. Não se afirma causa confirmada nem correção validada antes do novo resultado.
+- Testes de pré-requisitos, compra, efeitos nas três classes e devolução de pontos. CI pendente; mapas e fidelidade artística seguem prioridade.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
