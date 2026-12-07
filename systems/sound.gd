@@ -15,7 +15,7 @@ func set_chapter_theme(stage: int) -> void:
 	chapter_theme = stage
 	if not is_instance_valid(chapter_ambience):
 		return
-	var key := {1:"theme_industry",2:"theme_hospital",3:"theme_lab",4:"theme_industry"}.get(stage,"")
+	var key: String = str({1:"theme_industry",2:"theme_hospital",3:"theme_lab",4:"theme_industry"}.get(stage,""))
 	if streams.has(key):
 		var stream = streams[key].duplicate()
 		if stream is AudioStreamWAV:

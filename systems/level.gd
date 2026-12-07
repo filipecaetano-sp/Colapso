@@ -1219,6 +1219,8 @@ func _draw_geometry() -> void:
 	for i in range(rubble.size()):
 		var rect: Rect2 = rubble[i]
 		var texture := DEBRIS_WOOD if rubble_materials[i]=="wood" else DEBRIS_CONCRETE
+		if rubble_materials[i]=="concrete" and is_instance_valid(rubble_texture):
+			draw_texture_rect(rubble_texture,rect,false,Color(0.67,0.68,0.63,0.65))
 		draw_texture_rect(texture,rect.grow(15.0),false)
 	for p in props:
 		if p["kind"]=="push_crate":

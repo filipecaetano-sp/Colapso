@@ -4,7 +4,7 @@ retains provenance. Render models to transparent top-down sprites in Blender.
 """
 from pathlib import Path
 from urllib.request import Request,urlopen
-from urllib.parse import urlparse
+from urllib.parse import urlparse,unquote
 import hashlib, io, json, tempfile, subprocess, time
 from PIL import Image, ImageChops
 
@@ -80,7 +80,7 @@ def model(report,kind,asset):
         main.write_bytes(verified(node))
         sources=[node["url"]]
         for name,entry in node.get("include",{}).items():
-            dest=(root/name).resolve()
+            dest=(root/unquote(name)).resolve()
             if root.resolve() not in dest.parents: raise ValueError("Unsafe model path")
             dest.parent.mkdir(parents=True,exist_ok=True)
             dest.write_bytes(verified(entry))

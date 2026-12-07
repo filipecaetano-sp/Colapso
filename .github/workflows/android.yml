@@ -20,7 +20,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       GODOT_VERSION: "4.6-stable"
     steps:
@@ -47,6 +47,7 @@ jobs:
           if ! command -v rsvg-convert >/dev/null || ! /usr/bin/python3 -c 'from PIL import Image' 2>/dev/null; then sudo apt-get update -q && sudo apt-get install -y librsvg2-bin python3-pil; fi
           /usr/bin/python3 -u tools/generate_props.py | tee /tmp/godot-props.log
           if ! command -v blender >/dev/null; then sudo apt-get update -q && sudo apt-get install -y blender; fi
+          python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py
           /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
           python3 -u tools/import_ambience.py | tee /tmp/godot-ambience.log
           grep -F "PASS 0.41 seven photographic materials and three 3D-rendered props" /tmp/godot-photo.log
