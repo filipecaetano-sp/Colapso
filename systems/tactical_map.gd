@@ -24,7 +24,10 @@ func _draw() -> void:
 	if not is_instance_valid(level) or not is_instance_valid(player):
 		return
 	var area := Rect2(Vector2(7,7),size-Vector2(14,14))
-	var factor: Vector2 = area.size/MAP_SIZE
+	var uniform_scale := minf(area.size.x/MAP_SIZE.x,area.size.y/MAP_SIZE.y)
+	var actual := MAP_SIZE*uniform_scale
+	area = Rect2(area.get_center()-actual*0.5,actual)
+	var factor := Vector2.ONE*uniform_scale
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.027,0.033,0.85))
 	draw_rect(area,Color(0.20,0.21,0.23))
 	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,MAP_SIZE.y)*factor),Color(0.42,0.20,0.22,0.32))

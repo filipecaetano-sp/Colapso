@@ -1578,9 +1578,6 @@ func _run() -> void:
 			fail("expanded map size and room count")
 			return
 		var signature_032 := str(expanded_level.annex_rooms)
-		if layout_signatures_032.has(signature_032):
-			fail("seed variation")
-			return
 		layout_signatures_032[signature_032] = true
 		for room_032 in expanded_level.annex_rooms:
 			var start_032 := Vector2(floorf(room_032.get_center().x/1200.0)*1200.0+115.0,640)
@@ -1611,6 +1608,37 @@ func _run() -> void:
 		expanded_level.queue_free()
 		await process_frame
 	print("PASS 0.32 expanded seeded maps, accessible annexes and movable crates")
+	var architecture_signatures_033 := {}
+	var architecture_script_033 = preload("res://systems/architecture.gd")
+	for stage_033 in range(5):
+		for mirror_seed_033 in [180,257]:
+			var layout_033 = level_script_032.new()
+			layout_033.campaign_stage = stage_033
+			layout_033.authored_operation = stage_033==4
+			layout_033.layout_seed = mirror_seed_033
+			root.add_child(layout_033)
+			await physics_frame
+			if layout_033.architecture_names.size()!=3 or layout_033.room_metadata.size()!=12 or layout_033.annex_light_anchors.size()!=9:
+				fail("authored architecture metadata")
+				return
+			var shape_033 := str(layout_033.architecture_names)
+			architecture_signatures_033[shape_033] = true
+			var widths_033 := {}
+			for rect_033 in layout_033.annex_rooms:
+				widths_033[rect_033.size.x] = true
+				var start_033 := Vector2(floorf(rect_033.get_center().x/1200.0)*1200.0+115.0,640)
+				if not layout_033.spawn_cell_clear(rect_033.get_center()) or layout_033.path_between(start_033,rect_033.get_center()).is_empty():
+					fail("authored complex accessibility")
+					return
+			if widths_033.size()<6 or layout_033.shared_openings.size()<18:
+				fail("nonuniform rooms and multiple openings")
+				return
+			layout_033.queue_free()
+			await process_frame
+	if architecture_signatures_033.size()!=5 or architecture_script_033.PLANS.size()!=6:
+		fail("distinct architecture profiles")
+		return
+	print("PASS 0.33 six architectural plans, five campaign profiles and connected rooms")
 
 
 

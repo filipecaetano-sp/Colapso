@@ -186,6 +186,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Seis caixotes grandes 120×74 com 120 HP, movimento controlado por contato do jogador, verificação de volume, limites da zona e navegação atualizada ao cruzar células. Não são corpos rígidos; sem empurrar caixas para bloquear a missão.
 - Minimap/câmera e spawn adaptados, iluminação das áreas de serviço. Testes em três seeds, acessibilidade, colisão, navegação, destruição e duas capturas. Corrige tipagem de emergency na 0.31; ambos aguardam CI.
 - Próxima prioridade: composição procedural mais variada, arte raster específica de móveis, passagens laterais e objetivos distribuídos nas novas zonas. Áudio adiado a pedido de qualidade visual.
+## Entrega 0.33.0 — arquitetura de áreas distintas
+- Seis plantas originais, complexos de 3, 4 e 5 salas, entradas compartilhadas entre ambientes adjacentes, galpões e pátios funcionais, mobiliário específico de cada espaço. Cinco perfis de campanha, espelhamento por seed e loot variável; mantém 18 interiores e área 3600×2640, seis caixotes móveis, objetivos e rotas antigas.
+- Quatro props originais (servidor, máquina, sofá, palete), placas discretas e pisos distintos por sala, minimapa com escala uniforme. Não reaproveita recursos proprietários do SAS 4.
+- Pré-verificação das 12 variantes na grade, novas verificações de conectividade, diversidade e cinco capturas no CI. 0.32 aprovada integralmente, 0.33 CI pendente. Não constitui paridade artística ou mapas totalmente não-lineares; próxima prioridade eliminar o corredor inicial padronizado e integrar alas e objetivos.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -245,5 +245,26 @@ func _run() -> void:
 	annex_view.sound.stop_all()
 	annex_view.queue_free()
 	print("PASS 0.32 expanded court and furnished room captures")
+	await process_frame
+	for stage_033 in range(5):
+		var architecture_view = load("res://scenes/campaign_%d.tscn" % (stage_033+1)).instantiate()
+		root.add_child(architecture_view)
+		architecture_view.set_physics_process(false)
+		architecture_view.sector = 1
+		architecture_view.player.position = architecture_view.level.annex_rooms[4].get_center()
+		architecture_view.camera.reset_smoothing()
+		architecture_view._update_environment_lighting(1.0,true)
+		architecture_view._update_hud()
+		await create_timer(0.2).timeout
+		await RenderingServer.frame_post_draw
+		var architecture_image := root.get_texture().get_image()
+		if architecture_image.is_empty() or architecture_image.save_png(out.path_join("architecture_%d.png" % (stage_033+1)))!=OK:
+			push_error("CAPTURE FAILED architecture")
+			quit(1)
+			return
+		architecture_view.sound.stop_all()
+		architecture_view.queue_free()
+		await process_frame
+	print("PASS 0.33 five architectural environment captures")
 	await create_timer(0.15).timeout
 	quit(0)

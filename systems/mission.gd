@@ -344,7 +344,7 @@ func spawn_enemy(kind: String = "") -> void:
 	var distant: Array[Vector2] = []
 	for p in candidates:
 		if level.chapter_layout or player.position.y>1440.0:
-			if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0:
+			if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0 or player.position.distance_to(p)>1150.0:
 				continue
 			var occupied_chapter := false
 			for active in enemies:
@@ -738,7 +738,8 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		var room_b: Rect2 = level.interiors[sector*2+1]
 		placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
 	if player.position.y>1440.0:
-		placements = [Vector2(x+260,1865),Vector2(x+880,2130),Vector2(x+650,1990)]
+		var local_sector := clampi(floori(player.position.x/1200.0),0,2)
+		placements = [level.annex_light_anchors[local_sector*3],level.annex_light_anchors[local_sector*3+1],level.annex_light_anchors[local_sector*3+2]]
 	for i in range(scene_lights.size()):
 		var local_light := scene_lights[i]
 		local_light.position = placements[i]

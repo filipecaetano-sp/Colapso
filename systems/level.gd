@@ -17,7 +17,7 @@ const DEBRIS_WOOD = preload("res://assets/art/debris_wood.svg")
 const DEBRIS_CONCRETE = preload("res://assets/art/debris_concrete.svg")
 const MAX_RUBBLE := 64
 const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
-const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood"}
+const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood","server":"metal","machine":"metal","sofa":"wood","pallet":"wood"}
 var nav_revision := 0
 var rubble_materials: Array[String] = []
 
@@ -42,7 +42,13 @@ const WORKBENCH = preload("res://assets/art/workbench.svg")
 const STORAGE_RACK = preload("res://assets/art/storage_rack.svg")
 const OFFICE_DESK = preload("res://assets/art/office_desk.svg")
 const CLUTTER = preload("res://assets/art/floor_clutter.svg")
-const ROOM_PROPS := {"bed":MEDICAL_BED,"bench":WORKBENCH,"rack":STORAGE_RACK,"desk":OFFICE_DESK}
+const Architecture = preload("res://systems/architecture.gd")
+const ROOM_PROPS := {"bed":MEDICAL_BED,"bench":WORKBENCH,"rack":STORAGE_RACK,"desk":OFFICE_DESK,"server":preload("res://assets/art/server_rack.svg"),"machine":preload("res://assets/art/industrial_machine.svg"),"sofa":preload("res://assets/art/sofa.svg"),"pallet":preload("res://assets/art/cargo_pallet.svg")}
+var architecture_names: Array[String] = []
+var architecture_ground: Array[Dictionary] = []
+var room_metadata: Dictionary = {}
+var shared_openings: Array[Vector2] = []
+var annex_light_anchors: Array[Vector2] = []
 var layout_seed: int = 0
 var annex_rooms: Array[Rect2] = []
 var room_clutter: Array[Rect2] = []
@@ -158,54 +164,71 @@ func _ready() -> void:
 	queue_redraw()
 
 func _build_annexes() -> void:
-	# Seeded constrained generation: four rooms per sector, central service court,
-	# side passages and independent optional loot. The old six objective rooms stay indexed.
 	var random := RandomNumberGenerator.new()
 	random.seed = layout_seed
+	var profile: Array = Architecture.profile(campaign_stage,authored_operation)
+	var room_id := 10
 	for s in range(3):
-		var x := float(s)*1200.0
-		for row in range(2):
-			for column in range(2):
-				var px := x+90.0+column*575.0+random.randi_range(-18,18)
-				var py := (1475.0 if row==0 else 2140.0)+random.randi_range(-18,18)
-				var width := float(random.randi_range(345,410))
-				var height := float(random.randi_range(300,365))
-				var rect := Rect2(px,py,width,height)
-				var room_id := 10+s*4+row*2+column
-				_annex_room(rect,room_id,s,row==1,random)
-		# Movable cover stays in the optional court, away from exits and mandatory objectives.
-		for column in range(2):
-			var zone := Rect2(x+160.0+column*595.0,1900,260,185)
-			var rect := Rect2(zone.get_center()-Vector2(60,37),Vector2(120,74))
-			_prop(rect,"push_crate")
+		var plan: Dictionary = Architecture.PLANS[int(profile[s])]
+		var mirror := random.randf()<0.5
+		architecture_names.append(str(plan["name"]))
+		var ground := {"sector":s,"floor":plan["floor"],"name":plan["name"],"paths":[]}
+		for path in plan["paths"]:
+			ground["paths"].append(Architecture.transform_rect(path,s,mirror))
+		architecture_ground.append(ground)
+		for room in plan["rooms"]:
+			_build_architecture_room(room,room_id,s,mirror,random)
+			room_id += 1
+		for entry in plan["decor"]:
+			_prop(Architecture.transform_rect(entry[0],s,mirror),str(entry[1]))
+		for raw in plan["zones"]:
+			var zone: Rect2 = Architecture.transform_rect(raw,s,mirror)
+			var crate_rect := Rect2(zone.get_center()-Vector2(60,37),Vector2(120,74))
+			_prop(crate_rect,"push_crate")
 			mobile_crates[props.back()["body"]]["zone"] = zone
+			annex_light_anchors.append(zone.get_center())
+		annex_light_anchors.append(Vector2(s*1200.0+600,1850))
 
-func _annex_room(rect: Rect2,id: int,sector: int,north_door: bool,random: RandomNumberGenerator) -> void:
+func _architecture_wall(rect: Rect2,sector: int,mirror: bool) -> void:
+	if rect.size.x>0.0 and rect.size.y>0.0:
+		_wall(Architecture.transform_rect(rect,sector,mirror))
+
+func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,random: RandomNumberGenerator) -> void:
+	var local: Rect2 = room["rect"]
+	var rect: Rect2 = Architecture.transform_rect(local,sector,mirror)
 	interiors.append(rect)
 	annex_rooms.append(rect)
-	var p := rect.position
-	var w := rect.size.x
-	var h := rect.size.y
-	var doorway := 180.0
-	var side := (w-doorway)*0.5
-	_wall(Rect2(p,Vector2(22,h)))
-	_wall(Rect2(p+Vector2(w-22,0),Vector2(22,h)))
-	_wall(Rect2(p+Vector2(0,h-22 if north_door else 0),Vector2(w,22)))
-	var y := p.y if north_door else p.y+h-22
-	_wall(Rect2(p.x,y,side,22))
-	_wall(Rect2(p.x+side+doorway,y,side,22))
-	# Open service doors, so optional rooms can always be reached without breaking props.
-	var kinds := ["desk","rack"] if campaign_stage in [-1,0] else (["bench","rack"] if campaign_stage in [1,4] else ["bed","desk"])
-	if random.randf()<0.45:
-		kinds.reverse()
-	_prop(Rect2(p+Vector2(42,42),Vector2(90,42)),kinds[0])
-	_prop(Rect2(p+Vector2(w-120,h-86),Vector2(76,44)),kinds[1])
-	room_clutter.append(Rect2(p+Vector2(34,h-62),Vector2(86,42)))
-	room_clutter.append(Rect2(p+Vector2(w-106,32),Vector2(74,42)))
+	room_metadata[rect] = {"name":room["name"],"floor":room["floor"],"sector":sector}
+	var p := local.position
+	var end := local.end
+	var doors_spec: Dictionary = room["doors"]
+	for side in ["N","S","W","E"]:
+		var horizontal: bool = side in ["N","S"]
+		var start: float = p.x if horizontal else p.y
+		var finish: float = end.x if horizontal else end.y
+		var edge: float = (p.y if side=="N" else end.y-22) if horizontal else (p.x if side=="W" else end.x-22)
+		var segments: Array = [[start,finish]]
+		if doors_spec.has(side):
+			var center := float(doors_spec[side])
+			segments = [[start,center-90.0],[center+90.0,finish]]
+			var marker := Vector2(center,edge+11) if horizontal else Vector2(edge+11,center)
+			shared_openings.append(Architecture.transform_rect(Rect2(marker-Vector2.ONE,Vector2(2,2)),sector,mirror).get_center())
+		for segment in segments:
+			var a: float = segment[0]
+			var length: float = float(segment[1])-a
+			_architecture_wall(Rect2(a,edge,length,22) if horizontal else Rect2(edge,a,22,length),sector,mirror)
+	for entry in room["props"]:
+		_prop(Architecture.transform_rect(entry[0],sector,mirror),str(entry[1]))
+	# Clutter is purely visual, not an invisible obstacle. Vary orientation/placement
+	# within the authored room, without changing the protected access geometry.
+	for i in range(3):
+		var at := rect.position+Vector2(38.0+random.randf_range(0.0,30.0),rect.size.y-78.0+random.randf_range(0.0,16.0))
+		at.x += float(i)*minf(56.0,rect.size.x*0.16)
+		room_clutter.append(Rect2(at,Vector2(56,32)))
 	if id%2==0:
 		caches.append({"at":rect.get_center(),"id":id,"taken":false,"kind":["gloves","pants","helmet","vest","boots"][id%5]})
 	else:
-		weapon_caches.append({"at":rect.get_center(),"id":id,"taken":false,"weapon":id%8,"sector":sector})
+		weapon_caches.append({"at":rect.get_center(),"id":id,"taken":false,"weapon":random.randi_range(0,7),"sector":sector})
 
 func _crate_cell_signature(rect: Rect2) -> Rect2i:
 	var expanded := rect.grow(22.0)
@@ -268,11 +291,14 @@ func _build_campaign_sector(index: int) -> void:
 func chapter_spawn_points(index: int) -> Array[Vector2]:
 	var x := float(index)*1200.0
 	var points: Array[Vector2] = []
-	for y in [460.0,540.0,720.0,820.0,890.0,1450.0,1880.0,2010.0,2110.0,2540.0]:
+	for y in [460.0,540.0,720.0,820.0,890.0,1450.0,1860.0,1950.0,2050.0,2130.0,2540.0]:
 		for local_x in [100.0,230.0,400.0,570.0,730.0,910.0,1080.0]:
 			var at := Vector2(x+local_x,y)
 			if spawn_cell_clear(at):
 				points.append(at)
+	for room in annex_rooms:
+		if int(room_metadata[room]["sector"])==index and spawn_cell_clear(room.get_center()):
+			points.append(room.get_center())
 	return points
 
 func _build_operation_sector(index: int) -> void:
@@ -519,17 +545,21 @@ func _draw() -> void:
 	_draw_geometry()
 
 func _draw_annex_ground() -> void:
-	for s in range(3):
+	for ground in architecture_ground:
+		var s := int(ground["sector"])
 		var x := float(s)*1200.0
-		draw_texture_rect(environment_materials["industrial"],Rect2(x+42,BASE_HEIGHT,1116,HEIGHT-BASE_HEIGHT-40),true,Color("#89958f"))
-		draw_texture_rect(pavement_texture,Rect2(x+45,1865,1110,265),true,Color("#b0b2a5"))
-		for i in range(12):
-			var px := x+70+i*90.0
-			draw_rect(Rect2(px,1990,42,4),Color("#a69a70"))
-		for y in [1865.0,2130.0]:
-			draw_line(Vector2(x+48,y),Vector2(x+1152,y),Color("#778d81"),3)
-		draw_string(ThemeDB.fallback_font,Vector2(x+75,2105),"SETOR "+str(s+1)+" / ÁREA DE SERVIÇO",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#9da99c"))
-	# Interior clutter is drawn above the floor in _draw_geometry.
+		var floor_art: Texture2D = environment_materials[str(ground["floor"])]
+		draw_texture_rect(floor_art,Rect2(x+42,BASE_HEIGHT,1116,HEIGHT-BASE_HEIGHT-40),true,Color("#9ca39a"))
+		for lane in ground["paths"]:
+			var rect: Rect2 = lane
+			draw_texture_rect(pavement_texture,rect,true,Color("#b8bcb0"))
+			draw_rect(rect.grow(-6),Color(0.38,0.47,0.43,0.65),false,3)
+			if rect.size.x>450.0:
+				for i in range(10):
+					draw_rect(Rect2(rect.position+Vector2(24+i*(rect.size.x-48.0)/10.0,rect.size.y*0.52),40,4),Color("#b4a17c"))
+		draw_string(ThemeDB.fallback_font,Vector2(x+75,2075),str(ground["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#b1bcae"))
+	for marker in shared_openings:
+		draw_arc(marker,16.0,0.0,TAU,18,Color(0.63,0.66,0.46,0.22),1.0,true)
 
 func _draw_standard_ground() -> void:
 	for sector in range(3):
@@ -563,8 +593,13 @@ func _draw_standard_ground() -> void:
 func _draw_geometry() -> void:
 	for rect in interiors:
 		var floor_art: Texture2D = environment_materials["clinical"] if chapter_layout and campaign_stage in [2,3] else (environment_materials["industrial"] if chapter_layout and campaign_stage==1 else interior_texture)
-		draw_texture_rect(floor_art,rect,true,Color(0.79,0.81,0.78))
-		if chapter_layout:
+		if room_metadata.has(rect):
+			floor_art = environment_materials[room_metadata[rect]["floor"]]
+		draw_texture_rect(floor_art,rect,true,Color(0.90,0.91,0.87) if room_metadata.has(rect) else Color(0.79,0.81,0.78))
+		if room_metadata.has(rect):
+			draw_string(ThemeDB.fallback_font,rect.position+Vector2(34,35),str(room_metadata[rect]["name"]).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#adb9ad"))
+			draw_rect(rect.grow(-28),Color(0.48,0.56,0.49,0.20),false,2)
+		elif chapter_layout:
 			draw_rect(rect.grow(-32),Color(Campaign.STAGES[campaign_stage]["tint"],0.24),false,2)
 		for side in [0,1]:
 			var y := rect.position.y if side==0 else rect.end.y-10
@@ -619,7 +654,7 @@ func _draw_geometry() -> void:
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
-		if p["kind"] in ["cargo","barrier","barricade","transformer"] and rect.size.y>rect.size.x:
+		if p["kind"] in ["cargo","barrier","barricade","transformer","server","machine","rack","bed","pallet","sofa","bench","desk"] and rect.size.y>rect.size.x:
 			draw_set_transform(rect.get_center(),PI/2.0)
 			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)
 			draw_set_transform(Vector2.ZERO)
