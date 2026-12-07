@@ -1948,6 +1948,9 @@ func _run() -> void:
 		if authored_props_043 != world_040.annex_rooms.size()*2+[17,27,31,34][stage_040]:
 			fail("authored furniture count")
 			return
+		if not is_instance_valid(world_040.room_art_atlas) or world_040.room_art_atlas.get_size()!=Vector2(1800,1320):
+			fail("baked campaign room art")
+			return
 		var landscape_043: Array = load("res://systems/world_plans.gd").landscape(stage_040)
 		if landscape_043.size()!=[12,12,11,12][stage_040]:
 			fail("exterior surface composition")

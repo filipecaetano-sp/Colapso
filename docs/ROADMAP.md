@@ -241,6 +241,8 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Nove perfis de locomoção específicos dos infectados, perfil de chefe e do operador: cadência, amplitude da passada, elevação, velocidade visual de giro, alcance visual do ataque, oscilação e braços. Curvas suaves de preparação e recuperação, recuperação de frames raster e fases individuais para evitar hordas sincronizadas.
 - Quatro modulações de cor para infectados comuns/corredores com conservação do tom na morte. Reaproveita sprites licenciados e silhuetas existentes; não inclui novos modelos ou novas sequências de arte.
 - Teste de perfis e curva e captura dos nove tipos. Não altera velocidade física, dano, alcance real, hitboxes ou salva. Integração e validação pendentes, em branch separada até aprovação da 0.43.
+## Reauditoria SAS 4 — composição integrada (preparação 0.44)
+- Quatro atlas de piso originais, gerados por CPU a partir dos materiais CC0 existentes, com composição individual das 52 salas, sombreamento de bordas, poças de luz assimétricas e desgaste determinístico. Um atlas ativo por mapa (aprox. 9,1 MiB RGBA sem overhead). Fallback anterior mantido. Verificação de limites, sobreposição e cobertura alfa no gerador, exigência de carregamento no teste de campanha. CI pendente. Não inclui novas artes de personagens nem resolve a paridade global.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

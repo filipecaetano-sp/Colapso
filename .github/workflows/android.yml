@@ -68,6 +68,8 @@ jobs:
           grep -F "PASS 0.41 three ambient loops and four concrete footstep clips" /tmp/godot-ambience.log
           grep -F "PASS 0.37 forty-one original raster sprites and decals" /tmp/godot-props.log
           grep -F "PASS 0.38 twelve specialized raster props" /tmp/godot-props.log
+          /usr/bin/python3 -u tools/bake_room_art.py | tee /tmp/godot-room-art.log
+          grep -F "PASS four original baked campaign room atlases" /tmp/godot-room-art.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
           godot --headless --path . --script res://systems/items.gd --check-only 2>&1 | tee /tmp/godot-items-check.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log /tmp/godot-items-check.log; then exit 1; fi
