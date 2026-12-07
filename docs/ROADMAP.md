@@ -237,6 +237,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Integração de 109 móveis e equipamentos físicos da branch de preparação em 44 de 52 salas: +17 comercial, +27 usina, +31 hospital, +34 pesquisa; total 213 móveis. Oito salas estreitas preservadas. Seleção por função, volumes variados e margens de circulação verificadas geometricamente.
 - 47 áreas externas de vegetação baixa e concreto quebrado, com polígonos irregulares e materiais fotográficos existentes, fora de salas, instalações, estradas e zonas móveis. Sem colisões adicionais nessas superfícies.
 - Testes de contagem, presença de corpos, rotas e superfícies externas e quatro capturas específicas no CI. Preserva coordenadas de objetivos, loot, salvamentos, seis caixotes móveis por mapa e assinatura. CI 0.43 pendente. Novos modelos, tubulações 3D e detalhes arquitetônicos adicionais permanecem no roadmap.
+## Preparação 0.44 — animação e identidade dos infectados
+- Nove perfis de locomoção específicos dos infectados, perfil de chefe e do operador: cadência, amplitude da passada, elevação, velocidade visual de giro, alcance visual do ataque, oscilação e braços. Curvas suaves de preparação e recuperação, recuperação de frames raster e fases individuais para evitar hordas sincronizadas.
+- Quatro modulações de cor para infectados comuns/corredores com conservação do tom na morte. Reaproveita sprites licenciados e silhuetas existentes; não inclui novos modelos ou novas sequências de arte.
+- Teste de perfis e curva e captura dos nove tipos. Não altera velocidade física, dano, alcance real, hitboxes ou salva. Integração e validação pendentes, em branch separada até aprovação da 0.43.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

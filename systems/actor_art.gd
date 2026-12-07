@@ -14,6 +14,47 @@ const WARDEN = preload("res://assets/art/warden.svg")
 const HERALD = preload("res://assets/art/herald.svg")
 const CONTACT = preload("res://assets/art/contact_shadow.svg")
 const SHOOT_DURATION := 0.12
+# Visual-only locomotion profiles: cycles/s, stride, lift, turn rate, reach,
+# torso sway, shoulder swing. Keep gameplay damage, speed and hitboxes intact.
+const MOTION_PROFILES := {
+	"soldier": [1.75,8.0,2.5,24.0,7.0,0.0,0.22],
+	"walker": [1.30,7.0,2.8,13.0,7.0,0.065,0.34],
+	"runner": [2.65,12.0,3.4,22.0,10.0,0.035,0.40],
+	"brute": [1.04,5.5,2.0,8.5,10.0,0.055,0.19],
+	"spitter": [1.50,6.0,2.2,14.0,4.0,0.065,0.15],
+	"charger": [1.95,10.0,2.6,12.0,12.0,0.042,0.23],
+	"shielded": [1.15,5.0,1.5,9.0,6.0,0.025,0.10],
+	"bloater": [0.96,4.5,2.5,8.0,5.0,0.095,0.24],
+	"regenerator": [1.60,8.0,3.0,15.0,8.0,0.075,0.35],
+	"frostguard": [1.08,5.0,1.7,9.5,8.0,0.025,0.13],
+	"boss": [0.83,4.0,1.6,7.0,12.0,0.035,0.15]
+}
+const INFECTED_PALETTES := [Color(1,1,1),Color(0.79,0.86,0.77),Color(0.89,0.76,0.65),Color(0.74,0.80,0.91)]
+var appearance_variant := -1
+var visual_profile: Array = MOTION_PROFILES["soldier"]
+
+static func motion_profile(actor_kind: String,is_boss: bool=false) -> Array:
+	return MOTION_PROFILES["boss" if is_boss else actor_kind] if MOTION_PROFILES.has("boss" if is_boss else actor_kind) else MOTION_PROFILES["walker"]
+
+static func attack_extension(windup: float,length: float,recovery: float,duration: float) -> float:
+	if windup>0.0:
+		var p := 1.0-clampf(windup/maxf(length,0.01),0.0,1.0)
+		return p*p*(3.0-2.0*p)
+	if recovery>0.0:
+		var p := clampf(recovery/maxf(duration,0.01),0.0,1.0)
+		return p*p*(3.0-2.0*p)
+	return 0.0
+
+func _infected_tint() -> Color:
+	return INFECTED_PALETTES[posmod(appearance_variant,INFECTED_PALETTES.size())]
+
+func _infected_frame(state: String,moving: bool) -> int:
+	if state=="attack":
+		if strike_left>0.0:
+			return clampi(3+floori(4.0*strike_left/maxf(strike_duration,0.01)),3,7)
+		return clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
+	return cycle_index(stride_phase,8) if moving else posmod(floori(animation_clock*4.0),8)
+
 const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
 const REGENERATOR = preload("res://assets/art/regenerator.svg")
@@ -130,9 +171,7 @@ func react_to_hit(force: Vector2) -> void:
 func begin_death(force: Vector2,travel: float) -> void:
 	if kind in ["walker","runner"] and raster_frames.size()==3:
 		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving_visual else "idle")
-		var frame := cycle_index(stride_phase,8) if moving_visual else posmod(floori(animation_clock*4.0),8)
-		if state=="attack":
-			frame = 7 if strike_left>0.0 else clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
+		var frame := _infected_frame(state,moving_visual)
 		death_sprite = raster_frames[state][frame]
 	dead = true
 	fall = 0.0
@@ -146,6 +185,12 @@ func begin_death(force: Vector2,travel: float) -> void:
 	end_reload()
 	queue_redraw()
 func _ready() -> void:
+	visual_profile = motion_profile(kind,boss_skin)
+	if appearance_variant<0:
+		appearance_variant = posmod(get_instance_id(),INFECTED_PALETTES.size())
+	if kind!="soldier":
+		stride_phase = float(posmod(get_instance_id(),97))/97.0
+		animation_clock = float(posmod(get_instance_id(),31))*0.071
 	raster_users += 1
 	if not raster_checked:
 		raster_checked = true
@@ -193,7 +238,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	move_blend = move_toward(move_blend,strength,delta*8.0)
 	moving_visual = move_blend>0.18 if not moving_visual else move_blend>0.10
 	time += delta*move_blend*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
-	stride_phase = fposmod(stride_phase+delta*move_blend*(2.2 if kind=="runner" else (1.25 if kind=="brute" else 1.75)),1.0)
+	stride_phase = fposmod(stride_phase+delta*move_blend*float(visual_profile[0]),1.0)
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
 	strike_left = maxf(0.0,strike_left-delta)
@@ -202,7 +247,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	motion = direction
 	if aim.length_squared()>0.01:
 		aim_angle = aim.angle()
-		facing = lerp_angle(facing,aim_angle,minf(1.0,delta*24.0))
+		facing = lerp_angle(facing,aim_angle,minf(1.0,delta*float(visual_profile[3])))
 	if direction.length_squared()>0.025:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
 	if not moving_visual:
@@ -219,6 +264,8 @@ func _draw() -> void:
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
+	if kind in ["walker","runner"]:
+		tint *= _infected_tint()
 	draw_set_transform(Vector2(3,5),0.0,Vector2.ONE*scale_value)
 	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,0.65))
 	if attack>0.0 and not dead and kind in ["spitter","charger"]:
@@ -248,19 +295,18 @@ func _draw() -> void:
 		return
 	if kind in ["walker","runner"] and not dead and raster_frames.size()==3:
 		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving else "idle")
-		var frame := cycle_index(stride_phase,8) if moving else posmod(floori(animation_clock*4.0),8)
-		if state=="attack":
-			frame = 7 if strike_left>0.0 else clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
+		var frame := _infected_frame(state,moving)
 		var sprite: Texture2D = raster_frames[state][frame]
-		draw_set_transform(impact_offset,facing+PI/2.0,Vector2.ONE)
+		var sway := sin(stride_phase*TAU)*float(visual_profile[5])*minf(1.0,move_blend) if moving else 0.0
+		draw_set_transform(impact_offset,facing+PI/2.0+sway,Vector2.ONE)
 		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
 		draw_set_transform(Vector2.ZERO)
 		return
 	if kind=="soldier" and survivor_frames.size()==17 and not dead:
 		_draw_survivor(moving,tint)
 		return
-	var stride: float = sin(stride_phase*TAU)*(11.0 if kind=="runner" else (5.0 if kind=="brute" else 8.0))*minf(1.0,move_blend) if moving else 0.0
-	var lift: float = cos(stride_phase*TAU)*2.5*minf(1.0,move_blend) if moving else 0.0
+	var stride: float = sin(stride_phase*TAU)*float(visual_profile[1])*minf(1.0,move_blend) if moving else 0.0
+	var lift: float = cos(stride_phase*TAU)*float(visual_profile[2])*minf(1.0,move_blend) if moving else 0.0
 	var leg_angle: float = gait_angle if moving else facing
 	var settled := death_progress(fall) if dead else 0.0
 	var body_offset := death_direction*death_travel*settled if dead else impact_offset
@@ -268,15 +314,17 @@ func _draw() -> void:
 	for side in [-1,1]:
 		draw_set_transform(body_offset,body_angle if dead else leg_angle,Vector2.ONE*scale_value)
 		draw_texture_rect(BOOT_ARMOR if kind=="soldier" and equipment.get("boots",false) else BOOT,Rect2(-28+stride*side,-6+float(side)*8.0+lift*side,34,12),false,tint)
-	var lunge: float = (1.0-attack/maxf(attack_length,0.01))*7.0 if attack>0.0 else (7.0*strike_left/maxf(strike_duration,0.01) if strike_left>0.0 else 0.0)
+	var extension_ratio := attack_extension(attack,attack_length,strike_left,strike_duration)
+	var lunge := extension_ratio*float(visual_profile[4])
+	var torso_sway := sin(stride_phase*TAU)*float(visual_profile[5])*minf(1.0,move_blend) if moving else 0.0
 	if kind!="soldier":
 		for side in [-1,1]:
 			var shoulder := body_offset+Vector2(1.0,float(side)*14.0).rotated(body_angle)
-			var swing := float(side)*(0.20+sin(stride_phase*TAU+float(side)*PI/2.0)*0.22) if moving else float(side)*0.25
+			var swing := float(side)*(0.20+sin(stride_phase*TAU+float(side)*PI/2.0)*float(visual_profile[6])) if moving else float(side)*0.25
 			var extension := lunge*0.75
-			draw_set_transform(shoulder,body_angle+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+settled*float(side)*0.75,Vector2.ONE*scale_value)
+			draw_set_transform(shoulder,body_angle+swing*(1.0-extension_ratio)+settled*float(side)*0.75,Vector2.ONE*scale_value)
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
-	draw_set_transform(body_offset+Vector2.from_angle(body_angle)*lunge,body_angle,Vector2(scale_value*(1.0+settled*0.35),scale_value*(1.0-settled*0.12)))
+	draw_set_transform(body_offset+Vector2.from_angle(body_angle)*lunge,body_angle+torso_sway,Vector2(scale_value*(1.0+settled*0.35),scale_value*(1.0-settled*0.12)))
 	var texture: Texture2D = body_texture()
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
 	if kind=="bloater" and not dead:
