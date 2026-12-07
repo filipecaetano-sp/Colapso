@@ -16,3 +16,7 @@ static func transform_rect(rect: Rect2,sector: int,mirror: bool) -> Rect2:
 		rect.position.x = 1200.0-rect.end.x
 	rect.position.x += 1200.0*sector
 	return rect
+
+const ROOM_STYLES := {"Oficina mecânica":{"bench":"tool_cabinet","machine":"engine_lift"},"Peças e ferramentas":{"rack":"tool_cabinet"},"Garagem de manutenção":{"machine":"engine_lift","bench":"tool_cabinet"},"Loja saqueada":{"desk":"checkout","rack":"retail_shelf"},"Estoque da loja":{"rack":"retail_shelf"},"Triagem":{"desk":"med_cart"},"Enfermaria":{"bed":"surgical_table"},"Sala cirúrgica":{"bed":"surgical_table","bench":"med_cart"},"Farmácia":{"rack":"med_cart"},"Sala de máquinas":{"machine":"turbine","bench":"relay_panel"},"Controle de energia":{"server":"relay_panel","desk":"security_console"},"Geradores auxiliares":{"machine":"turbine"},"Guarita":{"desk":"security_console"},"Central de vigilância":{"server":"security_console","desk":"security_console"},"Arsenal de segurança":{"rack":"weapon_locker"},"Análise de amostras":{"bench":"lab_station"},"Pesquisa biológica":{"bench":"lab_station","machine":"containment_pod"},"Câmara de testes":{"machine":"containment_pod","bench":"lab_station"},"Banco de dados":{"server":"security_console"}}
+static func prop_style(room_name: String,kind: String) -> String:
+	return str(ROOM_STYLES.get(room_name,{}).get(kind,kind))

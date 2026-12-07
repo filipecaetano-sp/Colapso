@@ -1815,6 +1815,36 @@ func _run() -> void:
 	detail_world_037.queue_free()
 	await process_frame
 	print("PASS 0.37 raster prop variants, decal budget and movable crate art")
+	var seen_styles_038 := {}
+	for chapter_038 in range(5):
+		var themed_level_038 = level_script_032.new()
+		themed_level_038.campaign_stage = chapter_038
+		themed_level_038.authored_operation = chapter_038==4
+		themed_level_038.layout_seed = 3801
+		root.add_child(themed_level_038)
+		await physics_frame
+		if themed_level_038.theme_raster_count!=12 or themed_level_038.theme_textures.size()!=12:
+			fail("themed props imported")
+			return
+		for item_038 in themed_level_038.props:
+			var style_038 := str(item_038.get("style",""))
+			if themed_level_038.theme_textures.has(style_038):
+				seen_styles_038[style_038] = true
+				var tex_038: Texture2D = themed_level_038.theme_textures[style_038]
+				if maxi(tex_038.get_width(),tex_038.get_height())!=512:
+					fail("themed sprite resolution")
+					return
+		for room_038 in themed_level_038.annex_rooms:
+			var start_038 := Vector2(floorf(room_038.get_center().x/1200.0)*1200.0+115,640)
+			if not themed_level_038.spawn_cell_clear(room_038.get_center()) or themed_level_038.path_between(start_038,room_038.get_center()).is_empty():
+				fail("theme preserves circulation")
+				return
+		themed_level_038.queue_free()
+		await process_frame
+	if seen_styles_038.size()!=12:
+		fail("all specialized assets integrated")
+		return
+	print("PASS 0.38 twelve specialized props and preserved room routes")
 
 
 

@@ -29,3 +29,6 @@ Arte vetorial original temporária, movimento de pernas simplificado, som de gra
 
 ## Acabamento 0.37.0
 `tools/generate_props.py`: rasterização de SVGs autorais com librsvg, acabamento com Pillow (ruído multiescala, bordas por luminância, luz direcional, riscos recortados pela silhueta). 36 variantes de 18 props, quatro decalques e uma sombra. 384/512 px no maior lado, orçamento de 28 MiB RGBA sem mipmaps ou overhead de GPU; 41 hashes distintos e preservação de alfa verificadas pelo gerador. Dependências apenas de build. Sem conteúdo extraído do APK de referência.
+
+## Arte temática 0.38.0
+Doze SVGs autorais dedicados a equipamentos industriais, comerciais, médicos, elétricos, de segurança e pesquisa, rasterizados a 512 px pelo pipeline de props, um sprite por tipo. Total de 53 imagens geradas; orçamento RGBA 35 MiB, excluindo mipmaps/overhead. A geometria física preexistente é reutilizada. Nenhum asset do SAS 4 foi incorporado.

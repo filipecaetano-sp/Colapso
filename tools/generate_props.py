@@ -26,6 +26,8 @@ SPECS = {
     "sofa": ("sofa", "fabric"), "pallet": ("cargo_pallet", "wood"),
 }
 LARGE = {"cargo", "wreck", "car", "push_crate", "machine", "server"}
+# Single detailed sprite per specialized object. Existing 36 variants remain.
+SPECIAL = {"tool_cabinet":("tool_cabinet","metal"),"engine_lift":("engine_lift","metal"),"checkout":("checkout","wood"),"retail_shelf":("retail_shelf","metal"),"surgical_table":("surgical_table","metal"),"med_cart":("med_cart","metal"),"relay_panel":("relay_panel","metal"),"turbine":("turbine","metal"),"security_console":("security_console","metal"),"weapon_locker":("weapon_locker","metal"),"lab_station":("lab_station","metal"),"containment_pod":("containment_pod","metal")}
 
 def clamp(x):
     return max(0, min(255, round(x)))
@@ -165,8 +167,12 @@ def main():
     for index,kind in enumerate(("crack","papers","tracks","grime")):
         outputs[f"decal_{kind}.png"]=(decal(kind,37100+index*13),"tools/generate_props.py","original transparent environmental decal")
     outputs["prop_contact_shadow.png"]=(contact_shadow(),"tools/generate_props.py","original soft contact shadow")
+    for index,(kind,(stem,material)) in enumerate(SPECIAL.items()):
+        source=ART/(stem+".svg")
+        image=raster(source,512)
+        outputs[f"theme_{kind}.png"]=(finish(image,material,3800+index*31,True),str(source.relative_to(ART.parent.parent)),"original themed top-down prop, raster finish")
     memory=sum(img.width*img.height*4 for img,_,_ in outputs.values())
-    assert len(outputs)==41 and memory<=28*1024*1024, memory
+    assert len(outputs)==53 and memory<=35*1024*1024, memory
     hashes=set()
     for name,(img,source,method) in outputs.items():
         assert img.mode=="RGBA" and img.getchannel("A").getbbox()
@@ -179,6 +185,7 @@ def main():
     manifest.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print("RGBA budget:",memory,"bytes")
     print("PASS 0.37 forty-one original raster sprites and decals")
+    print("PASS 0.38 twelve specialized raster props")
 
 if __name__=="__main__":
     main()

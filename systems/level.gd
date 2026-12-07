@@ -71,6 +71,9 @@ var ground_decals: Array[Rect2] = []
 const DETAIL_KINDS := ["crate","furniture","barrel","cargo","barrier","wreck","car","transformer","barricade","push_crate","bed","bench","rack","desk","server","machine","sofa","pallet"]
 const DECAL_KINDS := ["crack","papers","tracks","grime"]
 const MAX_DETAIL_DECALS := 108
+const THEME_PROPS := {"tool_cabinet":preload("res://assets/art/tool_cabinet.svg"),"engine_lift":preload("res://assets/art/engine_lift.svg"),"checkout":preload("res://assets/art/checkout.svg"),"retail_shelf":preload("res://assets/art/retail_shelf.svg"),"surgical_table":preload("res://assets/art/surgical_table.svg"),"med_cart":preload("res://assets/art/med_cart.svg"),"relay_panel":preload("res://assets/art/relay_panel.svg"),"turbine":preload("res://assets/art/turbine.svg"),"security_console":preload("res://assets/art/security_console.svg"),"weapon_locker":preload("res://assets/art/weapon_locker.svg"),"lab_station":preload("res://assets/art/lab_station.svg"),"containment_pod":preload("res://assets/art/containment_pod.svg")}
+var theme_textures: Dictionary = {}
+var theme_raster_count := 0
 var prop_textures: Dictionary = {}
 var detail_textures: Dictionary = {}
 var detailed_sprite_count := 0
@@ -78,6 +81,14 @@ var detail_decals: Array[Dictionary] = []
 var contact_texture: Texture2D = SHADOW
 
 func _load_prop_detail() -> void:
+	for kind in THEME_PROPS:
+		var path := "res://assets/art/generated/theme_%s.png" % kind
+		theme_textures[kind] = THEME_PROPS[kind]
+		if ResourceLoader.exists(path):
+			var theme_image = load(path)
+			if theme_image is Texture2D:
+				theme_textures[kind] = theme_image
+				theme_raster_count += 1
 	for kind in DETAIL_KINDS:
 		for variant in range(2):
 			var key := "%s_%d" % [kind,variant]
@@ -508,7 +519,9 @@ func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,
 			var length: float = float(segment[1])-a
 			_architecture_wall(Rect2(a,edge,length,22) if horizontal else Rect2(edge,a,22,length),sector,mirror)
 	for entry in room["props"]:
-		_prop(Architecture.transform_rect(entry[0],sector,mirror),str(entry[1]))
+		var kind := str(entry[1])
+		_prop(Architecture.transform_rect(entry[0],sector,mirror),kind)
+		props.back()["style"] = Architecture.prop_style(str(room["name"]),kind)
 	# Clutter is purely visual, not an invisible obstacle. Vary orientation/placement
 	# within the authored room, without changing the protected access geometry.
 	for i in range(3):
@@ -918,6 +931,45 @@ func _draw_standard_ground() -> void:
 			var at := Vector2(x+300.0+i*210.0,790.0-45.0*i)
 			draw_line(at,at+Vector2(95,-20),Color(0.11,0.14,0.11,0.20),4.0,true)
 			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
+func _draw_room_identity() -> void:
+	for rect in room_metadata:
+		var room: Rect2 = rect
+		var name_text := str(room_metadata[rect]["name"])
+		var accent := Color("#a29270")
+		var clinical: bool = name_text in ["Triagem","Enfermaria","Sala cirúrgica","Farmácia","Recepção"]
+		var lab: bool = name_text in ["Análise de amostras","Pesquisa biológica","Câmara de testes","Banco de dados","Vestiário descontaminação"]
+		var industrial: bool = name_text in ["Oficina mecânica","Peças e ferramentas","Garagem de manutenção","Sala de máquinas","Controle de energia","Geradores auxiliares"]
+		var security: bool = name_text in ["Guarita","Central de vigilância","Arsenal de segurança","Alojamento"]
+		if clinical:
+			accent = Color("#9ab6b2")
+		elif lab:
+			accent = Color("#78aaa0")
+		elif industrial:
+			accent = Color("#b6a26b")
+		elif security:
+			accent = Color("#879eaa")
+		# Low-contrast worn circulation stripes and fixture bays, never fake walls.
+		var inset := room.grow(-28.0)
+		draw_rect(inset,Color(accent,0.11),false,4.0)
+		for i in range(3):
+			var at := room.position+Vector2(34.0+float(i)*35.0,room.end.y-room.position.y-33.0)
+			draw_line(at,at+Vector2(22.0,0.0),Color(accent,0.34),3.0,true)
+		if clinical or lab:
+			var line_y := room.get_center().y
+			draw_line(Vector2(room.position.x+37,line_y),Vector2(room.end.x-37,line_y),Color(accent,0.18),3.0,true)
+		elif industrial:
+			for i in range(6):
+				var at := room.position+Vector2(36.0+float(i)*16.0,room.size.y-50.0)
+				draw_line(at,at+Vector2(12,-12),Color(accent,0.35),4.0,true)
+	for item in props:
+		if not theme_textures.has(str(item.get("style",""))):
+			continue
+		var rect: Rect2 = item["rect"]
+		var bay := rect.grow(9.0)
+		draw_rect(bay,Color(0.68,0.71,0.62,0.17),false,2.0)
+		draw_rect(Rect2(bay.position,Vector2(17,3)),Color(0.75,0.68,0.46,0.52))
+		draw_rect(Rect2(bay.end-Vector2(17,3),Vector2(17,3)),Color(0.75,0.68,0.46,0.52))
+
 func _draw_geometry() -> void:
 	for rect in interiors:
 		var floor_art: Texture2D = environment_materials["clinical"] if chapter_layout and campaign_stage in [2,3] else (environment_materials["industrial"] if chapter_layout and campaign_stage==1 else interior_texture)
@@ -944,6 +996,7 @@ func _draw_geometry() -> void:
 		draw_texture_rect(tex,wing,true,Color("#c5cac3"))
 		draw_string(ThemeDB.fallback_font,main.position+Vector2(34,main.size.y*0.54),str(facility["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b1c0b1"))
 		draw_line(main.get_center()-Vector2(40,0),main.get_center()+Vector2(40,0),Color(0.7,0.75,0.59,0.24),2)
+	_draw_room_identity()
 	_draw_detail_decals()
 	for rect in room_clutter:
 		draw_texture_rect(CLUTTER,rect,false,Color(0.83,0.86,0.82))
@@ -991,6 +1044,9 @@ func _draw_geometry() -> void:
 		if ROOM_PROPS.has(p["kind"]):
 			tex = ROOM_PROPS[p["kind"]]
 		tex = _prop_texture(str(p["kind"]),int(p.get("variant",0)),tex)
+		var style := str(p.get("style",""))
+		if theme_textures.has(style):
+			tex = theme_textures[style]
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)

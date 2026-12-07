@@ -54,3 +54,6 @@ Os capítulos 1–4 passam a ter circulação aberta com três travessias por fr
 
 ## Evolução 0.37.0
 Acabamento raster derivado dos SVGs próprios, microtextura, desgaste por material, variação visual de props e decoração dos pisos. O resultado não é arte raster pintada/3D pré-renderizada nem constitui equivalência visual. Próxima etapa: conjuntos artísticos específicos por ambiente e composição de áreas menos vazias, seguida de avaliação real em aparelho.
+
+## Evolução 0.38.0
+Conjuntos específicos para ambientes temáticos, com 12 modelos originais e seleção por função da sala, preservando circulação. Direção artística mais coerente, ainda derivada de ilustrações vetoriais finalizadas por rasterização; não demonstra equivalência visual ao SAS 4. Próxima etapa iluminação e sombras avançadas, depois plantas globais independentes.

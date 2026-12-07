@@ -207,6 +207,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - 18 modelos de props, duas variantes de desgaste cada (36 sprites), quatro decalques transparentes e sombra de contato raster. Resolução no maior lado de 384 ou 512 px; geração determinística baseada nos SVGs originais, relevo por luminância, grão e riscos específicos de materiais. Manifesto e hashes.
 - Carregamento único por mapa, escolha estável por posição e fallback SVG; caixotes móveis mantêm variante ao deslocar. Até 108 decalques visuais, sem colisão/navegação adicional; orçamento de 28 MiB RGBA sem contar mipmaps e overhead. Preserva mapas, progressão e saves.
 - Testes de importação, variação, resolução, uso de sprite em caixote e orçamento; captura real adicional. CI 0.37 pendente. 0.36 já aprovou testes e exportação na hora da implementação. Próximo foco: conjuntos artísticos próprios por ambiente, iluminação e densidade visual; ainda não há paridade com SAS 4.
+## Entrega 0.38.0 — identidade artística dos ambientes
+- Doze novos modelos originais (armário de ferramentas, elevador de motor, caixa de loja, prateleira comercial, mesa cirúrgica, carrinho médico, painel de relés, turbina, console de segurança, armário de armas, estação de laboratório e cápsula de contenção), rasterizados em 512 px. Substituições temáticas por função em 19 tipos de sala; mesmos volumes de colisão.
+- Pisos com sinalização desgastada específica por função, áreas discretas de equipamentos. 53 imagens geradas pelo pipeline; limite de 35 MiB RGBA sem mipmaps. Fallbacks SVG preservados. Sem alteração de rotas, saves ou combate.
+- Testes de integração dos 12 modelos nos cinco capítulos, resolução e acessibilidade dos ambientes; captura de laboratório. CI 0.38 pendente; 0.37 em validação. Próxima etapa: iluminação avançada, contraste de interiores/exteriores e sombras coerentes; fidelidade ao SAS 4 ainda insuficiente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

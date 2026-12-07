@@ -356,5 +356,27 @@ func _run() -> void:
 	details_view_037.sound.stop_all()
 	details_view_037.queue_free()
 	print("PASS 0.37 raster interior render")
+	await process_frame
+	var theme_view_038 = load("res://scenes/campaign_4.tscn").instantiate()
+	root.add_child(theme_view_038)
+	theme_view_038.set_physics_process(false)
+	for room_038 in theme_view_038.level.room_metadata:
+		if str(theme_view_038.level.room_metadata[room_038]["name"])=="Pesquisa biológica":
+			theme_view_038.player.position = room_038.get_center()
+			break
+	theme_view_038.sector = clampi(floori(theme_view_038.player.position.x/1200.0),0,2)
+	theme_view_038.camera.reset_smoothing()
+	theme_view_038._update_environment_lighting(1.0,true)
+	theme_view_038._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var theme_frame_038 := root.get_texture().get_image()
+	if theme_frame_038.is_empty() or theme_frame_038.save_png(out.path_join("themed_lab.png"))!=OK:
+		push_error("CAPTURE FAILED themed lab")
+		quit(1)
+		return
+	theme_view_038.sound.stop_all()
+	theme_view_038.queue_free()
+	print("PASS 0.38 themed laboratory render")
 	await create_timer(0.15).timeout
 	quit(0)
