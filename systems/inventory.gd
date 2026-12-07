@@ -92,7 +92,7 @@ func _refresh() -> void:
 	arsenal.size_flags_stretch_ratio = 2.0
 	arsenal.add_theme_constant_override("separation",10)
 	body.add_child(arsenal)
-	_label(arsenal,"ARMAS",19,Color("#aabca4"))
+	_label(arsenal,"ARMAS · CAIXAS RARAS LIBERAM EQUIPAMENTO PERMANENTE",19,Color("#aabca4"))
 	for i in range(Weapons.DATA.size()):
 		var tier: int = Items.weapon_tier(data,i)
 		var platform_tier: int = data["weapon_tier_"+str(i)]
@@ -124,8 +124,8 @@ func _refresh() -> void:
 		var actions := HBoxContainer.new()
 		card.add_child(actions)
 		var chosen: bool = data["weapon_start"]==i
-		var owned := Weapons.unlocked(i,data)
-		var equip := _button(actions,"ENCONTRE NA OPERAÇÃO" if not owned else ("INICIAL EQUIPADA" if chosen else "USAR COMO INICIAL"),Vector2(205,40))
+		var owned := i==0 or tier>0
+		var equip := _button(actions,"CAIXA RARA NECESSÁRIA" if not owned else ("INICIAL EQUIPADA" if chosen else "EQUIPAR"),Vector2(205,40))
 		equip.disabled = chosen or not owned
 		equip.pressed.connect(_equip_weapon.bind(i))
 		var cost := Weapons.upgrade_cost(rank)

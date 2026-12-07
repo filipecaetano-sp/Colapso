@@ -1765,6 +1765,32 @@ func _run() -> void:
 		field_scene_036.set_physics_process(false)
 		await physics_frame
 		var goals_036 = field_scene_036.field_objectives
+		if field_scene_036.player.available_weapons.count(true)!=1 or field_scene_036.player.weapon!=0 or field_scene_036.player.reserves[0]!=48:
+			fail("campaign starts with pistol and finite ammunition")
+			return
+		if stage_036==0:
+			var cache_047: Dictionary = field_scene_036.level.weapon_caches[0]
+			cache_047["permanent"] = false
+			cache_047["weapon"] = 1
+			cache_047["tier"] = 0
+			field_scene_036.player.position = cache_047["at"]
+			field_scene_036._collect_weapon_cache()
+			if not field_scene_036.player.available_weapons[1] or field_scene_036.player.magazines[1]!=30 or not field_scene_036.recovered_weapons.is_empty():
+				fail("temporary crate never banks a weapon")
+				return
+			var rare_047: Dictionary = field_scene_036.level.weapon_caches[1]
+			rare_047["permanent"] = true
+			rare_047["weapon"] = 4
+			rare_047["tier"] = 2
+			field_scene_036.player.position = rare_047["at"]
+			field_scene_036._collect_weapon_cache()
+			if field_scene_036.recovered_weapons.size()!=1 or not field_scene_036.player.available_weapons[4]:
+				fail("rare crate pending extraction")
+				return
+			var ammo_047: int = field_scene_036.player.magazines[0]
+			if not field_scene_036.melee() or field_scene_036.melee() or field_scene_036.player.magazines[0]!=ammo_047:
+				fail("unlimited knife independent cooldown and ammunition")
+				return
 		if not is_instance_valid(goals_036) or not field_scene_036.level.doors.is_empty() or not field_scene_036.level.secondary_gates.is_empty() or field_scene_036.level.world_plan.is_empty():
 			fail("open campaign starts with all crossings available")
 			return
@@ -1794,6 +1820,13 @@ func _run() -> void:
 				return
 			for enemy_036 in field_scene_036.enemies.duplicate():
 				field_scene_036._damage(enemy_036,9999.0)
+			if goals_036.completed()>0:
+				field_scene_036.sector_spawned = goals_036.quota()-1
+				field_scene_036.spawn_enemy()
+				if not is_instance_valid(field_scene_036.active_boss) or field_scene_036.encounter_boss_role!=("subchief" if goals_036.completed()==1 else "final"):
+					fail("subchief and final boss encounter slots")
+					return
+				field_scene_036._damage(field_scene_036.active_boss,9999.0)
 			# Finish remaining quota synthetically to isolate mission state.
 			field_scene_036.sector_spawned = goals_036.quota()
 			field_scene_036.sector_kills = goals_036.quota()
@@ -1820,10 +1853,31 @@ func _run() -> void:
 		if field_scene_036.state!="finished":
 			fail("distributed campaign successful extraction")
 			return
+		if stage_036==0:
+			var saved_run_047 := Profile.read(field_path_036)
+			if int(saved_run_047["weapon_tier_1"])!=0 or int(saved_run_047["weapon_tier_4"])<2:
+				fail("temporary weapon discarded and rare weapon banked on victory")
+				return
 		field_scene_036.queue_free()
 		await process_frame
 	DirAccess.remove_absolute(field_path_036)
 	print("PASS 0.36 open campaign network and nonlinear mission objectives")
+	var rules_047 = preload("res://systems/run_rules.gd")
+	var random_047 := RandomNumberGenerator.new()
+	random_047.seed = 4707
+	var rare_count_047 := 0
+	var distribution_047 := {}
+	for roll_047 in range(20000):
+		var rolled_047: Dictionary = rules_047.roll_cache(random_047)
+		rare_count_047 += int(rolled_047["permanent"])
+		distribution_047[int(rolled_047["weapon"])] = true
+		if rolled_047["permanent"] and int(rolled_047["tier"])<1:
+			fail("permanent cache quality")
+			return
+	if rare_count_047<95 or rare_count_047>210 or distribution_047.size()!=7:
+		fail("seeded campaign loot distribution")
+		return
+	print("PASS 0.47 campaign knife, temporary weapons, rare extraction and boss progression")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

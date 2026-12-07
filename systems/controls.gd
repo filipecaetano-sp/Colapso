@@ -1,5 +1,14 @@
 extends Control
 const RADIUS := 66.0
+const DEADZONE := 0.10
+const FIRE_ON := 0.20
+const FIRE_OFF := 0.13
+
+static func response(raw: Vector2) -> Vector2:
+	var magnitude := minf(raw.length(),1.0)
+	if magnitude<=DEADZONE:
+		return Vector2.ZERO
+	return raw.normalized()*((magnitude-DEADZONE)/(1.0-DEADZONE))
 var left_id := -1
 var right_id := -1
 var left_origin := Vector2.ZERO
@@ -35,7 +44,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventScreenTouch and event.pressed:
-		if event.position.y < size.y*0.47:
+		if event.position.y < size.y*0.40:
 			return
 		if event.position.x < size.x*0.32 and left_id == -1:
 			left_id = event.index
@@ -48,10 +57,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_drag(event)
 func _drag(event: InputEventScreenDrag) -> void:
 	if event.index == left_id:
-		movement = ((event.position-left_origin)/RADIUS).limit_length()
+		movement = response((event.position-left_origin)/RADIUS)
 	elif event.index == right_id:
-		aim = ((event.position-right_origin)/RADIUS).limit_length()
-		aiming = aim.length()>0.18
+		var raw := ((event.position-right_origin)/RADIUS).limit_length()
+		aim = response(raw)
+		aiming = raw.length()>(FIRE_OFF if aiming else FIRE_ON)
 	queue_redraw()
 func _draw() -> void:
 	for side in [0,1]:
@@ -60,8 +70,8 @@ func _draw() -> void:
 		var offset: Vector2 = (movement if side == 0 else aim)*RADIUS
 		var accent := Color(0.38,0.64,0.78,0.64) if side==0 else Color(0.84,0.30,0.32,0.68)
 		accent.a *= 1.0 if active else 0.52
-		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.36 if active else 0.16))
-		draw_arc(origin,RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.26),1.5,true)
+		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.30 if active else 0.11))
+		draw_arc(origin,RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.19),1.5,true)
 		draw_arc(origin,RADIUS-5,0,TAU,64,accent,2.0,true)
 		for i in range(4):
 			var dir := Vector2.from_angle(i*PI/2.0)

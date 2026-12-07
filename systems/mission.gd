@@ -5,6 +5,13 @@ const FieldObjectives = preload("res://systems/field_objectives.gd")
 var field_objectives = null
 const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
+const RunRules = preload("res://systems/run_rules.gd")
+var permanent_drops: Array[Dictionary] = []
+var knife_left := 0.0
+var knife_flash := 0.0
+var knife_angle := 0.0
+var knife_button: Button
+var encounter_boss_role := ""
 const BOX_ART = preload("res://assets/art/recovery_box.svg")
 var loot_rng := RandomNumberGenerator.new()
 var box_drops: Array[Dictionary] = []
@@ -183,6 +190,9 @@ func _ready() -> void:
 	player.configure_class(career)
 	player.configure_armor(career)
 	player.configure_weaponry(career)
+	if level.open_campaign:
+		player.begin_campaign_run(career)
+		level.configure_run_caches(loot_rng)
 	for slot in Profile.SLOTS:
 		player.set_equipment(slot,career["equip_"+slot])
 	camera = Camera2D.new()
@@ -212,6 +222,10 @@ func _physics_process(delta: float) -> void:
 	if state!="active":
 		return
 	elapsed += delta
+	knife_left = maxf(0.0,knife_left-delta)
+	if knife_flash>0.0:
+		knife_flash = maxf(0.0,knife_flash-delta)
+		queue_redraw()
 	dry_fire_left = maxf(0.0,dry_fire_left-delta)
 	var movement: Vector2 = controls.movement
 	if controls.left_id < 0:
@@ -396,6 +410,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G: grenade()
 			KEY_E: interact()
 			KEY_F: _ability()
+			KEY_V: melee()
 			KEY_ESCAPE: toggle_pause()
 func spawn_enemy(kind: String = "") -> void:
 	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
@@ -465,6 +480,10 @@ func spawn_enemy(kind: String = "") -> void:
 				chosen = point
 	if kind.is_empty() and mission_mode=="endless":
 		kind = director.choose(rng)
+	var role := ""
+	if kind.is_empty() and is_instance_valid(field_objectives):
+		role = RunRules.boss_role(field_objectives.completed(),sector_spawned,_quota())
+		kind = ("herald" if role=="final" and campaign_stage%2==1 else "warden") if not role.is_empty() else RunRules.enemy_kind(rng,campaign_stage,field_objectives.completed())
 	if kind.is_empty():
 		var roll: float = rng.randf()
 		if sector>=2 and roll<0.055:
@@ -498,9 +517,16 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.spit.connect(projectiles.launch)
 	if is_boss:
 		active_boss = enemy
+		encounter_boss_role = role
+		if not role.is_empty():
+			enemy.max_health = (270.0+campaign_stage*45.0) if role=="subchief" else (550.0+campaign_stage*85.0)
+			enemy.health = enemy.max_health
+			enemy.health_ceiling = enemy.max_health
+			enemy.damage = 16.0 if role=="subchief" else 24.0
+			enemy.art.scale = Vector2.ONE*(0.90 if role=="subchief" else 1.15)
 		enemy.shockwave.connect(_boss_shockwave)
 		tactical_map.boss = enemy
-		gear_notice = "AMEAÇA CRÍTICA · "+str(enemy.display_name())
+		gear_notice = ("SUBCHEFE · " if role=="subchief" else "CHEFE FINAL · " if role=="final" else "AMEAÇA CRÍTICA · ")+str(enemy.display_name())
 		gear_notice_left = 3.0
 	if mission_mode=="endless":
 		enemy.health *= director.health_multiplier()
@@ -618,6 +644,28 @@ func _update_camera(delta: float,movement: Vector2,aim: Vector2) -> void:
 		desired += aim.normalized()*64.0
 	camera_lead = camera_lead.lerp(desired.limit_length(86.0),minf(1.0,delta*5.0))
 	camera.position = camera_lead
+func melee() -> bool:
+	if state!="active" or not is_instance_valid(field_objectives) or knife_left>0.0:
+		return false
+	knife_left = RunRules.KNIFE_COOLDOWN
+	knife_flash = 0.16
+	knife_angle = player.facing.angle()
+	var candidates: Array = []
+	for target in enemies:
+		if not is_instance_valid(target) or target.dead:
+			continue
+		var offset: Vector2 = target.position-player.position
+		if offset.length()>RunRules.KNIFE_REACH or (offset.length()>5.0 and offset.normalized().dot(player.facing)<0.35):
+			continue
+		var wall := PhysicsRayQueryParameters2D.create(player.position,target.position,1)
+		if get_world_2d().direct_space_state.intersect_ray(wall).is_empty():
+			candidates.append(target)
+	candidates.sort_custom(func(a,b): return a.position.distance_squared_to(player.position)<b.position.distance_squared_to(player.position))
+	for i in range(mini(2,candidates.size())):
+		_damage(candidates[i],RunRules.KNIFE_DAMAGE,player.facing*100.0)
+	queue_redraw()
+	return true
+
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
@@ -700,13 +748,24 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
-		if mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
+		if not is_instance_valid(field_objectives) and mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
 			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
 			queue_redraw()
 		if enemy==active_boss:
 			active_boss = null
 			tactical_map.boss = null
-			if mission_mode=="endless":
+			if is_instance_valid(field_objectives):
+				if encounter_boss_role=="final":
+					boss_defeated += 1
+				var probability := RunRules.PERMANENT_MINIBOSS_CHANCE if encounter_boss_role=="subchief" else RunRules.PERMANENT_BOSS_CHANCE
+				if loot_rng.randf()<probability:
+					var reward: Dictionary = RunRules.roll_cache(loot_rng)
+					reward["tier"] = maxi(1,int(reward["tier"]))
+					reward["at"] = pos
+					permanent_drops.append(reward)
+				gear_notice = "CHEFE ABATIDO · PROCURE OS SUPRIMENTOS"
+				player.resupply(2)
+			elif mission_mode=="endless":
 				survival_bosses += 1
 				gear_notice = "ARAUTO ABATIDO · CONCLUA A ONDA"
 				player.resupply(2)
@@ -897,6 +956,15 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	for i in range(scene_lights.size()):
 		scene_lights[i].shadow_enabled = i==local_shadow_index
 func _collect() -> void:
+	for i in range(permanent_drops.size()-1,-1,-1):
+		if player.position.distance_to(permanent_drops[i]["at"])<42.0:
+			var reward: Dictionary = permanent_drops.pop_at(i)
+			recovered_weapons.append({"weapon":reward["weapon"],"tier":reward["tier"]})
+			player.grant_run_weapon(int(reward["weapon"]),int(reward["tier"]))
+			gear_notice = "CAIXA RARA · EXTRAIA PARA GUARDAR "+str(Weapons.DATA[int(reward["weapon"])]["name"])
+			gear_notice_left = 5.0
+			sound.play_at("cash",player.position,-8)
+			queue_redraw()
 	for i in range(box_drops.size()-1,-1,-1):
 		if collected_boxes.size()<Loot.MAX_SESSION and player.position.distance_to(box_drops[i]["at"])<42.0:
 			var grade := int(box_drops[i]["grade"])
@@ -928,6 +996,16 @@ func _collect_weapon_cache() -> void:
 	if item.is_empty():
 		return
 	var index: int = item["weapon"]
+	if is_instance_valid(field_objectives):
+		var run_tier := int(item.get("tier",0))
+		var permanent := bool(item.get("permanent",false))
+		player.grant_run_weapon(index,run_tier)
+		if permanent:
+			recovered_weapons.append({"weapon":index,"tier":maxi(1,run_tier)})
+		gear_notice = str(Weapons.DATA[index]["name"])+" · "+Weapons.TIERS[run_tier]+(" · RARA: EXTRAIA PARA GUARDAR" if permanent else " · SOMENTE NESTA MISSÃO")
+		gear_notice_left = 5.0
+		sound.play_at("cash",player.position,-8)
+		return
 	var tier: int = Weapons.roll_tier(rng,int(item["sector"]))
 	recovered_weapons.append({"weapon":index,"tier":tier})
 	player.set_rarity(index,tier)
@@ -935,6 +1013,13 @@ func _collect_weapon_cache() -> void:
 	gear_notice_left = 5.0
 	sound.play_at("cash",player.position,-8)
 func _draw() -> void:
+	if knife_flash>0.0 and is_instance_valid(player):
+		draw_arc(player.position,RunRules.KNIFE_REACH*0.82,knife_angle-0.95,knife_angle+0.95,24,Color(0.84,0.91,0.90,knife_flash/0.16),4.0,true)
+	for item in permanent_drops:
+		var at: Vector2 = item["at"]
+		draw_circle(at,27.0,Color(0.95,0.73,0.25,0.18))
+		draw_texture_rect(BOX_ART,Rect2(at-Vector2(23,14),Vector2(46,28)),false,Color("#e9bd64"))
+		draw_arc(at,30,0,TAU,32,Color("#e9bd64"),3.0,true)
 	for item in box_drops:
 		var at: Vector2 = item["at"]
 		var tint: Color = Loot.COLORS[int(item["grade"])]
@@ -1191,12 +1276,14 @@ func _build_hud() -> void:
 	actions.offset_bottom = -12
 	reload_button = _button(actions,"RECARREGAR",_reload)
 	_button(actions,"ARMA",_switch)
+	if is_instance_valid(field_objectives):
+		knife_button = _button(actions,"FACA",melee)
 	grenade_button = _button(actions,"GRANADA",grenade)
 	interact_button = _button(actions,"AÇÃO",interact)
 	ability_button = _button(actions,"HABILIDADE",_ability)
 	ability_button.add_theme_font_size_override("font_size",15)
 	for button in actions.get_children():
-		button.custom_minimum_size.x = 108
+		button.custom_minimum_size.x = 94 if is_instance_valid(field_objectives) else 108
 		button.add_theme_font_size_override("font_size",15)
 		button.focus_mode = Control.FOCUS_NONE
 	gear_panel = PanelContainer.new()
@@ -1273,7 +1360,7 @@ func _button(parent: Control,value: String,callback: Callable) -> Button:
 func _update_hud() -> void:
 	boss_panel.visible = is_instance_valid(active_boss) and not active_boss.dead
 	if boss_panel.visible:
-		boss_title.text = "%s · FASE %d/3" % [active_boss.display_name(),active_boss.phase]
+		boss_title.text = "%s%s · FASE %d/3" % ["SUBCHEFE · " if encounter_boss_role=="subchief" else "CHEFE FINAL · " if encounter_boss_role=="final" else "",active_boss.display_name(),active_boss.phase]
 		boss_health.max_value = active_boss.max_health
 		boss_health.value = active_boss.health
 	stats.text = "SUBÚRBIO · %d/3   |   $%d   |   %d ABATES" % [sector+1,cash,kills]
@@ -1321,6 +1408,9 @@ func _update_hud() -> void:
 	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.text = "GRANADA %d" % player.grenades
+	if is_instance_valid(knife_button):
+		knife_button.disabled = knife_left>0.0
+		knife_button.text = "FACA ∞"
 	gear_label.text = "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
 	gear_panel.visible = gear_notice_left>0.0
 	if gear_panel.visible:

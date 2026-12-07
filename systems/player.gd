@@ -4,6 +4,7 @@ const Weapons = preload("res://systems/weapons.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Items = preload("res://systems/items.gd")
+const RunRules = preload("res://systems/run_rules.gd")
 var weapon_items: Array[Dictionary] = []
 var armor_items: Dictionary = {}
 var equipped_mobility := 0.0
@@ -132,6 +133,46 @@ func configure_weaponry(data: Dictionary) -> void:
 	cached_specs.clear()
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
+
+# One deliberately equipped permanent gun may join the starter pistol.
+# Other owned weapons stay in the collection, not in the temporary inventory.
+func begin_campaign_run(data: Dictionary) -> void:
+	var chosen := clampi(int(data.get("weapon_start",0)),0,Weapons.DATA.size()-1)
+	var permanent := chosen>0 and Items.weapon_tier(data,chosen)>0
+	for i in range(Weapons.DATA.size()):
+		var allowed := i==0 or (permanent and i==chosen)
+		available_weapons[i] = allowed
+		magazines[i] = int(Weapons.DATA[i]["capacity"]) if allowed else 0
+		reserves[i] = RunRules.PISTOL_RESERVE if i==0 else (int(Weapons.DATA[i]["capacity"])*2 if allowed else 0)
+		if not allowed:
+			weapon_tiers[i] = 0
+			weapon_ranks[i] = 0
+			weapon_items[i] = {}
+			weapon_loadouts[i] = {}
+			weapon_mods[i] = ""
+			weapon_mod_ranks[i] = 0
+	weapon = 0
+	grenades = 0
+	cached_specs.clear()
+	art.weapon = weapon
+	art.weapon_tier = weapon_tiers[weapon]
+
+func grant_run_weapon(index: int,tier: int) -> void:
+	if index<0 or index>=Weapons.DATA.size():
+		return
+	var capacity := int(Weapons.DATA[index]["capacity"])
+	if not available_weapons[index]:
+		available_weapons[index] = true
+		magazines[index] = capacity
+		reserves[index] = capacity*2
+	else:
+		reserves[index] = mini(int(Weapons.DATA[index]["reserve"])*2,reserves[index]+capacity*2)
+	if tier>weapon_tiers[index]:
+		weapon_items[index] = {}
+	weapon_tiers[index] = maxi(weapon_tiers[index],clampi(tier,0,4))
+	cached_specs.clear()
+	if index==weapon:
+		art.weapon_tier = weapon_tiers[index]
 
 func grenade_capacity() -> int:
 	return 3+floori(float(logistics_rank)/2.0) if class_id=="heavy" else 3

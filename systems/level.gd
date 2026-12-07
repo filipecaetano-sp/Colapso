@@ -944,6 +944,14 @@ func cache_at(at: Vector2) -> Dictionary:
 			queue_redraw()
 			return item.duplicate()
 	return {}
+func configure_run_caches(random: RandomNumberGenerator) -> void:
+	var rules = preload("res://systems/run_rules.gd")
+	for item in weapon_caches:
+		var reward: Dictionary = rules.roll_cache(random)
+		for key in reward:
+			item[key] = reward[key]
+	queue_redraw()
+
 func weapon_cache_at(at: Vector2) -> Dictionary:
 	for item in weapon_caches:
 		if not item["taken"] and at.distance_to(item["at"])<=34.0:
@@ -1330,7 +1338,10 @@ func _draw_geometry() -> void:
 		if not item["taken"]:
 			var at: Vector2 = item["at"]
 			draw_rect(Rect2(at-Vector2(24,14),Vector2(48,28)),Color(0.19,0.25,0.27))
-			draw_rect(Rect2(at-Vector2(24,14),Vector2(48,28)),Color(0.56,0.72,0.76),false,2)
+			var border := Color("#e9bd64") if item.get("permanent",false) else Color("#69c7df")
+			draw_rect(Rect2(at-Vector2(24,14),Vector2(48,28)),border,false,3)
+			if item.get("permanent",false):
+				draw_arc(at,32.0,0,TAU,24,Color(border,0.65),2.0,true)
 			draw_rect(Rect2(at-Vector2(15,3),Vector2(30,6)),Color(0.77,0.83,0.79))
 			draw_rect(Rect2(at+Vector2(0,3),Vector2(6,7)),Color(0.77,0.83,0.79))
 	for sector in doors:
