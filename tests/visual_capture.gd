@@ -216,5 +216,34 @@ func _run() -> void:
 		await process_frame
 	print("PASS 0.30 four authored chapter captures")
 	print("PASS 0.31 four interior material and lighting captures")
+	var annex_view = load("res://scenes/campaign_4.tscn").instantiate()
+	root.add_child(annex_view)
+	annex_view.set_physics_process(false)
+	annex_view.sector = 1
+	annex_view.player.position = Vector2(1800,1990)
+	annex_view.camera.reset_smoothing()
+	annex_view._update_environment_lighting(1.0,false)
+	annex_view._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var annex_image := root.get_texture().get_image()
+	if annex_image.is_empty() or annex_image.save_png(out.path_join("expanded_court.png"))!=OK:
+		push_error("CAPTURE FAILED expanded court")
+		quit(1)
+		return
+	var annex_room: Rect2 = annex_view.level.annex_rooms[5]
+	annex_view.player.position = annex_room.get_center()
+	annex_view.camera.reset_smoothing()
+	annex_view._update_environment_lighting(1.0,true)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var furnished_image := root.get_texture().get_image()
+	if furnished_image.is_empty() or furnished_image.save_png(out.path_join("expanded_room.png"))!=OK:
+		push_error("CAPTURE FAILED furnished room")
+		quit(1)
+		return
+	annex_view.sound.stop_all()
+	annex_view.queue_free()
+	print("PASS 0.32 expanded court and furnished room captures")
 	await create_timer(0.15).timeout
 	quit(0)

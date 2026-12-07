@@ -181,6 +181,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Sete materiais raster originais gerados no CI, seis de 512×512 e decalque 256×256; procedência e hashes no manifesto. Desgaste multiescala, pisos clínico/industrial, telhados, paredes, vegetação e asfalto de fallback. Texturas licenciadas existentes preservadas.
 - Detalhes de cobertura dentro da geometria original, sombras direcionais estáticas, até 36 manchas por mapa. Sem novos corpos, alterações de colisão ou navmesh.
 - Perfis de cor por capítulo e interior, reutilização de três luzes locais e culling por distância. Nenhum shadow mapping novo. Testes de importação, dimensões, limites, cor e geometria; quatro capturas internas adicionais. 0.30 aprovada integralmente, 0.31 CI pendente. Sem benchmark Android ou paridade artística confirmada.
+## Entrega 0.32.0 — expansão estrutural e interação
+- Mapas ampliados 3600×1440 → 3600×2640 (+83,3% área), 12 novas salas (18 interiores no total), quatro por setor, dimensões e posições por seed, pátios e mobiliário regional; mantém os seis interiores iniciais, objetivos e portões. 12 caches adicionais, seis props originais.
+- Seis caixotes grandes 120×74 com 120 HP, movimento controlado por contato do jogador, verificação de volume, limites da zona e navegação atualizada ao cruzar células. Não são corpos rígidos; sem empurrar caixas para bloquear a missão.
+- Minimap/câmera e spawn adaptados, iluminação das áreas de serviço. Testes em três seeds, acessibilidade, colisão, navegação, destruição e duas capturas. Corrige tipagem de emergency na 0.31; ambos aguardam CI.
+- Próxima prioridade: composição procedural mais variada, arte raster específica de móveis, passagens laterais e objetivos distribuídos nas novas zonas. Áudio adiado a pedido de qualidade visual.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

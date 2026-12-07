@@ -187,6 +187,11 @@ func _physics_process(delta: float) -> void:
 		aim = player.global_position.direction_to(get_global_mouse_position())
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
 	player.advance(delta,movement,aim)
+	for collision_index in range(player.get_slide_collision_count()):
+		var contact: KinematicCollision2D = player.get_slide_collision(collision_index)
+		if movement.dot(contact.get_normal())<-0.2:
+			if level.push_crate(contact.get_collider(),-contact.get_normal(),delta):
+				break
 	_update_camera(delta,movement,aim)
 	tactical_map.update_map(delta,sector,sector_clear)
 	if movement.length()>0.2:
@@ -327,12 +332,18 @@ func spawn_enemy(kind: String = "") -> void:
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
 	if mission_mode=="operation":
 		candidates.append_array([Vector2(x+110,680),Vector2(x+1050,650),Vector2(x+410,825),Vector2(x+650,570),Vector2(x+190,780),Vector2(x+870,610)])
-	if level.chapter_layout:
-		candidates = level.chapter_spawn_points(clampi(sector,0,2))
+	if level.chapter_layout or player.position.y>1440.0:
+		candidates = level.chapter_spawn_points(clampi(floori(player.position.x/1200.0),0,2))
+		if player.position.y>1440.0:
+			var nearby: Array[Vector2] = []
+			for point in candidates:
+				if point.y>1440.0:
+					nearby.append(point)
+			candidates = nearby
 	var reachable: Array[Vector2] = []
 	var distant: Array[Vector2] = []
 	for p in candidates:
-		if level.chapter_layout:
+		if level.chapter_layout or player.position.y>1440.0:
 			if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0:
 				continue
 			var occupied_chapter := false
@@ -405,7 +416,7 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
 	next_horde_slot += 1
-	enemy.position = chosen if mission_mode=="operation" or level.chapter_layout else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
+	enemy.position = chosen if mission_mode=="operation" or level.chapter_layout or player.position.y>1440.0 else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	enemy.target = player
 	enemy.level = level
 	enemy.z_index = 2
@@ -726,11 +737,13 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		var room_a: Rect2 = level.interiors[sector*2]
 		var room_b: Rect2 = level.interiors[sector*2+1]
 		placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
+	if player.position.y>1440.0:
+		placements = [Vector2(x+260,1865),Vector2(x+880,2130),Vector2(x+650,1990)]
 	for i in range(scene_lights.size()):
 		var local_light := scene_lights[i]
 		local_light.position = placements[i]
 		local_light.color = tint if i!=2 else Color("#d8c3a4")
-		var emergency := (mission_mode=="operation" and sector==2) or (level.chapter_layout and campaign_stage==1)
+		var emergency: bool = (mission_mode=="operation" and sector==2) or (level.chapter_layout and campaign_stage==1)
 		local_light.energy = 0.36 + (0.035*sin(light_clock*3.4+i) if emergency and i==0 else 0.0)
 		if level.chapter_layout and inside:
 			local_light.energy *= 0.75

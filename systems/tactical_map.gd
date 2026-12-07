@@ -9,7 +9,7 @@ var devices
 var operation
 var boss
 var tick := 0.0
-const MAP_SIZE := Vector2(3600,1440)
+const MAP_SIZE := Vector2(3600,2640)
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(240,90)
@@ -27,8 +27,8 @@ func _draw() -> void:
 	var factor: Vector2 = area.size/MAP_SIZE
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.027,0.033,0.85))
 	draw_rect(area,Color(0.20,0.21,0.23))
-	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1440)*factor),Color(0.42,0.20,0.22,0.32))
-	if level.chapter_layout:
+	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,MAP_SIZE.y)*factor),Color(0.42,0.20,0.22,0.32))
+	if not level.interiors.is_empty():
 		for room in level.interiors:
 			var rect: Rect2 = room
 			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.32,0.37,0.38))

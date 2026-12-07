@@ -16,8 +16,8 @@ const BARRICADE = preload("res://assets/art/barricade.svg")
 const DEBRIS_WOOD = preload("res://assets/art/debris_wood.svg")
 const DEBRIS_CONCRETE = preload("res://assets/art/debris_concrete.svg")
 const MAX_RUBBLE := 64
-const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0}
-const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal"}
+const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
+const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood"}
 var nav_revision := 0
 var rubble_materials: Array[String] = []
 
@@ -34,7 +34,20 @@ func material_of(body: Object) -> String:
 	return "concrete"
 const CELL := 40
 const WIDTH := 3600
-const HEIGHT := 1440
+const HEIGHT := 2640
+const BASE_HEIGHT := 1440
+const LARGE_CRATE = preload("res://assets/art/large_supply_crate.svg")
+const MEDICAL_BED = preload("res://assets/art/medical_bed.svg")
+const WORKBENCH = preload("res://assets/art/workbench.svg")
+const STORAGE_RACK = preload("res://assets/art/storage_rack.svg")
+const OFFICE_DESK = preload("res://assets/art/office_desk.svg")
+const CLUTTER = preload("res://assets/art/floor_clutter.svg")
+const ROOM_PROPS := {"bed":MEDICAL_BED,"bench":WORKBENCH,"rack":STORAGE_RACK,"desk":OFFICE_DESK}
+var layout_seed: int = 0
+var annex_rooms: Array[Rect2] = []
+var room_clutter: Array[Rect2] = []
+var mobile_crates: Dictionary = {}
+const PUSH_SPEED := 95.0
 var nav := AStarGrid2D.new()
 var authored_operation := false
 var campaign_stage := -1
@@ -104,7 +117,7 @@ func _ready() -> void:
 	if not ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
 		road_texture = environment_materials["road"]
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	nav.region = Rect2i(0,0,90,36)
+	nav.region = Rect2i(0,0,WIDTH/CELL,HEIGHT/CELL)
 	nav.cell_size = Vector2(CELL,CELL)
 	nav.offset = Vector2(CELL/2.0,CELL/2.0)
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -138,8 +151,93 @@ func _ready() -> void:
 			door_rects[sector] = rect
 			doors[sector] = _body(rect)
 			_mark(rect,true)
+	if layout_seed==0:
+		layout_seed = int(Time.get_ticks_usec())
+	_build_annexes()
 	_prepare_ground_decals()
 	queue_redraw()
+
+func _build_annexes() -> void:
+	# Seeded constrained generation: four rooms per sector, central service court,
+	# side passages and independent optional loot. The old six objective rooms stay indexed.
+	var random := RandomNumberGenerator.new()
+	random.seed = layout_seed
+	for s in range(3):
+		var x := float(s)*1200.0
+		for row in range(2):
+			for column in range(2):
+				var px := x+90.0+column*575.0+random.randi_range(-18,18)
+				var py := (1475.0 if row==0 else 2140.0)+random.randi_range(-18,18)
+				var width := float(random.randi_range(345,410))
+				var height := float(random.randi_range(300,365))
+				var rect := Rect2(px,py,width,height)
+				var room_id := 10+s*4+row*2+column
+				_annex_room(rect,room_id,s,row==1,random)
+		# Movable cover stays in the optional court, away from exits and mandatory objectives.
+		for column in range(2):
+			var zone := Rect2(x+160.0+column*595.0,1900,260,185)
+			var rect := Rect2(zone.get_center()-Vector2(60,37),Vector2(120,74))
+			_prop(rect,"push_crate")
+			mobile_crates[props.back()["body"]]["zone"] = zone
+
+func _annex_room(rect: Rect2,id: int,sector: int,north_door: bool,random: RandomNumberGenerator) -> void:
+	interiors.append(rect)
+	annex_rooms.append(rect)
+	var p := rect.position
+	var w := rect.size.x
+	var h := rect.size.y
+	var doorway := 180.0
+	var side := (w-doorway)*0.5
+	_wall(Rect2(p,Vector2(22,h)))
+	_wall(Rect2(p+Vector2(w-22,0),Vector2(22,h)))
+	_wall(Rect2(p+Vector2(0,h-22 if north_door else 0),Vector2(w,22)))
+	var y := p.y if north_door else p.y+h-22
+	_wall(Rect2(p.x,y,side,22))
+	_wall(Rect2(p.x+side+doorway,y,side,22))
+	# Open service doors, so optional rooms can always be reached without breaking props.
+	var kinds := ["desk","rack"] if campaign_stage in [-1,0] else (["bench","rack"] if campaign_stage in [1,4] else ["bed","desk"])
+	if random.randf()<0.45:
+		kinds.reverse()
+	_prop(Rect2(p+Vector2(42,42),Vector2(90,42)),kinds[0])
+	_prop(Rect2(p+Vector2(w-120,h-86),Vector2(76,44)),kinds[1])
+	room_clutter.append(Rect2(p+Vector2(34,h-62),Vector2(86,42)))
+	room_clutter.append(Rect2(p+Vector2(w-106,32),Vector2(74,42)))
+	if id%2==0:
+		caches.append({"at":rect.get_center(),"id":id,"taken":false,"kind":["gloves","pants","helmet","vest","boots"][id%5]})
+	else:
+		weapon_caches.append({"at":rect.get_center(),"id":id,"taken":false,"weapon":id%8,"sector":sector})
+
+func _crate_cell_signature(rect: Rect2) -> Rect2i:
+	var expanded := rect.grow(22.0)
+	var start := Vector2i(ceili((expanded.position.x-CELL/2.0)/CELL),ceili((expanded.position.y-CELL/2.0)/CELL))
+	var end := Vector2i(ceili((expanded.end.x-CELL/2.0)/CELL),ceili((expanded.end.y-CELL/2.0)/CELL))
+	return Rect2i(start,end-start)
+
+func push_crate(body: Object,movement: Vector2,delta: float) -> bool:
+	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or movement.length_squared()<0.04:
+		return false
+	var item: Dictionary = damageables[body]
+	var current: Rect2 = item["rect"]
+	var next := Rect2(current.position+movement.limit_length()*PUSH_SPEED*clampf(delta,0.0,0.05),current.size)
+	var zone: Rect2 = mobile_crates[body]["zone"]
+	if not zone.encloses(next):
+		return false
+	var shape := RectangleShape2D.new()
+	shape.size = next.size
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.transform = Transform2D(0.0,next.get_center())
+	query.collision_mask = 1|2|4|8
+	query.exclude = [body.get_rid()]
+	if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
+		return false
+	body.position = next.get_center()
+	item["rect"] = next
+	if _crate_cell_signature(current)!=_crate_cell_signature(next):
+		_mark(current,false)
+		_rebuild_obstacles()
+	return true
+
 func _build_campaign_sector(index: int) -> void:
 	var x := float(index)*1200.0
 	var offset := Vector2(x,0)
@@ -170,7 +268,7 @@ func _build_campaign_sector(index: int) -> void:
 func chapter_spawn_points(index: int) -> Array[Vector2]:
 	var x := float(index)*1200.0
 	var points: Array[Vector2] = []
-	for y in [460.0,540.0,720.0,820.0,890.0]:
+	for y in [460.0,540.0,720.0,820.0,890.0,1450.0,1880.0,2010.0,2110.0,2540.0]:
 		for local_x in [100.0,230.0,400.0,570.0,730.0,910.0,1080.0]:
 			var at := Vector2(x+local_x,y)
 			if spawn_cell_clear(at):
@@ -231,8 +329,8 @@ func _body(rect: Rect2) -> StaticBody2D:
 	return body
 func _mark(rect: Rect2,solid: bool) -> void:
 	var expanded := rect.grow(22.0)
-	for y in range(maxi(0,floori(expanded.position.y/CELL)),mini(36,ceili(expanded.end.y/CELL))):
-		for x in range(maxi(0,floori(expanded.position.x/CELL)),mini(90,ceili(expanded.end.x/CELL))):
+	for y in range(maxi(0,floori(expanded.position.y/CELL)),mini(HEIGHT/CELL,ceili(expanded.end.y/CELL))):
+		for x in range(maxi(0,floori(expanded.position.x/CELL)),mini(WIDTH/CELL,ceili(expanded.end.x/CELL))):
 			var p := Vector2i(x,y)
 			if expanded.has_point(Vector2(x*CELL+CELL/2.0,y*CELL+CELL/2.0)):
 				nav.set_point_solid(p,solid)
@@ -247,6 +345,17 @@ func _prop(rect: Rect2,kind: String) -> void:
 	props.append(item)
 	if PROP_HP.has(kind):
 		damageables[body] = item
+	if kind=="push_crate":
+		mobile_crates[body] = {"zone":rect.grow(90)}
+		var shadow_sprite := Sprite2D.new()
+		shadow_sprite.texture = SHADOW
+		shadow_sprite.position = Vector2(7,8)
+		shadow_sprite.scale = (rect.size+Vector2(26,26))/SHADOW.get_size()
+		body.add_child(shadow_sprite)
+		var crate_sprite := Sprite2D.new()
+		crate_sprite.texture = LARGE_CRATE
+		crate_sprite.scale = rect.size/LARGE_CRATE.get_size()
+		body.add_child(crate_sprite)
 	_mark(rect,true)
 func _house(rect: Rect2,id: int) -> void:
 	interiors.append(rect)
@@ -357,6 +466,7 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	var rect: Rect2 = item["rect"]
 	var kind: String = item["kind"]
 	damageables.erase(body)
+	mobile_crates.erase(body)
 	opening_doors.erase(body)
 	for id in interior_doors.keys():
 		if interior_doors[id]==body:
@@ -404,8 +514,22 @@ func _draw() -> void:
 		_draw_operation_details()
 	elif chapter_layout:
 		_draw_campaign_details()
+	_draw_annex_ground()
 	_draw_ground_decals()
 	_draw_geometry()
+
+func _draw_annex_ground() -> void:
+	for s in range(3):
+		var x := float(s)*1200.0
+		draw_texture_rect(environment_materials["industrial"],Rect2(x+42,BASE_HEIGHT,1116,HEIGHT-BASE_HEIGHT-40),true,Color("#89958f"))
+		draw_texture_rect(pavement_texture,Rect2(x+45,1865,1110,265),true,Color("#b0b2a5"))
+		for i in range(12):
+			var px := x+70+i*90.0
+			draw_rect(Rect2(px,1990,42,4),Color("#a69a70"))
+		for y in [1865.0,2130.0]:
+			draw_line(Vector2(x+48,y),Vector2(x+1152,y),Color("#778d81"),3)
+		draw_string(ThemeDB.fallback_font,Vector2(x+75,2105),"SETOR "+str(s+1)+" / ÁREA DE SERVIÇO",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#9da99c"))
+	# Interior clutter is drawn above the floor in _draw_geometry.
 
 func _draw_standard_ground() -> void:
 	for sector in range(3):
@@ -446,6 +570,8 @@ func _draw_geometry() -> void:
 			var y := rect.position.y if side==0 else rect.end.y-10
 			draw_rect(Rect2(rect.position.x,y,rect.size.x,10),Color(0.03,0.035,0.04,0.30))
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
+	for rect in room_clutter:
+		draw_texture_rect(CLUTTER,rect,false,Color(0.83,0.86,0.82))
 	for rect in walls:
 		# Soft contact shadow plus a directional wall face. Collision and
 		# navigable geometry are deliberately unchanged.
@@ -477,6 +603,8 @@ func _draw_geometry() -> void:
 		var texture := DEBRIS_WOOD if rubble_materials[i]=="wood" else DEBRIS_CONCRETE
 		draw_texture_rect(texture,rect.grow(15.0),false)
 	for p in props:
+		if p["kind"]=="push_crate":
+			continue
 		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
 		match p["kind"]:
 			"cargo": tex = CARGO
@@ -484,6 +612,8 @@ func _draw_geometry() -> void:
 			"wreck": tex = WRECK
 			"barricade": tex = BARRICADE
 			"transformer": tex = TRANSFORMER
+		if ROOM_PROPS.has(p["kind"]):
+			tex = ROOM_PROPS[p["kind"]]
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)

@@ -229,7 +229,7 @@ func _run() -> void:
 	root.add_child(gear)
 	gear.set_physics_process(false)
 	await physics_frame
-	if gear.level.interiors.size()!=6 or gear.level.interior_doors.size()!=6 or gear.level.caches.size()!=6:
+	if gear.level.interiors.size()!=18 or gear.level.interior_doors.size()!=6 or gear.level.caches.size()!=12:
 		fail("explorable interior count")
 		return
 	var cache: Vector2 = gear.level.caches[0]["at"]
@@ -436,7 +436,7 @@ func _run() -> void:
 	root.add_child(rescue)
 	rescue.set_physics_process(false)
 	await physics_frame
-	if rescue.mission_mode!="rescue" or rescue.level.HEIGHT!=1440 or not is_instance_valid(rescue.vip):
+	if rescue.mission_mode!="rescue" or rescue.level.HEIGHT!=2640 or not is_instance_valid(rescue.vip):
 		fail("rescue scene and expanded map")
 		return
 	var rescue_door = rescue.level.interior_doors[0]
@@ -638,7 +638,7 @@ func _run() -> void:
 	root.add_child(op)
 	op.set_physics_process(false)
 	await physics_frame
-	if not op.level.authored_operation or op.level.interiors.size()!=6:
+	if not op.level.authored_operation or op.level.interiors.size()!=18:
 		fail("authored operation layout")
 		return
 	for point in [Vector2(470,640),Vector2(1660,800),Vector2(2910,640)]:
@@ -1069,7 +1069,7 @@ func _run() -> void:
 		root.add_child(chapter)
 		chapter.set_physics_process(false)
 		await physics_frame
-		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=6:
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=18:
 			fail("campaign chapter configuration")
 			return
 		for s in range(3):
@@ -1504,7 +1504,7 @@ func _run() -> void:
 		root.add_child(chapter_030)
 		chapter_030.set_physics_process(false)
 		await physics_frame
-		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=6:
+		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=18:
 			fail("authored chapter layout")
 			return
 		var signature_030 := str(chapter_030.level.walls)+str(chapter_030.level.interiors)
@@ -1567,6 +1567,50 @@ func _run() -> void:
 		material_scene.queue_free()
 		await process_frame
 	print("PASS 0.31 raster materials, bounded decals and chapter lighting")
+	var level_script_032 = preload("res://systems/level.gd")
+	var layout_signatures_032 := {}
+	for seed_032 in [177,251,952]:
+		var expanded_level = level_script_032.new()
+		expanded_level.layout_seed = seed_032
+		root.add_child(expanded_level)
+		await physics_frame
+		if expanded_level.annex_rooms.size()!=12 or expanded_level.mobile_crates.size()!=6 or expanded_level.nav.region.size.y!=66:
+			fail("expanded map size and room count")
+			return
+		var signature_032 := str(expanded_level.annex_rooms)
+		if layout_signatures_032.has(signature_032):
+			fail("seed variation")
+			return
+		layout_signatures_032[signature_032] = true
+		for room_032 in expanded_level.annex_rooms:
+			var start_032 := Vector2(floorf(room_032.get_center().x/1200.0)*1200.0+115.0,640)
+			if not expanded_level.spawn_cell_clear(room_032.get_center()) or expanded_level.path_between(start_032,room_032.get_center()).is_empty():
+				fail("generated room is reachable")
+				return
+		var crate_032: Object = expanded_level.mobile_crates.keys()[0]
+		var original_032: Vector2 = crate_032.position
+		var rev_032: int = expanded_level.nav_revision
+		for push_032 in range(12):
+			if not expanded_level.push_crate(crate_032,Vector2.RIGHT,0.05):
+				fail("crate can be pushed")
+				return
+			await physics_frame
+		if crate_032.position.x<=original_032.x+40.0 or expanded_level.nav_revision<=rev_032 or expanded_level.damageables[crate_032]["rect"].get_center()!=crate_032.position:
+			fail("crate collision and nav synchronized")
+			return
+		for push_032 in range(40):
+			expanded_level.push_crate(crate_032,Vector2.RIGHT,0.05)
+			await physics_frame
+		if not expanded_level.mobile_crates[crate_032]["zone"].encloses(expanded_level.damageables[crate_032]["rect"]):
+			fail("crate cannot block critical routes")
+			return
+		expanded_level.damage_prop(crate_032,999.0)
+		if expanded_level.mobile_crates.has(crate_032) or expanded_level.damageables.has(crate_032):
+			fail("crate destruction cleanup")
+			return
+		expanded_level.queue_free()
+		await process_frame
+	print("PASS 0.32 expanded seeded maps, accessible annexes and movable crates")
 
 
 

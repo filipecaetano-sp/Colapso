@@ -77,6 +77,7 @@ jobs:
           grep -F "PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds" /tmp/godot-slice.log
           grep -F "PASS 0.30 twelve authored sectors, spawn routes, loot and extraction" /tmp/godot-slice.log
           grep -F "PASS 0.31 raster materials, bounded decals and chapter lighting" /tmp/godot-slice.log
+          grep -F "PASS 0.32 expanded seeded maps, accessible annexes and movable crates" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -115,6 +116,7 @@ jobs:
           grep -F "PASS 0.23 character lineup render" /tmp/godot-visual.log
           grep -F "PASS 0.30 four authored chapter captures" /tmp/godot-visual.log
           grep -F "PASS 0.31 four interior material and lighting captures" /tmp/godot-visual.log
+          grep -F "PASS 0.32 expanded court and furnished room captures" /tmp/godot-visual.log
           grep -F "PASS 0.24 environment damage render" /tmp/godot-visual.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|CAPTURE FAILED" /tmp/godot-visual.log; then exit 1; fi
       - name: Install Android export templates after validation
@@ -197,7 +199,7 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/chapter_1.png build/chapter_2.png build/chapter_3.png build/chapter_4.png build/chapter_1_interior.png build/chapter_2_interior.png build/chapter_3_interior.png build/chapter_4_interior.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/chapter_1.png build/chapter_2.png build/chapter_3.png build/chapter_4.png build/chapter_1_interior.png build/chapter_2_interior.png build/chapter_3_interior.png build/chapter_4_interior.png build/expanded_court.png build/expanded_room.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash

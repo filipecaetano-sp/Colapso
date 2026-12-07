@@ -36,3 +36,6 @@ Doze setores autorais em quatro capítulos, cobertura e interiores distintos, pi
 
 ## Evolução 0.31.0
 Materiais raster procedurais de maior resolução, superfícies específicas, detalhes de telhados, manchas e iluminação ambiental diferenciada. São recursos originais e não equivalem à arte pintada do SAS 4. Ainda faltam variedade de props detalhados, cenas autorais de maior densidade, animações e som. A qualidade real deve ser avaliada pelas capturas e playtest.
+
+## Evolução 0.32.0
+Solicitação explícita de mapas maiores, salas espalhadas, variação por partida, mobiliário e caixas empurráveis. Área de 9,504 milhões de px² (+83,3%), 18 interiores, pátios, loot e objetos originais. Rotas principais fixas preservadas; as salas novas usam posições e tamanhos por seed em regiões planejadas, não labirintos completamente aleatórios. Assets vetoriais originais e superfícies raster de 0.31, não reprodução do SAS 4. Avaliar qualidade e custo no Android.
