@@ -34,6 +34,9 @@ var primordial_attack_active := false
 var primordial_direction_index := -1
 var primordial_stagger_left := 0.0
 var primordial_stagger_length := 0.0
+var primordial_warning_heading := 0.0
+var primordial_warning_range := 0.0
+var primordial_warning_half_angle := 0.0
 const RUNNER_CELL := 272
 const RUNNER_DRAW_SIZE := 86.0
 var runner_atlas: Texture2D
@@ -88,6 +91,33 @@ func begin_attack(windup: float,aim: Vector2,variant: int=-1) -> void:
 		primordial_attack_active = true
 		primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
 	queue_redraw()
+
+func set_primordial_warning(heading: Vector2,reach: float,arc_dot: float) -> void:
+	primordial_warning_heading = heading.angle() if heading.length_squared()>0.01 else facing
+	primordial_warning_range = maxf(0.0,reach)
+	primordial_warning_half_angle = acos(clampf(arc_dot,-1.0,1.0))
+	queue_redraw()
+
+func primordial_warning_visible() -> bool:
+	return kind=="brute" and not boss_skin and not dead and attack>0.0 and primordial_warning_range>0.0
+
+func _draw_primordial_warning() -> void:
+	if not primordial_warning_visible():
+		return
+	var progress := 1.0-clampf(attack/maxf(attack_length,0.01),0.0,1.0)
+	var half := primordial_warning_half_angle
+	var reach := primordial_warning_range
+	var start := primordial_warning_heading-half
+	var finish := primordial_warning_heading+half
+	var alpha := 0.17+0.36*progress
+	var color := Color(0.88,0.57,0.34,alpha)
+	# Exact unscaled world-space range. No particles, text or full-screen flash.
+	draw_set_transform(Vector2.ZERO)
+	draw_arc(Vector2.ZERO,reach,start,finish,24,color,1.5,true)
+	for angle in [start,finish]:
+		draw_line(Vector2.from_angle(angle)*reach*0.76,Vector2.from_angle(angle)*reach,color,1.5,true)
+	var inner := reach*(0.78+0.22*progress)
+	draw_arc(Vector2.ZERO,inner,start,finish,24,Color(color.r,color.g,color.b,alpha*0.45),1.0,true)
 
 static func primordial_corpse_opacity(age: float) -> float:
 	return 1.0-smoothstep(PRIMORDIAL_FADE_START,PRIMORDIAL_FADE_END,age)
@@ -371,11 +401,13 @@ func end_reload() -> void:
 func finish_attack(duration: float=0.12) -> void:
 	strike_duration = maxf(0.03,duration)
 	strike_left = strike_duration
+	primordial_warning_range = 0.0
 	queue_redraw()
 func cancel_attack() -> void:
 	attack = 0.0
 	strike_left = 0.0
 	primordial_attack_active = false
+	primordial_warning_range = 0.0
 	queue_redraw()
 func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
@@ -549,6 +581,7 @@ func _draw() -> void:
 				draw_circle(flame,2.8+sin(animation_clock*9.0+i),Color(1.0,0.63,0.25,0.8))
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
+	_draw_primordial_warning()
 	var moving: bool = moving_visual and not dead
 	if uses_primordial_atlas():
 		_draw_primordial(tint)

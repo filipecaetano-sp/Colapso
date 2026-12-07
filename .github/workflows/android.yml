@@ -149,6 +149,7 @@ jobs:
           grep -F "PASS primordial 176 extracted poses and texture active" /tmp/godot-slice.log
           grep -F "PASS 0.57 primordial attack commitment cancellation and corpse fade" /tmp/godot-slice.log
           grep -F "PASS 0.58 primordial distinct attacks, dodge and preserved pressure" /tmp/godot-slice.log
+          grep -F "PASS 0.59 primordial warning geometry, cancellation and planted recovery" /tmp/godot-slice.log
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log

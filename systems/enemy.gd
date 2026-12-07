@@ -97,8 +97,11 @@ func _start_primordial_attack(heading: Vector2) -> void:
 	primordial_next_attack = 1-primordial_next_attack
 	var spec := primordial_attack_profile(primordial_attack_index)
 	windup = float(spec["windup"])
-	art.begin_attack(windup,heading,primordial_attack_index)
-	primordial_cue.emit(global_position,"windup",primordial_attack_index,heading)
+	attack_aim = heading.normalized() if heading.length_squared()>0.01 else Vector2.from_angle(art.facing)
+	velocity = Vector2.ZERO
+	art.begin_attack(windup,attack_aim,primordial_attack_index)
+	art.set_primordial_warning(attack_aim,float(spec["range"]),float(spec["arc_dot"]))
+	primordial_cue.emit(global_position,"windup",primordial_attack_index,attack_aim)
 
 static func primordial_contact(diff: Vector2,heading: Vector2,variant: int) -> bool:
 	var spec := primordial_attack_profile(variant)
@@ -183,6 +186,13 @@ func advance(delta: float) -> void:
 		push = push.move_toward(Vector2.ZERO,delta*480.0)
 		move_and_slide()
 		art.update_art(delta,Vector2.ZERO,diff)
+		return
+	# Recovery is part of the committed strike, not a sliding walk pose.
+	# Cooldown is already decremented above, so this adds no extra delay
+	# to the configured attack cycle.
+	if is_primordial() and art.strike_left>0.0:
+		velocity = Vector2.ZERO
+		art.update_art(delta,Vector2.ZERO,attack_aim)
 		return
 	nav_timer -= delta
 	if known_nav_revision!=level.nav_revision:

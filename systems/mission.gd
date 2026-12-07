@@ -587,6 +587,10 @@ func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2) ->
 			sound.play_at("zombie_%d" % (1+variant),at,-16.0,0.82 if variant==0 else 0.68)
 		"hit":
 			sound.play_at("collision",at,-15.0 if variant==0 else -11.0,0.84 if variant==0 else 0.70)
+			# Small dust burst at the attacker's feet; bounded by the existing
+			# particle budget. No fabricated blood or additional damage.
+			if variant==1:
+				fx.emit(at,heading,5,Color(0.55,0.51,0.43,0.28),46.0,0.22)
 		"miss":
 			# No hit sound or false damage feedback on a successful dodge.
 			pass

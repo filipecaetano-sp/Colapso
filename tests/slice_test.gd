@@ -254,6 +254,29 @@ func _run() -> void:
 	if heavy_actor_058.art.uses_primordial_atlas() and (heavy_actor_058.art.primordial_attack_variant!=1 or heavy_actor_058.art.primordial_direction_index!=4):
 		fail("primordial gameplay and animation synchronization")
 		return
+	# Warning geometry uses the same reach and angle as collision checks.
+	if not heavy_actor_058.art.primordial_warning_visible() or not is_equal_approx(heavy_actor_058.art.primordial_warning_range,60.0) or not is_equal_approx(heavy_actor_058.art.primordial_warning_half_angle,acos(0.35)):
+		fail("primordial warning matches heavy attack geometry")
+		return
+	heavy_actor_058.art.cancel_attack()
+	if heavy_actor_058.art.primordial_warning_visible():
+		fail("primordial cancelled warning cleanup")
+		return
+	var target_059 := Node2D.new()
+	root.add_child(target_059)
+	target_059.position = Vector2(100,0)
+	heavy_actor_058.target = target_059
+	heavy_actor_058.windup = 0.0
+	heavy_actor_058.charge_left = 0.0
+	heavy_actor_058.attack_timer = 1.0
+	heavy_actor_058.art.finish_attack(0.25)
+	heavy_actor_058.velocity = Vector2.RIGHT*52.0
+	var initial_pos_059: Vector2 = heavy_actor_058.global_position
+	heavy_actor_058.advance(0.05)
+	if heavy_actor_058.velocity!=Vector2.ZERO or heavy_actor_058.global_position!=initial_pos_059 or not is_equal_approx(heavy_actor_058.art.strike_left,0.20) or not is_equal_approx(heavy_actor_058.attack_timer,0.95):
+		fail("primordial planted recovery and cooldown overlap")
+		return
+	target_059.queue_free()
 	heavy_actor_058.art.boss_skin = true
 	if heavy_actor_058.is_primordial():
 		fail("boss excluded from primordial behavior")
@@ -261,6 +284,7 @@ func _run() -> void:
 	heavy_actor_058.queue_free()
 	await process_frame
 	print("PASS 0.58 primordial distinct attacks, dodge and preserved pressure")
+	print("PASS 0.59 primordial warning geometry, cancellation and planted recovery")
 	print("PASS 0.11 muzzle traces, weapon recoil and cumulative impacts")
 	# A fresh isolated profile: exploration and extraction equipment banking.
 	var gear = load("res://scenes/mission.tscn").instantiate()
