@@ -316,5 +316,26 @@ func _run() -> void:
 	radial_view.sound.stop_all()
 	radial_view.queue_free()
 	print("PASS 0.35 radial facility render")
+	await process_frame
+	var field_view_036 = load("res://scenes/campaign_3.tscn").instantiate()
+	root.add_child(field_view_036)
+	field_view_036.set_physics_process(false)
+	field_view_036.player.position = field_view_036.field_objectives.sites[1]
+	field_view_036.interact()
+	field_view_036._advance_field_mission(0.2)
+	field_view_036.camera.reset_smoothing()
+	field_view_036._update_environment_lighting(1.0,true)
+	field_view_036.tactical_map.queue_redraw()
+	field_view_036._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var field_frame_036 := root.get_texture().get_image()
+	if field_frame_036.is_empty() or field_frame_036.save_png(out.path_join("field_objectives.png"))!=OK:
+		push_error("CAPTURE FAILED field objectives")
+		quit(1)
+		return
+	field_view_036.sound.stop_all()
+	field_view_036.queue_free()
+	print("PASS 0.36 nonlinear mission render")
 	await create_timer(0.15).timeout
 	quit(0)

@@ -1,9 +1,9 @@
 extends RefCounted
 const STAGES := [
-	{"name":"Rota de fuga","mode":"extraction","area":"Bairro abandonado","brief":"Limpe três setores e encontre a extração.","time":420.0,"cash":80,"xp":100,"parts":2,"rain":0.0,"tint":Color("#b8b8a2")},
-	{"name":"Rede em colapso","mode":"power","area":"Distrito de energia","brief":"Ative os três geradores enquanto contém a infecção.","time":480.0,"cash":100,"xp":125,"parts":3,"rain":0.85,"tint":Color("#9baebb")},
-	{"name":"Último sobrevivente","mode":"rescue","area":"Centro de evacuação","brief":"Localize o sobrevivente e escolte-o até a saída.","time":540.0,"cash":120,"xp":150,"parts":3,"rain":0.15,"tint":Color("#b6ad91")},
-	{"name":"Amostra zero","mode":"vaccine","area":"Complexo biomédico","brief":"Recupere a amostra e extraia antes do prazo.","time":480.0,"cash":150,"xp":175,"parts":4,"rain":0.45,"tint":Color("#a6bdb8")},
+	{"name":"Rota de fuga","mode":"extraction","area":"Bairro abandonado","brief":"Localize três sinais em uma região aberta e encontre a extração.","time":420.0,"cash":80,"xp":100,"parts":2,"rain":0.0,"tint":Color("#b8b8a2")},
+	{"name":"Rede em colapso","mode":"power","area":"Distrito de energia","brief":"Recupere a rede elétrica em qualquer ordem e contenha a infecção.","time":480.0,"cash":100,"xp":125,"parts":3,"rain":0.85,"tint":Color("#9baebb")},
+	{"name":"Último sobrevivente","mode":"rescue","area":"Centro de evacuação","brief":"Investigue os sinais de busca, libere o sobrevivente e escolte-o até a saída.","time":540.0,"cash":120,"xp":150,"parts":3,"rain":0.15,"tint":Color("#b6ad91")},
+	{"name":"Amostra zero","mode":"vaccine","area":"Complexo biomédico","brief":"Reúna os dados de pesquisa, recupere a amostra e retorne à entrada antes do prazo.","time":480.0,"cash":150,"xp":175,"parts":4,"rain":0.45,"tint":Color("#a6bdb8")},
 	{"name":"Protocolo final","mode":"operation","area":"Estação de quarentena","brief":"Sobreviva às emboscadas e elimine o Carcereiro.","time":540.0,"cash":200,"xp":200,"parts":5,"rain":0.28,"tint":Color("#c4a9a0")}
 ]
 static func valid(index: int) -> bool:

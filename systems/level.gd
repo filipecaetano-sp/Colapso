@@ -63,6 +63,8 @@ const INDUSTRIAL = preload("res://assets/art/industrial_floor.svg")
 const CLINICAL = preload("res://assets/art/clinical_floor.svg")
 const TRANSFORMER = preload("res://assets/art/transformer.svg")
 var chapter_layout := false
+var open_campaign := false
+var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var raster_material_count := 0
 var ground_decals: Array[Rect2] = []
@@ -262,6 +264,9 @@ func _ready() -> void:
 	_build_annexes()
 	if chapter_layout:
 		_build_core_facilities()
+	if open_campaign:
+		for index in range(2):
+			open_door(index)
 	_prepare_ground_decals()
 	queue_redraw()
 
@@ -283,7 +288,16 @@ func _build_region_boundary(index: int) -> void:
 	secondary_gate_rects[index] = side
 	secondary_gates[index] = _body(side)
 	_mark(side,true)
-	_wall(Rect2(x,780,40,side.position.y-780))
+	# Open campaign maps retain the architecture but also gain a broad
+	# middle crossing, turning the two-gate divider into a three-route network.
+	if open_campaign:
+		var middle := Rect2(x,1300.0+float(index)*40.0,40,280)
+		_wall(Rect2(x,780,40,middle.position.y-780))
+		_wall(Rect2(x,middle.end.y,40,side.position.y-middle.end.y))
+		open_connections.append(middle)
+		route_corridors.append(Rect2(middle.position-Vector2(115,0),Vector2(270,middle.size.y)))
+	else:
+		_wall(Rect2(x,780,40,side.position.y-780))
 	_wall(Rect2(x,side.end.y,40,HEIGHT-40-side.end.y))
 	route_corridors.append(Rect2(x-125,center-130,290,260))
 
@@ -951,8 +965,9 @@ func _draw_geometry() -> void:
 		draw_rect(rect,Color(0.72,0.57,0.26),false,3)
 		for j in range(8):
 			draw_line(rect.position+Vector2(0,j*35),rect.position+Vector2(40,j*35+25),Color(0.20,0.21,0.18),5)
-	draw_rect(Rect2(3430,555,100,170),Color(0.26,0.54,0.38,0.28))
-	draw_rect(Rect2(3430,555,100,170),Color(0.50,0.77,0.54),false,3)
+	if not open_campaign:
+		draw_rect(Rect2(3430,555,100,170),Color(0.26,0.54,0.38,0.28))
+		draw_rect(Rect2(3430,555,100,170),Color(0.50,0.77,0.54),false,3)
 
 func _draw_operation_details() -> void:
 	# Original industrial markings and local contrast, not copied game art.

@@ -1,0 +1,114 @@
+extends Node2D
+# Campaign 1–4: local encounters in an open network of installations.
+# One active encounter at a time, but independent objectives can be chosen freely.
+const TITLES := [
+	["Rádio de emergência","Depósito de mantimentos","Sinal de evacuação"],
+	["Controle da subestação","Gerador auxiliar","Relés de distribuição"],
+	["Central de busca","Registro de pacientes","Abrigo do sobrevivente"],
+	["Controle de descontaminação","Banco de dados","Amostra biológica"]
+]
+const QUOTAS := [[8,10,12],[10,12,12],[8,10,14],[10,12,14]]
+const SAMPLE_WINDOW := 180.0
+var stage := 0
+var sites: Array[Vector2] = []
+var done: Array[bool] = [false,false,false]
+var active := -1
+var extraction := Vector2(3480,640)
+var sample_left := SAMPLE_WINDOW
+var failed := false
+
+func configure(world,chapter: int) -> void:
+	stage = clampi(chapter,0,3)
+	# Preserve authored world landmarks and choose locations across upper/lower
+	# installations. Site IDs are not geographical order.
+	match stage:
+		0:
+			sites.assign([world.core_landmarks[3],world.annex_rooms[1].get_center(),world.core_landmarks[4]])
+		1:
+			sites.assign([world.annex_rooms[1].get_center(),world.core_landmarks[2],world.annex_rooms[10].get_center()])
+			extraction = world.core_landmarks[5]
+		2:
+			sites.assign([world.core_landmarks[0],world.annex_rooms[6].get_center(),world.annex_rooms[10].get_center()])
+		3:
+			sites.assign([world.annex_rooms[2].get_center(),world.core_landmarks[3],world.annex_rooms[10].get_center()])
+			extraction = Vector2(115,640)
+	queue_redraw()
+
+func completed() -> int:
+	return int(done[0])+int(done[1])+int(done[2])
+
+func available(index: int) -> bool:
+	if index<0 or index>=sites.size() or done[index] or active>=0:
+		return false
+	# Rescue and vaccine have a final dependency; their first two tasks
+	# can be completed in either order.
+	return not (stage in [2,3] and index==2) or (done[0] and done[1])
+
+func nearest_available(at: Vector2) -> int:
+	var best := -1
+	var distance := INF
+	for i in range(sites.size()):
+		if available(i):
+			var next := at.distance_squared_to(sites[i])
+			if next<distance:
+				best = i
+				distance = next
+	return best
+
+func begin(at: Vector2) -> bool:
+	var index := nearest_available(at)
+	if index<0 or at.distance_to(sites[index])>80.0:
+		return false
+	active = index
+	queue_redraw()
+	return true
+
+func quota() -> int:
+	return int(QUOTAS[stage][active]) if active>=0 else 0
+
+func complete() -> bool:
+	if active<0:
+		return false
+	done[active] = true
+	active = -1
+	queue_redraw()
+	return true
+
+func advance(delta: float) -> void:
+	if stage==3 and done[2] and not failed:
+		sample_left = maxf(0.0,sample_left-delta)
+		failed = sample_left<=0.0
+
+func can_extract() -> bool:
+	return completed()==3 and not failed
+
+func goal(at: Vector2) -> Vector2:
+	if active>=0:
+		return sites[active]
+	if can_extract():
+		return extraction
+	var index := nearest_available(at)
+	return sites[index] if index>=0 else Vector2.INF
+
+func instruction(at: Vector2,kills: int) -> String:
+	if active>=0:
+		return "%s · ELIMINE %d/%d" % [TITLES[stage][active].to_upper(),kills,quota()]
+	if can_extract():
+		return "AMOSTRA RECUPERADA · EXTRAIA EM %ds" % ceili(sample_left) if stage==3 else "OBJETIVOS CONCLUÍDOS · EXTRAIA"
+	var index := nearest_available(at)
+	return "%s · %d/3 OBJETIVOS" % [TITLES[stage][index].to_upper(),completed()] if index>=0 else "LOCALIZE O OBJETIVO"
+
+func _draw() -> void:
+	for i in range(sites.size()):
+		var p := sites[i]
+		var tint := Color("#91ca99") if done[i] else (Color("#e7b36d") if active==i else (Color("#86c9d5") if available(i) else Color("#6b7d7d")))
+		draw_circle(p,32.0,Color(tint,0.12))
+		draw_arc(p,31.0,0.0,TAU,36,tint,2.0,true)
+		draw_rect(Rect2(p-Vector2(18,15),Vector2(36,30)),Color("#263b3e"))
+		draw_rect(Rect2(p-Vector2(14,11),Vector2(28,14)),Color(tint,0.82))
+		draw_line(p+Vector2(-12,9),p+Vector2(12,9),Color("#8b9e96"),3.0)
+		draw_string(ThemeDB.fallback_font,p+Vector2(-9,5),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#172628"))
+	var tint := Color("#91ca99") if can_extract() else Color("#7b8885")
+	draw_arc(extraction,56.0,0.0,TAU,48,tint,3.0,true)
+	draw_circle(extraction,54.0,Color(tint,0.09))
+	draw_string(ThemeDB.fallback_font,extraction+Vector2(-43,-65),"EXTRAÇÃO",HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)

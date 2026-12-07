@@ -1,6 +1,8 @@
 extends Node2D
 const Operation = preload("res://systems/operation.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const FieldObjectives = preload("res://systems/field_objectives.gd")
+var field_objectives = null
 const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
 const BOX_ART = preload("res://assets/art/recovery_box.svg")
@@ -115,12 +117,18 @@ func _ready() -> void:
 	level = Level.new()
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
+	level.open_campaign = campaign_stage>=0 and campaign_stage<4
 	level.z_index = -2
 	add_child(level)
 	devices = Devices.new()
-	devices.mode = mission_mode
+	devices.mode = "extraction" if level.open_campaign else mission_mode
 	devices.z_index = -1
 	add_child(devices)
+	if level.open_campaign:
+		field_objectives = FieldObjectives.new()
+		field_objectives.z_index = -1
+		field_objectives.configure(level,campaign_stage)
+		add_child(field_objectives)
 	if mission_mode=="operation":
 		operation = Operation.new()
 		operation.z_index = -1
@@ -140,7 +148,7 @@ func _ready() -> void:
 	player.z_index = 2
 	if mission_mode=="rescue":
 		vip = VIP.new()
-		vip.position = level.caches[4]["at"]
+		vip.position = field_objectives.sites[2]+Vector2(0,42) if is_instance_valid(field_objectives) else level.caches[4]["at"]
 		vip.level = level
 		vip.player = player
 		vip.z_index = 2
@@ -254,6 +262,10 @@ func _physics_process(delta: float) -> void:
 	glow.energy = flash_left*9.0
 	fx.advance(delta)
 	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
+	if is_instance_valid(field_objectives):
+		_advance_field_mission(delta)
+		_tick_hud(delta)
+		return
 	if mission_mode=="endless":
 		_advance_endless(delta)
 		if player.health<=0.0:
@@ -291,7 +303,40 @@ func _physics_process(delta: float) -> void:
 		if devices.can_extract() and (not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0)):
 			finish(true)
 	_tick_hud(delta)
+func _advance_field_mission(delta: float) -> void:
+	# Sector is now a geographic lighting/spawn hint, not a progression lock.
+	sector = clampi(floori(player.position.x/1200.0),0,2)
+	field_objectives.advance(delta)
+	if field_objectives.failed or (is_instance_valid(vip) and vip.health<=0.0):
+		finish(false)
+		return
+	if player.health<=0.0:
+		_offer_revive()
+		return
+	if field_objectives.active>=0:
+		spawn_timer -= delta
+		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
+			var before := sector_spawned
+			spawn_enemy()
+			spawn_timer = 0.25 if sector_spawned==before else 0.65
+		if sector_kills>=_quota() and enemies.is_empty():
+			field_objectives.complete()
+			sector_clear = field_objectives.can_extract()
+			player.checkpoint_heal(12.0)
+			player.resupply(2)
+			player.grenades = mini(player.grenade_capacity(),player.grenades+1)
+			gear_notice = "OBJETIVO CONCLUÍDO · SUPRIMENTOS REPOSTOS"
+			gear_notice_left = 3.0
+			sound.play_at("cash",player.position,-9)
+	if field_objectives.can_extract() and player.position.distance_to(field_objectives.extraction)<78.0:
+		if not is_instance_valid(vip) or (vip.released and vip.position.distance_to(field_objectives.extraction)<150.0):
+			finish(true)
+
 func _feedback_goal() -> Vector2:
+	if is_instance_valid(field_objectives):
+		if field_objectives.can_extract() and is_instance_valid(vip) and not vip.released:
+			return vip.position
+		return field_objectives.goal(player.position)
 	if mission_mode=="endless":
 		return Vector2.INF
 	if mission_mode=="operation":
@@ -332,7 +377,12 @@ func spawn_enemy(kind: String = "") -> void:
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
 	if mission_mode=="operation":
 		candidates.append_array([Vector2(x+110,680),Vector2(x+1050,650),Vector2(x+410,825),Vector2(x+650,570),Vector2(x+190,780),Vector2(x+870,610)])
-	if level.chapter_layout or player.position.y>1440.0:
+	if is_instance_valid(field_objectives):
+		candidates.clear()
+		var region := clampi(floori(player.position.x/1200.0),0,2)
+		for near_region in range(maxi(0,region-1),mini(3,region+2)):
+			candidates.append_array(level.chapter_spawn_points(near_region))
+	elif level.chapter_layout or player.position.y>1440.0:
 		candidates = level.chapter_spawn_points(clampi(floori(player.position.x/1200.0),0,2))
 		if player.position.y>1440.0:
 			var nearby: Array[Vector2] = []
@@ -443,6 +493,8 @@ func _boss_shockwave(at: Vector2) -> void:
 	sound.play_at("explosion",at,-8)
 
 func _quota() -> int:
+	if is_instance_valid(field_objectives):
+		return field_objectives.quota()
 	if mission_mode=="operation":
 		return Operation.SIZES[sector]
 	return director.quota() if mission_mode=="endless" else QUOTAS[sector]
@@ -487,6 +539,29 @@ func _advance_endless(delta: float) -> void:
 		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
 func interact() -> bool:
 	if state!="active":
+		return false
+	if is_instance_valid(field_objectives):
+		if is_instance_valid(vip) and not vip.released and field_objectives.can_extract() and player.position.distance_to(vip.position)<75.0:
+			vip.released = true
+			gear_notice = "VIP LIBERADO · PROTEJA-O"
+			gear_notice_left = 4.0
+			return true
+		var index: int = field_objectives.nearest_available(player.position)
+		if index>=0:
+			var site: Vector2 = field_objectives.sites[index]
+			var close: bool = player.position.distance_to(site)<=80.0
+			if close and (player.position.distance_to(site)<20.0 or get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,site,1)).is_empty()):
+				if field_objectives.begin(player.position):
+					sector_spawned = 0
+					sector_kills = 0
+					spawn_timer = 0.12
+					gear_notice = "SINAL ATIVADO · CONTENHA A HORDA"
+					gear_notice_left = 3.0
+					sound.play_at("door_open",player.position,-10)
+					return true
+		if level.request_nearby_door(player.position):
+			sound.play_at("door_open",player.position,-10)
+			return true
 		return false
 	if mission_mode=="operation" and operation.arm(player.position,sector):
 		sector_clear = true
@@ -975,6 +1050,7 @@ func _build_hud() -> void:
 	tactical_map.vip = vip
 	tactical_map.devices = devices
 	tactical_map.operation = operation
+	tactical_map.field_objectives = field_objectives
 	canvas.add_child(tactical_map)
 	tactical_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tactical_map.offset_left = -120
@@ -1152,6 +1228,11 @@ func _update_hud() -> void:
 	var device_instruction: String = devices.instruction(sector,sector_clear,sector_kills,QUOTAS[sector])
 	if not device_instruction.is_empty():
 		objective.text = device_instruction
+	if is_instance_valid(field_objectives):
+		stats.text = "CAP %02d · %d/3 OBJETIVOS · $%d · %d ABATES" % [campaign_stage+1,field_objectives.completed(),cash,kills]
+		objective.text = field_objectives.instruction(player.position,sector_kills)
+		if field_objectives.can_extract() and is_instance_valid(vip):
+			objective.text = "LIBERE O SOBREVIVENTE" if not vip.released else "ESCOLTE O VIP · VIDA %d%%" % ceili(vip.health)
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:

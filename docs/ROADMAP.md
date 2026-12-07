@@ -199,6 +199,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Quatro plantas poligonais originais, doze instalações nos capítulos 1–4; cada capítulo conserva três instalações côncavas em L. Colisores rotacionados, navegação por distância a segmento e interior definido por polígono; sem colisores de bounding box enganosos.
 - Piso raster recortado, juntas radiais, sombras direcionais, mobiliário compatível, minimapa com polígonos e linhas inclinadas. Sem alteração do tamanho do mundo, objetivos, progressão ou salvamentos.
 - Pré-verificação de 12 plantas na grade com aberturas e obstáculos originais, sem mobiliário adicional; testes de colisão por raycast, acessibilidade, ocupação e captura no CI. 0.34 corrigida em fila, última versão validada 0.32. CI 0.35 pendente. Próxima prioridade: topologia global por missão e objetivos distribuídos; não constitui paridade com SAS 4.
+## Entrega 0.36.0 — campanha em rede aberta
+- Capítulos 1–4 abertos desde o início, três conexões por fronteira, três objetivos por missão em instalações distribuídas. Encontros locais ativados por interação; ordem de objetivos livre em fuga/energia, dois primeiros livres e dependência final em resgate/pesquisa. A região física deixa de governar progressão.
+- Extração só após objetivos, escolta no resgate e retorno à entrada em até 180s após obter a amostra. HUD/minimapa indicam objetivos e estado. Operação final e modos livres preservados; progressão e saves mantidos.
+- Testes de acesso, ordem alternativa, dependência, spawn real, conclusão de quota sintética e extração; captura adicional. 0.34 aprovada; 0.35 em execução na hora do commit; 0.36 pendente. Topologia global continua parcialmente derivada da estrutura anterior; prioridade futura composição global independente e acabamento raster.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

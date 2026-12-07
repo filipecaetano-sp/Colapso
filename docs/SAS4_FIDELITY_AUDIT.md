@@ -48,3 +48,6 @@ Rotas alternativas ligam efetivamente a expansão ao restante da campanha; duas 
 
 ## Evolução 0.35.0
 Doze instalações poligonais, quatro tipos de planta (octogonal, trapezoidal, assimétrica e octogonal alongada), paredes diagonais com colisão real e piso recortado. A fase sequencial e limites do mapa ainda são os anteriores; não se declara fidelidade visual alcançada. Próximo foco: topologia global independente por missão, integração dos objetivos a locais variados e densidade artística raster.
+
+## Evolução 0.36.0
+Os capítulos 1–4 passam a ter circulação aberta com três travessias por fronteira, objetivos em instalações, escolha de ordem de visita, encontros locais e extração dependente do objetivo. Elimina o bloqueio sequencial geográfico nesses capítulos, sem reconstruir o mundo inteiro: dimensões, arquitetura regional e três regiões espaciais permanecem. O quinto capítulo e modos livres continuam no modelo anterior. Ainda faltam plantas globais independentes e arte raster detalhada; não há paridade comprovada com SAS 4.

@@ -1709,6 +1709,75 @@ func _run() -> void:
 		world_035.queue_free()
 		await process_frame
 	print("PASS 0.35 twelve polygon facilities, diagonal collision and navigation")
+	var field_path_036 := "user://field_036_test.cfg"
+	if FileAccess.file_exists(field_path_036):
+		DirAccess.remove_absolute(field_path_036)
+	for stage_036 in range(4):
+		var field_scene_036 = load("res://scenes/campaign_%d.tscn" % (stage_036+1)).instantiate()
+		field_scene_036.profile_path = field_path_036
+		root.add_child(field_scene_036)
+		field_scene_036.set_physics_process(false)
+		await physics_frame
+		var goals_036 = field_scene_036.field_objectives
+		if not is_instance_valid(goals_036) or not field_scene_036.level.doors.is_empty() or not field_scene_036.level.secondary_gates.is_empty() or field_scene_036.level.open_connections.size()!=2:
+			fail("open campaign starts with all crossings available")
+			return
+		for site_036 in goals_036.sites:
+			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(Vector2(115,640),site_036).is_empty():
+				fail("distributed objective accessible")
+				return
+		field_scene_036.player.position = goals_036.extraction
+		field_scene_036._advance_field_mission(0.0)
+		if field_scene_036.state!="active" or goals_036.can_extract():
+			fail("cannot extract before objectives")
+			return
+		if stage_036 in [2,3]:
+			field_scene_036.player.position = goals_036.sites[2]
+			if field_scene_036.interact() or goals_036.active>=0:
+				fail("final research or rescue dependency")
+				return
+		# Nonlinear order: second task first, then first, then final.
+		for objective_036 in [1,0,2]:
+			field_scene_036.player.position = goals_036.sites[objective_036]
+			if not field_scene_036.interact() or goals_036.active!=objective_036:
+				fail("nonlinear task activation")
+				return
+			field_scene_036._advance_field_mission(0.2)
+			if field_scene_036.enemies.is_empty():
+				fail("distributed encounter spawns")
+				return
+			for enemy_036 in field_scene_036.enemies.duplicate():
+				field_scene_036._damage(enemy_036,9999.0)
+			# Finish remaining quota synthetically to isolate mission state.
+			field_scene_036.sector_spawned = goals_036.quota()
+			field_scene_036.sector_kills = goals_036.quota()
+			field_scene_036._advance_field_mission(0.0)
+			if not goals_036.done[objective_036] or goals_036.active>=0:
+				fail("distributed objective completion")
+				return
+		if not goals_036.can_extract():
+			fail("all objectives unlock extraction")
+			return
+		if stage_036==2:
+			field_scene_036.player.position = field_scene_036.vip.position
+			if not field_scene_036.interact() or not field_scene_036.vip.released:
+				fail("release survivor after local encounter")
+				return
+			field_scene_036.vip.position = goals_036.extraction
+		if stage_036==3:
+			goals_036.advance(1.0)
+			if not is_equal_approx(goals_036.sample_left,179.0):
+				fail("sample extraction deadline")
+				return
+		field_scene_036.player.position = goals_036.extraction
+		field_scene_036._advance_field_mission(0.0)
+		if field_scene_036.state!="finished":
+			fail("distributed campaign successful extraction")
+			return
+		field_scene_036.queue_free()
+		await process_frame
+	DirAccess.remove_absolute(field_path_036)
+	print("PASS 0.36 open campaign network and nonlinear mission objectives")
 
 
 
