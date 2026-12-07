@@ -190,6 +190,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Seis plantas originais, complexos de 3, 4 e 5 salas, entradas compartilhadas entre ambientes adjacentes, galpões e pátios funcionais, mobiliário específico de cada espaço. Cinco perfis de campanha, espelhamento por seed e loot variável; mantém 18 interiores e área 3600×2640, seis caixotes móveis, objetivos e rotas antigas.
 - Quatro props originais (servidor, máquina, sofá, palete), placas discretas e pisos distintos por sala, minimapa com escala uniforme. Não reaproveita recursos proprietários do SAS 4.
 - Pré-verificação das 12 variantes na grade, novas verificações de conectividade, diversidade e cinco capturas no CI. 0.32 aprovada integralmente, 0.33 CI pendente. Não constitui paridade artística ou mapas totalmente não-lineares; próxima prioridade eliminar o corredor inicial padronizado e integrar alas e objetivos.
+## Entrega 0.34.0 — integração de rotas
+- Corrige construtor Rect2 inválido em level.gd:559 identificado no build #81. 
+- Cinco capítulos com duas passagens físicas por fronteira, abertura conjunta por objetivo; indicação da rota de menor comprimento A*, cache limitado por célula/revisão, minimapa com estado das passagens. Modos livres mantêm fronteiras antigas.
+- Quatro primeiros capítulos: seis antigos blocos sólidos transformados em plantas côncavas originais, total de 24 ambientes lógicos (30 retângulos de piso), mobiliário e pontos de spawn. Sem mudança de coordenadas de objetivos ou índices de loot/VIP. 
+- Testes de acesso às instalações, bloqueio pré-objetivo, abertura e orientação; duas capturas. CI pendente; 0.32 último APK aprovado. A divisão em três fases permanece e a equivalência gráfica ainda não foi atingida.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -305,7 +305,7 @@ func _feedback_goal() -> Vector2:
 	if is_instance_valid(vip) and not vip.released and sector==2:
 		return vip.position
 	if sector_clear:
-		return Vector2(3480,640) if sector==2 else Vector2((sector+1)*1200.0+55.0,640)
+		return Vector2(3480,640) if sector==2 else level.gate_route(sector,player.position)
 	return Vector2.INF
 
 func _tick_hud(delta: float) -> void:
@@ -1136,7 +1136,7 @@ func _update_hud() -> void:
 	health_label.text = "VIDA  %d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
-	objective.text = ("AVANCE PARA O PRÓXIMO SETOR" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
+	objective.text = ("SIGA UMA PASSAGEM LIBERADA" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
 	if mission_mode=="endless":
 		stats.text = "SOBREVIVÊNCIA · ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 		objective.text = "Próxima onda em %.1fs" % director.rest if director.rest>0.0 else "Elimine infectados %d / %d" % [sector_kills,_quota()]

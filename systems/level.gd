@@ -101,6 +101,18 @@ var walls: Array[Rect2] = []
 var props: Array[Dictionary] = []
 var doors: Dictionary = {}
 var door_rects: Dictionary = {}
+var secondary_gates: Dictionary = {}
+var secondary_gate_rects: Dictionary = {}
+var core_facilities: Array[Dictionary] = []
+var core_landmarks: Array[Vector2] = []
+var route_corridors: Array[Rect2] = []
+var gate_hint_cache := {}
+const CORE_NAMES := [
+	["MERCADO","ESTACIONAMENTO COBERTO","OFICINA","ARMAZÉM","CENTRAL DE ÔNIBUS","DEPÓSITO"],
+	["SALA DE TURBINAS","OFICINA ELÉTRICA","CENTRAL DE RELÉS","GERADORES","CONTROLE","MANUTENÇÃO"],
+	["TRIAGEM","ALA DE REPOUSO","FARMÁCIA","CENTRAL DE SUPRIMENTOS","OBSERVAÇÃO","ISOLAMENTO"],
+	["CÂMARA DE ANÁLISE","DESCONTAMINAÇÃO","SERVIDORES","CÂMARA DE TESTES","ARQUIVO","PESQUISA"]
+]
 var rubble: Array[Rect2] = []
 var damageables: Dictionary = {}
 var interiors: Array[Rect2] = []
@@ -150,18 +162,118 @@ func _ready() -> void:
 			_prop(Rect2(x+620,720,44,44),"barrel")
 			_prop(Rect2(x+1040,820,44,44),"barrel")
 		if sector < 2:
-			var boundary: float = x+1200.0
-			_wall(Rect2(boundary-20,40,40,460))
-			_wall(Rect2(boundary-20,780,40,HEIGHT-820))
-			var rect := Rect2(boundary-20,500,40,280)
-			door_rects[sector] = rect
-			doors[sector] = _body(rect)
-			_mark(rect,true)
+			_build_region_boundary(sector)
 	if layout_seed==0:
 		layout_seed = int(Time.get_ticks_usec())
 	_build_annexes()
+	if chapter_layout:
+		_build_core_facilities()
 	_prepare_ground_decals()
 	queue_redraw()
+
+func _build_region_boundary(index: int) -> void:
+	var x := float(index+1)*1200.0-20.0
+	var primary := Rect2(x,500,40,280)
+	door_rects[index] = primary
+	doors[index] = _body(primary)
+	_mark(primary,true)
+	_wall(Rect2(x,40,40,460))
+	if campaign_stage<0:
+		_wall(Rect2(x,780,40,HEIGHT-820))
+		return
+	# Secondary connections unlock atomically with the same mission objective.
+	# Different chapters and boundaries use different approach depths.
+	var depths := [1980.0,2020.0,2060.0,1960.0,2010.0]
+	var center: float = depths[clampi(campaign_stage,0,4)]+float(index)*40.0
+	var side := Rect2(x,center-130.0,40,260)
+	secondary_gate_rects[index] = side
+	secondary_gates[index] = _body(side)
+	_mark(side,true)
+	_wall(Rect2(x,780,40,side.position.y-780))
+	_wall(Rect2(x,side.end.y,40,HEIGHT-40-side.end.y))
+	route_corridors.append(Rect2(x-125,center-130,290,260))
+
+func gate_route(index: int,at: Vector2) -> Vector2:
+	var goal := Vector2(float(index+1)*1200.0+55.0,640.0)
+	if not secondary_gate_rects.has(index):
+		return goal
+	# Cache by coarse position and geometry revision to avoid two A* queries
+	# on every physics tick. Use actual path length, not straight-line distance.
+	var cell := Vector2i(floori(at.x/120.0),floori(at.y/120.0))
+	var key := Vector3i(cell.x,cell.y,index)
+	if gate_hint_cache.has(key):
+		var cached: Dictionary = gate_hint_cache[key]
+		if int(cached["revision"])==nav_revision:
+			return cached["goal"]
+	var alternate: Rect2 = secondary_gate_rects[index]
+	var other := Vector2(goal.x,alternate.get_center().y)
+	var best := INF
+	for point in [goal,other]:
+		var path := path_between(at,point)
+		if path.is_empty():
+			continue
+		var length := at.distance_to(path[0])
+		for i in range(1,path.size()):
+			length += path[i-1].distance_to(path[i])
+		if length<best:
+			best = length
+			goal = point
+	if gate_hint_cache.size()>=128:
+		gate_hint_cache.clear()
+	gate_hint_cache[key] = {"revision":nav_revision,"goal":goal}
+	return goal
+
+func _build_core_facilities() -> void:
+	for s in range(3):
+		var spec := Layouts.sector(campaign_stage,s)
+		for i in range(2):
+			var bounds: Rect2 = spec["structures"][i]
+			bounds.position.x += s*1200.0
+			_core_facility(bounds,s,i)
+
+func _core_facility(bounds: Rect2,sector: int,which: int) -> void:
+	# Axis-aligned concave footprint with a recessed courtyard. Existing solid
+	# blocks become traversable, furnished facilities rather than more clones.
+	var p := bounds.position
+	var w := bounds.size.x
+	var h := bounds.size.y
+	var north := which==0
+	var notch_w := 76.0 if (campaign_stage+sector)%2==0 else 96.0
+	var notch_h := 66.0 if (campaign_stage+sector)%3==0 else 48.0
+	var left_notch := (campaign_stage+sector+which)%2==0
+	var main := Rect2(p,Vector2(w,h-notch_h)) if north else Rect2(p+Vector2(0,notch_h),Vector2(w,h-notch_h))
+	var wing := Rect2(Vector2(p.x+notch_w if left_notch else p.x,p.y+h-notch_h if north else p.y),Vector2(w-notch_w,notch_h))
+	var name_text: String = CORE_NAMES[campaign_stage][sector*2+which]
+	var floor_name := "clinical" if campaign_stage in [2,3] else "industrial"
+	var entrance := Vector2(wing.get_center().x,bounds.end.y if north else bounds.position.y)
+	core_facilities.append({"bounds":bounds,"main":main,"wing":wing,"name":name_text,"floor":floor_name,"entrance":entrance})
+	core_landmarks.append(main.get_center())
+	interiors.append(main)
+	interiors.append(wing)
+	# Outer walls follow the concave footprint; no wall at the internal seam.
+	var t := 18.0
+	var outer_y := bounds.position.y if north else bounds.end.y-t
+	_wall(Rect2(p.x,outer_y,w,t))
+	var main_side_y := main.position.y
+	_wall(Rect2(p.x,main_side_y,t,main.size.y))
+	_wall(Rect2(bounds.end.x-t,main_side_y,t,main.size.y))
+	var wing_y := wing.position.y
+	_wall(Rect2(wing.position.x,wing_y,t,wing.size.y))
+	_wall(Rect2(wing.end.x-t,wing_y,t,wing.size.y))
+	var notch_x := p.x if left_notch else bounds.end.x-notch_w
+	var notch_y := main.end.y-t if north else main.position.y
+	_wall(Rect2(notch_x,notch_y,notch_w,t))
+	var door_width := 180.0
+	var side := (wing.size.x-door_width)*0.5
+	var door_y := bounds.end.y-t if north else p.y
+	_wall(Rect2(wing.position.x,door_y,side,t))
+	_wall(Rect2(wing.position.x+side+door_width,door_y,side,t))
+	# Furnish the large hall along the far wall, away from the open concourse.
+	var prop_y := main.position.y+30.0 if north else main.end.y-70.0
+	var kind := "machine" if campaign_stage==1 else ("bed" if campaign_stage==2 else ("server" if campaign_stage==3 else "rack"))
+	_prop(Rect2(main.position.x+30,prop_y,78,40),kind)
+	_prop(Rect2(main.end.x-108,prop_y,78,40),"bench" if campaign_stage in [1,3] else "desk")
+	room_clutter.append(Rect2(main.position+Vector2(35,main.size.y*0.5-15),Vector2(58,32)))
 
 func _build_annexes() -> void:
 	var random := RandomNumberGenerator.new()
@@ -271,10 +383,8 @@ func _build_campaign_sector(index: int) -> void:
 	south.position += offset
 	_house(north,index)
 	_house(south,index+3)
-	for local in spec["structures"]:
-		var rect: Rect2 = local
-		rect.position += offset
-		_wall(rect)
+	# Former opaque structures are rebuilt as irregular accessible facilities
+	# after the original mission rooms and annexes, preserving their indices.
 	for entry in spec["props"]:
 		var rect: Rect2 = entry[0]
 		rect.position += offset
@@ -299,6 +409,9 @@ func chapter_spawn_points(index: int) -> Array[Vector2]:
 	for room in annex_rooms:
 		if int(room_metadata[room]["sector"])==index and spawn_cell_clear(room.get_center()):
 			points.append(room.get_center())
+	for point in core_landmarks:
+		if floori(point.x/1200.0)==index and spawn_cell_clear(point):
+			points.append(point)
 	return points
 
 func _build_operation_sector(index: int) -> void:
@@ -469,6 +582,12 @@ func open_door(sector: int) -> void:
 	body.queue_free()
 	doors.erase(sector)
 	_mark(door_rects[sector],false)
+	if secondary_gates.has(sector):
+		var secondary: StaticBody2D = secondary_gates[sector]
+		secondary.collision_layer = 0
+		secondary.queue_free()
+		secondary_gates.erase(sector)
+		_mark(secondary_gate_rects[sector],false)
 	for rect in walls:
 		_mark(rect,true)
 	_rebuild_obstacles()
@@ -481,6 +600,8 @@ func _rebuild_obstacles() -> void:
 		_mark(item["rect"],true)
 	for id in doors:
 		_mark(door_rects[id],true)
+	for id in secondary_gates:
+		_mark(secondary_gate_rects[id],true)
 func damage_prop(body: Object,amount: float) -> Dictionary:
 	if not damageables.has(body) or amount<=0.0:
 		return {}
@@ -542,7 +663,31 @@ func _draw() -> void:
 		_draw_campaign_details()
 	_draw_annex_ground()
 	_draw_ground_decals()
+	_draw_route_corridors()
 	_draw_geometry()
+	_draw_secondary_gates()
+
+func _draw_route_corridors() -> void:
+	for rect in route_corridors:
+		draw_texture_rect(pavement_texture,rect,true,Color("#afb8ad"))
+		draw_rect(rect.grow(-5),Color("#73887d"),false,2)
+		for i in range(6):
+			draw_rect(Rect2(rect.position+Vector2(16+float(i)*43.0,rect.size.y*0.5),22,4),Color("#c5b88f"))
+
+func _draw_secondary_gates() -> void:
+	for id in secondary_gate_rects:
+		var rect: Rect2 = secondary_gate_rects[id]
+		var locked := secondary_gates.has(id)
+		if locked:
+			draw_rect(rect,Color("#3b4645"))
+			draw_rect(rect,Color("#9a8963"),false,3)
+			for i in range(7):
+				draw_line(rect.position+Vector2(0,10+float(i)*34),rect.position+Vector2(40,31+float(i)*34),Color("#b4a06e"),5)
+		else:
+			draw_rect(rect,Color(0.24,0.55,0.39,0.18))
+			draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color("#95c0a3"),3)
+			draw_line(Vector2(rect.position.x,rect.end.y),rect.end,Color("#95c0a3"),3)
+		draw_string(ThemeDB.fallback_font,rect.position+Vector2(-70,-18),"PASSAGEM "+("BLOQUEADA" if locked else "LIBERADA"),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#b4aa8c") if locked else Color("#9bc9ae"))
 
 func _draw_annex_ground() -> void:
 	for ground in architecture_ground:
@@ -556,7 +701,7 @@ func _draw_annex_ground() -> void:
 			draw_rect(rect.grow(-6),Color(0.38,0.47,0.43,0.65),false,3)
 			if rect.size.x>450.0:
 				for i in range(10):
-					draw_rect(Rect2(rect.position+Vector2(24+i*(rect.size.x-48.0)/10.0,rect.size.y*0.52),40,4),Color("#b4a17c"))
+					draw_rect(Rect2(rect.position+Vector2(24+i*(rect.size.x-48.0)/10.0,rect.size.y*0.52),Vector2(40,4)),Color("#b4a17c"))
 		draw_string(ThemeDB.fallback_font,Vector2(x+75,2075),str(ground["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#b1bcae"))
 	for marker in shared_openings:
 		draw_arc(marker,16.0,0.0,TAU,18,Color(0.63,0.66,0.46,0.22),1.0,true)
@@ -605,6 +750,14 @@ func _draw_geometry() -> void:
 			var y := rect.position.y if side==0 else rect.end.y-10
 			draw_rect(Rect2(rect.position.x,y,rect.size.x,10),Color(0.03,0.035,0.04,0.30))
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
+	for facility in core_facilities:
+		var main: Rect2 = facility["main"]
+		var wing: Rect2 = facility["wing"]
+		var tex: Texture2D = environment_materials[facility["floor"]]
+		draw_texture_rect(tex,main,true,Color("#c5cac3"))
+		draw_texture_rect(tex,wing,true,Color("#c5cac3"))
+		draw_string(ThemeDB.fallback_font,main.position+Vector2(34,main.size.y*0.54),str(facility["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b1c0b1"))
+		draw_line(main.get_center()-Vector2(40,0),main.get_center()+Vector2(40,0),Color(0.7,0.75,0.59,0.24),2)
 	for rect in room_clutter:
 		draw_texture_rect(CLUTTER,rect,false,Color(0.83,0.86,0.82))
 	for rect in walls:

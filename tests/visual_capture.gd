@@ -266,5 +266,35 @@ func _run() -> void:
 		architecture_view.queue_free()
 		await process_frame
 	print("PASS 0.33 five architectural environment captures")
+	var route_view = load("res://scenes/campaign_2.tscn").instantiate()
+	root.add_child(route_view)
+	route_view.set_physics_process(false)
+	route_view.level.open_door(0)
+	route_view.sector_clear = true
+	var gate_preview: Rect2 = route_view.level.secondary_gate_rects[0]
+	route_view.player.position = gate_preview.get_center()-Vector2(150,0)
+	route_view.camera.reset_smoothing()
+	route_view._update_environment_lighting(1.0,false)
+	route_view._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var route_image := root.get_texture().get_image()
+	if route_image.is_empty() or route_image.save_png(out.path_join("alternate_route.png"))!=OK:
+		push_error("CAPTURE FAILED alternate route")
+		quit(1)
+		return
+	route_view.player.position = route_view.level.core_landmarks[0]
+	route_view.camera.reset_smoothing()
+	route_view._update_environment_lighting(1.0,true)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var core_image := root.get_texture().get_image()
+	if core_image.is_empty() or core_image.save_png(out.path_join("integrated_facility.png"))!=OK:
+		push_error("CAPTURE FAILED integrated facility")
+		quit(1)
+		return
+	route_view.sound.stop_all()
+	route_view.queue_free()
+	print("PASS 0.34 alternate route and integrated facility captures")
 	await create_timer(0.15).timeout
 	quit(0)

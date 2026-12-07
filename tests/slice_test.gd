@@ -1069,7 +1069,7 @@ func _run() -> void:
 		root.add_child(chapter)
 		chapter.set_physics_process(false)
 		await physics_frame
-		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=18:
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=(30 if index<4 else 18):
 			fail("campaign chapter configuration")
 			return
 		for s in range(3):
@@ -1504,7 +1504,7 @@ func _run() -> void:
 		root.add_child(chapter_030)
 		chapter_030.set_physics_process(false)
 		await physics_frame
-		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=18:
+		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=30:
 			fail("authored chapter layout")
 			return
 		var signature_030 := str(chapter_030.level.walls)+str(chapter_030.level.interiors)
@@ -1639,6 +1639,40 @@ func _run() -> void:
 		fail("distinct architecture profiles")
 		return
 	print("PASS 0.33 six architectural plans, five campaign profiles and connected rooms")
+	for stage_034 in range(5):
+		var world_034 = level_script_032.new()
+		world_034.campaign_stage = stage_034
+		world_034.authored_operation = stage_034==4
+		world_034.layout_seed = 3347
+		root.add_child(world_034)
+		await physics_frame
+		if world_034.secondary_gates.size()!=2 or world_034.core_facilities.size()!=(6 if stage_034<4 else 0):
+			fail("integrated world facilities and secondary gates")
+			return
+		for point_034 in world_034.core_landmarks:
+			var origin_034 := Vector2(floorf(point_034.x/1200.0)*1200.0+115.0,640)
+			if not world_034.spawn_cell_clear(point_034) or world_034.path_between(origin_034,point_034).is_empty():
+				fail("former solid building is explorable")
+				return
+		for boundary_034 in range(2):
+			var gate_034: Rect2 = world_034.secondary_gate_rects[boundary_034]
+			var y_034 := gate_034.get_center().y
+			var left_034 := Vector2(gate_034.position.x-85,y_034)
+			var right_034 := Vector2(gate_034.end.x+85,y_034)
+			if not world_034.path_between(left_034,right_034).is_empty():
+				fail("secondary gate cannot bypass progression")
+				return
+			world_034.open_door(boundary_034)
+			if world_034.secondary_gates.has(boundary_034) or world_034.path_between(left_034,right_034).is_empty():
+				fail("both routes unlock with objective")
+				return
+			var next_goal_034: Vector2 = world_034.gate_route(boundary_034,left_034)
+			if absf(next_goal_034.y-y_034)>0.1:
+				fail("nearest accessible route guidance")
+				return
+		world_034.queue_free()
+		await process_frame
+	print("PASS 0.34 concave facilities and objective-gated alternate routes")
 
 
 

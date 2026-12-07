@@ -44,7 +44,10 @@ func _draw() -> void:
 	for id in level.doors:
 		var rect: Rect2 = level.door_rects[id]
 		draw_rect(Rect2(area.position+rect.position*factor,Vector2(maxf(2.0,rect.size.x*factor.x),rect.size.y*factor.y)),Color(0.76,0.51,0.25))
-	var goal := Vector2((active_sector+1)*1200.0-55.0,640.0) if active_sector<2 else Vector2(3480,640)
+	for id in level.secondary_gate_rects:
+		var gate: Rect2 = level.secondary_gate_rects[id]
+		draw_rect(Rect2(area.position+gate.position*factor,Vector2(maxf(2.0,gate.size.x*factor.x),gate.size.y*factor.y)),Color("#bb9258") if level.secondary_gates.has(id) else Color("#8abf91"))
+	var goal: Vector2 = level.gate_route(active_sector,player.position) if active_sector<2 and cleared else Vector2(3480,640)
 	if cleared and mission_mode!="endless":
 		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
 	if is_instance_valid(operation) and not operation.armed[active_sector]:
