@@ -316,3 +316,6 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 - Testes adicionais preparados para compra/consumo do reforço, falha de disparo, resumo de caixas e transição de pressionado/solto. Ainda pendente CI e teste físico Android. Marcadores de slots de arma, reprodução fiel das molduras e arte em resolução original ainda precisam de refinamento. Mantém versão 0.50 para consolidar as alterações não publicadas.
 
 - Complemento: indicadores de slots abaixo do seletor agora são desenhados dinamicamente, um por arma disponível, com destaque para a arma ativa; teste de correspondência com inventário temporário preparado.
+
+### Auditoria final de interação 0.50
+- Feedback imediato para toques curtos, pulso de 85 ms e transição de retorno; cancelamento de toque e perda de foco limpam o estado visual. Setas desativadas com arma única, sem interromper recarga; capacidade de compra baseada no carregador efetivo. Avisos movidos para não cobrir preços; etiquetas e contadores contidos no espaço disponível. Teste de pares de botões sem sobreposição, bloqueio de troca, animação breve e perfil isolado. Não é validação física no Android; build anterior #104 ainda em execução durante revisão.

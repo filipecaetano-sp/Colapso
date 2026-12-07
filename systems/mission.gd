@@ -81,6 +81,8 @@ var premium_buy_label: Label
 var crate_summary_button: Button
 var premium_rounds: Dictionary = {}
 var hud_slots: Control
+var previous_weapon_button: Button
+var next_weapon_button: Button
 const HUDSlots = preload("res://systems/hud_slots.gd")
 const PREMIUM_MULTIPLIER := 1.30
 var hud_cash: Label
@@ -1080,7 +1082,7 @@ func _reload() -> void:
 		_update_hud()
 		sound.play_at(str(player.weapon_spec()["reload_sound"]),player.position,-9)
 func _switch() -> void:
-	if state=="active":
+	if state=="active" and player.available_weapons.count(true)>1:
 		player.switch_weapon()
 		_update_hud()
 func _set_action_input(enabled: bool) -> void:
@@ -1325,8 +1327,8 @@ func _build_hud() -> void:
 	actions.offset_top = -61
 	actions.offset_bottom = -9
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
-	_hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
+	previous_weapon_button = _hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
+	next_weapon_button = _hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
 	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(-90,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,_reload)
 	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-302,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
 	interact_button = _hud_action(canvas,"action","Interagir",Vector2(20,-294),Vector2(72,72),Control.PRESET_BOTTOM_LEFT,interact)
@@ -1336,7 +1338,7 @@ func _build_hud() -> void:
 	ammo_buy_button = _hud_action(canvas,"buy_ammo","Comprar munição",Vector2(209,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_ammo)
 	grenade_buy_button = _hud_action(canvas,"buy_grenade","Comprar granada",Vector2(-202,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,buy_grenade)
 	ammo_buy_label = _hud_supply_label(canvas,Vector2(175,-119))
-	grenade_buy_label = _hud_supply_label(canvas,Vector2(-172,-320),Control.PRESET_BOTTOM_RIGHT)
+	grenade_buy_label = _hud_supply_label(canvas,Vector2(-236,-320),Control.PRESET_BOTTOM_RIGHT)
 	premium_buy_button = _hud_action(canvas,"buy_premium","Reforço de dano",Vector2(-281,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_premium)
 	premium_buy_label = _hud_supply_label(canvas,Vector2(-315,-119))
 	crate_summary_button = _hud_action(canvas,"crates","Caixas da missão",Vector2(-65,83),Vector2(52,52),Control.PRESET_TOP_RIGHT,show_crate_summary)
@@ -1346,8 +1348,8 @@ func _build_hud() -> void:
 	gear_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	gear_panel.offset_left = -255
 	gear_panel.offset_right = 255
-	gear_panel.offset_top = -145
-	gear_panel.offset_bottom = -102
+	gear_panel.offset_top = -190
+	gear_panel.offset_bottom = -150
 	var notice := Label.new()
 	notice.name = "Notice"
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1403,8 +1405,10 @@ func _hud_supply_label(parent: Node,offset: Vector2,preset: int=Control.PRESET_C
 	label.offset_top = offset.y
 	label.offset_bottom = offset.y+26
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size",15)
+	label.add_theme_font_size_override("font_size",14)
 	label.add_theme_color_override("font_color",Color("#b9e9ff"))
 	label.add_theme_color_override("font_outline_color",Color.BLACK)
 	label.add_theme_constant_override("outline_size",5)
@@ -1429,7 +1433,7 @@ func _hud_icon_label(parent: Control,icon: Texture2D,value: String,points: int,t
 func ammo_offer() -> Dictionary:
 	var index: int = player.weapon
 	var cap := int(Weapons.DATA[index]["reserve"])*2
-	var count := clampi(cap-player.reserves[index],0,int(Weapons.DATA[index]["capacity"])*2)
+	var count := clampi(cap-player.reserves[index],0,int(player.weapon_spec()["capacity"])*2)
 	var unit_price := 2 if int(Weapons.DATA[index]["family"])==2 or index>=5 else 1
 	return {"count":count,"price":count*unit_price}
 
@@ -1446,7 +1450,7 @@ func buy_ammo() -> bool:
 	return true
 
 func premium_offer() -> Dictionary:
-	var capacity := int(Weapons.DATA[player.weapon]["capacity"])
+	var capacity := int(player.weapon_spec()["capacity"])
 	var count := clampi(capacity*4-int(premium_rounds.get(player.weapon,0)),0,capacity*2)
 	var base := 2 if int(Weapons.DATA[player.weapon]["family"])==2 or player.weapon>=5 else 1
 	return {"count":count,"price":count*base*3}
@@ -1507,7 +1511,7 @@ func _hud_action(parent: Node,symbol: String,hint: String,offset: Vector2,extent
 	return button
 
 func _previous_weapon() -> void:
-	if state!="active":
+	if state!="active" or player.available_weapons.count(true)<2:
 		return
 	for step in range(1,Weapons.DATA.size()+1):
 		var candidate := posmod(player.weapon-step,Weapons.DATA.size())
@@ -1593,6 +1597,9 @@ func _update_hud() -> void:
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
 	hud_slots.call("sync",player.available_weapons,player.weapon)
+	var single_weapon := player.available_weapons.count(true)<2
+	previous_weapon_button.disabled = single_weapon
+	next_weapon_button.disabled = single_weapon
 	if displayed_weapon!=player.weapon:
 		displayed_weapon = player.weapon
 		weapon_icon.texture = Weapons.preview_texture(player.weapon)
@@ -1640,4 +1647,5 @@ func _update_hud() -> void:
 	ability_button.tooltip_text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
 	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
 	ability_button.set("counter",str(ceili(player.ability_cooldown)) if player.ability_cooldown>0.0 else "")
+	ability_button.set("progress",0.0)
 	ability_button.queue_redraw()

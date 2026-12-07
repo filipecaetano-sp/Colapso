@@ -1891,6 +1891,10 @@ func _run() -> void:
 		return
 	print("PASS 0.47 campaign knife, temporary weapons, rare extraction and boss progression")
 	var hud_scene_048 = load("res://scenes/campaign_1.tscn").instantiate()
+	var hud_path_051 := "user://hud_regression_051.cfg"
+	DirAccess.remove_absolute(hud_path_051)
+	DirAccess.remove_absolute(hud_path_051+".graphics")
+	hud_scene_048.profile_path = hud_path_051
 	root.add_child(hud_scene_048)
 	hud_scene_048.set_physics_process(false)
 	await process_frame
@@ -1898,10 +1902,26 @@ func _run() -> void:
 	if hud_scene_048.hud_actions.size()!=12 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
 		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
-	for button_048 in hud_scene_048.hud_actions:
-		if not bounds_048.encloses(button_048.get_global_rect()):
+	for i_051 in range(hud_scene_048.hud_actions.size()):
+		var button_048: Button = hud_scene_048.hud_actions[i_051]
+		var rect_051 := button_048.get_global_rect()
+		if not bounds_048.encloses(rect_051):
 			fail("touch button outside viewport")
 			return
+		for j_051 in range(i_051+1,hud_scene_048.hud_actions.size()):
+			var other_051: Button = hud_scene_048.hud_actions[j_051]
+			if rect_051.intersects(other_051.get_global_rect()):
+				fail("overlapping action buttons "+str(button_048.get("symbol"))+" / "+str(other_051.get("symbol")))
+				return
+	if not hud_scene_048.previous_weapon_button.disabled or not hud_scene_048.next_weapon_button.disabled:
+		fail("single weapon disables both switch buttons")
+		return
+	var reload_before_051: float = hud_scene_048.player.reload_left
+	hud_scene_048._switch()
+	hud_scene_048._previous_weapon()
+	if hud_scene_048.player.reload_left!=reload_before_051 or hud_scene_048.player.weapon!=0:
+		fail("single weapon switch does not interrupt reload")
+		return
 	if not hud_scene_048.camera.zoom.is_equal_approx(Vector2(0.84,0.84)):
 		fail("wider gameplay camera")
 		return
@@ -1990,15 +2010,24 @@ func _run() -> void:
 		fail("interactive crate summary")
 		return
 	grenade_048.set("held",true)
-	grenade_048._process(0.1)
+	grenade_048.call("_process",0.1)
 	if float(grenade_048.get("visual_press"))<=0.0:
 		fail("button press animation")
 		return
 	grenade_048.set("held",false)
-	grenade_048._process(0.2)
+	grenade_048.call("_process",0.2)
 	if float(grenade_048.get("visual_press"))!=0.0:
 		fail("button release animation")
 		return
+	grenade_048.call("_pulse")
+	if float(grenade_048.get("visual_press"))<0.3:
+		fail("short tap animation feedback")
+		return
+	grenade_048.call("reset_touch")
+	if float(grenade_048.get("visual_press"))!=0.0:
+		fail("touch reset clears animation")
+		return
+	print("PASS HUD non-overlap, single-weapon guard and short tap feedback")
 	hud_scene_048.queue_free()
 	await process_frame
 	print("PASS 0.51 premium shots crate summary and animated touch feedback")

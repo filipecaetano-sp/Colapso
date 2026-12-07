@@ -13,13 +13,15 @@ var touch_id := -1
 var held := false
 var touch_enabled := true
 var visual_press := 0.0
+var press_pulse := 0.0
 var visual_disabled := 0.0
 var progress := 0.0
 var selected := false
 func _process(delta: float) -> void:
 	var previous := visual_press
 	var old_disabled := visual_disabled
-	visual_press = move_toward(visual_press,1.0 if held or is_pressed() else 0.0,delta*12.0)
+	press_pulse = maxf(0.0,press_pulse-delta)
+	visual_press = move_toward(visual_press,1.0 if held or is_pressed() or press_pulse>0.0 else 0.0,delta*12.0)
 	visual_disabled = move_toward(visual_disabled,1.0 if disabled else 0.0,delta*9.0)
 	if previous!=visual_press or old_disabled!=visual_disabled:
 		queue_redraw()
@@ -29,9 +31,12 @@ func _notification(what: int) -> void:
 func reset_touch() -> void:
 	touch_id = -1
 	held = false
+	press_pulse = 0.0
+	visual_press = 0.0
 	queue_redraw()
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
+	button_down.connect(_pulse)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for key in ["normal","hover","pressed","disabled","focus"]:
 		add_theme_stylebox_override(key,StyleBoxEmpty.new())
@@ -39,19 +44,24 @@ func _ready() -> void:
 	add_theme_color_override("font_hover_color",Color.TRANSPARENT)
 	add_theme_color_override("font_pressed_color",Color.TRANSPARENT)
 	add_theme_color_override("font_disabled_color",Color.TRANSPARENT)
+func _pulse() -> void:
+	press_pulse = 0.085
+	visual_press = maxf(visual_press,0.35)
+	queue_redraw()
 func _input(event: InputEvent) -> void:
 	if not touch_enabled:
 		return
 	if event is InputEventScreenTouch:
-		if not event.pressed and event.index==touch_id:
+		if (not event.pressed or event.canceled) and event.index==touch_id:
 			touch_id = -1
 			held = false
 			queue_redraw()
 			get_viewport().set_input_as_handled()
-		elif event.pressed and is_visible_in_tree() and _inside(event.position):
+		elif event.pressed and not event.canceled and is_visible_in_tree() and _inside(event.position):
 			if touch_id<0 and not disabled:
 				touch_id = event.index
 				held = true
+				_pulse()
 				pressed.emit()
 				queue_redraw()
 			get_viewport().set_input_as_handled()
@@ -108,7 +118,8 @@ func _draw() -> void:
 	if counter!="":
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(counter,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-		var at := c+Vector2(r*0.45,r*0.62)
-		draw_circle(at,maxf(11,width*0.5+4),Color("#201215"))
+		var badge_radius := maxf(11.0,width*0.5+4.0)
+		var at := Vector2(clampf(c.x+r*0.45,badge_radius,size.x-badge_radius),clampf(c.y+r*0.62,badge_radius,size.y-badge_radius))
+		draw_circle(at,badge_radius,Color("#201215"))
 		draw_string(font,at+Vector2(-width*0.5,5),counter,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
 	draw_set_transform(Vector2.ZERO)

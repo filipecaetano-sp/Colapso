@@ -41,9 +41,12 @@ func reset() -> void:
 	movement = Vector2.ZERO
 	aim = Vector2.ZERO
 	aiming = false
+	display_movement = Vector2.ZERO
+	display_aim = Vector2.ZERO
 	queue_redraw()
 func _input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch and not event.pressed:
+	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
+		var owned := event.index==left_id or event.index==right_id
 		if event.index == left_id:
 			left_id = -1
 			movement = Vector2.ZERO
@@ -52,13 +55,15 @@ func _input(event: InputEvent) -> void:
 			aim = Vector2.ZERO
 			aiming = false
 		queue_redraw()
+		if owned:
+			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and (event.index == left_id or event.index == right_id):
 		_drag(event)
 		get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
-	if event is InputEventScreenTouch and event.pressed:
+	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		if event.position.y < size.y*0.40:
 			return
 		if event.position.distance_to(stick_center(0))<=VISUAL_RADIUS+38.0 and left_id == -1:
