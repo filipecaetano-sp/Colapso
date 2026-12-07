@@ -1911,6 +1911,22 @@ func _run() -> void:
 		if world_040.world_plan.is_empty() or world_040.annex_rooms.size()<12 or world_040.polygon_facilities.size()!=3 or world_040.mobile_crates.size()!=6 or not world_040.doors.is_empty() or not world_040.secondary_gate_rects.is_empty():
 			fail("independent global geometry")
 			return
+		# 0.43: authored physical furniture, not just decorative decals.
+		var authored_props_043 := 0
+		for room_spec_043 in world_040.world_plan["rooms"]:
+			for entry_043 in room_spec_043["props"]:
+				authored_props_043 += 1
+				var matching_043 := false
+				for placed_043 in world_040.props:
+					if placed_043["rect"]==entry_043[0] and placed_043["kind"]==entry_043[1]:
+						matching_043 = is_instance_valid(placed_043["body"])
+						break
+				if not matching_043:
+					fail("authored furniture missing collider")
+					return
+		if authored_props_043 != world_040.annex_rooms.size()*2+[17,27,31,34][stage_040]:
+			fail("authored furniture count")
+			return
 		global_signatures_040[str(world_040.walls)] = true
 		entries_040[world_040.world_entry] = true
 		if not world_040.spawn_cell_clear(world_040.world_entry) or not world_040.spawn_cell_clear(world_040.world_exit):
@@ -1939,6 +1955,7 @@ func _run() -> void:
 		fail("four independent campaign layouts and starts")
 		return
 	print("PASS 0.40 independent campaign world plans and global encounters")
+	print("PASS 0.43 109 additional authored furniture placements with physical bodies and room routes")
 	var hd_scene_041 = load("res://scenes/campaign_2.tscn").instantiate()
 	root.add_child(hd_scene_041)
 	hd_scene_041.set_physics_process(false)
