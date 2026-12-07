@@ -42,6 +42,12 @@ jobs:
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
+      - name: Verify unmodified original civilian atlas
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "cb8ecc602eaf0dc6160cd8b2093f6c67b08b203af04c8a89e4c69ae466b0f431  assets/art/infected01/civilian.png" | sha256sum -c -
+          python3 -c 'import struct; f=open("assets/art/infected01/civilian.png","rb"); h=f.read(29); assert h[:8]==bytes.fromhex("89504e470d0a1a0a"); assert struct.unpack(">IIBB",h[16:26])==(1536,1024,8,6), "Original RGBA8 resolution changed"'
       - name: Import licensed audio and game resources
         shell: bash
         run: |
@@ -125,6 +131,7 @@ jobs:
           grep -F "PASS 0.51 premium shots crate summary and animated touch feedback" /tmp/godot-slice.log
           grep -F "PASS HUD non-overlap, single-weapon guard and short tap feedback" /tmp/godot-slice.log
           grep -F "PASS 0.51 original civilian atlas 23 frames and progressive inactive states" /tmp/godot-slice.log
+          grep -F "PASS 0.52 native RGBA civilian atlas and aligned fall orientation" /tmp/godot-slice.log
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log

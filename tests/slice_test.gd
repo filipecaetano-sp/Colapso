@@ -2037,19 +2037,24 @@ func _run() -> void:
 	var original_052 = art_script.new()
 	original_052.kind = "walker"
 	root.add_child(original_052)
-	if not original_052.uses_civilian_atlas() or original_052.CIVILIAN_ATLAS.get_size()!=Vector2(288,192):
+	if not original_052.uses_civilian_atlas() or original_052.CIVILIAN_ATLAS.get_size()!=Vector2(1536,1024) or original_052.CIVILIAN_CELL!=256:
 		fail("civilian atlas missing or invalid size")
 		return
 	var image_052: Image = original_052.CIVILIAN_ATLAS.get_image()
-	if image_052.is_empty() or image_052.get_pixel(0,0).a>0.05:
+	if image_052.is_empty() or image_052.get_size()!=Vector2i(1536,1024) or image_052.detect_alpha()!=Image.ALPHA_BLEND or image_052.get_pixel(0,0).a>0.05:
 		fail("civilian atlas transparency")
 		return
 	for frame_052 in range(23):
 		var rect_052: Rect2i = Rect2i(original_052.civilian_frame_region(frame_052))
-		var used_052: Rect2i = image_052.get_region(rect_052).get_used_rect()
-		if used_052.size.x<5 or used_052.size.y<5:
+		var cell_image_052: Image = image_052.get_region(rect_052)
+		var used_052: Rect2i = cell_image_052.get_used_rect()
+		if used_052.size.x<50 or used_052.size.y<50:
 			fail("empty civilian animation frame %d" % frame_052)
 			return
+		for edge_052 in range(256):
+			if maxf(maxf(cell_image_052.get_pixel(edge_052,0).a,cell_image_052.get_pixel(edge_052,255).a),maxf(cell_image_052.get_pixel(0,edge_052).a,cell_image_052.get_pixel(255,edge_052).a))>0.125:
+				fail("civilian atlas cell clips visible artwork %d" % frame_052)
+				return
 	original_052.animation_clock = 0.0
 	if original_052.civilian_frame()!=0:
 		fail("civilian idle state")
@@ -2060,6 +2065,11 @@ func _run() -> void:
 	if original_052.civilian_frame()!=4:
 		fail("civilian walking state")
 		return
+	original_052.move_blend = 1.2
+	if original_052.civilian_frame()!=8:
+		fail("civilian fast gait frame")
+		return
+	original_052.move_blend = 1.0
 	original_052.attack = 0.1
 	original_052.attack_length = 0.4
 	if original_052.civilian_frame() not in [10,11,12]:
@@ -2083,9 +2093,15 @@ func _run() -> void:
 		if original_052.civilian_frame()!=18+[4.0,9.0,15.0,21.0].find(elapsed_052)+1:
 			fail("civilian progressive corpse states")
 			return
+	for heading_052 in [0.0,PI/2.0,PI,PI*1.5]:
+		var heading_vector_052 := Vector2.from_angle(float(heading_052))
+		if Vector2.DOWN.rotated(original_052.civilian_frame_angle(0,heading_052)).dot(heading_vector_052)<0.99 or Vector2.RIGHT.rotated(original_052.civilian_frame_angle(17,heading_052)).dot(heading_vector_052)<0.99 or Vector2.LEFT.rotated(original_052.civilian_frame_angle(18,heading_052)).dot(heading_vector_052)<0.99:
+			fail("native civilian fall and corpse direction alignment")
+			return
 	original_052.queue_free()
 	await process_frame
 	print("PASS 0.51 original civilian atlas 23 frames and progressive inactive states")
+	print("PASS 0.52 native RGBA civilian atlas and aligned fall orientation")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

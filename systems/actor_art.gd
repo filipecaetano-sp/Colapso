@@ -16,8 +16,10 @@ const CONTACT = preload("res://assets/art/contact_shadow.svg")
 const SHOOT_DURATION := 0.12
 # Original, user-approved generated artwork, isolated and arranged in 6x4 cells.
 const CIVILIAN_ATLAS = preload("res://assets/art/infected01/civilian.png")
-const CIVILIAN_CELL := 48
+const CIVILIAN_CELL := 256
 const CIVILIAN_DRAW_SIZE := 92.0
+const CIVILIAN_FRAME_COUNT := 23
+const CIVILIAN_COLUMNS := 6
 const CIVILIAN_DECAY_TIMES := [3.5,8.0,14.0,20.0]
 const CIVILIAN_CORPSE_START := 18
 var corpse_age := 0.0
@@ -30,8 +32,8 @@ static func civilian_decay_stage(age: float) -> int:
 	return stage
 
 static func civilian_frame_region(index: int) -> Rect2:
-	var i := clampi(index,0,22)
-	return Rect2(Vector2(i%6,floori(float(i)/6.0))*CIVILIAN_CELL,Vector2.ONE*CIVILIAN_CELL)
+	var i := clampi(index,0,CIVILIAN_FRAME_COUNT-1)
+	return Rect2(Vector2(i%CIVILIAN_COLUMNS,floori(float(i)/float(CIVILIAN_COLUMNS)))*CIVILIAN_CELL,Vector2.ONE*CIVILIAN_CELL)
 
 func uses_civilian_atlas() -> bool:
 	return kind=="walker" and not boss_skin
@@ -41,25 +43,32 @@ func civilian_frame() -> int:
 		if fall<1.0:
 			return 15+mini(2,floori(fall*3.0))
 		return CIVILIAN_CORPSE_START+civilian_decay_stage(corpse_age)
+	if hurt>0.0:
+		return 13 if hurt>0.06 else 14
 	if attack>0.0 or strike_left>0.0:
 		var p := 1.0-clampf(attack/maxf(0.01,attack_length),0.0,1.0) if attack>0.0 else clampf(strike_left/maxf(0.01,strike_duration),0.0,1.0)
 		return 10+mini(2,floori(p*3.0))
-	if hurt>0.0:
-		return 13 if hurt>0.06 else 14
 	if moving_visual:
 		return (6 if move_blend>1.06 else 2)+cycle_index(stride_phase,4)
 	return posmod(floori(animation_clock*2.0),2)
+
+static func civilian_frame_angle(frame: int,heading: float) -> float:
+	# Frame 17 ends head-right, while the settled corpse frames face left.
+	if frame==17:
+		return heading
+	if frame>=18:
+		return heading-PI
+	return heading-PI/2.0
 
 func _draw_civilian(tint: Color) -> void:
 	var frame := civilian_frame()
 	var settled := death_progress(fall) if dead else 0.0
 	var center := death_direction*death_travel*settled if dead else impact_offset
-	# Upright sprites face screen-down; prone sprites have heads at screen-left.
-	var angle := (death_facing+death_rotation*settled if dead else facing)-PI/2.0
-	if frame>=17:
-		angle = death_facing+death_rotation-PI
+	var heading := death_facing+death_rotation*settled if dead else facing
+	var angle := civilian_frame_angle(frame,heading)
 	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
-	draw_set_transform(center,angle+sway,Vector2.ONE)
+	var breathing := 1.0+sin(animation_clock*TAU*0.65)*0.008 if frame<2 else 1.0
+	draw_set_transform(center,angle+sway,Vector2.ONE*breathing)
 	var rect := Rect2(-Vector2.ONE*CIVILIAN_DRAW_SIZE*0.5,Vector2.ONE*CIVILIAN_DRAW_SIZE)
 	draw_texture_rect_region(CIVILIAN_ATLAS,rect,civilian_frame_region(frame),tint)
 	draw_set_transform(Vector2.ZERO)
@@ -235,13 +244,15 @@ func begin_death(force: Vector2,travel: float) -> void:
 	death_facing = facing
 	death_travel = clampf(travel,0.0,22.0)
 	death_rotation = clampf(sin(death_direction.angle()-facing)*0.58,-0.58,0.58)
-	death_duration = 0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)
+	death_duration = 0.42 if uses_civilian_atlas() else (0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30))
 	impact_offset = Vector2.ZERO
 	cancel_attack()
 	end_reload()
 	queue_redraw()
 func _ready() -> void:
 	visual_profile = motion_profile(kind,boss_skin)
+	if uses_civilian_atlas():
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if appearance_variant<0:
 		appearance_variant = posmod(get_instance_id(),INFECTED_PALETTES.size())
 	if kind!="soldier":
