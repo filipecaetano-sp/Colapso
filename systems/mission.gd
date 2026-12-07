@@ -1058,7 +1058,7 @@ func _switch() -> void:
 func _set_action_input(enabled: bool) -> void:
 	for button in hud_actions:
 		button.set("touch_enabled",enabled)
-		button.reset_touch()
+		button.call("reset_touch")
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 
 func toggle_pause() -> void:

@@ -1910,6 +1910,14 @@ func _run() -> void:
 		if image_049.is_empty() or image_049.detect_alpha()!=Image.ALPHA_BLEND or image_049.get_pixel(0,0).a>0.05:
 			fail("transparent HUD skin")
 			return
+	var stick_touch_049 := InputEventScreenTouch.new()
+	stick_touch_049.index = 4
+	stick_touch_049.pressed = true
+	stick_touch_049.position = hud_scene_048.controls.stick_center(0)
+	hud_scene_048.controls._unhandled_input(stick_touch_049)
+	stick_touch_049.index = 5
+	stick_touch_049.position = hud_scene_048.controls.stick_center(1)
+	hud_scene_048.controls._unhandled_input(stick_touch_049)
 	var grenade_048: Button = hud_scene_048.grenade_button
 	hud_scene_048.player.grenades = 2
 	hud_scene_048._update_hud()
@@ -1918,13 +1926,21 @@ func _run() -> void:
 	press_048.pressed = true
 	press_048.position = grenade_048.get_global_rect().get_center()
 	grenade_048._input(press_048)
-	if hud_scene_048.player.grenades!=1 or grenade_048.get("touch_id")!=8:
+	if hud_scene_048.player.grenades!=1 or grenade_048.get("touch_id")!=8 or hud_scene_048.controls.left_id!=4 or hud_scene_048.controls.right_id!=5:
 		fail("direct independent grenade touch")
 		return
 	press_048.pressed = false
 	grenade_048._input(press_048)
 	if grenade_048.get("touch_id")!=-1:
 		fail("release independent action touch")
+		return
+	hud_scene_048.toggle_pause()
+	if hud_scene_048.controls.left_id!=-1 or hud_scene_048.controls.right_id!=-1 or grenade_048.get("touch_enabled"):
+		fail("pause clears independent touch ownership")
+		return
+	hud_scene_048.toggle_pause()
+	if not grenade_048.get("touch_enabled"):
+		fail("resume enables HUD touches")
 		return
 	hud_scene_048.queue_free()
 	await process_frame

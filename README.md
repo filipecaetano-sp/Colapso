@@ -103,3 +103,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.47.0: mudança de prioridade após teste manual do jogador. Campanha com faca, pistola, loot temporário, caixas raras permanentes, subchefe/chefe final e ajustes de controle e vento. Modos livres ainda legados. CI pendente; 0.46.0 é a última versão aprovada (#101).
 
 0.48.0: HUD de combate reformulado com radar circular, controles vermelhos, botões independentes, armas e munição inferiores e contadores superiores. CI e teste Android pendentes. Menu e economia ainda serão revisados.
+
+0.49.0: três PNGs de HUD derivados da arte gerada, controles funcionais e câmera 0,84×. Correção do teste de oito botões e limpeza de toque na pausa. CI pendente.
