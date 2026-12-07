@@ -1,5 +1,11 @@
 """Offline contract regression tests for API map metadata, no network."""
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from PIL import Image
+import import_photoreal as importer
 from import_photoreal import map_entry
 class MetadataTests(unittest.TestCase):
     def test_official_diffuse(self):
@@ -18,4 +24,31 @@ class MetadataTests(unittest.TestCase):
     def test_no_upscale(self):
         with self.assertRaises(ValueError):
             map_entry({"Diffuse":{"1k":{"jpg":{"url":"low"}}}},"diff","2k")
+class ModelImportTests(unittest.TestCase):
+    def test_external_dependencies_and_render(self):
+        # The real model path must resolve percent-encoded dependency names
+        # before invoking Blender; fake only network and renderer boundaries.
+        data = {"buffers":[{"uri":"mesh%20data.bin"}],
+                "images":[{"uri":"textures/color%20map.png"}]}
+        model = {"url":"model","include":{
+            "mesh%20data.bin":{"url":"mesh"},
+            "textures/color%20map.png":{"url":"image"}}}
+        payloads = {"model":json.dumps(data).encode(),
+                    "mesh":b"mesh-data","image":b"image-data"}
+        def render(args, **kwargs):
+            source = Path(args[-2])
+            self.assertEqual((source.parent/"mesh data.bin").read_bytes(), b"mesh-data")
+            self.assertEqual((source.parent/"textures/color map.png").read_bytes(), b"image-data")
+            Image.new("RGBA",(16,16),(90,80,70,255)).save(args[-1])
+        with TemporaryDirectory() as tmp, patch.object(importer,"OUT",Path(tmp)), \
+                patch.object(importer,"files",return_value={"gltf":{"2k":{"gltf":model}}}), \
+                patch.object(importer,"verified",side_effect=lambda entry:payloads[entry["url"]]), \
+                patch.object(importer.subprocess,"run",side_effect=render) as run:
+            report={}
+            importer.model(report,"test","fixture")
+            run.assert_called_once()
+            self.assertTrue((Path(tmp)/"render_test.png").is_file())
+            self.assertEqual(report["render_test.png"]["width"],16)
+            self.assertEqual(report["render_test.png"]["license"],"CC0 1.0")
+
 if __name__=="__main__": unittest.main()

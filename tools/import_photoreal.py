@@ -116,7 +116,6 @@ def model(report,kind,asset):
         for item in model_json.get("buffers",[])+model_json.get("images",[]):
             uri=item.get("uri","")
             if uri and not uri.startswith("data:"):
-                from urllib.parse import unquote
                 dest=(root/unquote(uri)).resolve()
                 if root.resolve() not in dest.parents or not dest.is_file(): raise ValueError("Missing glTF dependency "+uri)
         output=root/"render.png"
