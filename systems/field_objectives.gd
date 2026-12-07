@@ -19,6 +19,11 @@ var failed := false
 
 func configure(world,chapter: int) -> void:
 	stage = clampi(chapter,0,3)
+	if not world.world_plan.is_empty():
+		sites.assign(world.world_sites)
+		extraction = world.world_exit
+		queue_redraw()
+		return
 	# Preserve authored world landmarks and choose locations across upper/lower
 	# installations. Site IDs are not geographical order.
 	match stage:

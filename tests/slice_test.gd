@@ -1069,9 +1069,17 @@ func _run() -> void:
 		root.add_child(chapter)
 		chapter.set_physics_process(false)
 		await physics_frame
-		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=(24 if index<4 else 18):
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or (chapter.level.world_plan.is_empty() if index<4 else chapter.level.interiors.size()!=18):
 			fail("campaign chapter configuration")
 			return
+		if index<4:
+			for site in chapter.level.world_sites:
+				if not chapter.level.spawn_cell_clear(site) or chapter.level.path_between(chapter.level.world_entry,site).is_empty():
+					fail("campaign global traversal")
+					return
+			chapter.queue_free()
+			await process_frame
+			continue
 		for s in range(3):
 			var x := float(s)*1200.0
 			var start := Vector2(x+115,640)
@@ -1504,7 +1512,7 @@ func _run() -> void:
 		root.add_child(chapter_030)
 		chapter_030.set_physics_process(false)
 		await physics_frame
-		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=24:
+		if not chapter_030.level.chapter_layout or chapter_030.level.world_plan.is_empty():
 			fail("authored chapter layout")
 			return
 		var signature_030 := str(chapter_030.level.walls)+str(chapter_030.level.interiors)
@@ -1513,8 +1521,8 @@ func _run() -> void:
 			return
 		signatures_030[signature_030] = true
 		for sector_030 in range(3):
-			var start_030 := Vector2(float(sector_030)*1200.0+115,640)
-			var points_030: Array[Vector2] = chapter_030.level.chapter_spawn_points(sector_030)
+			var start_030: Vector2 = chapter_030.level.world_sites[sector_030]
+			var points_030: Array[Vector2] = chapter_030.level.global_spawn_candidates(start_030)
 			var reachable_030 := 0
 			for point_030 in points_030:
 				if chapter_030.level.spawn_cell_clear(point_030) and not chapter_030.level.path_between(point_030,start_030).is_empty():
@@ -1528,10 +1536,10 @@ func _run() -> void:
 		chapter_030.level.open_door(0)
 		chapter_030.level.open_door(1)
 		for cache_030 in chapter_030.level.caches+chapter_030.level.weapon_caches:
-			if not chapter_030.level.spawn_cell_clear(cache_030["at"]) or chapter_030.level.path_between(Vector2(115,640),cache_030["at"]).is_empty():
+			if not chapter_030.level.spawn_cell_clear(cache_030["at"]) or chapter_030.level.path_between(chapter_030.level.world_entry,cache_030["at"]).is_empty():
 				fail("chapter loot accessibility")
 				return
-		if chapter_030.level.path_between(Vector2(115,640),Vector2(3480,640)).is_empty():
+		if chapter_030.level.path_between(chapter_030.level.world_entry,chapter_030.level.world_exit).is_empty():
 			fail("chapter extraction route")
 			return
 		chapter_030.queue_free()
@@ -1556,7 +1564,7 @@ func _run() -> void:
 		var revision_031: int = material_scene.level.nav_revision
 		material_scene._update_environment_lighting(1.0,false)
 		var exterior_031: Color = material_scene.ambient_light.color
-		if exterior_031 in previous_tints_031 or material_scene.scene_lights.size()!=3 or material_scene.scene_lights[0].position.x<1200.0:
+		if exterior_031 in previous_tints_031 or material_scene.scene_lights.size()!=3 or material_scene.scene_lights[0].position.distance_to(material_scene.player.position)>1200.0:
 			fail("distinct chapter light profiles and bounded pool")
 			return
 		previous_tints_031.append(exterior_031)
@@ -1719,11 +1727,11 @@ func _run() -> void:
 		field_scene_036.set_physics_process(false)
 		await physics_frame
 		var goals_036 = field_scene_036.field_objectives
-		if not is_instance_valid(goals_036) or not field_scene_036.level.doors.is_empty() or not field_scene_036.level.secondary_gates.is_empty() or field_scene_036.level.open_connections.size()!=2:
+		if not is_instance_valid(goals_036) or not field_scene_036.level.doors.is_empty() or not field_scene_036.level.secondary_gates.is_empty() or field_scene_036.level.world_plan.is_empty():
 			fail("open campaign starts with all crossings available")
 			return
 		for site_036 in goals_036.sites:
-			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(Vector2(115,640),site_036).is_empty():
+			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(field_scene_036.level.world_entry,site_036).is_empty():
 				fail("distributed objective accessible")
 				return
 		field_scene_036.player.position = goals_036.extraction
@@ -1891,6 +1899,46 @@ func _run() -> void:
 	shadows_039.queue_free()
 	await process_frame
 	print("PASS 0.39 bounded dynamic shadows, moving occluders and fallback")
+	var global_signatures_040 := {}
+	var entries_040 := {}
+	for stage_040 in range(4):
+		var world_040 = level_script_032.new()
+		world_040.campaign_stage = stage_040
+		world_040.open_campaign = true
+		world_040.layout_seed = 401
+		root.add_child(world_040)
+		await physics_frame
+		if world_040.world_plan.is_empty() or world_040.annex_rooms.size()<12 or world_040.polygon_facilities.size()!=3 or world_040.mobile_crates.size()!=6 or not world_040.doors.is_empty() or not world_040.secondary_gate_rects.is_empty():
+			fail("independent global geometry")
+			return
+		global_signatures_040[str(world_040.walls)] = true
+		entries_040[world_040.world_entry] = true
+		if not world_040.spawn_cell_clear(world_040.world_entry) or not world_040.spawn_cell_clear(world_040.world_exit):
+			fail("global entry and exit free")
+			return
+		for room_040 in world_040.annex_rooms:
+			if not world_040.spawn_cell_clear(room_040.get_center()) or world_040.path_between(world_040.world_entry,room_040.get_center()).is_empty():
+				fail("all world rooms accessible")
+				return
+		for point_040 in world_040.core_landmarks:
+			if not world_040.spawn_cell_clear(point_040) or world_040.path_between(world_040.world_entry,point_040).is_empty():
+				fail("global irregular facilities accessible")
+				return
+		for site_040 in world_040.world_sites:
+			var candidates_040: Array[Vector2] = world_040.global_spawn_candidates(site_040)
+			var reachable_040 := 0
+			for candidate_040 in candidates_040:
+				if not world_040.path_between(candidate_040,site_040).is_empty():
+					reachable_040 += 1
+			if reachable_040<8 or candidates_040.size()>48:
+				fail("global encounter paths")
+				return
+		world_040.queue_free()
+		await process_frame
+	if global_signatures_040.size()!=4 or entries_040.size()!=4:
+		fail("four independent campaign layouts and starts")
+		return
+	print("PASS 0.40 independent campaign world plans and global encounters")
 
 
 

@@ -119,6 +119,75 @@ const CLINICAL = preload("res://assets/art/clinical_floor.svg")
 const TRANSFORMER = preload("res://assets/art/transformer.svg")
 var chapter_layout := false
 var open_campaign := false
+const WorldPlans = preload("res://systems/world_plans.gd")
+var world_plan: Dictionary = {}
+var world_entry := Vector2(115,640)
+var world_exit := Vector2(3480,640)
+var world_sites: Array[Vector2] = []
+var world_spawn_points: Array[Vector2] = []
+
+func _build_global_world() -> void:
+	world_plan = WorldPlans.plan(campaign_stage)
+	world_entry = world_plan["start"]
+	world_exit = world_plan["exit"]
+	var random := RandomNumberGenerator.new()
+	random.seed = layout_seed
+	var room_id := 10
+	for room in world_plan["rooms"]:
+		_build_architecture_room(room,room_id,0,false,random)
+		var rect: Rect2 = annex_rooms.back()
+		var region := clampi(floori(rect.get_center().x/1200.0),0,2)
+		room_metadata[rect]["sector"] = region
+		if room_id%2==1:
+			weapon_caches.back()["sector"] = region
+		room_id += 1
+	for index in world_plan["sites"]:
+		world_sites.append(annex_rooms[int(index)].get_center())
+	for bounds in world_plan["polygons"]:
+		var rect: Rect2 = bounds
+		_polygon_facility(rect,clampi(floori(rect.get_center().x/1200.0),0,2))
+	for raw in world_plan["zones"]:
+		var zone: Rect2 = raw
+		var crate_rect := Rect2(zone.get_center()-Vector2(60,37),Vector2(120,74))
+		_prop(crate_rect,"push_crate")
+		mobile_crates[props.back()["body"]]["zone"] = zone
+	# Real global spawn samples: no repeated fixed regional rows or teleporting.
+	for y in range(100,HEIGHT-100,160):
+		for x in range(100,WIDTH-100,160):
+			var at := Vector2(x,y)
+			if spawn_cell_clear(at):
+				world_spawn_points.append(at)
+	for room in annex_rooms:
+		if spawn_cell_clear(room.get_center()):
+			world_spawn_points.append(room.get_center())
+
+func global_spawn_candidates(at: Vector2) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for point in world_spawn_points:
+		var distance := at.distance_squared_to(point)
+		if distance>=160.0*160.0 and distance<=1150.0*1150.0 and spawn_cell_clear(point):
+			result.append(point)
+	# Bounded pathfinding: deterministic sample spread across all candidate cells.
+	if result.size()>48:
+		var sampled: Array[Vector2] = []
+		for i in range(48):
+			sampled.append(result[floori(float(i)*result.size()/48.0)])
+		return sampled
+	return result
+
+func _draw_global_ground() -> void:
+	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
+	draw_texture_rect(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),true)
+	for raw in world_plan["roads"]:
+		var points := PackedVector2Array(raw)
+		draw_polyline(points,Color("#3c4943"),150.0,true)
+		draw_polyline(points,Color("#707d73"),140.0,true)
+		draw_polyline(points,Color("#a9a48b"),3.0,true)
+	for raw in world_plan["zones"]:
+		var rect: Rect2 = raw
+		draw_rect(rect,Color(0.27,0.35,0.30,0.24))
+		draw_rect(rect,Color("#918968"),false,2.0)
+	draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var raster_material_count := 0
@@ -373,6 +442,14 @@ func _ready() -> void:
 	_wall(Rect2(0,HEIGHT-40,WIDTH,40))
 	_wall(Rect2(0,0,40,HEIGHT))
 	_wall(Rect2(WIDTH-40,0,40,HEIGHT))
+	if layout_seed==0:
+		layout_seed = int(Time.get_ticks_usec())
+	if open_campaign:
+		_build_global_world()
+		_prepare_ground_decals()
+		_prepare_detail_decals()
+		queue_redraw()
+		return
 	for sector in range(3):
 		var x: float = 1200.0*sector
 		var shift: float = 0.0 if sector==0 else (70.0 if sector==1 else -60.0)
@@ -919,6 +996,11 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 	return nav.get_point_path(a,b)
 func _draw() -> void:
 	draw_texture_rect(road_texture,Rect2(0,0,WIDTH,HEIGHT),true)
+	if not world_plan.is_empty():
+		_draw_global_ground()
+		_draw_ground_decals()
+		_draw_geometry()
+		return
 	if chapter_layout:
 		_draw_chapter_ground()
 	else:

@@ -162,7 +162,7 @@ func _ready() -> void:
 	projectiles.z_index = 3
 	add_child(projectiles)
 	player = Player.new()
-	player.position = Vector2(115,640)
+	player.position = level.world_entry if level.open_campaign else Vector2(115,640)
 	add_child(player)
 	player.z_index = 2
 	if mission_mode=="rescue":
@@ -397,10 +397,7 @@ func spawn_enemy(kind: String = "") -> void:
 	if mission_mode=="operation":
 		candidates.append_array([Vector2(x+110,680),Vector2(x+1050,650),Vector2(x+410,825),Vector2(x+650,570),Vector2(x+190,780),Vector2(x+870,610)])
 	if is_instance_valid(field_objectives):
-		candidates.clear()
-		var region := clampi(floori(player.position.x/1200.0),0,2)
-		for near_region in range(maxi(0,region-1),mini(3,region+2)):
-			candidates.append_array(level.chapter_spawn_points(near_region))
+		candidates = level.global_spawn_candidates(player.position)
 	elif level.chapter_layout or player.position.y>1440.0:
 		candidates = level.chapter_spawn_points(clampi(floori(player.position.x/1200.0),0,2))
 		if player.position.y>1440.0:
@@ -843,10 +840,18 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	if level.chapter_layout:
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
 		# Reuse the same three-light pool, one at each room entrance and one in the yard.
-		var room_a: Rect2 = level.interiors[sector*2]
-		var room_b: Rect2 = level.interiors[sector*2+1]
-		placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
-	if player.position.y>1440.0:
+		if level.world_plan.is_empty():
+			var room_a: Rect2 = level.interiors[sector*2]
+			var room_b: Rect2 = level.interiors[sector*2+1]
+			placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
+		else:
+			var fixtures: Array[Vector2] = []
+			for room in level.annex_rooms:
+				var rect: Rect2 = room
+				fixtures.append(rect.get_center())
+			fixtures.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.distance_squared_to(player.position)<b.distance_squared_to(player.position))
+			placements = [fixtures[0],fixtures[1],fixtures[2]]
+	if player.position.y>1440.0 and level.world_plan.is_empty():
 		var local_sector := clampi(floori(player.position.x/1200.0),0,2)
 		placements = [level.annex_light_anchors[local_sector*3],level.annex_light_anchors[local_sector*3+1],level.annex_light_anchors[local_sector*3+2]]
 	# Place a fixture inside the occupied room instead of lighting only the courtyard.

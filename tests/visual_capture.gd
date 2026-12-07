@@ -271,8 +271,7 @@ func _run() -> void:
 	route_view.set_physics_process(false)
 	route_view.level.open_door(0)
 	route_view.sector_clear = true
-	var gate_preview: Rect2 = route_view.level.secondary_gate_rects[0]
-	route_view.player.position = gate_preview.get_center()-Vector2(150,0)
+	route_view.player.position = route_view.level.world_entry+Vector2(-100,120)
 	route_view.camera.reset_smoothing()
 	route_view._update_environment_lighting(1.0,false)
 	route_view._update_hud()
@@ -406,5 +405,25 @@ func _run() -> void:
 	shadow_view_039.sound.stop_all()
 	shadow_view_039.queue_free()
 	print("PASS 0.39 dynamic shadow and fallback captures")
+	await process_frame
+	for stage_040 in range(4):
+		var map_view_040 = load("res://scenes/campaign_%d.tscn" % (stage_040+1)).instantiate()
+		root.add_child(map_view_040)
+		map_view_040.set_physics_process(false)
+		map_view_040.player.position = map_view_040.level.world_sites[1]
+		map_view_040.camera.reset_smoothing()
+		map_view_040._update_environment_lighting(1.0,true)
+		map_view_040._update_hud()
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		var frame_040 := root.get_texture().get_image()
+		if frame_040.is_empty() or frame_040.save_png(out.path_join("world_%d.png" % (stage_040+1)))!=OK:
+			push_error("CAPTURE FAILED independent world")
+			quit(1)
+			return
+		map_view_040.sound.stop_all()
+		map_view_040.queue_free()
+		await process_frame
+	print("PASS 0.40 four independent world captures")
 	await create_timer(0.15).timeout
 	quit(0)

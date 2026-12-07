@@ -60,3 +60,6 @@ Conjuntos específicos para ambientes temáticos, com 12 modelos originais e sel
 
 ## Evolução 0.39.0
 Iluminação local com sombras dinâmicas coerentes com obstáculos, caixotes, portas e paredes diagonais. Luzes ambientais internas e de emergência, ambientação de chuva e contraste preservando leitura. Não é equivalência artística ou iluminação 3D avançada. Próxima prioridade: plantas globais independentes e integração de objetivos em geometrias realmente diferentes.
+
+## Evolução 0.40.0
+Substituição da geometria efetiva dos capítulos 1–4 por quatro plantas mundiais independentes, com entradas, saídas, pontos de missão e rede viária próprios. Sem fronteiras artificiais a cada 1200px, embora índice geográfico ainda sirva a dificuldade e iluminação. Ambientes de 12–14 salas mais três instalações poligonais; mesmas dimensões de mundo. Arte original, não reprodução do mapa SAS 4. Geração de loot preservada; plantas fixas, não totalmente procedurais. Operação final e modos livres seguem estrutura anterior.
