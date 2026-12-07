@@ -63,3 +63,6 @@ Iluminação local com sombras dinâmicas coerentes com obstáculos, caixotes, p
 
 ## Evolução 0.40.0
 Substituição da geometria efetiva dos capítulos 1–4 por quatro plantas mundiais independentes, com entradas, saídas, pontos de missão e rede viária próprios. Sem fronteiras artificiais a cada 1200px, embora índice geográfico ainda sirva a dificuldade e iluminação. Ambientes de 12–14 salas mais três instalações poligonais; mesmas dimensões de mundo. Arte original, não reprodução do mapa SAS 4. Geração de loot preservada; plantas fixas, não totalmente procedurais. Operação final e modos livres seguem estrutura anterior.
+
+## Revisão audiovisual 0.41.0
+Nova inspeção do APK enviado 2.2.2: 2815 entradas ZIP; 395 WAV, 18 MP3; 536 arquivos sob assets/Assets/Textures/High (inclui XML/atlas, não são 536 imagens independentes). Categorias de áudio por prefixo incluem 68 fire, 42 reload, 34 player, 33 attack, 27 die, 23 spawn, 21 hit, 19 break, 15 loop. Minimap Roadblock 1004×708; atlas player 848×652; level_select 1692×1832. Diferença de qualidade resulta de variedade e composição, não só resolução. Implementação própria usa recursos CC0 externos e render 3D, não incorpora o APK proprietário. Ainda faltam cenários de arte integrada, animação e variedade equivalente de áudio. CI pendente.

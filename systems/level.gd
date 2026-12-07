@@ -178,11 +178,21 @@ func global_spawn_candidates(at: Vector2) -> Array[Vector2]:
 func _draw_global_ground() -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
 	draw_texture_rect(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),true)
+	# Photographic surface strips replace flat-color roads. UVs follow the actual
+	# length and width of each segment rather than stretching a single image.
 	for raw in world_plan["roads"]:
 		var points := PackedVector2Array(raw)
-		draw_polyline(points,Color("#3c4943"),150.0,true)
-		draw_polyline(points,Color("#707d73"),140.0,true)
-		draw_polyline(points,Color("#a9a48b"),3.0,true)
+		draw_polyline(points,Color("#39443e"),158.0,true)
+		for i in range(points.size()-1):
+			var a := points[i]
+			var b := points[i+1]
+			var n := (b-a).normalized().orthogonal()*72.0
+			var face := PackedVector2Array([a+n,b+n,b-n,a-n])
+			var uv := PackedVector2Array()
+			for point in face:
+				uv.append(point/road_texture.get_size())
+			draw_polygon(face,PackedColorArray([Color("#b6bcb0")]),uv,road_texture)
+		draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
 	for raw in world_plan["zones"]:
 		var rect: Rect2 = raw
 		draw_rect(rect,Color(0.27,0.35,0.30,0.24))
@@ -190,6 +200,27 @@ func _draw_global_ground() -> void:
 	draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
+var photo_material_count := 0
+var model_textures: Dictionary = {}
+var rubble_texture: Texture2D
+
+func _load_photographic_art() -> void:
+	for id in ["industrial","clinical","wall","roof","grass","road","rubble"]:
+		var path := "res://assets/art/generated/photo_%s.png" % id
+		if ResourceLoader.exists(path):
+			var image = load(path)
+			if image is Texture2D:
+				photo_material_count += 1
+				if id=="rubble":
+					rubble_texture = image
+				else:
+					environment_materials[id] = image
+	for kind in ["push_crate","barrel","rack"]:
+		var path := "res://assets/art/generated/render_%s.png" % kind
+		if ResourceLoader.exists(path):
+			var image = load(path)
+			if image is Texture2D:
+				model_textures[kind] = image
 var raster_material_count := 0
 var ground_decals: Array[Rect2] = []
 const DETAIL_KINDS := ["crate","furniture","barrel","cargo","barrier","wreck","car","transformer","barricade","push_crate","bed","bench","rack","desk","server","machine","sofa","pallet"]
@@ -236,6 +267,8 @@ func _load_prop_detail() -> void:
 			detailed_sprite_count += 1
 
 func _prop_texture(kind: String,variant: int,fallback: Texture2D) -> Texture2D:
+	if model_textures.has(kind):
+		return model_textures[kind]
 	return prop_textures.get("%s_%d" % [kind,variant],fallback)
 
 func _detail_variant(rect: Rect2) -> int:
@@ -429,9 +462,13 @@ func _ready() -> void:
 		interior_texture = load("res://assets/art/generated/interior_hd.png")
 	chapter_layout = not authored_operation and campaign_stage>=0 and campaign_stage<4
 	_load_environment_materials()
+	_load_photographic_art()
 	_load_prop_detail()
-	if not ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
+	if photo_material_count>0 or not ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
 		road_texture = environment_materials["road"]
+	if photo_material_count>0:
+		pavement_texture = environment_materials["industrial"]
+		interior_texture = environment_materials["clinical"]
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	nav.region = Rect2i(0,0,WIDTH/CELL,HEIGHT/CELL)
 	nav.cell_size = Vector2(CELL,CELL)

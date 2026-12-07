@@ -191,6 +191,7 @@ func _ready() -> void:
 	sound = Sound.new()
 	add_child(sound)
 	sound.listener = player
+	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
@@ -224,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	if movement.length()>0.2:
 		player.step_timer -= delta
 		if player.step_timer<=0.0:
-			sound.play_at("step_%d"%rng.randi_range(0,3),player.position,-18)
+			sound.play_step(player.position,level.is_inside(player.position),rng.randi_range(0,3))
 			player.step_timer = 0.31
 	if fire:
 		if player.magazines[player.weapon]<=0:

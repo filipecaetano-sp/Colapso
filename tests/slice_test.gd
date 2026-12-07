@@ -1556,7 +1556,7 @@ func _run() -> void:
 			return
 		for id_031 in material_scene.level.environment_materials:
 			var material_texture: Texture2D = material_scene.level.environment_materials[id_031]
-			if material_texture.get_width()!=(256 if id_031=="oil" else 512):
+			if material_texture.get_width()!=(256 if id_031=="oil" else (2048 if id_031 in ["industrial","clinical","road"] else 1024)):
 				fail("material raster dimensions")
 				return
 		material_scene.sector = 1
@@ -1811,7 +1811,7 @@ func _run() -> void:
 	var mobile_body_037 = detail_world_037.mobile_crates.keys()[0]
 	var crate_item_037: Dictionary = detail_world_037.damageables[mobile_body_037]
 	var crate_art_037: Sprite2D = mobile_body_037.get_child(2)
-	if crate_art_037.texture!=detail_world_037.prop_textures["push_crate_"+str(crate_item_037["variant"])]:
+	if crate_art_037.texture!=detail_world_037.model_textures["push_crate"]:
 		fail("movable crate uses raster art")
 		return
 	var revision_037: int = detail_world_037.nav_revision
@@ -1939,6 +1939,37 @@ func _run() -> void:
 		fail("four independent campaign layouts and starts")
 		return
 	print("PASS 0.40 independent campaign world plans and global encounters")
+	var hd_scene_041 = load("res://scenes/campaign_2.tscn").instantiate()
+	root.add_child(hd_scene_041)
+	hd_scene_041.set_physics_process(false)
+	await physics_frame
+	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=3:
+		fail("photographic art and rendered meshes loaded")
+		return
+	for key_041 in hd_scene_041.level.model_textures:
+		var tex_041: Texture2D = hd_scene_041.level.model_textures[key_041]
+		if maxi(tex_041.get_width(),tex_041.get_height())<512:
+			fail("3D prop render resolution")
+			return
+	var crate_041 = hd_scene_041.level.mobile_crates.keys()[0]
+	var sprite_041: Sprite2D = crate_041.get_child(2)
+	if sprite_041.texture!=hd_scene_041.level.model_textures["push_crate"]:
+		fail("3D rendered crate integrated")
+		return
+	for key_041 in ["theme_industry","theme_hospital","theme_lab","metalstep_0","metalstep_1","metalstep_2","metalstep_3"]:
+		if not hd_scene_041.sound.streams.has(key_041):
+			fail("new sound imported "+key_041)
+			return
+	if hd_scene_041.sound.chapter_ambience.stream==null:
+		fail("thematic ambient layer active")
+		return
+	hd_scene_041.sound.mix_environment(true,1.0,0.0)
+	if hd_scene_041.sound.chapter_ambience.volume_db<-35.0:
+		fail("ambient layer audible")
+		return
+	hd_scene_041.queue_free()
+	await process_frame
+	print("PASS 0.41 photographic materials, rendered props and layered ambience")
 
 
 

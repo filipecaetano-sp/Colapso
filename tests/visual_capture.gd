@@ -425,5 +425,24 @@ func _run() -> void:
 		map_view_040.queue_free()
 		await process_frame
 	print("PASS 0.40 four independent world captures")
+	await process_frame
+	var hd_view_041 = load("res://scenes/campaign_2.tscn").instantiate()
+	root.add_child(hd_view_041)
+	hd_view_041.set_physics_process(false)
+	var crate_body_041 = hd_view_041.level.mobile_crates.keys()[0]
+	hd_view_041.player.position = crate_body_041.position+Vector2(0,130)
+	hd_view_041.camera.reset_smoothing()
+	hd_view_041._update_environment_lighting(1.0,false)
+	hd_view_041._update_hud()
+	await create_timer(0.4).timeout
+	await RenderingServer.frame_post_draw
+	var hd_frame_041 := root.get_texture().get_image()
+	if hd_frame_041.is_empty() or hd_frame_041.save_png(out.path_join("photoreal_environment.png"))!=OK:
+		push_error("CAPTURE FAILED photographic environment")
+		quit(1)
+		return
+	hd_view_041.sound.stop_all()
+	hd_view_041.queue_free()
+	print("PASS 0.41 photographic environment capture")
 	await create_timer(0.15).timeout
 	quit(0)

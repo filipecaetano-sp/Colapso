@@ -1,6 +1,6 @@
 extends Node2D
 const ROOT := "res://assets/audio/generated/"
-const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt"]
+const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt","theme_industry","theme_hospital","theme_lab","metalstep_0","metalstep_1","metalstep_2","metalstep_3"]
 var streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer2D] = []
 var combat_cursor := 0
@@ -8,6 +8,28 @@ var effect_cursor := 6
 var ambience: AudioStreamPlayer
 var indoor_ambience: AudioStreamPlayer
 var rain_ambience: AudioStreamPlayer
+var chapter_ambience: AudioStreamPlayer
+var chapter_theme := -1
+
+func set_chapter_theme(stage: int) -> void:
+	chapter_theme = stage
+	if not is_instance_valid(chapter_ambience):
+		return
+	var key := {1:"theme_industry",2:"theme_hospital",3:"theme_lab",4:"theme_industry"}.get(stage,"")
+	if streams.has(key):
+		var stream = streams[key].duplicate()
+		if stream is AudioStreamWAV:
+			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			stream.loop_begin = 0
+			stream.loop_end = int(stream.get_length()*stream.mix_rate)
+		chapter_ambience.stream = stream
+		chapter_ambience.play()
+
+func play_step(at: Vector2,inside: bool,index: int) -> void:
+	var key := "metalstep_%d" % (index%4)
+	if not inside or not streams.has(key):
+		key = "step_%d" % (index%4)
+	play_at(key,at,-18.0)
 var rain_mix := 0.0
 var room_mix := 0.0
 var last_impact := 0
@@ -53,6 +75,9 @@ func _ready() -> void:
 			room_loop.loop_end = int(room_loop.get_length()*room_loop.mix_rate)
 		indoor_ambience.stream = room_loop
 		indoor_ambience.play()
+	chapter_ambience = AudioStreamPlayer.new()
+	chapter_ambience.volume_db = -60.0
+	add_child(chapter_ambience)
 	rain_ambience = AudioStreamPlayer.new()
 	rain_ambience.volume_db = -60.0
 	add_child(rain_ambience)
@@ -72,6 +97,7 @@ func mix_environment(inside: bool,delta: float,rain: float=0.0) -> void:
 	indoor_ambience.volume_db = linear_to_db(maxf(0.001,0.07*room_mix*ambience_gain))
 	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
 	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix*ambience_gain))
+	chapter_ambience.volume_db = linear_to_db(maxf(0.001,0.085*(0.45+0.55*room_mix)*ambience_gain))
 func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 	if key=="dry_fire" and not streams.has(key):
 		key = "reload"
@@ -97,7 +123,7 @@ func play_at(key: String,at: Vector2,volume: float = -7.0) -> void:
 			selected = i
 			break
 	if selected<0:
-		if not combat and (key.begins_with("zombie_") or key.begins_with("step_") or key=="impact"):
+		if not combat and (key.begins_with("zombie_") or key.begins_with("step_") or key.begins_with("metalstep_") or key=="impact"):
 			return
 		selected = combat_cursor if weapon_sound else (reload_cursor if reload_sound else effect_cursor)
 	if weapon_sound:
@@ -129,6 +155,8 @@ func set_paused(value: bool) -> void:
 		indoor_ambience.stream_paused = value
 	if is_instance_valid(rain_ambience):
 		rain_ambience.stream_paused = value
+	if is_instance_valid(chapter_ambience):
+		chapter_ambience.stream_paused = value
 	if value:
 		stop_all()
 func stop_all() -> void:
@@ -146,6 +174,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(rain_ambience):
 		rain_ambience.stop()
 		rain_ambience.stream = null
+	if is_instance_valid(chapter_ambience):
+		chapter_ambience.stop()
+		chapter_ambience.stream = null
 	for voice in voices:
 		voice.stream = null
 	streams.clear()
