@@ -117,7 +117,7 @@ static func primordial_contact(diff: Vector2,heading: Vector2,variant: int) -> b
 	var spec := primordial_attack_profile(variant)
 	return diff.length()<float(spec["range"]) and (diff.length_squared()<0.01 or diff.normalized().dot(heading)>float(spec["arc_dot"]))
 func attack_distance() -> float:
-	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else 40.0))
+	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else (42.0 if kind=="predator" else 40.0)))
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])

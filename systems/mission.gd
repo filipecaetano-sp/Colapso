@@ -560,7 +560,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	enemy.z_index = 2
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
-	if not is_boss and kind=="brute":
+	if not is_boss and kind in LIVE_MONSTERS:
 		enemy.primordial_cue.connect(_primordial_cue)
 	if is_boss:
 		active_boss = enemy

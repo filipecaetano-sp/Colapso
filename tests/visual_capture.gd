@@ -165,10 +165,10 @@ func _run() -> void:
 		actor.scale = Vector2.ONE*3.0
 		showcase.add_child(actor)
 		actor.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
-	for i in range(4):
+	for i in range(2):
 		var actor = actor_script.new()
-		actor.kind = ["brute","bloater","charger","shielded"][i]
-		actor.position = Vector2(170+i*310,490)
+		actor.kind = ["brute","predator"][i]
+		actor.position = Vector2(360+i*560,490)
 		actor.scale = Vector2.ONE*3.0
 		showcase.add_child(actor)
 		actor.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
@@ -188,14 +188,14 @@ func _run() -> void:
 	infected_background.color = Color("#172126")
 	infected_background.size = Vector2(1280,720)
 	infected_showcase.add_child(infected_background)
-	for i_044 in range(9):
+	for i_044 in range(8):
 		var actor_044 = actor_script.new()
-		actor_044.kind = ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"][i_044]
-		actor_044.appearance_variant = i_044%4
-		actor_044.position = Vector2(150.0+float(i_044%5)*245.0,200.0+float(i_044/5)*290.0)
+		actor_044.kind = "brute" if i_044<4 else "predator"
+		actor_044.position = Vector2(170.0+float(i_044%4)*310.0,190.0+floorf(float(i_044)/4.0)*335.0)
 		actor_044.scale = Vector2.ONE*2.5
 		infected_showcase.add_child(actor_044)
-		actor_044.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
+		var heading_044 := float(i_044%4)*PI/2.0
+		actor_044.update_art(0.20,Vector2.from_angle(heading_044),Vector2.from_angle(heading_044))
 	await create_timer(0.25).timeout
 	await RenderingServer.frame_post_draw
 	var infected_frame_044 := root.get_texture().get_image()
@@ -205,7 +205,7 @@ func _run() -> void:
 		return
 	infected_showcase.queue_free()
 	await process_frame
-	print("PASS 0.44 nine infected motion showcase capture")
+	print("PASS 0.61 two monster families motion showcase capture")
 	# Dedicated runtime render: all eight authored directions plus
 	# distinct animation states at a useful inspection scale.
 	var monster_board_057 := Node2D.new()
@@ -266,6 +266,64 @@ func _run() -> void:
 	monster_board_057.queue_free()
 	await process_frame
 	print("PASS 0.57 primordial eight directions and action render")
+	var monster_board_061 := Node2D.new()
+	root.add_child(monster_board_061)
+	var monster_bg_061 := ColorRect.new()
+	monster_bg_061.color = Color("#233033")
+	monster_bg_061.size = Vector2(1280,720)
+	monster_board_061.add_child(monster_bg_061)
+	for pose_061 in range(16):
+		var monster_061 = actor_script.new()
+		monster_061.kind = "predator"
+		monster_061.position = Vector2(85.0+float(pose_061%8)*158.0,190.0+floorf(float(pose_061)/8.0)*320.0)
+		monster_061.scale = Vector2.ONE*1.35
+		monster_board_061.add_child(monster_061)
+		if not monster_061.uses_predator_atlas():
+			push_error("CAPTURE FAILED predator texture inactive")
+			quit(1)
+			return
+		var row_061 := pose_061%8
+		var heading_061 := float(row_061-2)*PI/4.0
+		monster_061.facing = heading_061
+		monster_061.primordial_direction_index = row_061
+		monster_061.animation_clock = 0.0
+		monster_061.stride_phase = 0.5
+		if pose_061>=8:
+			match row_061:
+				0:
+					monster_061.moving_visual = true
+					monster_061.move_blend = 0.5
+				1:
+					monster_061.moving_visual = true
+					monster_061.move_blend = 1.0
+				2,3:
+					monster_061.begin_attack(0.62,Vector2.from_angle(heading_061))
+					monster_061.primordial_attack_variant = row_061-2
+					monster_061.attack = 0.09
+				4:
+					monster_061.hurt = 0.09
+				5:
+					monster_061.begin_primordial_stagger(0.24)
+				6,7:
+					monster_061.begin_death(Vector2.from_angle(heading_061),0.0)
+					monster_061.fall = 0.50 if row_061==6 else 1.0
+		monster_061.queue_redraw()
+		var label_061 := Label.new()
+		label_061.text = ["N","NE","E","SE","S","SW","W","NW"][row_061] if pose_061<8 else ["Walk","Run","Attack A","Attack B","Hit","Stagger","Fall","Dead"][row_061]
+		label_061.position = monster_061.position+Vector2(-52.0,117.0)
+		label_061.size = Vector2(104.0,24.0)
+		label_061.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		monster_board_061.add_child(label_061)
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var monster_capture_061 := root.get_texture().get_image()
+	if monster_capture_061.is_empty() or monster_capture_061.save_png(out.path_join("predador_actions.png"))!=OK:
+		push_error("CAPTURE FAILED predator actions")
+		quit(1)
+		return
+	monster_board_061.queue_free()
+	await process_frame
+	print("PASS 0.61 predator eight directions and action render")
 	for stage_030 in range(4):
 		var chapter_view = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
 		root.add_child(chapter_view)

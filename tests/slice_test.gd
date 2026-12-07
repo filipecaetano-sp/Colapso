@@ -2406,6 +2406,15 @@ func _run() -> void:
 		if mission_061.live_monster_kind(old_kind_061) not in ["predator","brute"]:
 			fail("live roster contains retired monster")
 			return
+	mission_061.player.position = Vector2(300,640)
+	mission_061.spawn_enemy("walker")
+	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():
+		fail("retired walker spawns predator in real mission")
+		return
+	mission_061.spawn_enemy("brute")
+	if mission_061.enemies.size()!=2 or mission_061.enemies[1].kind!="brute" or not mission_061.enemies[1].art.uses_primordial_atlas():
+		fail("primordial real mission spawn")
+		return
 	var predator_061 = art_script.new()
 	predator_061.kind = "predator"
 	root.add_child(predator_061)
