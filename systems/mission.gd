@@ -163,6 +163,7 @@ func _ready() -> void:
 		for i in range(2):
 			level.open_door(i)
 	fx = FX.new()
+	fx.graphics_tier = graphics_tier
 	add_child(fx)
 	projectiles = Projectiles.new()
 	projectiles.z_index = 3
@@ -673,10 +674,7 @@ func shoot() -> bool:
 		else:
 			var material: String = level.material_of(target)
 			_hit_prop(target,float(entry["damage"]),entry["force"])
-			if material=="metal":
-				fx.sparks(entry["at"],-entry["direction"])
-			else:
-				fx.emit(entry["at"],-entry["direction"],5,level.material_tint(material),105.0,0.28)
+			fx.impact(entry["at"],-entry["direction"],material)
 			sound.play_at("impact",entry["at"],-23)
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
 	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))

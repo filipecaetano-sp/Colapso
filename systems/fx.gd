@@ -11,6 +11,49 @@ var blasts: Array[Dictionary] = []
 var particles: Array[Dictionary] = []
 const MAX_PARTICLES := 220
 const MAX_FRAGMENTS := 64
+const FX_KEYS := ["smoke","blood","metal","wood","concrete","casing"]
+var graphics_tier := 3
+var impact_marks: Array[Dictionary] = []
+var smoke_clouds: Array[Dictionary] = []
+var casings: Array[Dictionary] = []
+var effect_textures: Dictionary = {}
+
+func _ready() -> void:
+	for key in FX_KEYS:
+		var path := "res://assets/art/generated/combat_fx_%s.png" % key
+		if ResourceLoader.exists(path):
+			var texture = load(path)
+			if texture is Texture2D:
+				effect_textures[key] = texture
+
+func _budget(kind: String) -> int:
+	var tier := clampi(graphics_tier,0,3)
+	match kind:
+		"smoke": return [8,16,28,40][tier]
+		"marks": return [20,48,80,128][tier]
+		_: return [8,20,40,64][tier]
+
+func _smoke(at: Vector2,direction: Vector2,count: int,large: bool=false) -> void:
+	for i in range(count):
+		if smoke_clouds.size()>=_budget("smoke"):
+			smoke_clouds.pop_front()
+		var life := randf_range(0.85,1.35) if large else randf_range(0.3,0.55)
+		smoke_clouds.append({"at":at+Vector2.from_angle(randf()*TAU)*randf_range(0.0,10.0),"v":direction*randf_range(15.0,35.0)+Vector2.from_angle(randf()*TAU)*randf_range(6.0,20.0),"time":life,"life":life,"size":randf_range(28.0,47.0) if large else randf_range(12.0,19.0),"angle":randf()*TAU})
+	queue_redraw()
+
+func impact(at: Vector2,direction: Vector2,material: String) -> void:
+	var kind := material if material in ["metal","wood","concrete"] else "concrete"
+	if impact_marks.size()>=_budget("marks"):
+		impact_marks.pop_front()
+	impact_marks.append({"at":at,"kind":kind,"angle":direction.angle(),"size":randf_range(11.0,19.0)})
+	match kind:
+		"metal": sparks(at,direction)
+		"wood": emit(at,direction,7,Color("#967750"),125.0,0.32)
+		_: emit(at,direction,6,Color("#a1a79f"),105.0,0.28)
+	if kind!="metal":
+		_smoke(at,direction,1)
+	queue_redraw()
+
 var fragments: Array[Dictionary] = []
 
 func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2.ZERO) -> void:
@@ -41,10 +84,12 @@ func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,
 func sparks(at: Vector2,direction: Vector2) -> void:
 	emit(at,direction,5,Color(0.96,0.74,0.42),210,0.18)
 func casing(at: Vector2,direction: Vector2) -> void:
-	emit(at,direction,1,Color(0.70,0.56,0.30),115,0.50)
+	if casings.size()>=_budget("casings"):
+		casings.pop_front()
+	casings.append({"at":at,"v":direction.normalized()*randf_range(70.0,120.0),"angle":randf()*TAU,"time":0.42})
+	queue_redraw()
 func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
-	var count := 5 if weapon==2 else 2
-	emit(at,direction,count,Color(0.55,0.56,0.53,0.35),42.0,0.23)
+	_smoke(at,direction,3 if weapon==2 else 1)
 
 func trace(a: Vector2,b: Vector2,width: float=1.8) -> void:
 	if a.distance_squared_to(b)<1.0:
@@ -69,11 +114,25 @@ func blast(at: Vector2) -> void:
 		scorch.pop_front()
 	scorch.append(at)
 	emit(at,Vector2.ZERO,24,Color(0.92,0.46,0.16),260.0,0.40)
-	emit(at,Vector2.ZERO,16,Color(0.30,0.32,0.29,0.7),90.0,0.8)
+	_smoke(at,Vector2.ZERO,5,true)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and not _casings_moving():
 		return
+	for i in range(smoke_clouds.size()-1,-1,-1):
+		var cloud: Dictionary = smoke_clouds[i]
+		cloud["time"] -= delta
+		if float(cloud["time"])<=0.0:
+			smoke_clouds.remove_at(i)
+		else:
+			cloud["at"] += cloud["v"]*delta
+			cloud["v"] *= maxf(0.0,1.0-delta*1.2)
+	for shell in casings:
+		if float(shell["time"])>0.0:
+			shell["at"] += shell["v"]*minf(delta,float(shell["time"]))
+			shell["time"] = maxf(0.0,float(shell["time"])-delta)
+			shell["v"] *= maxf(0.0,1.0-delta*5.0)
+			shell["angle"] += delta*8.0
 	for i in range(fragments.size()-1,-1,-1):
 		fragments[i]["time"] -= delta
 		if float(fragments[i]["time"])<=0.0:
@@ -92,11 +151,32 @@ func advance(delta: float) -> void:
 			if float(array[i]["time"])<=0:
 				array.remove_at(i)
 	queue_redraw()
+func _casings_moving() -> bool:
+	for shell in casings:
+		if float(shell["time"])>0.0:
+			return true
+	return false
+
 func _draw() -> void:
+	for mark in impact_marks:
+		if effect_textures.has(mark["kind"]):
+			var size := float(mark["size"])
+			draw_set_transform(mark["at"],float(mark["angle"]))
+			draw_texture_rect(effect_textures[mark["kind"]],Rect2(-size*0.5,-size*0.5,size,size),false,Color(1,1,1,0.8))
+	draw_set_transform(Vector2.ZERO)
+	for shell in casings:
+		if effect_textures.has("casing"):
+			draw_set_transform(shell["at"],float(shell["angle"]))
+			draw_texture_rect(effect_textures["casing"],Rect2(-5,-5,10,10),false)
+	draw_set_transform(Vector2.ZERO)
 	for at in scorch:
 		draw_texture_rect(SCORCH,Rect2(at-Vector2(65,65),Vector2(130,130)),false)
 	for s in stains:
-		draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
+		if effect_textures.has("blood"):
+			var radius := float(s["radius"])*1.7
+			draw_texture_rect(effect_textures["blood"],Rect2(s["at"]-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false,Color(1,1,1,0.82))
+		else:
+			draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
 	for t in traces:
 		var alpha := clampf(float(t["time"])/0.075,0.0,1.0)
 		var width := float(t["width"])
@@ -120,10 +200,20 @@ func _draw() -> void:
 		draw_rect(Rect2(-dims*0.5,dims),Color(0.12,0.14,0.13,0.9))
 		draw_rect(Rect2(-dims*0.5+Vector2.ONE,dims-Vector2.ONE*2.0),tint)
 		draw_set_transform(Vector2.ZERO)
+	for cloud in smoke_clouds:
+		var phase := 1.0-clampf(float(cloud["time"])/float(cloud["life"]),0.0,1.0)
+		var size := float(cloud["size"])*(1.0+phase*1.7)
+		if effect_textures.has("smoke"):
+			draw_set_transform(cloud["at"],float(cloud["angle"])+phase*0.5)
+			draw_texture_rect(effect_textures["smoke"],Rect2(-size,-size,size*2.0,size*2.0),false,Color(0.66,0.68,0.65,(1.0-phase)*0.65))
+		draw_set_transform(Vector2.ZERO)
 	for p in particles:
 		var tint: Color = p["color"]
 		tint.a *= clampf(float(p["time"])/float(p["life"]),0.0,1.0)
-		draw_circle(p["at"],p["size"],tint)
+		if p["v"].length_squared()>12000.0 and tint.r>0.85 and tint.g>0.4:
+			draw_line(p["at"],p["at"]-p["v"]*0.025,tint,1.6,true)
+		else:
+			draw_circle(p["at"],p["size"],tint)
 
 func draw_ellipse_shadow(at: Vector2,dims: Vector2) -> void:
 	draw_texture_rect(SCORCH,Rect2(at-Vector2(dims.x,5),Vector2(dims.x*2.0,10)),false,Color(1,1,1,0.65))

@@ -80,6 +80,8 @@ jobs:
           grep -F "PASS 0.46 twenty-five modular architectural installations baked into HD atlas" /tmp/godot-room-art.log
           grep -F "PASS four original baked campaign room atlases" /tmp/godot-room-art.log
           grep -F "PASS HD native 3600x2640 room composition within 37 MiB active atlas budget" /tmp/godot-room-art.log
+          /usr/bin/python3 -u tools/generate_combat_fx.py | tee /tmp/godot-fx.log
+          grep -F "PASS 0.47 six original combat effect textures" /tmp/godot-fx.log
           /usr/bin/python3 -u tools/generate_graphics_tiers.py | tee /tmp/godot-graphics.log
           grep -F "PASS 0.47 60 reduced-resolution graphics assets" /tmp/godot-graphics.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
@@ -131,6 +133,7 @@ jobs:
           grep -F "PASS 0.47 persisted graphics quality and real texture and shadow budgets" /tmp/godot-slice.log
           grep -F "PASS 0.48 rendered class kits and three armor pieces" /tmp/godot-slice.log
           grep -F "PASS 0.47 seven unique special infected bodies and retained animation layers" /tmp/godot-slice.log
+          grep -F "PASS 0.47 material impacts, smoke and persistent casing budgets" /tmp/godot-slice.log
           grep -F "PASS 0.43 109 additional authored furniture placements with physical bodies and room routes" /tmp/godot-slice.log
           grep -F "PASS 0.44 nine infected motion profiles and continuous attack recovery" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi

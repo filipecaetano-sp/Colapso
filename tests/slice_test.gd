@@ -211,6 +211,25 @@ func _run() -> void:
 	if not combat.fx.particles.is_empty() or not combat.fx.blasts.is_empty():
 		fail("particle cleanup")
 		return
+	if combat.fx.effect_textures.size()!=6:
+		fail("combat effect texture library")
+		return
+	for tier_fx_047 in range(4):
+		combat.fx.graphics_tier = tier_fx_047
+		combat.fx.impact_marks.clear()
+		combat.fx.smoke_clouds.clear()
+		combat.fx.casings.clear()
+		for i_fx_047 in range(140):
+			combat.fx.impact(Vector2(300+i_fx_047,400),Vector2.RIGHT,["metal","wood","concrete"][i_fx_047%3])
+			combat.fx.casing(Vector2(300,400),Vector2.DOWN)
+		if combat.fx.impact_marks.size()!=combat.fx._budget("marks") or combat.fx.casings.size()!=combat.fx._budget("casings") or combat.fx.smoke_clouds.size()>combat.fx._budget("smoke"):
+			fail("quality-dependent effect budgets")
+			return
+		combat.fx.advance(2.0)
+		if not combat.fx.smoke_clouds.is_empty() or combat.fx._casings_moving() or combat.fx.impact_marks.is_empty():
+			fail("persistent and transient effects lifecycle")
+			return
+	print("PASS 0.47 material impacts, smoke and persistent casing budgets")
 	combat._advance_corpses(26.0)
 	if not combat.corpses.is_empty():
 		fail("corpse cleanup")
