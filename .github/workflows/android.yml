@@ -55,13 +55,14 @@ jobs:
           # Ubuntu's Blender glTF addon uses the system Python NumPy package.
           # Installing Blender alone does not guarantee this optional dependency.
           sudo apt-get update -q
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy 7zip
           /usr/bin/python3 -c 'import numpy; print("System NumPy", numpy.__version__)'
           env -u PYTHONHOME -u PYTHONPATH /usr/bin/blender -b --python-exit-code 1 --python-expr 'import numpy; from io_scene_gltf2.blender.imp.gltf2_blender_mesh import BlenderMesh; print("PASS Blender glTF dependencies", numpy.__version__)'
           python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py
           /usr/bin/python3 -u tools/test_photoreal.py
-          env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
+          python3 -u tools/test_ambience.py
           python3 -u tools/import_ambience.py | tee /tmp/godot-ambience.log
+          env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
           grep -F "PASS 0.41 seven photographic materials and three 3D-rendered props" /tmp/godot-photo.log
           grep -F "PASS 0.42 nine licensed 3D-rendered props" /tmp/godot-photo.log
           grep -F "PASS 0.41 three ambient loops and four concrete footstep clips" /tmp/godot-ambience.log
