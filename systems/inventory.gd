@@ -3,7 +3,7 @@ const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
-const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg")]
+const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg"),preload("res://assets/art/gloves_armor.svg"),preload("res://assets/art/pants_armor.svg")]
 var profile_path := Profile.PATH
 var body: HBoxContainer
 var balance: Label
@@ -94,8 +94,8 @@ func _refresh() -> void:
 		var tier: int = data["weapon_tier_"+str(i)]
 		var rank: int = data["weapon_rank_"+str(i)]
 		var spec := Weapons.effective(i,tier,rank)
-		var mod := Weapons.mod_choice(data,i)
-		Weapons.apply_mod(spec,mod,Weapons.mod_rank(data,i,mod))
+		var selected_mods := Weapons.mod_selection(data,i)
+		Weapons.apply_loadout(spec,data,i)
 		var card := _panel(arsenal)
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -110,7 +110,8 @@ func _refresh() -> void:
 		var role := Weapons.role_text(spec)
 		if role!="":
 			_label(info,role,14,UI.GOLD)
-		if mod!="":
+		_label(info,"MODIFICAÇÕES %d/%d" % [selected_mods.size(),Weapons.slot_limit(tier)],14,UI.GOLD)
+		for mod in selected_mods:
 			_label(info,str(Weapons.MOD_DATA[mod]["name"])+" · Nível %d" % Weapons.mod_rank(data,i,mod),15,UI.GOLD)
 		var actions := HBoxContainer.new()
 		card.add_child(actions)
@@ -137,9 +138,10 @@ func _refresh() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
-		_label(info,str(Profile.LABELS[slot]),18)
+		var armor_tier: int = data["armor_tier_"+slot]
+		_label(info,str(Profile.LABELS[slot]),18,Weapons.COLORS[armor_tier])
 		var armor_rank: int = data["armor_rank_"+slot]
-		_label(info,"Proteção %d%% · +%d" % [roundi(Profile.armor_protection(slot,armor_rank)*100.0),armor_rank],16,Color("#b2c3a5"))
+		_label(info,"%s · Proteção %.1f%% · +%d" % [Weapons.TIERS[armor_tier],Profile.armor_protection(slot,armor_rank,armor_tier)*100.0,armor_rank],16,Color("#b2c3a5"))
 		var toggle := CheckButton.new()
 		toggle.text = "Equipar" if data["owned_"+slot] else "Não encontrado"
 		toggle.disabled = not data["owned_"+slot]

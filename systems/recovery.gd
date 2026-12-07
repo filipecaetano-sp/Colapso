@@ -1,0 +1,111 @@
+extends Control
+const Loot = preload("res://systems/loot.gd")
+const Profile = preload("res://systems/profile.gd")
+const Weapons = preload("res://systems/weapons.gd")
+const UI = preload("res://systems/ui_theme.gd")
+const BOX = preload("res://assets/art/recovery_box.svg")
+var profile_path := Profile.PATH
+var grid: GridContainer
+var result: Label
+var balance: Label
+var reveal: TextureRect
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UI.build()
+	var bg := ColorRect.new()
+	bg.color = UI.INK
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := MarginContainer.new()
+	add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+side,20)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation",10)
+	margin.add_child(page)
+	var top := HBoxContainer.new()
+	page.add_child(top)
+	var back := Button.new()
+	back.text = "‹ MENU"
+	back.custom_minimum_size = Vector2(125,46)
+	top.add_child(back)
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var title := _label(top,"DEPÓSITO DE RECUPERAÇÃO",28,UI.TEXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	balance = _label(top,"",20,UI.GOLD)
+	_label(page,"Caixas extraídas · Abra para recuperar armas ou armaduras. Duplicatas viram peças.",17,UI.MUTED)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	grid = GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	scroll.add_child(grid)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel",UI.frame(Color("#202a32"),Color("#61747c"),8))
+	page.add_child(panel)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	reveal = TextureRect.new()
+	reveal.custom_minimum_size = Vector2(130,64)
+	reveal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	reveal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	reveal.texture = BOX
+	row.add_child(reveal)
+	result = _label(row,"Selecione uma caixa disponível.",22,UI.TEXT)
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_refresh()
+func _label(parent: Control,value: String,font_size: int,tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
+	parent.add_child(label)
+	return label
+func _refresh() -> void:
+	for child in grid.get_children():
+		grid.remove_child(child)
+		child.queue_free()
+	var data := Profile.read(profile_path)
+	balance.text = "%d CAIXAS · %d PEÇAS" % [Loot.count(data),data["parts"]]
+	for grade in range(Loot.GRADES.size()):
+		var quantity: int = data["box_grade_"+str(grade)]
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.add_theme_stylebox_override("panel",UI.frame(Color("#222b32"),Loot.COLORS[grade] if quantity>0 else UI.EDGE,8))
+		grid.add_child(panel)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation",5)
+		panel.add_child(column)
+		_label(column,Loot.GRADES[grade].to_upper()+" · "+str(quantity),20,Loot.COLORS[grade])
+		var box := TextureRect.new()
+		box.texture = BOX
+		box.modulate = Loot.COLORS[grade] if quantity>0 else Color(0.48,0.48,0.48)
+		box.custom_minimum_size = Vector2(160,72)
+		box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		box.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		column.add_child(box)
+		_label(column,"Qualidade mínima: "+Weapons.TIERS[1+floori(float(grade)/2.0)],15,UI.MUTED)
+		var button := Button.new()
+		button.text = "ABRIR" if quantity>0 else "SEM CAIXAS"
+		button.disabled = quantity<=0
+		button.custom_minimum_size.y = 44
+		column.add_child(button)
+		button.pressed.connect(_open.bind(grade))
+func _open(grade: int) -> void:
+	var reward := Profile.open_box(grade,profile_path)
+	if reward.is_empty():
+		result.text = "Não foi possível abrir a caixa."
+		return
+	var tier := int(reward["tier"])
+	reveal.texture = Weapons.preview_texture(int(reward["index"])) if reward["type"]=="weapon" else BOX
+	reveal.modulate = Color.WHITE
+	result.add_theme_color_override("font_color",Weapons.COLORS[tier])
+	result.text = str(reward["name"])+" · "+Weapons.TIERS[tier]+(" · Duplicata: +%d peças" % reward["parts"] if int(reward["parts"])>0 else " · Adicionado ao arsenal")
+	_refresh()

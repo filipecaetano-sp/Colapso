@@ -23,6 +23,8 @@ var cached_specs: Array[Dictionary] = []
 var cached_rapid_fire := false
 var weapon_mods: Array[String] = []
 var weapon_mod_ranks: Array[int] = []
+var weapon_loadouts: Array[Dictionary] = []
+var armor_tiers: Dictionary = {}
 var cooldown := 0.0
 var reload_left := 0.0
 var hit_guard := 0.0
@@ -36,6 +38,7 @@ var armor_ranks: Dictionary = {"helmet":0,"vest":0,"boots":0}
 func configure_armor(data: Dictionary) -> void:
 	for slot in Profile.SLOTS:
 		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
+		armor_tiers[slot] = clampi(int(data.get("armor_tier_"+slot,0)),0,4)
 	if is_instance_valid(art):
 		art.configure_identity(class_id,armor_ranks)
 func configure_class(data: Dictionary) -> void:
@@ -70,7 +73,7 @@ func damage_reduction() -> float:
 	var armor := 0.0
 	for slot in Profile.SLOTS:
 		if equipment.get(slot,false):
-			armor += Profile.armor_protection(slot,int(armor_ranks[slot]))
+			armor += Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank
 		if ability_left>0.0:
@@ -85,7 +88,12 @@ func configure_weaponry(data: Dictionary) -> void:
 	available_weapons.clear()
 	weapon_mods.clear()
 	weapon_mod_ranks.clear()
+	weapon_loadouts.clear()
 	for i in range(Weapons.DATA.size()):
+		var loadout := {}
+		for installed in Weapons.mod_selection(data,i):
+			loadout[installed] = Weapons.mod_rank(data,i,installed)
+		weapon_loadouts.append(loadout)
 		var mod := Weapons.mod_choice(data,i)
 		weapon_mods.append(mod)
 		weapon_mod_ranks.append(Weapons.mod_rank(data,i,mod))
@@ -114,7 +122,8 @@ func weapon_spec(index: int=-1) -> Dictionary:
 		cached_specs.clear()
 		for j in range(Weapons.DATA.size()):
 			var spec := Weapons.effective(j,weapon_tiers[j],weapon_ranks[j])
-			Weapons.apply_mod(spec,weapon_mods[j],weapon_mod_ranks[j])
+			for id in weapon_loadouts[j]:
+				Weapons.apply_mod(spec,id,int(weapon_loadouts[j][id]))
 			if class_id=="assault":
 				spec["damage"] *= 1.0+0.04*passive_rank
 				if rapid:

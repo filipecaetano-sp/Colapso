@@ -42,6 +42,12 @@ func body_texture() -> Texture2D:
 	return (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
 
 func _draw_operator_kit(tint: Color) -> void:
+	if equipment.get("gloves",false):
+		for side in [-1,1]:
+			draw_rect(Rect2(11,float(side)*8.0-3.0,7,6),Color("#879b99")*tint)
+	if equipment.get("pants",false):
+		for side in [-1,1]:
+			draw_rect(Rect2(-21,float(side)*7.0-4.0,10,8),Color("#566969")*tint)
 	draw_texture_rect(identity_texture(),Rect2(-24,-22,34,44),false,tint)
 	if equipment.get("vest",false):
 		draw_texture_rect(VEST,Rect2(-17,-15,24,30),false,tint)

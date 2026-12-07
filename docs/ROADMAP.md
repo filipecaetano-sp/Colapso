@@ -158,6 +158,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Metralhadora de apoio (64 munições, 19 dano, 0,11 s, 3,2 s recarga) e rifle fictício de pulso (4 munições, 144 dano, 1,15 s, 2,6 s recarga). Dois previews vetoriais originais compartilhados pelo menu, arsenal e HUD; poses e sons das famílias existentes.
 - Precisão perfura até 2 infectados, 65% dano/força retidos; pulso até 3, 70% retidos por passagem. Limite de três raycasts por projétil, uma munição por disparo; nenhuma perfuração de cenário, mesmo que o impacto destrua a cobertura. Agregação de acertos preservada.
 - Novos caches nos interiores do depósito/quarentena, desbloqueio permanente por extração, oito armas com IDs antigos intactos. Testes de catálogo, munição, limites, atenuação, cobertura e previews. Balanceamento cobre 4800 combinações; DPS de alvo único não contabiliza benefício de múltiplos alvos. CI pendente. 
+## Entrega 0.27.0 — recuperação e fidelidade de equipamentos
+- Oito graus originais de caixas, coletáveis físicos a cada oito abates em missões de extração, perda em derrota e abertura persistente pós-extração; quantidade limitada por sessão/grade. Recompensas de armas ou armaduras, qualidade crescente, duplicatas convertidas em peças. RNG separado do combate e abertura com nonce salvo. Offline.
+- Cinco slots: capacete, colete, botas, luvas, calça. Raridade de armadura aumenta proteção, preservando equipamentos anteriores e ranks. Três assets vetoriais próprios.
+- Módulos simultâneos 1/2/3 conforme raridade, migração do módulo anterior, fogo/gelo mutuamente exclusivos; interface e gameplay compartilham seleção. Testes de salvamento, bloqueios e efeitos. A combinação de módulos ainda requer balanceamento integral.
+- Nova tela de depósito com oito cartões e resultado de abertura, captura adicional. CI pendente; prioridade futura à geometria autoral e arte raster, habilidades, equipamentos individuais, resistências e som. Auditoria de fidelidade atualizada; não representa cópia integral do SAS 4.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

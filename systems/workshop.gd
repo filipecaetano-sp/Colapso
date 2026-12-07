@@ -37,7 +37,7 @@ func _ready() -> void:
 	page.add_child(picker)
 	picker.item_selected.connect(_choose)
 	info = _label(page,"",20,Color("#d8e0e5"))
-	feedback = _label(page,"Um módulo ativo por arma. Compre melhorias e alterne sem custo.",17,Color("#a2b4c3"))
+	feedback = _label(page,"Até três módulos conforme raridade. Fogo e gelo são incompatíveis.",17,Color("#a2b4c3"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -74,10 +74,12 @@ func _refresh() -> void:
 	var data := Profile.read(profile_path)
 	balance.text = "$ %d   |   %d PEÇAS" % [data["cash"],data["parts"]]
 	var owned := Weapons.unlocked(selected,data)
-	var choice := Weapons.mod_choice(data,selected)
+	var choices := Weapons.mod_selection(data,selected)
+	var limit := Weapons.slot_limit(int(data["weapon_tier_"+str(selected)]))
 	var spec := Weapons.effective(selected,int(data["weapon_tier_"+str(selected)]),int(data["weapon_rank_"+str(selected)]))
-	Weapons.apply_mod(spec,choice,Weapons.mod_rank(data,selected,choice))
+	Weapons.apply_loadout(spec,data,selected)
 	info.text = "Dano %.1f × %d · Recarga %.2fs · DPS ideal %.1f / a 250 px %.1f" % [spec["damage"],spec["pellets"],spec["reload"],Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))] if owned else "Arma bloqueada: extraia-a antes de modificar."
+	info.text += " · MÓDULOS %d/%d" % [choices.size(),limit] if owned else ""
 	for id in Weapons.MOD_IDS:
 		var mod: Dictionary = Weapons.MOD_DATA[id]
 		var rank := Weapons.mod_rank(data,selected,id)
@@ -85,7 +87,7 @@ func _refresh() -> void:
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color("#202832")
-		style.border_color = Color("#85b8b1") if choice==id else Color("#4b5661")
+		style.border_color = Color("#85b8b1") if id in choices else Color("#4b5661")
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(4)
 		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
@@ -108,13 +110,13 @@ func _refresh() -> void:
 		var cost := Weapons.mod_cost(rank)
 		var upgrade := _button(col,"MÁXIMO" if rank>=Weapons.MOD_MAX else "+1 · $%d / %d peças" % [cost["cash"],cost["parts"]],_upgrade.bind(id))
 		upgrade.disabled = not owned or rank>=Weapons.MOD_MAX or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
-		var equip := _button(col,"REMOVER" if choice==id else "INSTALAR",_equip.bind("" if choice==id else id))
-		equip.disabled = not owned or rank<=0
-		if choice==id:
+		var equip := _button(col,"REMOVER" if id in choices else "INSTALAR",_equip.bind(id))
+		equip.disabled = not owned or rank<=0 or (id not in choices and (choices.size()>=limit or (id in ["fire","frost"] and ("fire" in choices or "frost" in choices))))
+		if id in choices:
 			UI.primary(equip)
 func _upgrade(id: String) -> void:
 	feedback.text = "Módulo aprimorado." if Profile.upgrade_mod(selected,id,profile_path)==OK else "Recursos insuficientes."
 	_refresh()
 func _equip(id: String) -> void:
-	feedback.text = "Configuração salva." if Profile.select_mod(selected,id,profile_path)==OK else "Módulo indisponível."
+	feedback.text = "Configuração salva." if Profile.toggle_mod(selected,id,profile_path)==OK else "Módulo indisponível."
 	_refresh()

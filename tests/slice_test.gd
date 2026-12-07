@@ -1334,6 +1334,60 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(armory_path)
 	print("PASS 0.26 eight weapons, new caches, limited penetration and cover")
+	var recovery_path := "user://recovery_027_test.cfg"
+	if FileAccess.file_exists(recovery_path):
+		DirAccess.remove_absolute(recovery_path)
+	var loot_rules = preload("res://systems/loot.gd")
+	if Profile.record(false,0,0,recovery_path,[],[],0,0,0,0,-1,0.0,0.0,[0,7])!=OK or loot_rules.count(Profile.read(recovery_path))!=0:
+		fail("failed extraction loses boxes")
+		return
+	if Profile.record(true,0,5000,recovery_path,["gloves","pants"],[{"weapon":0,"tier":4}],0,0,0,0,-1,0.0,100.0,[0,7,-1,99])!=OK:
+		fail("recovery bank save")
+		return
+	var recovery_data := Profile.read(recovery_path)
+	if loot_rules.count(recovery_data)!=2 or not recovery_data["owned_gloves"] or not recovery_data["equip_pants"]:
+		fail("five armor slots and bounded box grades")
+		return
+	var reward := Profile.open_box(7,recovery_path)
+	if reward.is_empty() or reward["tier"]!=4 or not Profile.open_box(7,recovery_path).is_empty() or loot_rules.count(Profile.read(recovery_path))!=1:
+		fail("one-time legendary box opening")
+		return
+	var mods_path := "user://multislot_027_test.cfg"
+	if FileAccess.file_exists(mods_path):
+		DirAccess.remove_absolute(mods_path)
+	if Profile.record(true,800,5000,mods_path,[],[{"weapon":0,"tier":4}])!=OK:
+		fail("multislot fixture")
+		return
+	for id in ["power","loader","fire","frost"]:
+		if Profile.upgrade_mod(0,id,mods_path)!=OK:
+			fail("module purchase")
+			return
+	if Profile.select_mod(0,"power",mods_path)!=OK or Profile.toggle_mod(0,"loader",mods_path)!=OK or Profile.toggle_mod(0,"fire",mods_path)!=OK:
+		fail("three simultaneous modules")
+		return
+	if Profile.toggle_mod(0,"frost",mods_path)==OK or Weapons.mod_selection(Profile.read(mods_path),0).size()!=3:
+		fail("slot cap")
+		return
+	if Profile.toggle_mod(0,"loader",mods_path)!=OK or Profile.toggle_mod(0,"frost",mods_path)==OK:
+		fail("mutually exclusive elements")
+		return
+	var spec_027 := Weapons.effective(0,4,0)
+	Weapons.apply_loadout(spec_027,Profile.read(mods_path),0)
+	if spec_027.get("element","")!="fire" or not is_equal_approx(float(spec_027["damage"]),26.0*1.36*1.05):
+		fail("simultaneous modifiers applied")
+		return
+	var box_scene = load("res://scenes/recovery.tscn").instantiate()
+	box_scene.profile_path = recovery_path
+	root.add_child(box_scene)
+	await process_frame
+	if box_scene.grid.get_child_count()!=8:
+		fail("eight recovery cards")
+		return
+	box_scene.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(recovery_path)
+	DirAccess.remove_absolute(mods_path)
+	print("PASS 0.27 eight box grades, five armor slots and three simultaneous modules")
 
 
 

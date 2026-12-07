@@ -3,6 +3,7 @@ const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const Loot = preload("res://systems/loot.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Art = preload("res://systems/actor_art.gd")
 const BACKDROP = preload("res://assets/art/command_backdrop.svg")
@@ -59,6 +60,9 @@ func _ready() -> void:
 	page.add_child(footer)
 	var status := _label(footer,"OFFLINE · "+str(ProjectSettings.get_setting("application/config/version")),15,UI.MUTED)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var recovery := _button(footer,"CAIXAS · %d" % Loot.count(career),_start.bind("recovery"),Vector2(155,42))
+	if Loot.count(career)>0:
+		UI.primary(recovery)
 	_button(footer,"CONTROLES",_controls,Vector2(150,42))
 	_button(footer,"CRÉDITOS",_credits,Vector2(150,42))
 func _label(parent: Control,value: String,font_size: int=18,tint: Color=UI.TEXT) -> Label:

@@ -3,12 +3,13 @@ const Weapons = preload("res://systems/weapons.gd")
 const Classes = preload("res://systems/classes.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const Balance = preload("res://systems/balance.gd")
+const Loot = preload("res://systems/loot.gd")
 const PATH := "user://colapso_2d.cfg"
-const SLOTS := ["helmet","vest","boots"]
-const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate"}
-const PROTECTION := {"helmet":0.06,"vest":0.16,"boots":0.04}
+const SLOTS := ["helmet","vest","boots","gloves","pants"]
+const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
+const PROTECTION := {"helmet":0.06,"vest":0.16,"boots":0.04,"gloves":0.02,"pants":0.04}
 const ARMOR_MAX_RANK := 5
-const ARMOR_STEP := {"helmet":0.01,"vest":0.02,"boots":0.01}
+const ARMOR_STEP := {"helmet":0.01,"vest":0.02,"boots":0.01,"gloves":0.004,"pants":0.006}
 static func read(path: String = PATH) -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(path)
@@ -19,6 +20,11 @@ static func read(path: String = PATH) -> Dictionary:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
 		data["equip_"+slot] = data["owned_"+slot] and bool(cfg.get_value("equipment","equip_"+slot,true))
 		data["armor_rank_"+slot] = clampi(int(cfg.get_value("equipment","armor_rank_"+slot,0)),0,ARMOR_MAX_RANK) if data["owned_"+slot] else 0
+		data["armor_tier_"+slot] = clampi(int(cfg.get_value("equipment","armor_tier_"+slot,0)),0,4) if data["owned_"+slot] else 0
+	data["box_nonce"] = maxi(0,int(cfg.get_value("loot","box_nonce",0)))
+	for i in range(Loot.GRADES.size()):
+		var key := "box_grade_"+str(i)
+		data[key] = clampi(int(cfg.get_value("loot",key,0)),0,Loot.MAX_BANK)
 	data["weapon_start"] = clampi(int(cfg.get_value("weapons","weapon_start",0)),0,Weapons.DATA.size()-1)
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
@@ -28,6 +34,9 @@ static func read(path: String = PATH) -> Dictionary:
 			data[mod_key] = clampi(int(cfg.get_value("weapons",mod_key,0)),0,Weapons.MOD_MAX)
 		var selected_key := "weapon_mod_selected_"+str(i)
 		data[selected_key] = str(cfg.get_value("weapons",selected_key,""))
+		var slots_key := "weapon_mod_slots_"+str(i)
+		data[slots_key] = cfg.get_value("weapons",slots_key,[data[selected_key]])
+		data[slots_key] = Weapons.mod_selection(data,i)
 		data[selected_key] = Weapons.mod_choice(data,i)
 	if not Weapons.unlocked(int(data["weapon_start"]),data):
 		data["weapon_start"] = 0
@@ -57,7 +66,7 @@ static func train(id: String,skill: String,path: String=PATH) -> Error:
 		return ERR_UNAVAILABLE
 	data[key] += 1
 	return _save(data,path)
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[]) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
@@ -88,6 +97,10 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
 	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))
 	if won:
+		for grade in boxes.slice(0,Loot.MAX_SESSION):
+			if grade is int and grade>=0 and grade<Loot.GRADES.size():
+				var key := "box_grade_"+str(grade)
+				data[key] = mini(Loot.MAX_BANK,int(data[key])+1)
 		for slot in loot:
 			if slot in SLOTS and not data["owned_"+slot]:
 				data["owned_"+slot] = true
@@ -168,11 +181,66 @@ static func select_mod(index: int,id: String,path: String=PATH) -> Error:
 	if not Weapons.unlocked(index,data) or (id!="" and Weapons.mod_rank(data,index,id)<=0):
 		return ERR_UNAVAILABLE
 	data["weapon_mod_selected_"+str(index)] = id
+	data["weapon_mod_slots_"+str(index)] = [] if id=="" else [id]
 	return _save(data,path)
-static func armor_protection(slot: String,rank: int=0) -> float:
+
+static func toggle_mod(index: int,id: String,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	if not Weapons.unlocked(index,data) or Weapons.mod_rank(data,index,id)<=0:
+		return ERR_UNAVAILABLE
+	var selected := Weapons.mod_selection(data,index)
+	if id in selected:
+		selected.erase(id)
+	else:
+		if selected.size()>=Weapons.slot_limit(int(data["weapon_tier_"+str(index)])):
+			return ERR_UNAVAILABLE
+		if id in ["fire","frost"] and ("fire" in selected or "frost" in selected):
+			return ERR_UNAVAILABLE
+		selected.append(id)
+	data["weapon_mod_slots_"+str(index)] = selected
+	data["weapon_mod_selected_"+str(index)] = selected[0] if not selected.is_empty() else ""
+	return _save(data,path)
+
+static func open_box(grade: int,path: String=PATH) -> Dictionary:
+	if grade<0 or grade>=Loot.GRADES.size():
+		return {}
+	var data := read(path)
+	var key := "box_grade_"+str(grade)
+	if int(data[key])<=0:
+		return {}
+	var rng := RandomNumberGenerator.new()
+	# Stable opening across save retries; no external service or paid currency.
+	rng.seed = int(data["box_nonce"])*7919+grade*1031+1723
+	var reward := Loot.roll(grade,rng)
+	var tier := int(reward["tier"])
+	var duplicate := false
+	if reward["type"]=="weapon":
+		var index := int(reward["index"])
+		var item_key := "weapon_tier_"+str(index)
+		duplicate = int(data[item_key])>=tier
+		data[item_key] = maxi(int(data[item_key]),tier)
+	else:
+		var slot := str(reward["slot"])
+		var item_key := "armor_tier_"+slot
+		duplicate = bool(data["owned_"+slot]) and int(data[item_key])>=tier
+		if not data["owned_"+slot]:
+			data["owned_"+slot] = true
+			data["equip_"+slot] = true
+		data[item_key] = maxi(int(data[item_key]),tier)
+		reward["name"] = LABELS[slot]
+	reward["parts"] = 1+tier if duplicate else 0
+	data["parts"] += int(reward["parts"])
+	data[key] -= 1
+	data["box_nonce"] += 1
+	if _save(data,path)!=OK:
+		return {}
+	return reward
+static func armor_protection(slot: String,rank: int=0,tier: int=0) -> float:
 	if slot not in SLOTS:
 		return 0.0
-	return float(PROTECTION[slot])+float(ARMOR_STEP[slot])*clampi(rank,0,ARMOR_MAX_RANK)
+	return (float(PROTECTION[slot])+float(ARMOR_STEP[slot])*clampi(rank,0,ARMOR_MAX_RANK))*(1.0+0.08*clampi(tier,0,4))
 static func armor_cost(rank: int) -> Dictionary:
 	var next_rank := clampi(rank,0,ARMOR_MAX_RANK)+1
 	return {"cash":80*next_rank,"parts":3*next_rank}
@@ -202,11 +270,13 @@ static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Erro
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
-		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") else "career")
+		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") or key.begins_with("armor_tier_") else "career")
 		if key=="class_id" or key.begins_with("skill_"):
 			section = "training"
 		if key.begins_with("campaign_"):
 			section = "campaign"
+		if key.begins_with("box_"):
+			section = "loot"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

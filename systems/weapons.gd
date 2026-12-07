@@ -54,9 +54,29 @@ static func mod_rank(data: Dictionary,index: int,id: String) -> int:
 	if id not in MOD_IDS:
 		return 0
 	return clampi(int(data.get("weapon_mod_"+str(index)+"_"+id,0)),0,MOD_MAX)
+static func slot_limit(tier: int) -> int:
+	return 1 if tier<2 else (2 if tier==2 else 3)
+static func mod_selection(data: Dictionary,index: int) -> Array[String]:
+	var result: Array[String] = []
+	var old := str(data.get("weapon_mod_selected_"+str(index),""))
+	var raw = data.get("weapon_mod_slots_"+str(index),[old])
+	if not raw is Array:
+		raw = [old]
+	var limit := slot_limit(int(data.get("weapon_tier_"+str(index),0)))
+	for value in raw:
+		var id := str(value)
+		if mod_rank(data,index,id)<=0 or id in result or result.size()>=limit:
+			continue
+		if id in ["fire","frost"] and ("fire" in result or "frost" in result):
+			continue
+		result.append(id)
+	return result
 static func mod_choice(data: Dictionary,index: int) -> String:
-	var choice := str(data.get("weapon_mod_selected_"+str(index),""))
-	return choice if mod_rank(data,index,choice)>0 else ""
+	var selected := mod_selection(data,index)
+	return selected[0] if not selected.is_empty() else ""
+static func apply_loadout(spec: Dictionary,data: Dictionary,index: int) -> void:
+	for id in mod_selection(data,index):
+		apply_mod(spec,id,mod_rank(data,index,id))
 static func mod_cost(rank: int) -> Dictionary:
 	var next_rank := clampi(rank,0,MOD_MAX)+1
 	return {"cash":95*next_rank,"parts":4*next_rank}

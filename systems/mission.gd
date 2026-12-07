@@ -2,6 +2,12 @@ extends Node2D
 const Operation = preload("res://systems/operation.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const Balance = preload("res://systems/balance.gd")
+const Loot = preload("res://systems/loot.gd")
+const BOX_ART = preload("res://assets/art/recovery_box.svg")
+var loot_rng := RandomNumberGenerator.new()
+var box_drops: Array[Dictionary] = []
+var collected_boxes: Array[int] = []
+var operator_level := 1
 const UI = preload("res://systems/ui_theme.gd")
 const Feedback = preload("res://systems/combat_feedback.gd")
 var feedback_layer
@@ -105,6 +111,7 @@ var light_clock := 0.0
 var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
+	loot_rng.randomize()
 	level = Level.new()
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
@@ -139,6 +146,7 @@ func _ready() -> void:
 		vip.z_index = 2
 		add_child(vip)
 	var career := Profile.read(profile_path)
+	operator_level = Classes.level(int(career["xp"]))
 	player.configure_class(career)
 	player.configure_armor(career)
 	player.configure_weaponry(career)
@@ -570,6 +578,9 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
+		if mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
+			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
+			queue_redraw()
 		if enemy==active_boss:
 			active_boss = null
 			tactical_map.boss = null
@@ -700,6 +711,15 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		local_light.energy = 0.40 + (0.035*sin(light_clock*3.4+i) if sector==2 and i==0 else 0.0)
 		local_light.visible = local_light.position.distance_to(player.position)<900.0
 func _collect() -> void:
+	for i in range(box_drops.size()-1,-1,-1):
+		if collected_boxes.size()<Loot.MAX_SESSION and player.position.distance_to(box_drops[i]["at"])<42.0:
+			var grade := int(box_drops[i]["grade"])
+			collected_boxes.append(grade)
+			box_drops.remove_at(i)
+			gear_notice = "CAIXA "+Loot.GRADES[grade].to_upper()+" · EXTRAIA PARA ABRIR"
+			gear_notice_left = 4.0
+			sound.play_at("cash",player.position,-8)
+			queue_redraw()
 	for i in range(drops.size()-1,-1,-1):
 		if player.position.distance_to(drops[i]["at"])<42.0:
 			cash += int(drops[i]["amount"])
@@ -729,6 +749,12 @@ func _collect_weapon_cache() -> void:
 	gear_notice_left = 5.0
 	sound.play_at("cash",player.position,-8)
 func _draw() -> void:
+	for item in box_drops:
+		var at: Vector2 = item["at"]
+		var tint: Color = Loot.COLORS[int(item["grade"])]
+		draw_circle(at,21.0,Color(tint,0.16))
+		draw_texture_rect(BOX_ART,Rect2(at-Vector2(19,11),Vector2(38,22)),false,tint)
+		draw_arc(at,23.0,0.0,TAU,24,Color(tint,0.8),1.5,true)
 	for item in drops:
 		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
 		draw_rect(Rect2(item["at"]-Vector2(7,4),Vector2(14,8)),Color(0.57,0.68,0.36))
@@ -813,8 +839,10 @@ func finish(won: bool) -> void:
 	sound.set_paused(true)
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
+	if not collected_boxes.is_empty():
+		result_text.text += "\n%d CAIXA(S) %s" % [collected_boxes.size(),"GUARDADA(S) · ABRA NO MENU" if won and saved else "NÃO GUARDADA(S)"]
 	if not recovered.is_empty():
 		result_text.text += "\n%d EQUIPAMENTO(S) %s" % [recovered.size(),"RECUPERADO(S)" if won else "PERDIDO(S)"]
 	if not recovered_weapons.is_empty():
@@ -1086,7 +1114,7 @@ func _update_hud() -> void:
 	if not device_instruction.is_empty():
 		objective.text = device_instruction
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
-	var equipped_mod: String = player.weapon_mods[player.weapon]
+	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:
 		weapon_label.text += " · "+("FOGO" if equipped_mod=="fire" else "GELO")
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
