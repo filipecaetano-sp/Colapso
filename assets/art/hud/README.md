@@ -7,3 +7,5 @@ These are compact derived assets, not the original full-resolution overlay. The 
 
 ## Additional original scalable assets (0.50)
 weapon_frame.svg, status_frame.svg, supply_button.svg, health.svg, vest.svg, cash.svg, crate.svg, ammo.svg, grenade.svg. Original vector artwork inspired by the approved reference's palette; no copied commercial sprites. Runtime controls and text remain separate.
+
+Additional original assets: mask.svg (interaction), knife.svg (melee). The blue supply button and ammo icon are reused for DANO+ with yellow tint. Reference PNG 103624.png is not embedded as a static overlay.

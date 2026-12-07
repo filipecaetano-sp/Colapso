@@ -20,6 +20,15 @@ var movement := Vector2.ZERO
 var aim := Vector2.ZERO
 var aiming := false
 var enabled := true
+var display_movement := Vector2.ZERO
+var display_aim := Vector2.ZERO
+func _process(delta: float) -> void:
+	var old_move := display_movement
+	var old_aim := display_aim
+	display_movement = display_movement.move_toward(movement,delta*13.0)
+	display_aim = display_aim.move_toward(aim,delta*13.0)
+	if old_move!=display_movement or old_aim!=display_aim:
+		queue_redraw()
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -77,7 +86,7 @@ func _draw() -> void:
 	for side in [0,1]:
 		var active: bool = left_id>=0 if side==0 else right_id>=0
 		var origin: Vector2 = (left_origin if side==0 else right_origin) if active else stick_center(side)
-		var offset: Vector2 = (movement if side==0 else aim)*RADIUS
+		var offset: Vector2 = (display_movement if side==0 else display_aim)*RADIUS
 		var radius := VISUAL_RADIUS
 		draw_texture_rect(STICK_SKIN,Rect2(origin-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false,Color(1,1,1,0.86 if active else 0.66))
 		var thumb := origin+offset

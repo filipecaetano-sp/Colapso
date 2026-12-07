@@ -1895,7 +1895,7 @@ func _run() -> void:
 	hud_scene_048.set_physics_process(false)
 	await process_frame
 	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
-	if hud_scene_048.hud_actions.size()!=10 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+	if hud_scene_048.hud_actions.size()!=12 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
 		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
 	for button_048 in hud_scene_048.hud_actions:
@@ -1967,8 +1967,37 @@ func _run() -> void:
 	if hud_scene_048.buy_ammo() or hud_scene_048.cash!=200:
 		fail("no charge on full ammo")
 		return
+	var premium_offer_051: Dictionary = hud_scene_048.premium_offer()
+	if not hud_scene_048.buy_premium() or hud_scene_048.cash!=200-int(premium_offer_051["price"]):
+		fail("premium damage supply purchase")
+		return
+	var premium_before_051 := int(hud_scene_048.premium_rounds[0])
+	hud_scene_048.player.cooldown = 0.0
+	hud_scene_048.player.reload_left = 0.0
+	hud_scene_048.player.magazines[0] = 2
+	if not hud_scene_048.shoot() or int(hud_scene_048.premium_rounds[0])!=premium_before_051-1 or hud_scene_048.player.magazines[0]!=1:
+		fail("premium charge consumed exactly once per successful shot")
+		return
+	if hud_scene_048.shoot() or int(hud_scene_048.premium_rounds[0])!=premium_before_051-1:
+		fail("failed shot must not consume premium charge")
+		return
+	hud_scene_048.show_crate_summary()
+	if hud_scene_048.gear_notice_left<=0.0:
+		fail("interactive crate summary")
+		return
+	grenade_048.set("held",true)
+	grenade_048._process(0.1)
+	if float(grenade_048.get("visual_press"))<=0.0:
+		fail("button press animation")
+		return
+	grenade_048.set("held",false)
+	grenade_048._process(0.2)
+	if float(grenade_048.get("visual_press"))!=0.0:
+		fail("button release animation")
+		return
 	hud_scene_048.queue_free()
 	await process_frame
+	print("PASS 0.51 premium shots crate summary and animated touch feedback")
 	print("PASS 0.50 live health vest and consumable purchases")
 	print("PASS 0.48 circular reference HUD and independent touch action")
 	print("PASS 0.49 generated transparent skins and wider camera")

@@ -76,6 +76,11 @@ var ammo_buy_label: Label
 var grenade_buy_label: Label
 var run_rare_count := 0
 var boss_cache_count := 0
+var premium_buy_button: Button
+var premium_buy_label: Label
+var crate_summary_button: Button
+var premium_rounds: Dictionary = {}
+const PREMIUM_MULTIPLIER := 1.30
 var hud_cash: Label
 var hud_boxes: Label
 var hud_time: Label
@@ -693,6 +698,10 @@ func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
 	var spec: Dictionary = player.weapon_spec()
+	var premium := int(premium_rounds.get(player.weapon,0))>0
+	if premium:
+		premium_rounds[player.weapon] = int(premium_rounds[player.weapon])-1
+	var damage_scale := PREMIUM_MULTIPLIER if premium else 1.0
 	var origin: Vector2 = player.position
 	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
 	var hits: Dictionary = {}
@@ -716,7 +725,7 @@ func shoot() -> bool:
 				end = point
 				break
 			var entry: Dictionary = hits.get(target,{"damage":0.0,"force":Vector2.ZERO,"at":point,"direction":dir})
-			entry["damage"] += float(spec["damage"])*strength
+			entry["damage"] += float(spec["damage"])*strength*damage_scale
 			entry["force"] += dir*float(spec["impact_force"])*strength
 			hits[target] = entry
 			# Never penetrate scenery, including destructible cover.
@@ -1309,16 +1318,19 @@ func _build_hud() -> void:
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
 	_hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
-	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(225,-79),Vector2(70,70),Control.PRESET_BOTTOM_LEFT,_reload)
+	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(-90,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,_reload)
 	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-302,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
-	interact_button = _hud_action(canvas,"action","Interagir",Vector2(-235,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,interact)
+	interact_button = _hud_action(canvas,"action","Interagir",Vector2(20,-294),Vector2(72,72),Control.PRESET_BOTTOM_LEFT,interact)
 	ability_button = _hud_action(canvas,"ability","Habilidade",Vector2(244,-205),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_ability)
 	if is_instance_valid(field_objectives):
 		knife_button = _hud_action(canvas,"knife","Faca",Vector2(145,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,melee)
-	ammo_buy_button = _hud_action(canvas,"buy_ammo","Comprar munição",Vector2(-281,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_ammo)
-	grenade_buy_button = _hud_action(canvas,"buy_grenade","Comprar granada",Vector2(209,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_grenade)
-	ammo_buy_label = _hud_supply_label(canvas,Vector2(-315,-119))
-	grenade_buy_label = _hud_supply_label(canvas,Vector2(175,-119))
+	ammo_buy_button = _hud_action(canvas,"buy_ammo","Comprar munição",Vector2(209,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_ammo)
+	grenade_buy_button = _hud_action(canvas,"buy_grenade","Comprar granada",Vector2(-202,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,buy_grenade)
+	ammo_buy_label = _hud_supply_label(canvas,Vector2(175,-119))
+	grenade_buy_label = _hud_supply_label(canvas,Vector2(-172,-320),Control.PRESET_BOTTOM_RIGHT)
+	premium_buy_button = _hud_action(canvas,"buy_premium","Reforço de dano",Vector2(-281,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_premium)
+	premium_buy_label = _hud_supply_label(canvas,Vector2(-315,-119))
+	crate_summary_button = _hud_action(canvas,"crates","Caixas da missão",Vector2(-65,83),Vector2(52,52),Control.PRESET_TOP_RIGHT,show_crate_summary)
 	gear_panel = PanelContainer.new()
 	canvas.add_child(gear_panel)
 	gear_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.06,0.88),Color("#779084"),8.0))
@@ -1373,10 +1385,10 @@ func _hud_frame(texture: Texture2D,margin: int) -> StyleBoxTexture:
 		skin.set_content_margin(side,float(margin))
 	return skin
 
-func _hud_supply_label(parent: Node,offset: Vector2) -> Label:
+func _hud_supply_label(parent: Node,offset: Vector2,preset: int=Control.PRESET_CENTER_BOTTOM) -> Label:
 	var label := Label.new()
 	parent.add_child(label)
-	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	label.set_anchors_and_offsets_preset(preset)
 	label.offset_left = offset.x
 	label.offset_right = offset.x+140
 	label.offset_top = offset.y
@@ -1423,6 +1435,31 @@ func buy_ammo() -> bool:
 	sound.play_at("cash",player.position,-10)
 	_update_hud()
 	return true
+
+func premium_offer() -> Dictionary:
+	var capacity := int(Weapons.DATA[player.weapon]["capacity"])
+	var count := clampi(capacity*4-int(premium_rounds.get(player.weapon,0)),0,capacity*2)
+	var base := 2 if int(Weapons.DATA[player.weapon]["family"])==2 or player.weapon>=5 else 1
+	return {"count":count,"price":count*base*3}
+
+func buy_premium() -> bool:
+	if state!="active":
+		return false
+	var offer := premium_offer()
+	if int(offer["count"])<=0 or cash<int(offer["price"]):
+		return false
+	cash -= int(offer["price"])
+	premium_rounds[player.weapon] = int(premium_rounds.get(player.weapon,0))+int(offer["count"])
+	sound.play_at("cash",player.position,-10)
+	_update_hud()
+	return true
+
+func show_crate_summary() -> void:
+	if state!="active":
+		return
+	gear_notice = "CAIXAS %d · RARAS %d · EQUIPAMENTOS EXTRAÍVEIS %d" % [run_cache_count+collected_boxes.size()+boss_cache_count,run_rare_count,recovered_weapons.size()+recovered.size()]
+	gear_notice_left = 4.0
+	_update_hud()
 
 func buy_grenade() -> bool:
 	if state!="active" or cash<GRENADE_PRICE or player.grenades>=player.grenade_capacity():
@@ -1539,7 +1576,7 @@ func _update_hud() -> void:
 	hud_cash.text = "$ %d" % cash
 	hud_boxes.text = "CAIXAS %d · RARAS %d" % [run_cache_count+collected_boxes.size()+boss_cache_count,run_rare_count] if is_instance_valid(field_objectives) else "CAIXAS %d" % [run_cache_count+collected_boxes.size()]
 	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
-	stats.text = "%d ABATES · Nv.%d" % [kills,operator_level]
+	stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:
@@ -1555,6 +1592,7 @@ func _update_hud() -> void:
 	reload_bar.value = clampf(1.0-player.reload_left/float(player.weapon_spec()["reload"]),0.0,1.0) if reloading else 0.0
 	reload_button.tooltip_text = "Recarregando" if reloading else "Recarregar"
 	reload_button.set("counter","..." if reloading else str(player.reserves[player.weapon]))
+	reload_button.set("progress",reload_bar.value if reloading else 0.0)
 	reload_button.queue_redraw()
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.tooltip_text = "Granadas: %d" % player.grenades
@@ -1565,6 +1603,7 @@ func _update_hud() -> void:
 		knife_button.disabled = knife_left>0.0
 		knife_button.tooltip_text = "Faca (ilimitada)"
 		knife_button.set("counter","∞")
+		knife_button.set("progress",1.0-knife_left/RunRules.KNIFE_COOLDOWN if knife_left>0.0 else 0.0)
 		knife_button.queue_redraw()
 	hud_vest.text = "COLETE %d%%" % roundi(player.slot_protection("vest")*100.0) if player.equipment.get("vest",false) else "SEM COLETE"
 	gear_label.text = "PROTEÇÃO TOTAL %d%%" % roundi(player.damage_reduction()*100.0)
@@ -1574,7 +1613,17 @@ func _update_hud() -> void:
 	grenade_buy_button.disabled = cash<GRENADE_PRICE or player.grenades>=player.grenade_capacity()
 	grenade_buy_label.text = "GRANADA +1 · $%d" % GRENADE_PRICE if player.grenades<player.grenade_capacity() else "GRANADAS CHEIAS"
 	ammo_buy_button.queue_redraw()
+	grenade_buy_button.set("counter","%d/%d" % [player.grenades,player.grenade_capacity()])
 	grenade_buy_button.queue_redraw()
+	var premium_deal := premium_offer()
+	var premium_count := int(premium_rounds.get(player.weapon,0))
+	premium_buy_button.disabled = int(premium_deal["count"])<=0 or cash<int(premium_deal["price"])
+	premium_buy_button.set("selected",premium_count>0)
+	premium_buy_button.set("counter",str(premium_count))
+	premium_buy_label.text = "DANO+ %d · $%d" % [premium_deal["count"],premium_deal["price"]] if int(premium_deal["count"])>0 else "DANO+ CHEIO"
+	premium_buy_button.queue_redraw()
+	crate_summary_button.set("counter",str(run_cache_count+collected_boxes.size()+boss_cache_count))
+	crate_summary_button.queue_redraw()
 	gear_panel.visible = gear_notice_left>0.0
 	if gear_panel.visible:
 		gear_panel.get_node("Notice").text = gear_notice

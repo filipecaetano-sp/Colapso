@@ -107,3 +107,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.49.0: três PNGs de HUD derivados da arte gerada, controles funcionais e câmera 0,84×. Correção do teste de oito botões e limpeza de toque na pausa. CI pendente.
 
 0.50.0: nine scalable HUD assets, actual vest protection and mission-cash ammo/grenade purchases. Prepared while 0.49 CI runs; device validation pending.
+
+0.50 HUD refinement: premium damage charges (+30% per successful shot), interactive crate summary, mask/knife icons, animated button feedback, smooth visual joystick return. CI pending.

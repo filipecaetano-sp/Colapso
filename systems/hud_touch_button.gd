@@ -3,12 +3,26 @@ const BUTTON_SKIN = preload("res://assets/art/hud/button.png")
 const SUPPLY_SKIN = preload("res://assets/art/hud/supply_button.svg")
 const AMMO_ICON = preload("res://assets/art/hud/ammo.svg")
 const GRENADE_ICON = preload("res://assets/art/hud/grenade.svg")
+const CRATE_ICON = preload("res://assets/art/hud/crate.svg")
+const MASK_ICON = preload("res://assets/art/hud/mask.svg")
+const KNIFE_ICON = preload("res://assets/art/hud/knife.svg")
 # Independent touch ownership, including a third finger while both sticks are active.
 var symbol := "action"
 var counter := ""
 var touch_id := -1
 var held := false
 var touch_enabled := true
+var visual_press := 0.0
+var visual_disabled := 0.0
+var progress := 0.0
+var selected := false
+func _process(delta: float) -> void:
+	var previous := visual_press
+	var old_disabled := visual_disabled
+	visual_press = move_toward(visual_press,1.0 if held or is_pressed() else 0.0,delta*12.0)
+	visual_disabled = move_toward(visual_disabled,1.0 if disabled else 0.0,delta*9.0)
+	if previous!=visual_press or old_disabled!=visual_disabled:
+		queue_redraw()
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		reset_touch()
@@ -52,16 +66,21 @@ func _draw() -> void:
 	var c := size*0.5
 	var r := minf(size.x,size.y)*0.5-2
 	var tint := Color("#ffdddd")
-	if disabled:
-		tint.a = 0.38
+	tint.a = lerpf(1.0,0.38,visual_disabled)
+	var scale_factor := 1.0-visual_press*0.085
+	draw_set_transform(c*(1.0-scale_factor),0.0,Vector2.ONE*scale_factor)
 	var edge := Color("#ff7777") if held or is_pressed() else Color("#d84b4b")
 	if disabled:
 		edge.a = 0.4
-	var opacity := 0.38 if disabled else (1.0 if held or is_pressed() else 0.80)
-	var supply := symbol in ["buy_ammo","buy_grenade"]
+	var opacity := lerpf(0.80+0.20*visual_press,0.38,visual_disabled)
+	var supply := symbol in ["buy_ammo","buy_grenade","buy_premium","crates"]
 	draw_texture_rect(SUPPLY_SKIN if supply else BUTTON_SKIN,Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0),false,Color(1,1,1,opacity))
-	if held and not disabled:
-		draw_arc(c,r-2,0,TAU,40,edge,2,true)
+	if visual_press>0.01 and not disabled:
+		draw_arc(c,r-2,0,TAU,40,Color(edge,visual_press),2,true)
+	if selected:
+		draw_arc(c,r-4,0,TAU,48,Color("#f6cf5a"),2,true)
+	if progress>0.0:
+		draw_arc(c,r-3,-PI*0.5,-PI*0.5+TAU*clampf(progress,0.0,1.0),48,Color("#b3e7ff"),3,true)
 	var s := r*0.54
 	match symbol:
 		"reload":
@@ -69,20 +88,17 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([c+Vector2(s,-s*0.8),c+Vector2(s*1.05,0),c+Vector2(s*0.4,-s*0.35)]),tint)
 			for x in [-5,5]:
 				draw_line(c+Vector2(x,-5),c+Vector2(x,8),tint,4,true)
-		"grenade","buy_grenade","buy_ammo":
-			var art := AMMO_ICON if symbol=="buy_ammo" else GRENADE_ICON
-			draw_texture_rect(art,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+		"grenade","buy_grenade","buy_ammo","buy_premium":
+			var art := AMMO_ICON if symbol in ["buy_ammo","buy_premium"] else GRENADE_ICON
+			draw_texture_rect(art,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,Color("#f7c94d")*tint if symbol=="buy_premium" else tint)
 			if supply:
 				draw_string(ThemeDB.fallback_font,c+Vector2(-5,-s-2),"+",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b5f3ff"))
 		"knife":
-			draw_colored_polygon(PackedVector2Array([c+Vector2(-s, s),c+Vector2(-s*0.4,-s*0.1),c+Vector2(s,-s),c+Vector2(s*0.45,s*0.05)]),tint)
-			draw_line(c+Vector2(-s*0.9,s*0.35),c+Vector2(-s*0.3,s*0.9),tint,3,true)
+			draw_texture_rect(KNIFE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
 		"ability":
 			draw_polyline(PackedVector2Array([c+Vector2(-s,0),c+Vector2(-s*0.55,0),c+Vector2(-s*0.2,-s),c+Vector2(s*0.15,s),c+Vector2(s*0.5,0),c+Vector2(s,0)]),tint,3,true)
-		"action":
-			draw_arc(c,s,0,TAU,28,tint,2,true)
-			draw_line(c-Vector2(s,0),c+Vector2(s,0),tint,2,true)
-			draw_line(c-Vector2(0,s),c+Vector2(0,s),tint,2,true)
+		"action","crates":
+			draw_texture_rect(MASK_ICON if symbol=="action" else CRATE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
 		"pause":
 			for y in [-7,0,7]:
 				draw_line(c+Vector2(-s,y),c+Vector2(s,y),tint,3,true)
@@ -95,3 +111,4 @@ func _draw() -> void:
 		var at := c+Vector2(r*0.45,r*0.62)
 		draw_circle(at,maxf(11,width*0.5+4),Color("#201215"))
 		draw_string(font,at+Vector2(-width*0.5,5),counter,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE)
+	draw_set_transform(Vector2.ZERO)
