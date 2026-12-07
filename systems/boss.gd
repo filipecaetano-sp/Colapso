@@ -24,6 +24,10 @@ var locked_aim := Vector2.RIGHT
 var anchor_point := Vector2.ZERO
 signal shockwave(at: Vector2)
 
+func configure_actor_art() -> void:
+	art.boss_skin = true
+	art.herald_skin = variant=="herald"
+
 func _ready() -> void:
 	kind = "brute"
 	super._ready()
@@ -31,8 +35,6 @@ func _ready() -> void:
 	health = max_health
 	speed = 62.0
 	damage = 24.0
-	art.boss_skin = true
-	art.herald_skin = variant=="herald"
 	art.queue_redraw()
 	for child in get_children():
 		if child is CollisionShape2D and child.shape is CircleShape2D:

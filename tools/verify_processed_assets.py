@@ -49,8 +49,8 @@ def verify_bundle(root):
             required_art.update(f"survivor_{gun}_{state}_{i:02}.png" for i in range(count))
     for state in ("idle","walk","run","strafe_left","strafe_right"):
         required_art.update(f"survivor_feet_{state}_{i:02}.png" for i in range(1 if state=="idle" else 8))
-    for state in ("idle","walk","attack"):
-        required_art.update(f"zombie_{state}_{i:02}.png" for i in range(8))
+    if any(n.startswith("zombie_") for n in art):
+        raise ValueError("Retired generic zombie art in processed bundle")
     required_art.update(f"preview_{kind}.png" for kind in ("pistol","smg","shotgun","rifle","revolver","sniper"))
     if not required_art.issubset(art):
         raise ValueError(f"Missing licensed art: {required_art-set(art)}")

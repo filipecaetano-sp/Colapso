@@ -13,7 +13,7 @@ func _run() -> void:
 	scene.weather.advance(1.0,false)
 	scene._update_environment_lighting(1.0,false)
 	print("Raster road active: ",scene.level.road_texture.resource_path)
-	print("Raster zombie states: ",scene.player.art.raster_frames.size())
+	print("Custom monster sprites are exclusive for walker, runner and brute")
 	print("Raster survivor sequences: ",scene.player.art.survivor_frames.size())
 	print("Pavement texture: ",scene.level.pavement_texture.resource_path)
 	print("Interior texture: ",scene.level.interior_texture.resource_path)

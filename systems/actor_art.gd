@@ -7,9 +7,6 @@ const BOOT_ARMOR = preload("res://assets/art/boot_armor.svg")
 const HELMET = preload("res://assets/art/helmet_armor.svg")
 const VEST = preload("res://assets/art/vest_armor.svg")
 const SOLDIER = preload("res://assets/art/soldier.svg")
-const WALKER = preload("res://assets/art/infected.svg")
-const RUNNER = preload("res://assets/art/runner.svg")
-const BRUTE = preload("res://assets/art/brute.svg")
 const WARDEN = preload("res://assets/art/warden.svg")
 const HERALD = preload("res://assets/art/herald.svg")
 const CONTACT = preload("res://assets/art/contact_shadow.svg")
@@ -281,16 +278,6 @@ static func attack_extension(windup: float,length: float,recovery: float,duratio
 		return p*p*(3.0-2.0*p)
 	return 0.0
 
-func _infected_tint() -> Color:
-	return INFECTED_PALETTES[posmod(appearance_variant,INFECTED_PALETTES.size())]
-
-func _infected_frame(state: String,moving: bool) -> int:
-	if state=="attack":
-		if strike_left>0.0:
-			return clampi(3+floori(4.0*strike_left/maxf(strike_duration,0.01)),3,7)
-		return clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
-	return cycle_index(stride_phase,8) if moving else posmod(floori(animation_clock*4.0),8)
-
 const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
 const REGENERATOR = preload("res://assets/art/regenerator.svg")
@@ -298,14 +285,13 @@ const FROSTGUARD = preload("res://assets/art/frostguard.svg")
 const SHIELDED = preload("res://assets/art/shielded.svg")
 const BLOATER = preload("res://assets/art/bloater.svg")
 const CLASS_GEAR = {"assault":preload("res://assets/art/class_assault.svg"),"medic":preload("res://assets/art/class_medic.svg"),"heavy":preload("res://assets/art/class_heavy.svg")}
-const ACTORS = {"regenerator":REGENERATOR,"frostguard":FROSTGUARD,"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":SHIELDED,"bloater":BLOATER}
+const ACTORS = {"regenerator":REGENERATOR,"frostguard":FROSTGUARD,"soldier":SOLDIER,"spitter":SPITTER,"charger":CHARGER,"shielded":SHIELDED,"bloater":BLOATER}
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
 var class_id := "assault"
 var armor_ranks: Dictionary = {}
 var ability_glow := 0.0
 var armor_overlay := true
-var death_sprite: Texture2D
 static var gear_textures: Dictionary = {}
 const GEAR_KEYS := ["class_assault","class_medic","class_heavy","vest","helmet","boots"]
 
@@ -320,8 +306,20 @@ func configure_identity(id: String,ranks: Dictionary) -> void:
 func identity_texture() -> Texture2D:
 	return gear_texture("class_"+class_id,CLASS_GEAR[class_id])
 
+func requires_custom_atlas() -> bool:
+	return not boss_skin and kind in ["walker","runner","brute"]
+
 func body_texture() -> Texture2D:
-	return (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
+	if boss_skin:
+		return HERALD if herald_skin else WARDEN
+	match kind:
+		"walker":
+			return CIVILIAN_ATLAS
+		"runner":
+			return runner_atlas
+		"brute":
+			return primordial_atlas
+	return ACTORS.get(kind,SOLDIER)
 
 func _draw_operator_kit(tint: Color) -> void:
 	if equipment.get("gloves",false):
@@ -362,9 +360,7 @@ var death_direction := Vector2.ZERO
 var death_travel := 0.0
 var gait_angle := 0.0
 var equipment: Dictionary = {}
-static var raster_frames: Dictionary = {}
 static var survivor_frames: Dictionary = {}
-static var raster_checked := false
 static var raster_users := 0
 var animation_clock := 0.0
 var stride_phase := 0.0
@@ -414,10 +410,6 @@ func react_to_hit(force: Vector2) -> void:
 	queue_redraw()
 func begin_death(force: Vector2,travel: float) -> void:
 	corpse_age = 0.0
-	if not uses_native_infected_atlas() and kind in ["walker","runner"] and raster_frames.size()==3:
-		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving_visual else "idle")
-		var frame := _infected_frame(state,moving_visual)
-		death_sprite = raster_frames[state][frame]
 	dead = true
 	fall = 0.0
 	death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(facing)
@@ -437,15 +429,15 @@ func _ready() -> void:
 		var candidate := load(RUNNER_ATLAS_PATH) as Texture2D
 		if candidate!=null and candidate.get_size()==Vector2(RUNNER_CELL*6,RUNNER_CELL*4):
 			runner_atlas = candidate
-		else:
-			push_warning("Infectada 02 atlas inválido; usando arte anterior")
+
 	if kind=="brute" and not boss_skin and ResourceLoader.exists(PRIMORDIAL_PATH):
 		var monster_texture := load(PRIMORDIAL_PATH) as Texture2D
 		if monster_texture!=null and monster_texture.get_size()==Vector2(PRIMORDIAL_COLUMNS*PRIMORDIAL_CELL,8*PRIMORDIAL_CELL):
 			primordial_atlas = monster_texture
-		else:
-			push_warning("Primordial atlas inválido; usando arte anterior")
-	if uses_native_infected_atlas() or uses_primordial_atlas():
+
+	if requires_custom_atlas():
+		if body_texture()==null:
+			push_error("Required custom monster atlas unavailable: "+kind)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if appearance_variant<0:
 		appearance_variant = posmod(get_instance_id(),INFECTED_PALETTES.size())
@@ -453,20 +445,6 @@ func _ready() -> void:
 		stride_phase = float(posmod(get_instance_id(),97))/97.0
 		animation_clock = float(posmod(get_instance_id(),31))*0.071
 	raster_users += 1
-	if not raster_checked:
-		raster_checked = true
-		for state in ["idle","walk","attack"]:
-			var frames: Array[Texture2D] = []
-			for i in range(8):
-				var path := "res://assets/art/generated/zombie_%s_%02d.png" % [state,i]
-				if ResourceLoader.exists(path):
-					var tex = load(path)
-					if tex is Texture2D:
-						frames.append(tex)
-			if frames.size()==8:
-				raster_frames[state] = frames
-		if raster_frames.size()!=3:
-			raster_frames.clear()
 	if raster_users==1:
 		for key in GEAR_KEYS:
 			var gear_path := "res://assets/art/generated/gear_%s.png" % key
@@ -548,8 +526,7 @@ func _draw() -> void:
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
-	if kind in ["walker","runner"] and not uses_runner_atlas():
-		tint *= _infected_tint()
+	# Keep the approved artwork's native colors, except for hit/death feedback.
 	var shadow_center := Vector2(3,5)
 	var shadow_scale := Vector2.ONE*scale_value
 	var shadow_alpha := 0.65
@@ -589,22 +566,9 @@ func _draw() -> void:
 	if uses_native_infected_atlas():
 		_draw_native_infected(tint if not dead else Color(0.89,0.84,0.79,0.98))
 		return
-	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
-		# Keep the licensed body silhouette during death instead of swapping
-		# to the unrelated provisional vector artwork.
-		var corpse: Texture2D = death_sprite if death_sprite!=null else raster_frames["idle"][0]
-		var settled := death_progress(fall)
-		draw_set_transform(death_direction*death_travel*settled,death_facing+PI/2.0+death_rotation*settled,Vector2(1.0+settled*0.25,1.0-settled*0.22))
-		draw_texture_rect(corpse,Rect2(-32,-32,64,64),false,tint.darkened(0.12+fall*0.20))
-		draw_set_transform(Vector2.ZERO)
-		return
-	if kind in ["walker","runner"] and not dead and raster_frames.size()==3:
-		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving else "idle")
-		var frame := _infected_frame(state,moving)
-		var sprite: Texture2D = raster_frames[state][frame]
-		var sway := sin(stride_phase*TAU)*float(visual_profile[5])*minf(1.0,move_blend) if moving else 0.0
-		draw_set_transform(impact_offset,facing+PI/2.0+sway,Vector2.ONE)
-		draw_texture_rect(sprite,Rect2(-32,-32,64,64),false,tint if kind=="walker" else tint*Color(0.84,0.84,0.77))
+	# Never fall through to the legacy vector rig for a replaced monster.
+	# Missing textures are a build error; no silent old sprite substitution.
+	if requires_custom_atlas():
 		draw_set_transform(Vector2.ZERO)
 		return
 	if kind=="soldier" and survivor_frames.size()==17 and not dead:
@@ -688,7 +652,5 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 func _exit_tree() -> void:
 	raster_users = maxi(0,raster_users-1)
 	if raster_users==0:
-		raster_frames.clear()
 		survivor_frames.clear()
 		gear_textures.clear()
-		raster_checked = false

@@ -35,24 +35,6 @@ def asphalt():
     url="https://opengameart.org/sites/default/files/asphalt_road_2_1.jpg"
     cc0(page)
     convert(download(url),"asphalt_hd.png","scale=512:512:flags=lanczos,format=rgba",url,page)
-def zombie():
-    page="https://opengameart.org/node/36209"
-    url="https://opengameart.org/sites/default/files/tds_zombie.zip"
-    cc0(page)
-    with zipfile.ZipFile(io.BytesIO(download(url))) as archive:
-        names=[i.filename for i in archive.infolist() if i.filename.lower().endswith(".png") and i.file_size<4*1024*1024 and "__MACOSX" not in i.filename]
-        print("Licensed zombie PNG candidates:",names[:30],flush=True)
-        groups={}
-        for state,pattern in [("idle","idle"),("walk","move|walk"),("attack","attack")]:
-            frames=[n for n in names if re.search(pattern,n,re.I) and re.search(r"\d+\.png$",n,re.I)]
-            frames=sorted(frames,key=natural)
-            if len(frames)<4: raise ValueError("Cannot safely identify individual "+state+" frames: "+str(frames[:10]))
-            groups[state]=frames
-        for state,frames in groups.items():
-            for i in range(8):
-                n=frames[round(i*(len(frames)-1)/7)]
-                convert(archive.read(n),f"zombie_{state}_{i:02}.png","format=rgba,scale=256:256:force_original_aspect_ratio=decrease:flags=lanczos,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page)
-        print("PASS 24 imported zombie animation frames",flush=True)
 def survivor_archive():
     # OGA's displayed filename is Top_Down_Survivor.zip, but Drupal
     # appends a numeric suffix to the actual downloadable filename.
@@ -134,11 +116,11 @@ def weapon_previews():
             if not candidates: raise ValueError("Missing weapon preview "+kind)
             n=sorted(candidates,key=lambda n:(len(Path(n).stem),n))[0]
             convert(archive.read(n),"preview_"+kind+".png","format=rgba,scale=384:144:force_original_aspect_ratio=decrease:flags=lanczos,pad=384:144:(ow-iw)/2:(oh-ih)/2:color=black@0",url+"#"+n,page,"CC0","Kay Lousberg")
-for action in [asphalt,zombie,survivor,concrete,interior,weapon_previews]:
+for action in [asphalt,survivor,concrete,interior,weapon_previews]:
     try: action()
     except Exception as exc:
         print("ART FALLBACK",action.__name__,str(exc),flush=True)
-        prefix={asphalt:"asphalt_hd",zombie:"zombie_",survivor:"survivor_",concrete:"concrete_hd",interior:"interior_hd",weapon_previews:"preview_"}[action]
+        prefix={asphalt:"asphalt_hd",survivor:"survivor_",concrete:"concrete_hd",interior:"interior_hd",weapon_previews:"preview_"}[action]
         for p in OUT.glob(prefix+"*.png"):
             p.unlink()
             REPORT.pop(p.name,None)

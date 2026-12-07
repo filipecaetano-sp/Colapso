@@ -2197,7 +2197,7 @@ func _run() -> void:
 	print("PASS 0.53 civilian path heading attack recovery and corpse anchor")
 	print("PASS 0.51 original civilian atlas 23 frames and progressive inactive states")
 	print("PASS 0.52 native RGBA civilian atlas and aligned fall orientation")
-	# Verify the runner's selector even before the optional source is uploaded.
+	# Runner is now a required custom atlas.
 	var nurse_054 = art_script.new()
 	nurse_054.kind = "runner"
 	root.add_child(nurse_054)
@@ -2248,10 +2248,8 @@ func _run() -> void:
 			return
 		print("PASS runner 02 actual native RGBA atlas active")
 	else:
-		if nurse_054.uses_runner_atlas():
-			fail("runner fallback unexpected")
-			return
-		print("PENDING runner 02 PNG upload; previous runner art retained")
+		fail("required runner atlas missing")
+		return
 	nurse_054.begin_death(Vector2.RIGHT,8.0)
 	if nurse_054.runner_frame()!=15:
 		fail("runner fall starts")
@@ -2263,7 +2261,7 @@ func _run() -> void:
 		return
 	nurse_054.queue_free()
 	await process_frame
-	print("PASS 0.53.1 runner 02 atlas selector and fallback")
+	print("PASS 0.53.1 runner 02 atlas selector and mandatory texture")
 	var primordial_055 = art_script.new()
 	primordial_055.kind = "brute"
 	root.add_child(primordial_055)
@@ -2374,12 +2372,32 @@ func _run() -> void:
 		print("PASS 0.57 primordial attack commitment cancellation and corpse fade")
 		print("PASS primordial 176 extracted poses and texture active")
 	else:
-		if primordial_055.uses_primordial_atlas():
-			fail("primordial fallback")
-			return
-		print("PENDING primordial asset upload")
+		fail("required primordial atlas missing")
+		return
 	primordial_055.queue_free()
 	await process_frame
+	var replacement_paths_060 := {"walker":"res://assets/art/infected01/civilian.png","runner":"res://assets/art/infected02/infectada02_runner.png","brute":"res://assets/art/primordial01/primordial.png"}
+	for kind_060 in replacement_paths_060:
+		var art_060 = art_script.new()
+		art_060.kind = kind_060
+		root.add_child(art_060)
+		var texture_060: Texture2D = art_060.body_texture()
+		if not art_060.requires_custom_atlas() or texture_060==null or texture_060.resource_path!=replacement_paths_060[kind_060]:
+			fail("replacement texture exclusive: "+kind_060)
+			return
+		art_060.begin_attack(0.4,Vector2.RIGHT)
+		art_060.update_art(0.1,Vector2.ZERO,Vector2.RIGHT)
+		if art_060.body_texture()!=texture_060:
+			fail("replacement changed during attack")
+			return
+		art_060.begin_death(Vector2.RIGHT,6.0)
+		art_060.update_art(0.6,Vector2.ZERO,Vector2.ZERO)
+		if art_060.body_texture()!=texture_060:
+			fail("replacement changed during death")
+			return
+		art_060.queue_free()
+	await process_frame
+	print("PASS 0.60 exclusive custom monster atlases through attack and death")
 	print("PASS 0.55 primordial eight direction and combat state selection")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3

@@ -24,7 +24,18 @@ func _run() -> void:
 		actor.kind = kind
 		root.add_child(actor)
 		var active: bool = actor.uses_civilian_atlas() if kind=="walker" else (actor.uses_runner_atlas() if kind=="runner" else actor.uses_primordial_atlas())
-		if not require(active,kind+" actual atlas active"):
+		if not require(active and actor.requires_custom_atlas(),kind+" actual atlas active"):
+			return
+		var texture: Texture2D = actor.body_texture()
+		if not require(texture!=null and texture.resource_path.begins_with("res://assets/art/") and not texture.resource_path.ends_with(".svg"),kind+" exclusive native sprite"):
+			return
+		actor.begin_attack(0.4,Vector2.RIGHT)
+		actor.update_art(0.1,Vector2.ZERO,Vector2.RIGHT)
+		if not require(actor.body_texture()==texture,kind+" same texture in attack"):
+			return
+		actor.begin_death(Vector2.RIGHT,6.0)
+		actor.update_art(0.6,Vector2.ZERO,Vector2.ZERO)
+		if not require(actor.body_texture()==texture,kind+" same texture in death"):
 			return
 		actor.queue_free()
 	await process_frame

@@ -124,7 +124,11 @@ func _ready() -> void:
 	add_child(collider)
 	art = Art.new()
 	art.kind = kind
+	configure_actor_art()
 	add_child(art)
+
+func configure_actor_art() -> void:
+	pass
 func advance(delta: float) -> void:
 	if dead or not is_instance_valid(target):
 		return
