@@ -204,7 +204,7 @@ def main():
     for kind,(asset,size) in MATERIALS.items(): material(report,kind,asset,size)
     for kind,asset in MODELS.items(): model(report,kind,asset)
     manifest.write_text(json.dumps(report,indent=2),encoding="utf-8")
-    assert len([k for k in report if k.startswith("render_")])==len(MODELS)
+    assert all(f"render_{kind}.png" in report for kind in MODELS)
     print("PASS 0.41 seven photographic materials and three 3D-rendered props")
     print("PASS 0.42 nine licensed 3D-rendered props")
     print("PASS 0.45 fifteen licensed 3D-rendered props")

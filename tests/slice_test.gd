@@ -1259,6 +1259,23 @@ func _run() -> void:
 	identity.queue_free()
 	await process_frame
 	print("PASS 0.23 unique class kits, armor ranks and infected silhouettes")
+	var gear_actor_048 = load("res://systems/actor_art.gd").new()
+	root.add_child(gear_actor_048)
+	if gear_actor_048.gear_textures.size()!=6:
+		fail("six tactical equipment renders")
+		return
+	for key_048 in gear_actor_048.GEAR_KEYS:
+		var texture_048: Texture2D = gear_actor_048.gear_textures[key_048]
+		if maxi(texture_048.get_width(),texture_048.get_height())<256 or maxi(texture_048.get_width(),texture_048.get_height())>512:
+			fail("tactical texture budget")
+			return
+	gear_actor_048.configure_identity("medic",{"vest":3})
+	if gear_actor_048.identity_texture()!=gear_actor_048.gear_textures["class_medic"]:
+		fail("rendered equipment selection")
+		return
+	gear_actor_048.queue_free()
+	await process_frame
+	print("PASS 0.48 rendered class kits and three armor pieces")
 	var demolition = load("res://scenes/mission.tscn").instantiate()
 	demolition.profile_path = PATH
 	root.add_child(demolition)
@@ -1993,7 +2010,7 @@ func _run() -> void:
 	root.add_child(hd_scene_041)
 	hd_scene_041.set_physics_process(false)
 	await physics_frame
-	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=15:
+	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=19:
 		fail("photographic art and rendered meshes loaded")
 		return
 	for key_041 in hd_scene_041.level.model_textures:
@@ -2027,7 +2044,7 @@ func _run() -> void:
 		world_042.open_campaign = true
 		root.add_child(world_042)
 		await physics_frame
-		if world_042.model_textures.size()!=15:
+		if world_042.model_textures.size()!=19:
 			fail("complete model library")
 			return
 		for item_042 in world_042.props:
@@ -2057,6 +2074,42 @@ func _run() -> void:
 		fail("rendered prop aspect ratio")
 		return
 	print("PASS 0.45 fifteen models, thematic placement and aspect preservation")
+	for key_046 in ["surgical_table","med_cart","lab_station","containment_pod"]:
+		if not rendered_042.has(key_046):
+			fail("original medical prop not integrated "+key_046)
+			return
+	print("PASS 0.46 nineteen rendered props including four medical themes")
+	var graphics_047 = load("res://systems/graphics.gd")
+	var temp_047 := "user://colapso_graphics_test.cfg"
+	DirAccess.remove_absolute(temp_047+".graphics")
+	if graphics_047.read(temp_047)!=3 or graphics_047.save(temp_047,1)!=OK or graphics_047.read(temp_047)!=1:
+		fail("graphics setting persistence")
+		return
+	DirAccess.remove_absolute(temp_047+".graphics")
+	for tier_047 in range(4):
+		var quality_world_047 = level_script_032.new()
+		quality_world_047.graphics_tier = tier_047
+		quality_world_047.campaign_stage = 1
+		quality_world_047.open_campaign = true
+		root.add_child(quality_world_047)
+		await physics_frame
+		var limit_047: int = [512,1024,2048,2048][tier_047]
+		var atlas_047: int = [900,1800,3600,3600][tier_047]
+		var model_047: int = [384,512,1024,1024][tier_047]
+		if quality_world_047.environment_materials["industrial"].get_width()!=limit_047 or quality_world_047.room_art_atlas.get_width()!=atlas_047:
+			fail("graphics tier physical texture resolution")
+			return
+		for tex_047 in quality_world_047.model_textures.values():
+			if maxi(tex_047.get_width(),tex_047.get_height())>model_047:
+				fail("graphics tier model texture budget")
+				return
+		quality_world_047.refresh_shadow_occluders(quality_world_047.world_entry,true)
+		if quality_world_047.active_occluders>graphics_047.SHADOW_BUDGET[tier_047]:
+			fail("graphics tier shadow budget")
+			return
+		quality_world_047.queue_free()
+		await process_frame
+	print("PASS 0.47 persisted graphics quality and real texture and shadow budgets")
 
 
 

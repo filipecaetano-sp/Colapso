@@ -1,5 +1,7 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
+const Graphics = preload("res://systems/graphics.gd")
+var graphics_button: Button
 const Classes = preload("res://systems/classes.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Campaign = preload("res://systems/campaign.gd")
@@ -64,6 +66,7 @@ func _ready() -> void:
 	var recovery := _button(footer,"CAIXAS · %d" % Loot.count(career),_start.bind("recovery"),Vector2(155,42))
 	if Loot.count(career)>0:
 		UI.primary(recovery)
+	graphics_button = _button(footer,"GRÁFICOS: "+Graphics.NAMES[Graphics.read(profile_path)].to_upper(),_graphics,Vector2(180,42))
 	_button(footer,"CONTROLES",_controls,Vector2(150,42))
 	_button(footer,"CRÉDITOS",_credits,Vector2(150,42))
 func _label(parent: Control,value: String,font_size: int=18,tint: Color=UI.TEXT) -> Label:
@@ -197,6 +200,34 @@ func _build_operations(parent: Control) -> void:
 	_label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],17,UI.MUTED)
 func _start(mode: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/"+mode+".tscn")
+func _graphics() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Qualidade gráfica"
+	dialog.ok_button_text = "APLICAR"
+	var content := VBoxContainer.new()
+	content.custom_minimum_size = Vector2(580,160)
+	content.add_theme_constant_override("separation",16)
+	dialog.add_child(content)
+	var choices := OptionButton.new()
+	choices.custom_minimum_size.y = 48
+	for name_text in Graphics.NAMES:
+		choices.add_item(name_text)
+	choices.select(Graphics.read(profile_path))
+	content.add_child(choices)
+	var description := Label.new()
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.text = Graphics.DESCRIPTION[choices.selected]+" Aplique antes de iniciar a próxima missão."
+	content.add_child(description)
+	choices.item_selected.connect(func(index: int): description.text = Graphics.DESCRIPTION[index]+" Aplique antes de iniciar a próxima missão.")
+	dialog.confirmed.connect(func():
+		if Graphics.save(profile_path,choices.selected)==OK:
+			graphics_button.text = "GRÁFICOS: "+Graphics.NAMES[choices.selected].to_upper()
+		else:
+			push_warning("Não foi possível salvar qualidade gráfica.")
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640,240))
 func _controls() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Controles"

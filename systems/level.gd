@@ -1,4 +1,6 @@
 extends Node2D
+const Graphics = preload("res://systems/graphics.gd")
+var graphics_tier := 3
 const FLOOR = preload("res://assets/art/asphalt.svg")
 const CRATE = preload("res://assets/art/crate.svg")
 const CAR = preload("res://assets/art/car.svg")
@@ -68,7 +70,7 @@ func refresh_shadow_occluders(at: Vector2,force: bool=false) -> void:
 			candidates.append({"node":occluder,"distance":distance})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
 	var selected := {}
-	for i in range(mini(MAX_ACTIVE_OCCLUDERS,candidates.size())):
+	for i in range(mini(int(Graphics.SHADOW_BUDGET[Graphics.valid(graphics_tier)]),candidates.size())):
 		selected[candidates[i]["node"]] = true
 	for occluder in shadow_occluders:
 		if is_instance_valid(occluder):
@@ -175,9 +177,27 @@ func global_spawn_candidates(at: Vector2) -> Array[Vector2]:
 		return sampled
 	return result
 
+# Lower quality changes texel density, not the physical repeat period.
+func _surface_repeat_size(tex: Texture2D) -> Vector2:
+	var path := tex.resource_path
+	if path.contains("/photo_") and (path.ends_with("_low.png") or path.ends_with("_medium.png")):
+		return Vector2(2048,2048)
+	return tex.get_size()
+
+func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE) -> void:
+	var period := _surface_repeat_size(tex)
+	if period==tex.get_size():
+		draw_texture_rect(tex,rect,true,tint)
+		return
+	var points := PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
+	var uv := PackedVector2Array()
+	for point in points:
+		uv.append((point-rect.position)/period)
+	draw_polygon(points,PackedColorArray([tint]),uv,tex)
+
 func _draw_global_ground() -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
-	draw_texture_rect(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),true)
+	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80))
 	# Irregular islands of photographic grass and broken concrete, away from doors,
 	# goals and road strips. Ground-only detail does not imply collision.
 	for entry in WorldPlans.landscape(campaign_stage):
@@ -189,7 +209,7 @@ func _draw_global_ground() -> void:
 		var face := PackedVector2Array([p+sz*Vector2(0.10,0.23),p+sz*Vector2(0.42,0.04),p+sz*Vector2(0.83,0.12),p+sz*Vector2(0.99,0.50),p+sz*Vector2(0.79,0.91),p+sz*Vector2(0.30,0.98),p+sz*Vector2(0.02,0.66)])
 		var uv := PackedVector2Array()
 		for point in face:
-			uv.append(point/patch_texture.get_size())
+			uv.append(point/_surface_repeat_size(patch_texture))
 		draw_polygon(face,PackedColorArray([Color(0.69,0.75,0.63,0.85) if patch_kind=="grass" else Color(0.69,0.70,0.66,0.82)]),uv,patch_texture)
 	# Photographic surface strips replace flat-color roads. UVs follow the actual
 	# length and width of each segment rather than stretching a single image.
@@ -203,7 +223,7 @@ func _draw_global_ground() -> void:
 			var face := PackedVector2Array([a+n,b+n,b-n,a-n])
 			var uv := PackedVector2Array()
 			for point in face:
-				uv.append(point/road_texture.get_size())
+				uv.append(point/_surface_repeat_size(road_texture))
 			draw_polygon(face,PackedColorArray([Color("#b6bcb0")]),uv,road_texture)
 		draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
 	for raw in world_plan["zones"]:
@@ -220,7 +240,7 @@ var room_art_atlas: Texture2D
 
 func _load_photographic_art() -> void:
 	for id in ["industrial","clinical","wall","roof","grass","road","rubble"]:
-		var path := "res://assets/art/generated/photo_%s.png" % id
+		var path := Graphics.asset_path("photo_"+str(id),graphics_tier)
 		if ResourceLoader.exists(path):
 			var image = load(path)
 			if image is Texture2D:
@@ -229,8 +249,8 @@ func _load_photographic_art() -> void:
 					rubble_texture = image
 				else:
 					environment_materials[id] = image
-	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart"]:
-		var path := "res://assets/art/generated/render_%s.png" % kind
+	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart","surgical_table","med_cart","lab_station","containment_pod"]:
+		var path := Graphics.asset_path("render_"+str(kind),graphics_tier)
 		if ResourceLoader.exists(path):
 			var image = load(path)
 			if image is Texture2D:
@@ -329,7 +349,7 @@ func _load_environment_materials() -> void:
 	for id in fallback:
 		var path := "res://assets/art/generated/env_%s.png" % id
 		var texture: Texture2D = fallback[id]
-		if ResourceLoader.exists(path):
+		if (graphics_tier>=2 or id=="oil") and ResourceLoader.exists(path):
 			var raster = load(path)
 			if raster is Texture2D:
 				texture = raster
@@ -427,7 +447,7 @@ func _draw_polygon_facilities() -> void:
 		var tex: Texture2D = environment_materials[facility["floor"]]
 		var uv := PackedVector2Array()
 		for point in polygon:
-			uv.append(point/tex.get_size())
+			uv.append(point/_surface_repeat_size(tex))
 		draw_polygon(polygon,PackedColorArray([Color("#c3ccc3")]),uv,tex)
 		var bounds: Rect2 = facility["bounds"]
 		var center := bounds.get_center()
@@ -452,7 +472,7 @@ func _draw_angled_walls() -> void:
 		var tex: Texture2D = environment_materials["wall"]
 		var uv := PackedVector2Array()
 		for point in face:
-			uv.append(point/tex.get_size())
+			uv.append(point/_surface_repeat_size(tex))
 		draw_polygon(face,PackedColorArray([Color("#a1aca3")]),uv,tex)
 		draw_line(a-normal*half,b-normal*half,Color("#a2ada3"),2.0,true)
 		draw_line(a+normal*half,b+normal*half,Color("#333e3b"),3.0,true)
@@ -486,7 +506,7 @@ func _ready() -> void:
 	_load_environment_materials()
 	_load_photographic_art()
 	if open_campaign:
-		var atlas_path := "res://assets/art/generated/room_art_%d.png" % campaign_stage
+		var atlas_path := Graphics.asset_path("room_art_"+str(campaign_stage),graphics_tier)
 		if ResourceLoader.exists(atlas_path):
 			room_art_atlas = load(atlas_path) as Texture2D
 	_load_prop_detail()
@@ -1058,7 +1078,7 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 		return PackedVector2Array()
 	return nav.get_point_path(a,b)
 func _draw() -> void:
-	draw_texture_rect(road_texture,Rect2(0,0,WIDTH,HEIGHT),true)
+	_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT))
 	if not world_plan.is_empty():
 		_draw_global_ground()
 		_draw_ground_decals()
@@ -1080,7 +1100,7 @@ func _draw() -> void:
 
 func _draw_route_corridors() -> void:
 	for rect in route_corridors:
-		draw_texture_rect(pavement_texture,rect,true,Color("#afb8ad"))
+		_draw_surface(pavement_texture,rect,Color("#afb8ad"))
 		draw_rect(rect.grow(-5),Color("#73887d"),false,2)
 		for i in range(6):
 			draw_rect(Rect2(rect.position+Vector2(16+float(i)*43.0,rect.size.y*0.5),Vector2(22,4)),Color("#c5b88f"))
@@ -1105,10 +1125,10 @@ func _draw_annex_ground() -> void:
 		var s := int(ground["sector"])
 		var x := float(s)*1200.0
 		var floor_art: Texture2D = environment_materials[str(ground["floor"])]
-		draw_texture_rect(floor_art,Rect2(x+42,BASE_HEIGHT,1116,HEIGHT-BASE_HEIGHT-40),true,Color("#9ca39a"))
+		_draw_surface(floor_art,Rect2(x+42,BASE_HEIGHT,1116,HEIGHT-BASE_HEIGHT-40),Color("#9ca39a"))
 		for lane in ground["paths"]:
 			var rect: Rect2 = lane
-			draw_texture_rect(pavement_texture,rect,true,Color("#b8bcb0"))
+			_draw_surface(pavement_texture,rect,Color("#b8bcb0"))
 			draw_rect(rect.grow(-6),Color(0.38,0.47,0.43,0.65),false,3)
 			if rect.size.x>450.0:
 				for i in range(10):
@@ -1120,14 +1140,14 @@ func _draw_annex_ground() -> void:
 func _draw_standard_ground() -> void:
 	for sector in range(3):
 		var x: float = 1200.0*sector
-		draw_texture_rect(pavement_texture,Rect2(x+44,1245,1112,150),true)
+		_draw_surface(pavement_texture,Rect2(x+44,1245,1112,150))
 		for i in range(8):
 			var at := Vector2(x+80.0+i*135.0,1375.0)
 			draw_rect(Rect2(at,Vector2(80,8)),Color(0.63,0.62,0.47,0.25))
 		for y in [44,875]:
-			draw_texture_rect(environment_materials["grass"],Rect2(x+45,y,1110,350),true)
+			_draw_surface(environment_materials["grass"],Rect2(x+45,y,1110,350))
 		for y in [400,855]:
-			draw_texture_rect(pavement_texture,Rect2(x+42,y,1116,28),true)
+			_draw_surface(pavement_texture,Rect2(x+42,y,1116,28))
 		for j in range(12):
 			draw_rect(Rect2(x+45+j*95,634,45,5),Color(0.63,0.59,0.43,0.44))
 		for y in [420,852]:
@@ -1193,7 +1213,7 @@ func _draw_geometry() -> void:
 		if room_metadata.has(rect):
 			floor_art = environment_materials[room_metadata[rect]["floor"]]
 		if not is_instance_valid(room_art_atlas) or not room_metadata.has(rect):
-			draw_texture_rect(floor_art,rect,true,Color(0.90,0.91,0.87) if room_metadata.has(rect) else Color(0.79,0.81,0.78))
+			_draw_surface(floor_art,rect,Color(0.90,0.91,0.87) if room_metadata.has(rect) else Color(0.79,0.81,0.78))
 		if room_metadata.has(rect):
 			draw_string(ThemeDB.fallback_font,rect.position+Vector2(34,35),str(room_metadata[rect]["name"]).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#adb9ad"))
 			draw_rect(rect.grow(-28),Color(0.48,0.56,0.49,0.20),false,2)
@@ -1210,8 +1230,8 @@ func _draw_geometry() -> void:
 		var main: Rect2 = facility["main"]
 		var wing: Rect2 = facility["wing"]
 		var tex: Texture2D = environment_materials[facility["floor"]]
-		draw_texture_rect(tex,main,true,Color("#c5cac3"))
-		draw_texture_rect(tex,wing,true,Color("#c5cac3"))
+		_draw_surface(tex,main,Color("#c5cac3"))
+		_draw_surface(tex,wing,Color("#c5cac3"))
 		draw_string(ThemeDB.fallback_font,main.position+Vector2(34,main.size.y*0.54),str(facility["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b1c0b1"))
 		draw_line(main.get_center()-Vector2(40,0),main.get_center()+Vector2(40,0),Color(0.7,0.75,0.59,0.24),2)
 	_draw_room_identity()
@@ -1228,7 +1248,7 @@ func _draw_geometry() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(rect.position.x,rect.end.y),rect.end,rect.end+Vector2(32,30),Vector2(rect.position.x,rect.end.y)+Vector2(32,30)]),Color(0.025,0.035,0.032,0.23))
 		draw_rect(rect,Color(0.29,0.30,0.29))
 		if rect.size.x>100 and rect.size.y>100:
-			draw_texture_rect(environment_materials["roof"],rect.grow(-5),true,Color(0.87,0.88,0.85))
+			_draw_surface(environment_materials["roof"],rect.grow(-5),Color(0.87,0.88,0.85))
 			# Raised roof trim and two low-profile ventilation details, wholly inside collider.
 			draw_rect(rect.grow(-8),Color(0.43,0.47,0.44,0.8),false,4)
 			for vent_index in range(2):
@@ -1239,7 +1259,7 @@ func _draw_geometry() -> void:
 				for fin in range(5):
 					draw_line(vent.position+Vector2(5,5+fin*5),vent.position+Vector2(37,5+fin*5),Color("#273432"),2)
 		else:
-			draw_texture_rect(environment_materials["wall"],rect,true,Color(0.71,0.73,0.70))
+			_draw_surface(environment_materials["wall"],rect,Color(0.71,0.73,0.70))
 		var bottom := rect.end.y
 		draw_rect(Rect2(rect.position.x,bottom-6,rect.size.x,6),Color(0.13,0.15,0.16,0.90))
 		draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color(0.64,0.64,0.59,0.65),2.0)
@@ -1330,7 +1350,7 @@ func _draw_operation_details() -> void:
 		var accent: Color = [Color("#9e9a75"),Color("#b49a5e"),Color("#a96253")][s]
 		var apron := Rect2(x+46,435,1108,420)
 		if s>0:
-			draw_texture_rect(pavement_texture,apron,true,Color(0.66,0.67,0.63,0.78))
+			_draw_surface(pavement_texture,apron,Color(0.66,0.67,0.63,0.78))
 			for y in [445.0,843.0]:
 				draw_line(Vector2(x+55,y),Vector2(x+1145,y),accent,3.0,true)
 			for i in range(9):
@@ -1362,28 +1382,28 @@ func _draw_chapter_ground() -> void:
 		var slab := Rect2(x+42,42,1116,1356)
 		match campaign_stage:
 			0:
-				draw_texture_rect(environment_materials["grass"],Rect2(x+44,44,1112,390),true)
-				draw_texture_rect(environment_materials["grass"],Rect2(x+44,910,1112,480),true)
+				_draw_surface(environment_materials["grass"],Rect2(x+44,44,1112,390))
+				_draw_surface(environment_materials["grass"],Rect2(x+44,910,1112,480))
 				for y in [430.0,875.0]:
-					draw_texture_rect(pavement_texture,Rect2(x+44,y,1112,28),true)
+					_draw_surface(pavement_texture,Rect2(x+44,y,1112,28))
 				for i in range(12):
 					draw_rect(Rect2(x+55+i*95,634,46,5),Color("#92866a"))
 			1:
-				draw_texture_rect(environment_materials["industrial"],slab,true,Color("#89948e"))
+				_draw_surface(environment_materials["industrial"],slab,Color("#89948e"))
 				for y in [440.0,930.0]:
 					draw_rect(Rect2(x+52,y,1096,34),Color("#353e3b"))
 					for i in range(27):
 						draw_line(Vector2(x+55+i*40,y+2),Vector2(x+79+i*40,y+30),Color("#9a8652"),6.0,true)
 			2:
-				draw_texture_rect(pavement_texture,slab,true,Color("#b1ad9b"))
+				_draw_surface(pavement_texture,slab,Color("#b1ad9b"))
 				for i in range(5):
 					var bay := Rect2(x+65+i*220,475,185,92)
 					draw_rect(bay,Color(0.82,0.77,0.58,0.35),false,3)
 					draw_line(bay.position+Vector2(12,12),bay.position+Vector2(12,80),Color("#b5ad8b"),4)
 				draw_rect(Rect2(x+48,720,1104,46),Color(0.19,0.34,0.29,0.48))
 			3:
-				draw_texture_rect(environment_materials["industrial"],slab,true,Color("#9ba9a6"))
-				draw_texture_rect(environment_materials["clinical"],Rect2(x+45,465,1110,415),true,Color("#8eaba9"))
+				_draw_surface(environment_materials["industrial"],slab,Color("#9ba9a6"))
+				_draw_surface(environment_materials["clinical"],Rect2(x+45,465,1110,415),Color("#8eaba9"))
 				for y in [475.0,870.0]:
 					draw_line(Vector2(x+50,y),Vector2(x+1150,y),Color("#639790"),5)
 				for i in range(8):

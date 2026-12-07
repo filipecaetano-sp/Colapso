@@ -57,6 +57,8 @@ const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
+const Graphics = preload("res://systems/graphics.gd")
+var graphics_tier := 3
 const Classes = preload("res://systems/classes.gd")
 const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
 const QUOTAS := [12,18,24]
@@ -114,9 +116,10 @@ const NEUTRAL_LIGHT = preload("res://assets/art/neutral_light.svg")
 var shadow_quality_enabled := true
 var local_shadow_index := -1
 var lighting_refresh_left := 0.0
+var cached_room_lights: Array[Vector2] = []
 
 func _configure_soft_shadows(light: PointLight2D) -> void:
-	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5 if graphics_tier==3 else Light2D.SHADOW_FILTER_NONE
 	light.shadow_filter_smooth = 1.2
 	light.shadow_color = Color(0.035,0.055,0.05,0.62)
 	light.shadow_item_cull_mask = 1
@@ -133,7 +136,10 @@ var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
+	graphics_tier = Graphics.read(profile_path)
+	shadow_quality_enabled = graphics_tier>=2
 	level = Level.new()
+	level.graphics_tier = graphics_tier
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
 	level.open_campaign = campaign_stage>=0 and campaign_stage<4
@@ -193,6 +199,7 @@ func _ready() -> void:
 	sound.listener = player
 	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
+	weather.particle_limit = int(Graphics.RAIN_COUNT[graphics_tier])
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
 	if Campaign.valid(campaign_stage):
@@ -829,7 +836,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	var refresh_lighting := lighting_refresh_left<=0.0
 	if refresh_lighting:
-		lighting_refresh_left = 0.125
+		lighting_refresh_left = 0.125 if graphics_tier==3 else 0.25
 		if shadow_quality_enabled:
 			level.refresh_shadow_occluders(player.position)
 	light_clock = fposmod(light_clock+delta,60.0)
@@ -846,12 +853,14 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			var room_b: Rect2 = level.interiors[sector*2+1]
 			placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
 		else:
-			var fixtures: Array[Vector2] = []
-			for room in level.annex_rooms:
-				var rect: Rect2 = room
-				fixtures.append(rect.get_center())
-			fixtures.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.distance_squared_to(player.position)<b.distance_squared_to(player.position))
-			placements = [fixtures[0],fixtures[1],fixtures[2]]
+			if refresh_lighting or cached_room_lights.size()!=3:
+				var fixtures: Array[Vector2] = []
+				for room in level.annex_rooms:
+					var rect: Rect2 = room
+					fixtures.append(rect.get_center())
+				fixtures.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.distance_squared_to(player.position)<b.distance_squared_to(player.position))
+				cached_room_lights.assign(fixtures.slice(0,3))
+			placements = [cached_room_lights[0],cached_room_lights[1],cached_room_lights[2]]
 	if player.position.y>1440.0 and level.world_plan.is_empty():
 		var local_sector := clampi(floori(player.position.x/1200.0),0,2)
 		placements = [level.annex_light_anchors[local_sector*3],level.annex_light_anchors[local_sector*3+1],level.annex_light_anchors[local_sector*3+2]]
@@ -879,12 +888,12 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		var flicker := 0.055*sin(light_clock*3.4+i)+0.022*sin(light_clock*11.0) if emergency and i==0 else 0.0
 		local_light.energy = (0.52 if inside and i==0 else 0.36)+flicker
 		var distance: float = local_light.position.distance_to(player.position)
-		local_light.visible = distance<850.0
+		local_light.visible = i<int(Graphics.LIGHT_COUNT[graphics_tier]) and distance<850.0
 		if local_light.visible and distance<nearest_distance:
 			nearest_shadow = i
 			nearest_distance = distance
 	# At most two shadow maps: the player lamp plus one nearby fixture.
-	local_shadow_index = nearest_shadow if shadow_quality_enabled else -1
+	local_shadow_index = nearest_shadow if shadow_quality_enabled and graphics_tier==3 else -1
 	for i in range(scene_lights.size()):
 		scene_lights[i].shadow_enabled = i==local_shadow_index
 func _collect() -> void:

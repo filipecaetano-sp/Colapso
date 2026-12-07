@@ -516,5 +516,38 @@ func _run() -> void:
 		view_043.queue_free()
 		await process_frame
 	print("PASS 0.43 four furnished world captures")
+	var graphics_046 = load("res://systems/graphics.gd")
+	var profile_046 := "user://visual_quality_046.cfg"
+	for tier_046 in [0,3]:
+		if graphics_046.save(profile_046,tier_046)!=OK:
+			push_error("CAPTURE FAILED quality persistence")
+			quit(1)
+			return
+		var hospital_046 = load("res://scenes/campaign_3.tscn").instantiate()
+		hospital_046.profile_path = profile_046
+		root.add_child(hospital_046)
+		hospital_046.set_physics_process(false)
+		for item_046 in hospital_046.level.props:
+			if str(item_046.get("style",""))=="surgical_table":
+				var bed_046: Rect2 = item_046["rect"]
+				hospital_046.player.position = bed_046.get_center()+Vector2(0,100)
+				break
+		for slot_046 in ["helmet","vest","boots"]:
+			hospital_046.player.set_equipment(slot_046,true)
+		hospital_046.camera.reset_smoothing()
+		hospital_046._update_environment_lighting(1.0,true)
+		hospital_046._update_hud()
+		await create_timer(0.35).timeout
+		await RenderingServer.frame_post_draw
+		var shot_046 := root.get_texture().get_image()
+		if shot_046.is_empty() or shot_046.save_png(out.path_join("hospital_quality_%d.png" % tier_046))!=OK:
+			push_error("CAPTURE FAILED quality comparison")
+			quit(1)
+			return
+		hospital_046.sound.stop_all()
+		hospital_046.queue_free()
+		await process_frame
+	DirAccess.remove_absolute(profile_046+".graphics")
+	print("PASS 0.46 hospital and tactical equipment captures low and ultra")
 	await create_timer(0.15).timeout
 	quit(0)
