@@ -46,11 +46,28 @@ func civilian_frame() -> int:
 	if hurt>0.0:
 		return 13 if hurt>0.06 else 14
 	if attack>0.0 or strike_left>0.0:
-		var p := 1.0-clampf(attack/maxf(0.01,attack_length),0.0,1.0) if attack>0.0 else clampf(strike_left/maxf(0.01,strike_duration),0.0,1.0)
-		return 10+mini(2,floori(p*3.0))
+		return civilian_attack_frame(attack,attack_length,strike_left,strike_duration)
 	if moving_visual:
 		return (6 if move_blend>1.06 else 2)+cycle_index(stride_phase,4)
 	return posmod(floori(animation_clock*2.0),2)
+
+# Windup advances to the contact pose; recovery holds contact briefly before retracting.
+static func civilian_attack_frame(windup: float,length: float,recovery: float,duration: float) -> int:
+	if windup>0.0:
+		var p := 1.0-clampf(windup/maxf(0.01,length),0.0,1.0)
+		return 10+mini(2,floori(p*3.0))
+	var remaining := clampf(recovery/maxf(0.01,duration),0.0,1.0)
+	return 12 if remaining>0.5 else (11 if remaining>0.2 else 10)
+
+func civilian_visual_heading(direction: Vector2,aim: Vector2) -> Vector2:
+	# Pathfinding can move sideways relative to the target. Animate the actual
+	# travel direction except during committed attacks and hit reactions.
+	if uses_civilian_atlas() and attack<=0.0 and strike_left<=0.0 and hurt<=0.0 and direction.length_squared()>0.025:
+		return direction
+	return aim
+
+func civilian_body_offset() -> Vector2:
+	return death_direction*death_travel*death_progress(fall) if dead else impact_offset
 
 static func civilian_frame_angle(frame: int,heading: float) -> float:
 	# Frame 17 ends head-right, while the settled corpse frames face left.
@@ -63,7 +80,7 @@ static func civilian_frame_angle(frame: int,heading: float) -> float:
 func _draw_civilian(tint: Color) -> void:
 	var frame := civilian_frame()
 	var settled := death_progress(fall) if dead else 0.0
-	var center := death_direction*death_travel*settled if dead else impact_offset
+	var center := civilian_body_offset()
 	var heading := death_facing+death_rotation*settled if dead else facing
 	var angle := civilian_frame_angle(frame,heading)
 	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
@@ -324,7 +341,9 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	motion = direction
 	if aim.length_squared()>0.01:
 		aim_angle = aim.angle()
-		facing = lerp_angle(facing,aim_angle,minf(1.0,delta*float(visual_profile[3])))
+	var visual_heading := civilian_visual_heading(direction,aim)
+	if visual_heading.length_squared()>0.01:
+		facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
 	if direction.length_squared()>0.025:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
 	if not moving_visual:
@@ -343,8 +362,18 @@ func _draw() -> void:
 		tint = Color(0.72,0.69,0.60,0.95)
 	if kind in ["walker","runner"]:
 		tint *= _infected_tint()
+	var shadow_center := Vector2(3,5)
+	var shadow_scale := Vector2.ONE*scale_value
+	var shadow_alpha := 0.65
+	if uses_civilian_atlas():
+		shadow_center += civilian_body_offset()
+		if dead:
+			shadow_scale *= Vector2(1.0+0.28*death_progress(fall),1.0-0.32*death_progress(fall))
+			shadow_alpha *= 1.0-0.08*float(civilian_decay_stage(corpse_age))
+	draw_set_transform(shadow_center,0.0,shadow_scale)
+	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,shadow_alpha))
+	# Status rings and warning markers must remain at the actor's normal origin.
 	draw_set_transform(Vector2(3,5),0.0,Vector2.ONE*scale_value)
-	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,0.65))
 	if attack>0.0 and not dead and kind in ["spitter","charger"]:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)

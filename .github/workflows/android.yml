@@ -132,6 +132,7 @@ jobs:
           grep -F "PASS HUD non-overlap, single-weapon guard and short tap feedback" /tmp/godot-slice.log
           grep -F "PASS 0.51 original civilian atlas 23 frames and progressive inactive states" /tmp/godot-slice.log
           grep -F "PASS 0.52 native RGBA civilian atlas and aligned fall orientation" /tmp/godot-slice.log
+          grep -F "PASS 0.53 civilian path heading attack recovery and corpse anchor" /tmp/godot-slice.log
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log

@@ -2098,8 +2098,40 @@ func _run() -> void:
 		if Vector2.DOWN.rotated(original_052.civilian_frame_angle(0,heading_052)).dot(heading_vector_052)<0.99 or Vector2.RIGHT.rotated(original_052.civilian_frame_angle(17,heading_052)).dot(heading_vector_052)<0.99 or Vector2.LEFT.rotated(original_052.civilian_frame_angle(18,heading_052)).dot(heading_vector_052)<0.99:
 			fail("native civilian fall and corpse direction alignment")
 			return
+	# Test every attack phase without relying on a particular physics frame rate.
+	var motion_053 = art_script.new()
+	motion_053.kind = "walker"
+	root.add_child(motion_053)
+	if motion_053.civilian_attack_frame(0.34,0.34,0.0,0.12)!=10 or motion_053.civilian_attack_frame(0.04,0.34,0.0,0.12)!=12 or motion_053.civilian_attack_frame(0.0,0.34,0.10,0.12)!=12 or motion_053.civilian_attack_frame(0.0,0.34,0.04,0.12)!=11 or motion_053.civilian_attack_frame(0.0,0.34,0.01,0.12)!=10:
+		fail("civilian attack contact and recovery timing")
+		return
+	if motion_053.civilian_visual_heading(Vector2.DOWN,Vector2.RIGHT)!=Vector2.DOWN:
+		fail("civilian path-aligned visual heading")
+		return
+	motion_053.attack = 0.2
+	if motion_053.civilian_visual_heading(Vector2.DOWN,Vector2.RIGHT)!=Vector2.RIGHT:
+		fail("civilian attack remains aimed at target")
+		return
+	motion_053.cancel_attack()
+	motion_053.hurt = 0.1
+	if motion_053.civilian_visual_heading(Vector2.DOWN,Vector2.RIGHT)!=Vector2.RIGHT:
+		fail("civilian hit reaction heading")
+		return
+	motion_053.kind = "runner"
+	motion_053.hurt = 0.0
+	if motion_053.civilian_visual_heading(Vector2.DOWN,Vector2.RIGHT)!=Vector2.RIGHT:
+		fail("other archetypes preserve original heading")
+		return
+	motion_053.kind = "walker"
+	motion_053.begin_death(Vector2.RIGHT,10.0)
+	motion_053.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	if motion_053.civilian_body_offset().distance_to(Vector2(10,0))>0.01:
+		fail("civilian shadow and corpse share the same displacement")
+		return
+	motion_053.queue_free()
 	original_052.queue_free()
 	await process_frame
+	print("PASS 0.53 civilian path heading attack recovery and corpse anchor")
 	print("PASS 0.51 original civilian atlas 23 frames and progressive inactive states")
 	print("PASS 0.52 native RGBA civilian atlas and aligned fall orientation")
 	var detail_world_037 = level_script_032.new()
