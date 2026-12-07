@@ -1,5 +1,6 @@
 extends Control
 const RADIUS := 66.0
+const VISUAL_RADIUS := 95.0
 const DEADZONE := 0.10
 const FIRE_ON := 0.20
 const FIRE_OFF := 0.13
@@ -63,18 +64,25 @@ func _drag(event: InputEventScreenDrag) -> void:
 		aim = response(raw)
 		aiming = raw.length()>(FIRE_OFF if aiming else FIRE_ON)
 	queue_redraw()
+func stick_center(side: int) -> Vector2:
+	return Vector2(112 if side==0 else size.x-112,size.y-120)
 func _draw() -> void:
 	for side in [0,1]:
 		var active: bool = left_id >= 0 if side == 0 else right_id >= 0
-		var origin: Vector2 = (left_origin if side == 0 else right_origin) if active else Vector2(112 if side == 0 else size.x-112,size.y-104)
+		var origin: Vector2 = (left_origin if side == 0 else right_origin) if active else stick_center(side)
 		var offset: Vector2 = (movement if side == 0 else aim)*RADIUS
-		var accent := Color(0.38,0.64,0.78,0.64) if side==0 else Color(0.84,0.30,0.32,0.68)
-		accent.a *= 1.0 if active else 0.52
-		draw_circle(origin,RADIUS,Color(0.025,0.03,0.04,0.30 if active else 0.11))
-		draw_arc(origin,RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.19),1.5,true)
-		draw_arc(origin,RADIUS-5,0,TAU,64,accent,2.0,true)
+		var accent := Color(0.95,0.32,0.33,0.86)
+		accent.a *= 1.0 if active else 0.72
+		draw_circle(origin,VISUAL_RADIUS,Color(0.13,0.015,0.025,0.53 if active else 0.42),true,-1,true)
+		for ring in range(12,90,5):
+			draw_arc(origin,float(ring),0,TAU,64,Color(0.78,0.18,0.20,0.10),1,true)
+		draw_arc(origin,VISUAL_RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.19),1.5,true)
+		draw_arc(origin,VISUAL_RADIUS-5,0,TAU,64,accent,2.0,true)
 		for i in range(4):
 			var dir := Vector2.from_angle(i*PI/2.0)
-			draw_line(origin+dir*(RADIUS-13),origin+dir*(RADIUS-5),accent,2.0,true)
-		draw_circle(origin+offset,24,Color(0.20,0.23,0.26,0.52 if active else 0.23))
+			draw_line(origin+dir*(VISUAL_RADIUS-13),origin+dir*(VISUAL_RADIUS-5),accent,2.0,true)
+		draw_circle(origin+offset,31,Color(0.02,0.02,0.025,0.87),true,-1,true)
+		draw_circle(origin+offset,23,Color(0.32,0.33,0.34,0.86),true,-1,true)
+		draw_line(origin+offset-Vector2(10,0),origin+offset+Vector2(10,0),Color.WHITE,1,true)
+		draw_line(origin+offset-Vector2(0,10),origin+offset+Vector2(0,10),Color.WHITE,1,true)
 		draw_arc(origin+offset,24,0,TAU,32,accent,2.0,true)

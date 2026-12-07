@@ -1890,6 +1890,37 @@ func _run() -> void:
 		fail("seeded campaign loot distribution")
 		return
 	print("PASS 0.47 campaign knife, temporary weapons, rare extraction and boss progression")
+	var hud_scene_048 = load("res://scenes/campaign_1.tscn").instantiate()
+	root.add_child(hud_scene_048)
+	hud_scene_048.set_physics_process(false)
+	await process_frame
+	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
+	if hud_scene_048.hud_actions.size()!=7 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+		fail("reference HUD placement")
+		return
+	for button_048 in hud_scene_048.hud_actions:
+		if not bounds_048.encloses(button_048.get_global_rect()):
+			fail("touch button outside viewport")
+			return
+	var grenade_048: Button = hud_scene_048.grenade_button
+	hud_scene_048.player.grenades = 2
+	hud_scene_048._update_hud()
+	var press_048 := InputEventScreenTouch.new()
+	press_048.index = 8
+	press_048.pressed = true
+	press_048.position = grenade_048.get_global_rect().get_center()
+	grenade_048._input(press_048)
+	if hud_scene_048.player.grenades!=1 or grenade_048.get("touch_id")!=8:
+		fail("direct independent grenade touch")
+		return
+	press_048.pressed = false
+	grenade_048._input(press_048)
+	if grenade_048.get("touch_id")!=-1:
+		fail("release independent action touch")
+		return
+	hud_scene_048.queue_free()
+	await process_frame
+	print("PASS 0.48 circular reference HUD and independent touch action")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

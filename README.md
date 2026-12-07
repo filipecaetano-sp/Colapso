@@ -101,3 +101,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.45.0 aprovada integralmente na build #100 (110.876.963 bytes). 0.46.0 integra instalações técnicas, quatro modelos médicos, quatro perfis gráficos, seis equipamentos táticos e correções de compatibilidade e custo de atualização das luzes. CI pendente; não há medição de FPS em Android nem equivalência SAS 4 comprovada.
 
 0.47.0: mudança de prioridade após teste manual do jogador. Campanha com faca, pistola, loot temporário, caixas raras permanentes, subchefe/chefe final e ajustes de controle e vento. Modos livres ainda legados. CI pendente; 0.46.0 é a última versão aprovada (#101).
+
+0.48.0: HUD de combate reformulado com radar circular, controles vermelhos, botões independentes, armas e munição inferiores e contadores superiores. CI e teste Android pendentes. Menu e economia ainda serão revisados.

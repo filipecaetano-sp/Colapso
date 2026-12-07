@@ -46,7 +46,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real 2D render ",image.get_size())
-	if scene.player_panel.get_global_rect().end.x>scene.objective_panel.get_global_rect().position.x or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
+	if scene.tactical_map.get_global_rect().position.x>30.0 or scene.weapon_panel.get_global_rect().position.y<550.0 or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
 		push_error("CAPTURE FAILED gameplay HUD bounds")
 		quit(1)
 		return

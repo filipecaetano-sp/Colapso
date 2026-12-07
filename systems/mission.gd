@@ -60,6 +60,12 @@ const Enemy = preload("res://systems/enemy.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const TacticalMap = preload("res://systems/tactical_map.gd")
 const Controls = preload("res://systems/controls.gd")
+const TouchAction = preload("res://systems/hud_touch_button.gd")
+var hud_cash: Label
+var hud_boxes: Label
+var hud_time: Label
+var hud_actions: Array[Button] = []
+var run_cache_count := 0
 const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
 const Sound = preload("res://systems/sound.gd")
@@ -997,6 +1003,7 @@ func _collect_weapon_cache() -> void:
 	if item.is_empty():
 		return
 	var index: int = item["weapon"]
+	run_cache_count += 1
 	if is_instance_valid(field_objectives):
 		var run_tier := int(item.get("tier",0))
 		var permanent := bool(item.get("permanent",false))
@@ -1148,153 +1155,137 @@ func _build_hud() -> void:
 		player.damaged.connect(director.track_damage)
 	controls = Controls.new()
 	canvas.add_child(controls)
+	# Reference-driven compact HUD. Real live values only.
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color("#24272c")
+	var health_fill := StyleBoxFlat.new()
+	health_fill.bg_color = Color("#b33b42")
 	var top := PanelContainer.new()
 	player_panel = top
-	top.position = Vector2(16,14)
-	top.custom_minimum_size = Vector2(306,0)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025,0.028,0.033,0.82)
-	panel_style.border_color = Color(0.47,0.49,0.52,0.65)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(2)
-	panel_style.border_width_left = 3
-	panel_style.border_color = Color("#8d3d3e")
-	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
-		panel_style.set_content_margin(side,9.0)
-	top.add_theme_stylebox_override("panel",panel_style)
 	canvas.add_child(top)
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	top.position = Vector2(12,202)
+	top.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var col := VBoxContainer.new()
 	top.add_child(col)
-	stats = Label.new()
-	stats.add_theme_font_size_override("font_size",16)
-	col.add_child(stats)
-	health_label = Label.new()
-	health_label.add_theme_font_size_override("font_size",17)
-	col.add_child(health_label)
+	col.add_theme_constant_override("separation",2)
+	health_label = _hud_label(col,"",16,Color("#eeeeea"))
 	health_bar = ProgressBar.new()
 	health_bar.max_value = 100
 	health_bar.show_percentage = false
-	health_bar.custom_minimum_size = Vector2(282,11)
-	var health_fill := StyleBoxFlat.new()
-	health_fill.bg_color = Color("#b33b42")
-	health_fill.set_corner_radius_all(3)
+	health_bar.custom_minimum_size = Vector2(174,5)
 	health_bar.add_theme_stylebox_override("fill",health_fill)
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color("#24272c")
-	bar_bg.set_corner_radius_all(3)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
-	gear_label = Label.new()
-	gear_label.add_theme_font_size_override("font_size",15)
-	gear_label.add_theme_color_override("font_color",UI.MUTED)
-	col.add_child(gear_label)
+	gear_label = _hud_label(col,"",13,Color("#a6c5dc"))
+	hud_time = _hud_label(col,"00:00",22,Color.WHITE)
+	stats = _hud_label(col,"",13,Color("#c1c1be"))
 	objective_panel = PanelContainer.new()
-	objective_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.065,0.89),Color("#8c7c53"),7.0))
+	objective_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.035,0.038,0.48),Color(0.55,0.20,0.21,0.7),5.0))
 	canvas.add_child(objective_panel)
 	objective_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	objective_panel.offset_left = -245
-	objective_panel.offset_right = 245
-	objective_panel.offset_top = 111
+	objective_panel.offset_left = -260
+	objective_panel.offset_right = 260
+	objective_panel.offset_top = 12
 	objective = Label.new()
 	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective.add_theme_font_size_override("font_size",17)
+	objective.add_theme_font_size_override("font_size",16)
 	objective.add_theme_color_override("font_color",UI.GOLD)
 	objective_panel.add_child(objective)
 	tactical_map = TacticalMap.new()
 	tactical_map.level = level
 	tactical_map.player = player
+	tactical_map.mission = self
 	tactical_map.mission_mode = mission_mode
 	tactical_map.vip = vip
 	tactical_map.devices = devices
 	tactical_map.operation = operation
 	tactical_map.field_objectives = field_objectives
 	canvas.add_child(tactical_map)
-	tactical_map.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	tactical_map.offset_left = -120
-	tactical_map.offset_right = 120
-	tactical_map.offset_top = 14
-	tactical_map.offset_bottom = 104
+	tactical_map.position = Vector2(12,12)
+	tactical_map.size = Vector2(184,184)
+	var resources := VBoxContainer.new()
+	canvas.add_child(resources)
+	resources.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	resources.offset_left = -265
+	resources.offset_right = -75
+	resources.offset_top = 12
+	hud_cash = _hud_label(resources,"",23,Color("#e6e6df"))
+	hud_boxes = _hud_label(resources,"",15,Color("#5cdbef"))
+	hud_cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_boxes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ignore_hud_input(resources)
+	_hud_action(canvas,"pause","Menu",Vector2(-64,12),Vector2(52,52),Control.PRESET_TOP_RIGHT,toggle_pause)
 	boss_panel = VBoxContainer.new()
 	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(boss_panel)
 	boss_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	boss_panel.offset_left = -230
 	boss_panel.offset_right = 230
-	boss_panel.offset_top = 166
-	boss_title = Label.new()
+	boss_panel.offset_top = 62
+	boss_title = _hud_label(boss_panel,"",18,Color("#ffad92"))
 	boss_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_title.add_theme_color_override("font_color",Color("#ffad92"))
-	boss_title.add_theme_font_size_override("font_size",18)
-	boss_panel.add_child(boss_title)
 	boss_health = ProgressBar.new()
-	boss_health.custom_minimum_size = Vector2(460,12)
+	boss_health.custom_minimum_size = Vector2(460,10)
 	boss_health.show_percentage = false
 	boss_health.add_theme_stylebox_override("background",bar_bg.duplicate())
 	boss_health.add_theme_stylebox_override("fill",health_fill.duplicate())
 	boss_panel.add_child(boss_health)
 	boss_panel.hide()
 	weapon_panel = PanelContainer.new()
-	weapon_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.035,0.045,0.055,0.86),Color("#53616a"),8.0))
+	weapon_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.15,0.035,0.04,0.55),Color("#a74a4a"),4.0))
 	canvas.add_child(weapon_panel)
-	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	weapon_panel.offset_left = -350
-	weapon_panel.offset_right = -16
-	weapon_panel.offset_top = 14
+	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	weapon_panel.offset_left = -116
+	weapon_panel.offset_right = 116
+	weapon_panel.offset_top = -91
+	weapon_panel.offset_bottom = -12
 	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation",0)
 	weapon_panel.add_child(right)
+	weapon_label = _hud_label(right,"",14,UI.GOLD)
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weapon_icon = TextureRect.new()
-	weapon_icon.custom_minimum_size = Vector2(90,34)
+	weapon_icon.custom_minimum_size = Vector2(180,33)
 	weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	right.add_child(weapon_icon)
-	weapon_label = Label.new()
-	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	weapon_label.add_theme_font_size_override("font_size",18)
-	right.add_child(weapon_label)
-	ammo_text = Label.new()
-	ammo_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_text.add_theme_font_size_override("font_size",30)
-	right.add_child(ammo_text)
+	ammo_text = _hud_label(right,"",22,Color("#f5e9c6"))
+	ammo_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reload_bar = ProgressBar.new()
 	reload_bar.max_value = 1.0
 	reload_bar.show_percentage = false
-	reload_bar.custom_minimum_size.y = 6.0
+	reload_bar.custom_minimum_size.y = 5.0
 	reload_bar.add_theme_stylebox_override("background",bar_bg)
 	reload_bar.add_theme_stylebox_override("fill",health_fill.duplicate())
 	right.add_child(reload_bar)
-	var pause_button := _button(right,"Ⅱ  PAUSA",toggle_pause)
-	pause_button.custom_minimum_size = Vector2(100,38)
-	pause_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	# The two arrows and the ammo/reload button flank the bottom weapon slot.
 	var actions := HBoxContainer.new()
 	action_bar = actions
-	actions.add_theme_constant_override("separation",6)
 	canvas.add_child(actions)
 	actions.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	actions.offset_left = -326
-	actions.offset_right = 326
-	actions.offset_top = -67
-	actions.offset_bottom = -12
-	reload_button = _button(actions,"RECARREGAR",_reload)
-	_button(actions,"ARMA",_switch)
+	actions.offset_left = -174
+	actions.offset_right = 174
+	actions.offset_top = -61
+	actions.offset_bottom = -9
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
+	_hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
+	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(202,-79),Vector2(70,70),Control.PRESET_BOTTOM_LEFT,_reload)
+	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-265,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
+	interact_button = _hud_action(canvas,"action","Interagir",Vector2(-235,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,interact)
+	ability_button = _hud_action(canvas,"ability","Habilidade",Vector2(244,-205),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_ability)
 	if is_instance_valid(field_objectives):
-		knife_button = _button(actions,"FACA",melee)
-	grenade_button = _button(actions,"GRANADA",grenade)
-	interact_button = _button(actions,"AÇÃO",interact)
-	ability_button = _button(actions,"HABILIDADE",_ability)
-	ability_button.add_theme_font_size_override("font_size",15)
-	for button in actions.get_children():
-		button.custom_minimum_size.x = 94 if is_instance_valid(field_objectives) else 108
-		button.add_theme_font_size_override("font_size",15)
-		button.focus_mode = Control.FOCUS_NONE
+		knife_button = _hud_action(canvas,"knife","Faca",Vector2(145,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,melee)
 	gear_panel = PanelContainer.new()
 	canvas.add_child(gear_panel)
 	gear_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.06,0.88),Color("#779084"),8.0))
 	gear_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	gear_panel.offset_left = -255
 	gear_panel.offset_right = 255
-	gear_panel.offset_top = -116
-	gear_panel.offset_bottom = -76
+	gear_panel.offset_top = -145
+	gear_panel.offset_bottom = -102
 	var notice := Label.new()
 	notice.name = "Notice"
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1333,6 +1324,48 @@ func _build_hud() -> void:
 			finish(false)
 		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else "res://scenes/menu.tscn"))
 	overlay.hide()
+func _hud_label(parent: Control,value: String,points: int,tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size",points)
+	label.add_theme_color_override("font_color",tint)
+	label.add_theme_color_override("font_shadow_color",Color(0,0,0,0.95))
+	label.add_theme_constant_override("shadow_offset_x",1)
+	label.add_theme_constant_override("shadow_offset_y",2)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+func _hud_action(parent: Node,symbol: String,hint: String,offset: Vector2,extent: Vector2,preset: int,callback: Callable) -> Button:
+	var button = TouchAction.new()
+	button.symbol = symbol
+	button.tooltip_text = hint
+	parent.add_child(button)
+	button.set_anchors_and_offsets_preset(preset)
+	button.offset_left = offset.x
+	button.offset_top = offset.y
+	button.offset_right = offset.x+extent.x
+	button.offset_bottom = offset.y+extent.y
+	button.pressed.connect(callback)
+	hud_actions.append(button)
+	return button
+
+func _previous_weapon() -> void:
+	if state!="active":
+		return
+	for step in range(1,Weapons.DATA.size()+1):
+		var candidate := posmod(player.weapon-step,Weapons.DATA.size())
+		if player.available_weapons[candidate]:
+			player.weapon = candidate
+			player.reload_left = 0.0
+			player.art.end_reload()
+			player.art.shot_pose_left = 0.0
+			player.cooldown = maxf(player.cooldown,0.15)
+			player.art.weapon = candidate
+			player.art.weapon_tier = player.weapon_tiers[candidate]
+			break
+	_update_hud()
+
 func _ignore_hud_input(node: Node) -> void:
 	if node is BaseButton:
 		return
@@ -1369,7 +1402,7 @@ func _update_hud() -> void:
 		stats.text = "%s  %d/3  |  $%d  |  %d ABATES" % [["RESIDENCIAL","DEPÓSITO","QUARENTENA"][sector],sector+1,cash,kills]
 	if Campaign.valid(campaign_stage):
 		stats.text = "CAP %02d · SETOR %d/3 · $%d · %d ABATES" % [campaign_stage+1,sector+1,cash,kills]
-	health_label.text = "VIDA  %d / 100" % ceili(player.health)
+	health_label.text = "+ %d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
 	objective.text = ("SIGA UMA PASSAGEM LIBERADA" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
@@ -1393,6 +1426,10 @@ func _update_hud() -> void:
 		objective.text = field_objectives.instruction(player.position,sector_kills)
 		if field_objectives.can_extract() and is_instance_valid(vip):
 			objective.text = "LIBERE O SOBREVIVENTE" if not vip.released else "ESCOLTE O VIP · VIDA %d%%" % ceili(vip.health)
+	hud_cash.text = "$ %d" % cash
+	hud_boxes.text = "CAIXAS %d  |  RARAS %d" % [run_cache_count+collected_boxes.size(),recovered_weapons.size()]
+	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
+	stats.text = "%d ABATES · Nv.%d" % [kills,operator_level]
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:
@@ -1407,15 +1444,23 @@ func _update_hud() -> void:
 	reload_bar.visible = reloading
 	reload_bar.value = clampf(1.0-player.reload_left/float(player.weapon_spec()["reload"]),0.0,1.0) if reloading else 0.0
 	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
+	reload_button.set("counter","..." if reloading else str(player.reserves[player.weapon]))
+	reload_button.queue_redraw()
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
 	grenade_button.text = "GRANADA %d" % player.grenades
+	grenade_button.set("counter",str(player.grenades))
+	grenade_button.disabled = player.grenades<=0
+	grenade_button.queue_redraw()
 	if is_instance_valid(knife_button):
 		knife_button.disabled = knife_left>0.0
 		knife_button.text = "FACA ∞"
+		knife_button.set("counter","∞")
+		knife_button.queue_redraw()
 	gear_label.text = "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
 	gear_panel.visible = gear_notice_left>0.0
 	if gear_panel.visible:
 		gear_panel.get_node("Notice").text = gear_notice
 	ability_button.text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
 	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
-	ability_button.add_theme_color_override("font_color",Classes.DATA[player.class_id]["color"])
+	ability_button.set("counter",str(ceili(player.ability_cooldown)) if player.ability_cooldown>0.0 else "")
+	ability_button.queue_redraw()

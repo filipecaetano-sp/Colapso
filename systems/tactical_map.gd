@@ -9,11 +9,12 @@ var devices
 var operation
 var field_objectives
 var boss
+var mission
 var tick := 0.0
-const MAP_SIZE := Vector2(3600,2640)
+const WORLD_RADIUS := 760.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(240,90)
+	custom_minimum_size = Vector2(174,174)
 func update_map(delta: float,sector: int,complete: bool) -> void:
 	active_sector = sector
 	cleared = complete
@@ -21,65 +22,56 @@ func update_map(delta: float,sector: int,complete: bool) -> void:
 	if tick>=0.12:
 		tick = 0.0
 		queue_redraw()
+func _project(at: Vector2,r: float) -> Vector2:
+	return (at-player.position)*(r/WORLD_RADIUS)
+func _line(a: Vector2,b: Vector2,r: float,tint: Color) -> void:
+	# Clip segments to the circle before drawing, including walls crossing radar.
+	var d := b-a
+	var aa := d.length_squared()
+	if aa<0.0001:
+		return
+	var bb := 2.0*a.dot(d)
+	var cc := a.length_squared()-r*r
+	var discriminant := bb*bb-4.0*aa*cc
+	if discriminant<0.0:
+		return
+	var t0 := maxf(0.0,(-bb-sqrt(discriminant))/(2.0*aa))
+	var t1 := minf(1.0,(-bb+sqrt(discriminant))/(2.0*aa))
+	if t0<=t1:
+		draw_line(size*0.5+a+d*t0,size*0.5+a+d*t1,tint,1.0,true)
+func _marker(at: Vector2,r: float,tint: Color,diameter: float=3.0,edge: bool=false) -> void:
+	var offset := _project(at,r)
+	if edge:
+		offset = offset.limit_length(r-6)
+	if offset.length()<=r-5:
+		draw_circle(size*0.5+offset,diameter,tint,true,-1,true)
 func _draw() -> void:
 	if not is_instance_valid(level) or not is_instance_valid(player):
 		return
-	var area := Rect2(Vector2(7,7),size-Vector2(14,14))
-	var uniform_scale := minf(area.size.x/MAP_SIZE.x,area.size.y/MAP_SIZE.y)
-	var actual := MAP_SIZE*uniform_scale
-	area = Rect2(area.get_center()-actual*0.5,actual)
-	var factor := Vector2.ONE*uniform_scale
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.027,0.033,0.85))
-	draw_rect(area,Color(0.20,0.21,0.23))
-	if not is_instance_valid(field_objectives):
-		draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,MAP_SIZE.y)*factor),Color(0.42,0.20,0.22,0.32))
-	if not level.interiors.is_empty():
-		for room in level.interiors:
-			var rect: Rect2 = room
-			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.32,0.37,0.38))
-		for prop in level.props:
-			var rect: Rect2 = prop["rect"]
-			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.10,0.14,0.15))
-	for facility in level.polygon_facilities:
-		var points := PackedVector2Array()
-		for point in facility["polygon"]:
-			points.append(area.position+Vector2(point)*factor)
-		draw_colored_polygon(points,Color(0.34,0.40,0.41))
-	for wall in level.angled_walls:
-		draw_line(area.position+Vector2(wall["a"])*factor,area.position+Vector2(wall["b"])*factor,Color("#101619"),1.3,true)
+	var c := size*0.5
+	var r := minf(size.x,size.y)*0.5-8
+	draw_circle(c,r,Color(0.10,0.015,0.023,0.82),true,-1,true)
+	for fraction in [0.33,0.66,1.0]:
+		draw_arc(c,r*fraction,0,TAU,64,Color(0.9,0.22,0.25,0.24),1,true)
 	for wall in level.walls:
 		var rect: Rect2 = wall
-		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.055,0.06,0.075))
-	for id in level.doors:
-		var rect: Rect2 = level.door_rects[id]
-		draw_rect(Rect2(area.position+rect.position*factor,Vector2(maxf(2.0,rect.size.x*factor.x),rect.size.y*factor.y)),Color(0.76,0.51,0.25))
-	for id in level.secondary_gate_rects:
-		var gate: Rect2 = level.secondary_gate_rects[id]
-		draw_rect(Rect2(area.position+gate.position*factor,Vector2(maxf(2.0,gate.size.x*factor.x),gate.size.y*factor.y)),Color("#bb9258") if level.secondary_gates.has(id) else Color("#8abf91"))
-	var goal: Vector2 = level.gate_route(active_sector,player.position) if active_sector<2 and cleared else Vector2(3480,640)
-	if is_instance_valid(field_objectives):
-		for i in range(field_objectives.sites.size()):
-			var site: Vector2 = area.position+Vector2(field_objectives.sites[i])*factor
-			var tint := Color("#91ca99") if field_objectives.done[i] else (Color("#e7b36d") if field_objectives.active==i else (Color("#86c9d5") if field_objectives.available(i) else Color("#6b7d7d")))
-			draw_circle(site,3.4,tint)
-		if field_objectives.can_extract():
-			draw_arc(area.position+Vector2(field_objectives.extraction)*factor,5.0,0.0,TAU,20,Color("#91ca99"),2.0,true)
-	elif cleared and mission_mode!="endless":
-		draw_circle(area.position+goal*factor,3.5,Color(0.61,0.91,0.49))
-	if is_instance_valid(operation) and not operation.armed[active_sector]:
-		var beacon: Vector2 = operation.BEACONS[active_sector]
-		draw_circle(area.position+beacon*factor,3.2,Color("#e2bd78"))
-	if is_instance_valid(devices):
-		var point_of_interest: Vector2 = devices.target(active_sector)
-		if point_of_interest.is_finite():
-			draw_circle(area.position+point_of_interest*factor,3.2,Color("#8dd0dd"))
+		var corners := [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+		for i in range(4):
+			_line(_project(corners[i],r),_project(corners[(i+1)%4],r),r-3,Color("#85373c"))
+	for wall in level.angled_walls:
+		_line(_project(wall["a"],r),_project(wall["b"],r),r-3,Color("#85373c"))
+	if is_instance_valid(mission):
+		for enemy in mission.enemies:
+			if is_instance_valid(enemy) and not enemy.dead:
+				_marker(enemy.position,r,Color("#ff343c"),3.0)
+		var goal: Vector2 = mission._feedback_goal()
+		if goal.is_finite():
+			_marker(goal,r,Color("#79ee88"),4.0,true)
 	if is_instance_valid(vip):
-		draw_circle(area.position+vip.position*factor,3.0,Color("#d7b85e"))
+		_marker(vip.position,r,Color("#e6ce71"),3.0)
 	if is_instance_valid(boss) and not boss.dead:
-		var marker: Vector2 = area.position+boss.position*factor
-		draw_circle(marker,5.0,Color("#d95b4d"))
-		draw_arc(marker,7.0,0.0,TAU,18,Color("#ffab8c"),1.5,true)
-	var point: Vector2 = area.position+player.position*factor
-	draw_circle(point,4.0,Color(0.91,0.96,0.84))
-	draw_line(point,point+player.facing*9.0,Color(0.85,0.93,0.74),2.0,true)
-	draw_rect(area,Color(0.55,0.57,0.60,0.7),false,1.0)
+		_marker(boss.position,r,Color("#ff985e"),5.0,true)
+	draw_colored_polygon(PackedVector2Array([c+player.facing*9,c+player.facing.rotated(2.45)*6,c+player.facing.rotated(-2.45)*6]),Color("#f5f5e8"))
+	draw_arc(c,r,0,TAU,64,Color("#dc5b5f"),2,true)
+	var life := clampf(player.health/100.0,0.0,1.0)
+	draw_arc(c,r+5,PI*0.66,PI*0.66+PI*1.08*life,36,Color("#52b6ff"),4,true)
