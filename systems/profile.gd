@@ -4,6 +4,7 @@ const Classes = preload("res://systems/classes.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
+const Items = preload("res://systems/items.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -50,6 +51,16 @@ static func read(path: String = PATH) -> Dictionary:
 		var time_key := "campaign_time_"+str(i)
 		data[stars_key] = clampi(int(cfg.get_value("campaign",stars_key,0)),0,3)
 		data[time_key] = maxf(0.0,float(cfg.get_value("campaign",time_key,0.0)))
+	data["item_inventory"] = Items.normalize(cfg.get_value("items","item_inventory",[]),Weapons.DATA.size())
+	data["item_selected"] = {}
+	var choices = cfg.get_value("items","item_selected",{})
+	if choices is Dictionary:
+		data["item_selected"] = choices.duplicate()
+		for category in data["item_selected"].keys():
+			if Items.selected(data,str(category)).is_empty():
+				data["item_selected"].erase(category)
+	for item in data["item_inventory"]:
+		data["box_nonce"] = maxi(int(data["box_nonce"]),int(item["id"]))
 	return data
 static func select_class(id: String,path: String=PATH) -> Error:
 	if id not in Classes.IDS:
@@ -208,35 +219,59 @@ static func open_box(grade: int,path: String=PATH) -> Dictionary:
 		return {}
 	var data := read(path)
 	var key := "box_grade_"+str(grade)
-	if int(data[key])<=0:
+	if int(data[key])<=0 or data["item_inventory"].size()>=Items.LIMIT:
 		return {}
 	var rng := RandomNumberGenerator.new()
 	# Stable opening across save retries; no external service or paid currency.
 	rng.seed = int(data["box_nonce"])*7919+grade*1031+1723
 	var reward := Loot.roll(grade,rng)
 	var tier := int(reward["tier"])
-	var duplicate := false
 	if reward["type"]=="weapon":
 		var index := int(reward["index"])
 		var item_key := "weapon_tier_"+str(index)
-		duplicate = int(data[item_key])>=tier
 		data[item_key] = maxi(int(data[item_key]),tier)
 	else:
 		var slot := str(reward["slot"])
 		var item_key := "armor_tier_"+slot
-		duplicate = bool(data["owned_"+slot]) and int(data[item_key])>=tier
 		if not data["owned_"+slot]:
 			data["owned_"+slot] = true
 			data["equip_"+slot] = true
 		data[item_key] = maxi(int(data[item_key]),tier)
 		reward["name"] = LABELS[slot]
-	reward["parts"] = 1+tier if duplicate else 0
-	data["parts"] += int(reward["parts"])
+	var item := Items.make(reward,int(data["box_nonce"])+1,grade,rng)
+	data["item_inventory"].append(item)
+	reward["item"] = item
+	reward["parts"] = 0
 	data[key] -= 1
 	data["box_nonce"] += 1
 	if _save(data,path)!=OK:
 		return {}
 	return reward
+static func select_item(id: int,path: String=PATH) -> Error:
+	var data := read(path)
+	for item in data["item_inventory"]:
+		if int(item["id"])==id:
+			var key := Items.category(item)
+			if int(data["item_selected"].get(key,0))==id:
+				data["item_selected"].erase(key)
+			else:
+				data["item_selected"][key] = id
+			return _save(data,path)
+	return ERR_INVALID_PARAMETER
+
+static func salvage_item(id: int,path: String=PATH) -> Error:
+	var data := read(path)
+	for i in range(data["item_inventory"].size()):
+		var item: Dictionary = data["item_inventory"][i]
+		if int(item["id"])!=id:
+			continue
+		if int(data["item_selected"].get(Items.category(item),0))==id:
+			return ERR_UNAVAILABLE
+		data["parts"] += Items.salvage_value(item)
+		data["item_inventory"].remove_at(i)
+		return _save(data,path)
+	return ERR_INVALID_PARAMETER
+
 static func armor_protection(slot: String,rank: int=0,tier: int=0) -> float:
 	if slot not in SLOTS:
 		return 0.0
@@ -277,6 +312,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 			section = "campaign"
 		if key.begins_with("box_"):
 			section = "loot"
+		if key.begins_with("item_"):
+			section = "items"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

@@ -1,5 +1,6 @@
 extends Control
 const Loot = preload("res://systems/loot.gd")
+const Items = preload("res://systems/items.gd")
 const Profile = preload("res://systems/profile.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const UI = preload("res://systems/ui_theme.gd")
@@ -31,10 +32,15 @@ func _ready() -> void:
 	back.custom_minimum_size = Vector2(125,46)
 	top.add_child(back)
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var collection := Button.new()
+	collection.text = "COLEÇÃO"
+	collection.custom_minimum_size = Vector2(135,46)
+	top.add_child(collection)
+	collection.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/collection.tscn"))
 	var title := _label(top,"DEPÓSITO DE RECUPERAÇÃO",28,UI.TEXT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",20,UI.GOLD)
-	_label(page,"Caixas extraídas · Abra para recuperar armas ou armaduras. Duplicatas viram peças.",17,UI.MUTED)
+	_label(page,"Caixas extraídas · Itens individuais. Equipe ou recicle na coleção.",17,UI.MUTED)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -73,7 +79,7 @@ func _refresh() -> void:
 		grid.remove_child(child)
 		child.queue_free()
 	var data := Profile.read(profile_path)
-	balance.text = "%d CAIXAS · %d PEÇAS" % [Loot.count(data),data["parts"]]
+	balance.text = "%d CAIXAS · %d/%d ITENS" % [Loot.count(data),data["item_inventory"].size(),Items.LIMIT]
 	for grade in range(Loot.GRADES.size()):
 		var quantity: int = data["box_grade_"+str(grade)]
 		var panel := PanelContainer.new()
@@ -94,7 +100,9 @@ func _refresh() -> void:
 		_label(column,"Qualidade mínima: "+Weapons.TIERS[1+floori(float(grade)/2.0)],15,UI.MUTED)
 		var button := Button.new()
 		button.text = "ABRIR" if quantity>0 else "SEM CAIXAS"
-		button.disabled = quantity<=0
+		button.disabled = quantity<=0 or data["item_inventory"].size()>=Items.LIMIT
+		if quantity>0 and data["item_inventory"].size()>=Items.LIMIT:
+			button.text = "COLEÇÃO CHEIA"
 		button.custom_minimum_size.y = 44
 		column.add_child(button)
 		button.pressed.connect(_open.bind(grade))
@@ -107,5 +115,5 @@ func _open(grade: int) -> void:
 	reveal.texture = Weapons.preview_texture(int(reward["index"])) if reward["type"]=="weapon" else BOX
 	reveal.modulate = Color.WHITE
 	result.add_theme_color_override("font_color",Weapons.COLORS[tier])
-	result.text = str(reward["name"])+" · "+Weapons.TIERS[tier]+(" · Duplicata: +%d peças" % reward["parts"] if int(reward["parts"])>0 else " · Adicionado ao arsenal")
+	result.text = str(reward["name"])+" · "+Weapons.TIERS[tier]+" · "+Items.description(reward["item"])+" · NA COLEÇÃO"
 	_refresh()

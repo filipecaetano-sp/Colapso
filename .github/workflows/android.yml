@@ -70,6 +70,7 @@ jobs:
           grep -F "PASS 0.24 destructible cover, material damage, navigation and debris budgets" /tmp/godot-slice.log
           grep -F "PASS 0.26 eight weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
           grep -F "PASS 0.27 eight box grades, five armor slots and three simultaneous modules" /tmp/godot-slice.log
+          grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -188,7 +189,7 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
       - name: Summarize diagnostics
         if: always()
         shell: bash

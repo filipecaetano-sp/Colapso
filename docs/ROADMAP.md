@@ -163,6 +163,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Cinco slots: capacete, colete, botas, luvas, calça. Raridade de armadura aumenta proteção, preservando equipamentos anteriores e ranks. Três assets vetoriais próprios.
 - Módulos simultâneos 1/2/3 conforme raridade, migração do módulo anterior, fogo/gelo mutuamente exclusivos; interface e gameplay compartilham seleção. Testes de salvamento, bloqueios e efeitos. A combinação de módulos ainda requer balanceamento integral.
 - Nova tela de depósito com oito cartões e resultado de abertura, captura adicional. CI pendente; prioridade futura à geometria autoral e arte raster, habilidades, equipamentos individuais, resistências e som. Auditoria de fidelidade atualizada; não representa cópia integral do SAS 4.
+## Entrega 0.28.0 — coleção individual
+- Caixas produzem itens únicos com grade 1–10, raridade e um de três atributos de arma ou armadura. Inventário máximo 96, sem consumir caixas quando cheio; escolha por modelo/slot, desmontagem confirmada e bloqueada quando selecionado. 
+- Melhor raridade histórica e melhorias permanentes permanecem na plataforma (compatibilidade com saves). Variante selecionada usa sua raridade real, mais atributo; capacidade de módulos depende da melhor raridade histórica. Item de arma pode ser temporariamente substituído por coleta de raridade maior na missão. Não simula aprimoramentos independentes por instância.
+- Bônus arma: até 10% dano, redução de recarga ou dispersão. Armadura: até 10% proteção relativa por peça ou até 2% mobilidade/manuseio por peça, agregados limitados a 10%. Efeitos aplicados em combate, não só UI.
+- Tela de coleção com filtro, paginação, imagem e atributos; acesso pelo arsenal e depósito. Testes novos de instância, persistência, seleção, gameplay e reciclagem. 0.27 aprovada integralmente; 0.28 CI pendente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

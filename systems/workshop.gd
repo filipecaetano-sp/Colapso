@@ -2,6 +2,7 @@ extends Control
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Weapons = preload("res://systems/weapons.gd")
+const Items = preload("res://systems/items.gd")
 var profile_path := Profile.PATH
 var selected := 0
 var cards: GridContainer
@@ -76,8 +77,9 @@ func _refresh() -> void:
 	var owned := Weapons.unlocked(selected,data)
 	var choices := Weapons.mod_selection(data,selected)
 	var limit := Weapons.slot_limit(int(data["weapon_tier_"+str(selected)]))
-	var spec := Weapons.effective(selected,int(data["weapon_tier_"+str(selected)]),int(data["weapon_rank_"+str(selected)]))
+	var spec := Weapons.effective(selected,Items.weapon_tier(data,selected),int(data["weapon_rank_"+str(selected)]))
 	Weapons.apply_loadout(spec,data,selected)
+	Items.apply_weapon(spec,Items.selected(data,"weapon_"+str(selected)))
 	info.text = "Dano %.1f × %d · Recarga %.2fs · DPS ideal %.1f / a 250 px %.1f" % [spec["damage"],spec["pellets"],spec["reload"],Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))] if owned else "Arma bloqueada: extraia-a antes de modificar."
 	info.text += " · MÓDULOS %d/%d" % [choices.size(),limit] if owned else ""
 	for id in Weapons.MOD_IDS:

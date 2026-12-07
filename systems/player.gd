@@ -3,6 +3,11 @@ const Art = preload("res://systems/actor_art.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
+const Items = preload("res://systems/items.gd")
+var weapon_items: Array[Dictionary] = []
+var armor_items: Dictionary = {}
+var equipped_mobility := 0.0
+var equipped_handling := 0.0
 var art
 var class_id := "assault"
 var passive_rank := 0
@@ -38,7 +43,9 @@ var armor_ranks: Dictionary = {"helmet":0,"vest":0,"boots":0}
 func configure_armor(data: Dictionary) -> void:
 	for slot in Profile.SLOTS:
 		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
-		armor_tiers[slot] = clampi(int(data.get("armor_tier_"+slot,0)),0,4)
+		armor_tiers[slot] = Items.armor_tier(data,slot)
+		armor_items[slot] = Items.selected(data,"armor_"+slot).duplicate()
+	_refresh_armor_traits()
 	if is_instance_valid(art):
 		art.configure_identity(class_id,armor_ranks)
 func configure_class(data: Dictionary) -> void:
@@ -73,7 +80,9 @@ func damage_reduction() -> float:
 	var armor := 0.0
 	for slot in Profile.SLOTS:
 		if equipment.get(slot,false):
-			armor += Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))
+			var item: Dictionary = armor_items.get(slot,{})
+			var extra := Items.bonus(item) if item.get("trait","")=="protection" else 0.0
+			armor += Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))*(1.0+extra)
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank
 		if ability_left>0.0:
@@ -89,7 +98,9 @@ func configure_weaponry(data: Dictionary) -> void:
 	weapon_mods.clear()
 	weapon_mod_ranks.clear()
 	weapon_loadouts.clear()
+	weapon_items.clear()
 	for i in range(Weapons.DATA.size()):
+		weapon_items.append(Items.selected(data,"weapon_"+str(i)).duplicate())
 		var loadout := {}
 		for installed in Weapons.mod_selection(data,i):
 			loadout[installed] = Weapons.mod_rank(data,i,installed)
@@ -97,7 +108,7 @@ func configure_weaponry(data: Dictionary) -> void:
 		var mod := Weapons.mod_choice(data,i)
 		weapon_mods.append(mod)
 		weapon_mod_ranks.append(Weapons.mod_rank(data,i,mod))
-		weapon_tiers.append(clampi(int(data.get("weapon_tier_"+str(i),0)),0,4))
+		weapon_tiers.append(clampi(Items.weapon_tier(data,i),0,4))
 		weapon_ranks.append(clampi(int(data.get("weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE))
 		var owned := Weapons.unlocked(i,data)
 		available_weapons.append(owned)
@@ -124,6 +135,8 @@ func weapon_spec(index: int=-1) -> Dictionary:
 			var spec := Weapons.effective(j,weapon_tiers[j],weapon_ranks[j])
 			for id in weapon_loadouts[j]:
 				Weapons.apply_mod(spec,id,int(weapon_loadouts[j][id]))
+			Items.apply_weapon(spec,weapon_items[j])
+			spec["reload"] *= 1.0-equipped_handling
 			if class_id=="assault":
 				spec["damage"] *= 1.0+0.04*passive_rank
 				if rapid:
@@ -135,6 +148,8 @@ func weapon_spec(index: int=-1) -> Dictionary:
 func set_rarity(index: int,tier: int) -> void:
 	if index<0 or index>=Weapons.DATA.size():
 		return
+	if tier>weapon_tiers[index]:
+		weapon_items[index] = {}
 	weapon_tiers[index] = maxi(weapon_tiers[index],clampi(tier,0,4))
 	if weapon_tiers[index]>0 and not available_weapons[index]:
 		available_weapons[index] = true
@@ -147,9 +162,25 @@ func set_equipment(slot: String,enabled: bool) -> void:
 	if slot not in Profile.SLOTS:
 		return
 	equipment[slot] = enabled
+	_refresh_armor_traits()
 	if is_instance_valid(art):
 		art.equipment = equipment.duplicate()
 		art.queue_redraw()
+func _refresh_armor_traits() -> void:
+	equipped_mobility = 0.0
+	equipped_handling = 0.0
+	for slot in Profile.SLOTS:
+		if not equipment.get(slot,false):
+			continue
+		var item: Dictionary = armor_items.get(slot,{})
+		if item.get("trait","")=="mobility":
+			equipped_mobility += Items.bonus(item)
+		elif item.get("trait","")=="handling":
+			equipped_handling += Items.bonus(item)
+	equipped_mobility = minf(equipped_mobility,0.10)
+	equipped_handling = minf(equipped_handling,0.10)
+	cached_specs.clear()
+
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1|4
@@ -195,7 +226,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	ability_left = maxf(0.0,ability_left-delta)
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
-	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)*(1.0+0.03*mastery_rank if class_id=="assault" else 1.0)+kick
+	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)*(1.0+equipped_mobility)*(1.0+0.03*mastery_rank if class_id=="assault" else 1.0)+kick
 	kick = kick.move_toward(Vector2.ZERO,delta*520.0)
 	move_and_slide()
 	if aim.length_squared()>0.025:

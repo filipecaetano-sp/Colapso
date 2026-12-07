@@ -1388,6 +1388,64 @@ func _run() -> void:
 	DirAccess.remove_absolute(recovery_path)
 	DirAccess.remove_absolute(mods_path)
 	print("PASS 0.27 eight box grades, five armor slots and three simultaneous modules")
+	var items_path := "user://collection_028_test.cfg"
+	if FileAccess.file_exists(items_path):
+		DirAccess.remove_absolute(items_path)
+	var item_rules = preload("res://systems/items.gd")
+	if Profile.record(true,0,0,items_path,[],[],0,0,0,0,-1,0.0,100.0,[7,7,7])!=OK:
+		fail("item fixture")
+		return
+	var opened_a := Profile.open_box(7,items_path)
+	var opened_b := Profile.open_box(7,items_path)
+	var item_data := Profile.read(items_path)
+	if opened_a.is_empty() or opened_b.is_empty() or item_data["item_inventory"].size()!=2 or opened_a["item"]["id"]==opened_b["item"]["id"]:
+		fail("persistent individual rewards")
+		return
+	var picked: Dictionary = opened_a["item"]
+	var item_id := int(picked["id"])
+	var item_category: String = item_rules.category(picked)
+	if Profile.select_item(item_id,items_path)!=OK or item_rules.selected(Profile.read(items_path),item_category).is_empty() or Profile.salvage_item(item_id,items_path)==OK:
+		fail("selected item protection")
+		return
+	var player_scene = load("res://scenes/mission.tscn").instantiate()
+	player_scene.profile_path = items_path
+	root.add_child(player_scene)
+	player_scene.set_physics_process(false)
+	await physics_frame
+	if picked["type"]=="weapon":
+		var idx := int(picked["index"])
+		var expected := Weapons.effective(idx,int(picked["tier"]),0)
+		item_rules.apply_weapon(expected,picked)
+		var actual: Dictionary = player_scene.player.weapon_spec(idx)
+		for stat in ["damage","reload","spread"]:
+			if not is_equal_approx(float(expected[stat]),float(actual[stat])):
+				fail("selected variant reaches weapon spec")
+				return
+	else:
+		var chosen_slot := str(picked["slot"])
+		if player_scene.player.armor_items[chosen_slot]["id"]!=item_id or player_scene.player.armor_tiers[chosen_slot]!=picked["tier"]:
+			fail("selected armor reaches gameplay")
+			return
+	player_scene.queue_free()
+	await process_frame
+	var before_parts: int = Profile.read(items_path)["parts"]
+	if Profile.select_item(item_id,items_path)!=OK or Profile.salvage_item(item_id,items_path)!=OK or Profile.salvage_item(item_id,items_path)==OK:
+		fail("single salvage after deselection")
+		return
+	if Profile.read(items_path)["parts"]!=before_parts+item_rules.salvage_value(picked):
+		fail("salvage reward")
+		return
+	var collection_scene = load("res://scenes/collection.tscn").instantiate()
+	collection_scene.profile_path = items_path
+	root.add_child(collection_scene)
+	await process_frame
+	if collection_scene.grid.get_child_count()!=1:
+		fail("collection renders individual item")
+		return
+	collection_scene.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(items_path)
+	print("PASS 0.28 individual item variants, equip, salvage and gameplay effects")
 
 
 

@@ -2,6 +2,7 @@ extends Control
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Weapons = preload("res://systems/weapons.gd")
+const Items = preload("res://systems/items.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg"),preload("res://assets/art/gloves_armor.svg"),preload("res://assets/art/pants_armor.svg")]
 var profile_path := Profile.PATH
@@ -28,6 +29,8 @@ func _ready() -> void:
 	page.add_child(top)
 	var back := _button(top,"‹ MENU",Vector2(130,48))
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var variants := _button(top,"COLEÇÃO",Vector2(125,48))
+	variants.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/collection.tscn"))
 	var title := _label(top,"ARSENAL / EQUIPAMENTOS",27,Color("#d7ddcd"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",20,Color("#d6be82"))
@@ -91,11 +94,14 @@ func _refresh() -> void:
 	body.add_child(arsenal)
 	_label(arsenal,"ARMAS",19,Color("#aabca4"))
 	for i in range(Weapons.DATA.size()):
-		var tier: int = data["weapon_tier_"+str(i)]
+		var tier: int = Items.weapon_tier(data,i)
+		var platform_tier: int = data["weapon_tier_"+str(i)]
 		var rank: int = data["weapon_rank_"+str(i)]
 		var spec := Weapons.effective(i,tier,rank)
 		var selected_mods := Weapons.mod_selection(data,i)
 		Weapons.apply_loadout(spec,data,i)
+		var item := Items.selected(data,"weapon_"+str(i))
+		Items.apply_weapon(spec,item)
 		var card := _panel(arsenal)
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -110,7 +116,9 @@ func _refresh() -> void:
 		var role := Weapons.role_text(spec)
 		if role!="":
 			_label(info,role,14,UI.GOLD)
-		_label(info,"MODIFICAÇÕES %d/%d" % [selected_mods.size(),Weapons.slot_limit(tier)],14,UI.GOLD)
+		_label(info,"MODIFICAÇÕES %d/%d" % [selected_mods.size(),Weapons.slot_limit(platform_tier)],14,UI.GOLD)
+		if not item.is_empty():
+			_label(info,Items.description(item),15,UI.GOLD)
 		for mod in selected_mods:
 			_label(info,str(Weapons.MOD_DATA[mod]["name"])+" · Nível %d" % Weapons.mod_rank(data,i,mod),15,UI.GOLD)
 		var actions := HBoxContainer.new()
@@ -138,10 +146,14 @@ func _refresh() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
-		var armor_tier: int = data["armor_tier_"+slot]
+		var armor_tier := Items.armor_tier(data,slot)
+		var armor_item := Items.selected(data,"armor_"+slot)
+		var extra := Items.bonus(armor_item) if armor_item.get("trait","")=="protection" else 0.0
 		_label(info,str(Profile.LABELS[slot]),18,Weapons.COLORS[armor_tier])
 		var armor_rank: int = data["armor_rank_"+slot]
-		_label(info,"%s · Proteção %.1f%% · +%d" % [Weapons.TIERS[armor_tier],Profile.armor_protection(slot,armor_rank,armor_tier)*100.0,armor_rank],16,Color("#b2c3a5"))
+		_label(info,"%s · Proteção %.1f%% · +%d" % [Weapons.TIERS[armor_tier],Profile.armor_protection(slot,armor_rank,armor_tier)*(1.0+extra)*100.0,armor_rank],16,Color("#b2c3a5"))
+		if not armor_item.is_empty():
+			_label(info,Items.description(armor_item),14,UI.GOLD)
 		var toggle := CheckButton.new()
 		toggle.text = "Equipar" if data["owned_"+slot] else "Não encontrado"
 		toggle.disabled = not data["owned_"+slot]

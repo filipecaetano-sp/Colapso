@@ -131,7 +131,7 @@ func _run() -> void:
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame
-	for screen_name in ["menu","campaign","inventory","training","workshop","recovery"]:
+	for screen_name in ["menu","campaign","inventory","training","workshop","recovery","collection"]:
 		var screen = load("res://scenes/"+screen_name+".tscn").instantiate()
 		root.add_child(screen)
 		await create_timer(0.3).timeout

@@ -4,6 +4,7 @@ const Classes = preload("res://systems/classes.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const Loot = preload("res://systems/loot.gd")
+const Items = preload("res://systems/items.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Art = preload("res://systems/actor_art.gd")
 const BACKDROP = preload("res://assets/art/command_backdrop.svg")
@@ -123,7 +124,7 @@ func _build_operator(parent: Control) -> void:
 		ranks[slot] = career.get("armor_rank_"+slot,0)
 	preview.configure_identity(class_id,ranks)
 	preview.weapon = int(career["weapon_start"])
-	preview.weapon_tier = int(career["weapon_tier_"+str(preview.weapon)])
+	preview.weapon_tier = Items.weapon_tier(career,preview.weapon)
 	for slot in Profile.SLOTS:
 		preview.equipment[slot] = career["equip_"+slot]
 	preview.scale = Vector2(2.2,2.2)
