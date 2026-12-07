@@ -46,7 +46,7 @@ func reset() -> void:
 	queue_redraw()
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
-		var owned := event.index==left_id or event.index==right_id
+		var owned: bool = event.index==left_id or event.index==right_id
 		if event.index == left_id:
 			left_id = -1
 			movement = Vector2.ZERO

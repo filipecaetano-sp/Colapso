@@ -14,6 +14,56 @@ const WARDEN = preload("res://assets/art/warden.svg")
 const HERALD = preload("res://assets/art/herald.svg")
 const CONTACT = preload("res://assets/art/contact_shadow.svg")
 const SHOOT_DURATION := 0.12
+# Original, user-approved generated artwork, isolated and arranged in 6x4 cells.
+const CIVILIAN_ATLAS = preload("res://assets/art/infected01/civilian.png")
+const CIVILIAN_CELL := 48
+const CIVILIAN_DRAW_SIZE := 92.0
+const CIVILIAN_DECAY_TIMES := [3.5,8.0,14.0,20.0]
+const CIVILIAN_CORPSE_START := 18
+var corpse_age := 0.0
+
+static func civilian_decay_stage(age: float) -> int:
+	var stage := 0
+	for threshold in CIVILIAN_DECAY_TIMES:
+		if age>=float(threshold):
+			stage += 1
+	return stage
+
+static func civilian_frame_region(index: int) -> Rect2:
+	var i := clampi(index,0,22)
+	return Rect2(Vector2(i%6,floori(float(i)/6.0))*CIVILIAN_CELL,Vector2.ONE*CIVILIAN_CELL)
+
+func uses_civilian_atlas() -> bool:
+	return kind=="walker" and not boss_skin
+
+func civilian_frame() -> int:
+	if dead:
+		if fall<1.0:
+			return 15+mini(2,floori(fall*3.0))
+		return CIVILIAN_CORPSE_START+civilian_decay_stage(corpse_age)
+	if attack>0.0 or strike_left>0.0:
+		var p := 1.0-clampf(attack/maxf(0.01,attack_length),0.0,1.0) if attack>0.0 else clampf(strike_left/maxf(0.01,strike_duration),0.0,1.0)
+		return 10+mini(2,floori(p*3.0))
+	if hurt>0.0:
+		return 13 if hurt>0.06 else 14
+	if moving_visual:
+		return (6 if move_blend>1.06 else 2)+cycle_index(stride_phase,4)
+	return posmod(floori(animation_clock*2.0),2)
+
+func _draw_civilian(tint: Color) -> void:
+	var frame := civilian_frame()
+	var settled := death_progress(fall) if dead else 0.0
+	var center := death_direction*death_travel*settled if dead else impact_offset
+	# Upright sprites face screen-down; prone sprites have heads at screen-left.
+	var angle := (death_facing+death_rotation*settled if dead else facing)-PI/2.0
+	if frame>=17:
+		angle = death_facing+death_rotation-PI
+	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
+	draw_set_transform(center,angle+sway,Vector2.ONE)
+	var rect := Rect2(-Vector2.ONE*CIVILIAN_DRAW_SIZE*0.5,Vector2.ONE*CIVILIAN_DRAW_SIZE)
+	draw_texture_rect_region(CIVILIAN_ATLAS,rect,civilian_frame_region(frame),tint)
+	draw_set_transform(Vector2.ZERO)
+
 # Visual-only locomotion profiles: cycles/s, stride, lift, turn rate, reach,
 # torso sway, shoulder swing. Keep gameplay damage, speed and hitboxes intact.
 const MOTION_PROFILES := {
@@ -174,7 +224,8 @@ func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
 	queue_redraw()
 func begin_death(force: Vector2,travel: float) -> void:
-	if kind in ["walker","runner"] and raster_frames.size()==3:
+	corpse_age = 0.0
+	if not uses_civilian_atlas() and kind in ["walker","runner"] and raster_frames.size()==3:
 		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving_visual else "idle")
 		var frame := _infected_frame(state,moving_visual)
 		death_sprite = raster_frames[state][frame]
@@ -239,8 +290,12 @@ func _load_survivor_sequence(prefix: String,count: int) -> void:
 	survivor_frames[prefix] = frames
 func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	if dead:
+		var previous_frame := civilian_frame() if uses_civilian_atlas() else -1
+		corpse_age += delta
 		if fall<1.0:
 			fall = minf(1.0,fall+delta/maxf(death_duration,0.01))
+			queue_redraw()
+		elif uses_civilian_atlas() and previous_frame!=civilian_frame():
 			queue_redraw()
 		return
 	animation_clock = fposmod(animation_clock+delta,120.0)
@@ -295,6 +350,9 @@ func _draw() -> void:
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
 	var moving: bool = moving_visual and not dead
+	if uses_civilian_atlas():
+		_draw_civilian(tint if not dead else Color(0.89,0.84,0.79,0.98))
+		return
 	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
 		# Keep the licensed body silhouette during death instead of swapping
 		# to the unrelated provisional vector artwork.

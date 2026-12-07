@@ -1,0 +1,3 @@
+# Civilian 01
+Original AI-generated artwork from the user's COLAPSO conversation, cropped from a 1774×887 sheet. 23 isolated frames, 6 columns × 4 rows, 48×48 cell, 288×192 indexed RGBA PNG. Git blob e0b277511b3fd68cc78ad670c3f4b59c05536dbc. Source-derived, palette-optimized transfer copy; original 768×512 RGBA extracted atlas not in repo.
+Frame order: 0–1 idle, 2–5 walk, 6–9 faster gait, 10–12 attack, 13–14 reaction, 15–17 fall, 18–22 five inactive/decay appearances. Final cell unused. Directional sprite rotation runtime, not eight distinct directional animation sets. Other archetypes retain existing assets.

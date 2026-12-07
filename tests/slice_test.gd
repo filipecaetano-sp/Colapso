@@ -2034,6 +2034,58 @@ func _run() -> void:
 	print("PASS 0.50 live health vest and consumable purchases")
 	print("PASS 0.48 circular reference HUD and independent touch action")
 	print("PASS 0.49 generated transparent skins and wider camera")
+	var original_052 = art_script.new()
+	original_052.kind = "walker"
+	root.add_child(original_052)
+	if not original_052.uses_civilian_atlas() or original_052.CIVILIAN_ATLAS.get_size()!=Vector2(288,192):
+		fail("civilian atlas missing or invalid size")
+		return
+	var image_052: Image = original_052.CIVILIAN_ATLAS.get_image()
+	if image_052.is_empty() or image_052.get_pixel(0,0).a>0.05:
+		fail("civilian atlas transparency")
+		return
+	for frame_052 in range(23):
+		var rect_052: Rect2i = Rect2i(original_052.civilian_frame_region(frame_052))
+		var used_052: Rect2i = image_052.get_region(rect_052).get_used_rect()
+		if used_052.size.x<5 or used_052.size.y<5:
+			fail("empty civilian animation frame %d" % frame_052)
+			return
+	original_052.animation_clock = 0.0
+	if original_052.civilian_frame()!=0:
+		fail("civilian idle state")
+		return
+	original_052.moving_visual = true
+	original_052.move_blend = 1.0
+	original_052.stride_phase = 0.6
+	if original_052.civilian_frame()!=4:
+		fail("civilian walking state")
+		return
+	original_052.attack = 0.1
+	original_052.attack_length = 0.4
+	if original_052.civilian_frame() not in [10,11,12]:
+		fail("civilian attack state")
+		return
+	original_052.cancel_attack()
+	original_052.hurt = 0.1
+	if original_052.civilian_frame()!=13:
+		fail("civilian hit reaction")
+		return
+	original_052.begin_death(Vector2.RIGHT,10.0)
+	if original_052.civilian_frame()!=15:
+		fail("civilian fall begins")
+		return
+	original_052.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	if original_052.civilian_frame()!=18:
+		fail("civilian fallen pose")
+		return
+	for elapsed_052 in [4.0,9.0,15.0,21.0]:
+		original_052.corpse_age = elapsed_052
+		if original_052.civilian_frame()!=18+[4.0,9.0,15.0,21.0].find(elapsed_052)+1:
+			fail("civilian progressive corpse states")
+			return
+	original_052.queue_free()
+	await process_frame
+	print("PASS 0.51 original civilian atlas 23 frames and progressive inactive states")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701

@@ -1597,7 +1597,7 @@ func _update_hud() -> void:
 	weapon_label.add_theme_color_override("font_color",Weapons.COLORS[player.weapon_tiers[player.weapon]])
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
 	hud_slots.call("sync",player.available_weapons,player.weapon)
-	var single_weapon := player.available_weapons.count(true)<2
+	var single_weapon: bool = player.available_weapons.count(true)<2
 	previous_weapon_button.disabled = single_weapon
 	next_weapon_button.disabled = single_weapon
 	if displayed_weapon!=player.weapon:

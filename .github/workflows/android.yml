@@ -124,6 +124,7 @@ jobs:
           grep -F "PASS 0.50 live health vest and consumable purchases" /tmp/godot-slice.log
           grep -F "PASS 0.51 premium shots crate summary and animated touch feedback" /tmp/godot-slice.log
           grep -F "PASS HUD non-overlap, single-weapon guard and short tap feedback" /tmp/godot-slice.log
+          grep -F "PASS 0.51 original civilian atlas 23 frames and progressive inactive states" /tmp/godot-slice.log
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log
