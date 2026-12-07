@@ -9,3 +9,7 @@ assets/audio/generated/
 .DS_Store
 
 assets/art/generated/
+
+assets/art/infected02/infectada02_runner.png
+assets/art/primordial01/primordial.png
+.asset-download-cache/

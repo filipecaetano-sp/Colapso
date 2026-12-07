@@ -48,21 +48,53 @@ jobs:
           set -euo pipefail
           echo "cb8ecc602eaf0dc6160cd8b2093f6c67b08b203af04c8a89e4c69ae466b0f431  assets/art/infected01/civilian.png" | sha256sum -c -
           python3 -c 'import struct; f=open("assets/art/infected01/civilian.png","rb"); h=f.read(29); assert h[:8]==bytes.fromhex("89504e470d0a1a0a"); assert struct.unpack(">IIBB",h[16:26])==(1536,1024,8,6), "Original RGBA8 resolution changed"'
-      - name: Import licensed audio and game resources
+      - name: Restore processed asset bundle
+        id: processed_assets
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            assets/art/generated
+            assets/audio/generated
+          key: colapso-processed-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ hashFiles('tools/import_audio.py', 'tools/import_art.py', 'tools/generate_environment.py', 'tools/generate_props.py', 'tools/import_photoreal.py', 'tools/import_ambience.py', 'tools/import_medical_models.py', 'tools/import_tactical_models.py', 'tools/render_prop.py', 'tools/medical_models.py', 'tools/tactical_models.py', 'tools/architectural_details.py', 'tools/bake_room_art.py', 'tools/generate_graphics_tiers.py', 'tools/verify_processed_assets.py', 'assets/art/*.svg', 'systems/world_plans.gd') }}
+        continue-on-error: true
+      - name: Check processed assets and invalidate incomplete cache
+        id: asset_check
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -q && sudo apt-get install -y ffmpeg; fi
+          if test "${{ steps.processed_assets.outputs.cache-hit }}" = "true" && python3 tools/verify_processed_assets.py; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "PASS exact-key processed asset cache verified"
+          else
+            rm -rf assets/art/generated assets/audio/generated
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+            echo "Processed asset cache absent or invalid; regenerate from sources"
+          fi
+      - name: Install asset test dependencies and run offline contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! /usr/bin/python3 -c 'from PIL import Image; import numpy' || { ! command -v 7z && ! command -v 7zz; }; then
+            sudo apt-get update -q
+            sudo apt-get install -y python3-pil python3-numpy 7zip
+          fi
+          python3 tools/verify_processed_assets.py --self-test
+          python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py tools/medical_models.py tools/import_medical_models.py tools/tactical_models.py tools/import_tactical_models.py
+          /usr/bin/python3 -u tools/test_photoreal.py
+          python3 -u tools/test_ambience.py
+          /usr/bin/python3 -u tools/test_architectural_details.py
+      - name: Generate licensed audio and game resources on cache miss
+        if: steps.asset_check.outputs.reuse != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v rsvg-convert >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y ffmpeg librsvg2-bin
+          fi
           python3 -u tools/import_audio.py | tee /tmp/godot-audio-import.log
           python3 -u tools/generate_environment.py | tee /tmp/godot-environment.log
           grep -F "PASS 0.31 seven deterministic original raster materials" /tmp/godot-environment.log
-          if ! command -v rsvg-convert >/dev/null || ! /usr/bin/python3 -c 'from PIL import Image' 2>/dev/null; then sudo apt-get update -q && sudo apt-get install -y librsvg2-bin python3-pil; fi
-          /usr/bin/python3 -u tools/prepare_runner02.py | tee /tmp/godot-runner.log
-          grep -F "PASS runner 02 23 native RGBA poses packed without resampling" /tmp/godot-runner.log
-          sha256sum assets/art/infected02/infectada02_runner.png > /tmp/runner-atlas.sha256
-          /usr/bin/python3 -u tools/prepare_primordial.py | tee /tmp/godot-primordial.log
-          grep -F "PASS primordial 176 native-size extracted poses" /tmp/godot-primordial.log
-          sha256sum assets/art/primordial01/primordial.png > /tmp/primordial-atlas.sha256
           /usr/bin/python3 -u tools/generate_props.py | tee /tmp/godot-props.log
           # Ubuntu's Blender glTF addon uses the system Python NumPy package.
           # Installing Blender alone does not guarantee this optional dependency.
@@ -70,9 +102,6 @@ jobs:
           sudo apt-get install -y blender python3-numpy 7zip
           /usr/bin/python3 -c 'import numpy; print("System NumPy", numpy.__version__)'
           env -u PYTHONHOME -u PYTHONPATH /usr/bin/blender -b --python-exit-code 1 --python-expr 'import numpy; from io_scene_gltf2.blender.imp.gltf2_blender_mesh import BlenderMesh; print("PASS Blender glTF dependencies", numpy.__version__)'
-          python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py tools/medical_models.py tools/import_medical_models.py tools/tactical_models.py tools/import_tactical_models.py
-          /usr/bin/python3 -u tools/test_photoreal.py
-          python3 -u tools/test_ambience.py
           python3 -u tools/import_ambience.py | tee /tmp/godot-ambience.log
           env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
           grep -F "PASS 0.41 seven photographic materials and three 3D-rendered props" /tmp/godot-photo.log
@@ -85,13 +114,43 @@ jobs:
           grep -F "PASS 0.41 three ambient loops and four concrete footstep clips" /tmp/godot-ambience.log
           grep -F "PASS 0.37 forty-one original raster sprites and decals" /tmp/godot-props.log
           grep -F "PASS 0.38 twelve specialized raster props" /tmp/godot-props.log
-          /usr/bin/python3 -u tools/test_architectural_details.py
           /usr/bin/python3 -u tools/bake_room_art.py | tee /tmp/godot-room-art.log
           grep -F "PASS 0.46 twenty-five modular architectural installations baked into HD atlas" /tmp/godot-room-art.log
           grep -F "PASS four original baked campaign room atlases" /tmp/godot-room-art.log
           grep -F "PASS HD native 3600x2640 room composition within 37 MiB active atlas budget" /tmp/godot-room-art.log
           /usr/bin/python3 -u tools/generate_graphics_tiers.py | tee /tmp/godot-graphics.log
           grep -F "PASS 0.47 60 reduced-resolution graphics assets" /tmp/godot-graphics.log
+      - name: Check fresh bundle before caching
+        id: cacheable
+        if: steps.asset_check.outputs.reuse != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python3 tools/verify_processed_assets.py; then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Incomplete or unverifiable optional assets; do not cache this bundle. Existing mandatory runtime checks still apply."
+          fi
+      - name: Store verified processed asset bundle
+        if: steps.asset_check.outputs.reuse != 'true' && steps.cacheable.outputs.valid == 'true' && steps.processed_assets.outputs.cache-hit != 'true' && steps.processed_assets.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            assets/art/generated
+            assets/audio/generated
+          key: ${{ steps.processed_assets.outputs.cache-primary-key }}
+      - name: Regenerate current monster atlases and import Godot resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -u tools/prepare_runner02.py | tee /tmp/godot-runner.log
+          grep -F "PASS runner 02 23 native RGBA poses packed without resampling" /tmp/godot-runner.log
+          sha256sum assets/art/infected02/infectada02_runner.png > /tmp/runner-atlas.sha256
+          /usr/bin/python3 -u tools/prepare_primordial.py | tee /tmp/godot-primordial.log
+          grep -F "PASS primordial 176 native-size extracted poses" /tmp/godot-primordial.log
+          sha256sum assets/art/primordial01/primordial.png > /tmp/primordial-atlas.sha256
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
           godot --headless --path . --script res://systems/items.gd --check-only 2>&1 | tee /tmp/godot-items-check.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log /tmp/godot-items-check.log; then exit 1; fi
