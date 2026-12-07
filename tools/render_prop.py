@@ -1,5 +1,5 @@
 """Render a licensed glTF model to a real top-down sprite; Blender build script."""
-import bpy,sys,math
+import bpy,sys,math,os
 from mathutils import Vector
 model,output=sys.argv[sys.argv.index("--")+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -47,8 +47,17 @@ scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.24,.27,.25,1
 scene.world.node_tree.nodes["Background"].inputs[1].default_value=.45
 scene.render.engine="CYCLES"
 scene.cycles.device="CPU"
-scene.cycles.samples=24
-scene.cycles.use_denoising=True
+# Some Linux distribution builds of Cycles omit OpenImageDenoise entirely.
+# Use a higher adaptive sample budget on those builds, not a placeholder sprite.
+def configure_sampling(denoise):
+    scene.cycles.use_denoising=denoise
+    scene.cycles.samples=32 if denoise else 96
+    scene.cycles.use_adaptive_sampling=True
+    scene.cycles.adaptive_threshold=0.025 if denoise else 0.018
+    scene.cycles.adaptive_min_samples=16
+    scene.cycles.seed=0
+    print("Cycles sampling:", scene.cycles.samples, "denoise:", denoise, flush=True)
+configure_sampling(os.environ.get("COLAPSO_CYCLES_DENOISE","1")!="0")
 scene.render.resolution_x=1024
 scene.render.resolution_y=1024
 scene.render.resolution_percentage=100
@@ -56,4 +65,11 @@ scene.render.film_transparent=True
 scene.render.image_settings.file_format="PNG"
 scene.render.image_settings.color_mode="RGBA"
 scene.render.filepath=output
-bpy.ops.render.render(write_still=True)
+try:
+    bpy.ops.render.render(write_still=True)
+except RuntimeError as exc:
+    # Only retry a known unsupported denoiser; other render errors must fail CI.
+    if not scene.cycles.use_denoising or "OpenImageDenoiser" not in str(exc):
+        raise
+    configure_sampling(False)
+    bpy.ops.render.render(write_still=True)

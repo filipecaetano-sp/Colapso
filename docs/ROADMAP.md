@@ -230,6 +230,7 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - #93: erro de escopo de unquote corrigido; teste de regressão cobre dependências glTF com nomes codificados.
 - #94: seis testes Python aprovados e sete materiais fotográficos gerados; Blender falhou por NumPy ausente no ambiente Ubuntu. Instalação explícita de python3-numpy e verificação do próprio importador Blender antes de iniciar downloads/renderização; execução com Python do sistema e sem PYTHONHOME/PYTHONPATH herdados para o pipeline fotográfico.
 - Renderização dos nove modelos, integração Godot, captura visual e APK continuam sujeitos à aprovação completa do CI. Sem desativar validações ou substituir modelos por placeholders.
+- #95: NumPy 1.26.4, seis testes e sete materiais confirmados; primeiro glTF importado com sucesso. Cycles Ubuntu sem OpenImageDenoiser interrompeu o render. CI passa a usar amostragem adaptativa de 96 amostras sem denoiser; resolução de 1024 px, iluminação, transparência e verificação de proveniência preservadas. Outros ambientes mantêm denoising e têm fallback restrito ao erro conhecido. Qualidade visual e tempo de render ainda precisam de validação.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
