@@ -138,6 +138,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Reação direcional a impactos, morte visual com duração por massa/arquétipo, deslocamento limitado a 22 px e encurtado por raycast de cobertura, pose final estável. Não é ragdoll físico; colisão do cadáver continua desativada.
 - Sprite vetorial original exclusivo do Arauto, sombra de contato suave reaproveitada. Não substitui todas as animações licenciadas nem garante fidelidade artística ao SAS 4.
 - Testes de histerese, tiro, recarga, stagger, morte e captura específica do Arauto; CI pendente.
+## Entrega 0.23.0 — identidade visual dos personagens
+- Três kits de classe próprios (assalto, médico e pesado) sobre os sprites animados existentes, com silhuetas e cores distintas. Identidade, arma e ranks do equipamento sincronizados no menu e gameplay; detalhes de capacete, colete e botas melhorados, sem alteração de atributos.
+- Blindado e explosivo recebem sprites vetoriais próprios, substituindo reutilização de charger/brute; pulso visual no explosivo, escudo integrado à textura. Sem mudança de colisão ou balanceamento.
+- Habilidade ativa tem indicação visual temporária. Morte de walker/runner congela quadro do estado corrente antes de cair, em vez de trocar automaticamente para caminhada.
+- Testes de identidade/ranks, feedback e texturas distintas, captura de sete personagens. 0.22.0 e correção de tipagem de HUD ainda em CI. Arte original vetorial complementar, não equivalência a sprites profissionais do SAS 4.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

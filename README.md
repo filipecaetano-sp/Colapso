@@ -51,3 +51,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.21.0 reorganiza HUD, ícone de arma, alertas temporários, objetivo contextual, feedback de dano/acerto, controles inativos discretos e explosões com sprites originais e marcas limitadas. Corrige captura de input durante pausa e reduz redesenhos ociosos. CI pendente.
 
 0.22.0: animação por velocidade efetiva, fase de passada estável, recuperação de tiro separada do clarão, início/cancelamento explícito de recarga, último quadro de ataque, reação direcional, morte com deslocamento limitado por parede e sprite próprio do Arauto. Novos testes e captura, CI pendente. Não implementa ragdoll físico.
+
+0.23.0: cinco novos assets vetoriais de equipamento e infectados, identidade de classe sincronizada no menu e gameplay, detalhes de armadura aprimorada, feedback de habilidade e congelamento do quadro real na morte. Testes e captura de personagens adicionados. CI pendente; sem novos modelos raster completos.

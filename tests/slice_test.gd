@@ -1200,6 +1200,36 @@ func _run() -> void:
 	animation.queue_free()
 	await process_frame
 	print("PASS 0.22 animation transitions, follow-through and directional death")
+	var identity = load("res://scenes/mission.tscn").instantiate()
+	identity.profile_path = PATH
+	root.add_child(identity)
+	identity.set_physics_process(false)
+	await physics_frame
+	var skins: Array[Texture2D] = []
+	for id in ["assault","medic","heavy"]:
+		identity.player.configure_class({"class_id":id})
+		identity.player.configure_armor({"armor_rank_vest":3})
+		if identity.player.art.class_id!=id or identity.player.art.armor_ranks["vest"]!=3:
+			fail("operator identity synchronization")
+			return
+		skins.append(identity.player.art.identity_texture())
+	if skins[0]==skins[1] or skins[0]==skins[2] or skins[1]==skins[2]:
+		fail("unique class equipment assets")
+		return
+	identity.player.health = 50.0
+	if not identity.player.activate_ability() or identity.player.art.ability_glow<=0.0:
+		fail("class activation visual")
+		return
+	var textures: Array[Texture2D] = []
+	for enemy_kind in ["brute","bloater","charger","shielded"]:
+		identity.spawn_enemy(enemy_kind)
+		textures.append(identity.enemies.back().art.body_texture())
+	if textures[0]==textures[1] or textures[2]==textures[3]:
+		fail("distinct special infected assets")
+		return
+	identity.queue_free()
+	await process_frame
+	print("PASS 0.23 unique class kits, armor ranks and infected silhouettes")
 
 
 

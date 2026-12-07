@@ -36,11 +36,15 @@ var armor_ranks: Dictionary = {"helmet":0,"vest":0,"boots":0}
 func configure_armor(data: Dictionary) -> void:
 	for slot in Profile.SLOTS:
 		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
+	if is_instance_valid(art):
+		art.configure_identity(class_id,armor_ranks)
 func configure_class(data: Dictionary) -> void:
 	class_id = Classes.valid(str(data.get("class_id","assault")))
 	passive_rank = Classes.rank(data,class_id,"passive")
 	active_rank = Classes.rank(data,class_id,"active")
 	mastery_rank = Classes.rank(data,class_id,"mastery")
+	if is_instance_valid(art):
+		art.configure_identity(class_id,armor_ranks)
 	ability_left = 0.0
 	ability_cooldown = 0.0
 	cached_specs.clear()
@@ -58,6 +62,8 @@ func activate_ability() -> bool:
 		_:
 			ability_left = 6.0+active_rank*0.8
 	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])*(1.0-0.05*mastery_rank if class_id=="medic" else 1.0)
+	art.ability_glow = 0.9
+	art.queue_redraw()
 	return true
 
 func damage_reduction() -> float:
@@ -194,6 +200,8 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			reload_left = 0.0
 			art.end_reload()
 	art.reload_pose = clampf(1.0-reload_left/float(weapon_spec()["reload"]),0.0,1.0) if reload_left>0.0 else 0.0
+	if ability_left>0.0:
+		art.ability_glow = maxf(art.ability_glow,0.50)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
 	if not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:

@@ -18,9 +18,40 @@ const SPITTER = preload("res://assets/art/spitter.svg")
 const CHARGER = preload("res://assets/art/charger.svg")
 const REGENERATOR = preload("res://assets/art/regenerator.svg")
 const FROSTGUARD = preload("res://assets/art/frostguard.svg")
-const ACTORS = {"regenerator":REGENERATOR,"frostguard":FROSTGUARD,"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":CHARGER,"bloater":BRUTE}
+const SHIELDED = preload("res://assets/art/shielded.svg")
+const BLOATER = preload("res://assets/art/bloater.svg")
+const CLASS_GEAR = {"assault":preload("res://assets/art/class_assault.svg"),"medic":preload("res://assets/art/class_medic.svg"),"heavy":preload("res://assets/art/class_heavy.svg")}
+const ACTORS = {"regenerator":REGENERATOR,"frostguard":FROSTGUARD,"soldier":SOLDIER,"walker":WALKER,"runner":RUNNER,"brute":BRUTE,"spitter":SPITTER,"charger":CHARGER,"shielded":SHIELDED,"bloater":BLOATER}
 const GUNS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var kind := "soldier"
+var class_id := "assault"
+var armor_ranks: Dictionary = {}
+var ability_glow := 0.0
+var armor_overlay := true
+var death_sprite: Texture2D
+
+func configure_identity(id: String,ranks: Dictionary) -> void:
+	class_id = id if CLASS_GEAR.has(id) else "assault"
+	armor_ranks = ranks.duplicate()
+	queue_redraw()
+
+func identity_texture() -> Texture2D:
+	return CLASS_GEAR[class_id]
+
+func body_texture() -> Texture2D:
+	return (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
+
+func _draw_operator_kit(tint: Color) -> void:
+	draw_texture_rect(identity_texture(),Rect2(-24,-22,34,44),false,tint)
+	if equipment.get("vest",false):
+		draw_texture_rect(VEST,Rect2(-17,-15,24,30),false,tint)
+		var rank := clampi(int(armor_ranks.get("vest",0)),0,5)
+		for i in range(rank):
+			draw_rect(Rect2(-17+float(i)*3.1,-15,2.2,3.0),Color("#b9b8a0")*tint)
+	if equipment.get("helmet",false):
+		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint)
+		if int(armor_ranks.get("helmet",0))>0:
+			draw_line(Vector2(-5,-8),Vector2(5,-8),Color("#b3c0bd")*tint,1.5,true)
 var boss_skin := false
 var herald_skin := false
 var burning := false
@@ -91,6 +122,12 @@ func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
 	queue_redraw()
 func begin_death(force: Vector2,travel: float) -> void:
+	if kind in ["walker","runner"] and raster_frames.size()==3:
+		var state := "attack" if attack>0.0 or strike_left>0.0 else ("walk" if moving_visual else "idle")
+		var frame := cycle_index(stride_phase,8) if moving_visual else posmod(floori(animation_clock*4.0),8)
+		if state=="attack":
+			frame = 7 if strike_left>0.0 else clampi(floori((1.0-attack/maxf(attack_length,0.01))*7.0),0,6)
+		death_sprite = raster_frames[state][frame]
 	dead = true
 	fall = 0.0
 	death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(facing)
@@ -145,6 +182,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 			queue_redraw()
 		return
 	animation_clock = fposmod(animation_clock+delta,120.0)
+	ability_glow = maxf(0.0,ability_glow-delta*1.5)
 	var strength := clampf(direction.length(),0.0,1.4)
 	move_blend = move_toward(move_blend,strength,delta*8.0)
 	moving_visual = move_blend>0.18 if not moving_visual else move_blend>0.10
@@ -181,6 +219,10 @@ func _draw() -> void:
 		var tint_warning := Color(0.75,0.86,0.34,0.65) if kind=="spitter" else Color(0.91,0.48,0.29,0.65)
 		draw_arc(Vector2.ZERO,30.0,aim_angle-0.5,aim_angle+0.5,18,tint_warning,2.5,true)
 	if not dead:
+		if kind=="soldier" and ability_glow>0.0:
+			var color := Color("#9dbfd5") if class_id=="heavy" else (Color("#83d0ab") if class_id=="medic" else Color("#e5a175"))
+			color.a = minf(0.68,ability_glow)
+			draw_arc(Vector2.ZERO,28.0,0.0,TAU,32,color,2.0,true)
 		if burning:
 			draw_arc(Vector2.ZERO,28.0,0.0,TAU,28,Color(1.0,0.40,0.12,0.72),2.0,true)
 			for i in range(4):
@@ -192,7 +234,7 @@ func _draw() -> void:
 	if kind in ["walker","runner"] and dead and raster_frames.size()==3:
 		# Keep the licensed body silhouette during death instead of swapping
 		# to the unrelated provisional vector artwork.
-		var corpse: Texture2D = raster_frames["walk"][cycle_index(stride_phase,8)]
+		var corpse: Texture2D = death_sprite if death_sprite!=null else raster_frames["idle"][0]
 		var settled := death_progress(fall)
 		draw_set_transform(death_direction*death_travel*settled,death_facing+PI/2.0+death_rotation*settled,Vector2(1.0+settled*0.25,1.0-settled*0.22))
 		draw_texture_rect(corpse,Rect2(-32,-32,64,64),false,tint.darkened(0.12+fall*0.20))
@@ -229,17 +271,13 @@ func _draw() -> void:
 			draw_set_transform(shoulder,body_angle+swing*(1.0-clampf(lunge/7.0,0.0,1.0))+settled*float(side)*0.75,Vector2.ONE*scale_value)
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(body_offset+Vector2.from_angle(body_angle)*lunge,body_angle,Vector2(scale_value*(1.0+settled*0.35),scale_value*(1.0-settled*0.12)))
-	var texture: Texture2D = (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
+	var texture: Texture2D = body_texture()
 	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
-	if kind=="shielded" and not dead:
-		draw_rect(Rect2(18,-21,7,42),Color("#343f39"))
-		draw_rect(Rect2(18,-21,7,42),Color("#899587"),false,1.5)
-		draw_rect(Rect2(20,-11,5,22),Color("#6b776b"))
+	if kind=="bloater" and not dead:
+		var pulse := 0.28+0.12*sin(animation_clock*5.0)
+		draw_circle(Vector2(-6,0),10,Color(0.68,0.65,0.26,pulse))
 	if kind == "soldier":
-		if equipment.get("vest",false):
-			draw_texture_rect(VEST,Rect2(-20,-19,30,38),false,tint)
-		if equipment.get("helmet",false):
-			draw_texture_rect(HELMET,Rect2(0,-12,24,24),false,tint)
+		_draw_operator_kit(tint)
 		var lower: float = sin(reload_pose*PI)
 		draw_set_transform(Vector2.ZERO,aim_angle+lower*0.7,Vector2.ONE)
 		var gun_length: float = float(Weapons.DATA[weapon]["muzzle"])+4.0
@@ -267,6 +305,10 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	var foot: Texture2D = feet[index_foot]
 	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
 	draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint*Color(0.80,0.86,0.76) if equipment.get("boots",false) else tint)
+	if equipment.get("boots",false) and int(armor_ranks.get("boots",0))>0:
+		var step := sin(stride_phase*TAU)*5.0 if moving else 0.0
+		for side in [-1,1]:
+			draw_texture_rect(BOOT_ARMOR,Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint)
 	var gun: String = Weapons.DATA[weapon]["pose"]
 	var state := "reload" if reload_active or reload_pose>0.0 else ("shoot" if shot_pose_left>0.0 or flash>0.0 else ("move" if moving else "idle"))
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
@@ -278,13 +320,8 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	var torso: Texture2D = frames[index]
 	draw_set_transform(impact_offset,aim_angle,Vector2.ONE)
 	draw_texture_rect(torso,Rect2(-38-recoil*0.45,-38,76,76),false,tint)
-	# Keep recovered gear visible without replacing the artist's frame sequences.
-	if equipment.get("vest",false):
-		draw_texture_rect(VEST,Rect2(-19,-16,24,32),false,tint)
-	if equipment.get("helmet",false):
-		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint)
-	if equipment.get("boots",false):
-		draw_rect(Rect2(-19,-3,6,6),Color("#809478"))
+	# Class harnesses and recovered armor share the animated torso transform.
+	_draw_operator_kit(tint)
 	if flash>0.0:
 		draw_texture_rect(MUZZLE,Rect2(float(Weapons.DATA[weapon]["muzzle"])-4.0,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)

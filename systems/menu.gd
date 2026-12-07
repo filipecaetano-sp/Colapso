@@ -114,6 +114,10 @@ func _build_operator(parent: Control) -> void:
 	preview_area.clip_contents = true
 	preview_panel.add_child(preview_area)
 	preview = Art.new()
+	var ranks := {}
+	for slot in Profile.SLOTS:
+		ranks[slot] = career.get("armor_rank_"+slot,0)
+	preview.configure_identity(class_id,ranks)
 	preview.weapon = int(career["weapon_start"])
 	preview.weapon_tier = int(career["weapon_tier_"+str(preview.weapon)])
 	for slot in Profile.SLOTS:

@@ -126,5 +126,37 @@ func _run() -> void:
 		screen.queue_free()
 		await process_frame
 	print("PASS 0.20 five interface captures and dashboard bounds")
+	var showcase := Node2D.new()
+	root.add_child(showcase)
+	var background := ColorRect.new()
+	background.color = Color("#172126")
+	background.size = Vector2(1280,720)
+	showcase.add_child(background)
+	var actor_script = preload("res://systems/actor_art.gd")
+	for i in range(3):
+		var actor = actor_script.new()
+		actor.configure_identity(["assault","medic","heavy"][i],{"helmet":3,"vest":5,"boots":2})
+		actor.equipment = {"helmet":true,"vest":true,"boots":true}
+		actor.weapon = i
+		actor.position = Vector2(260+i*380,180)
+		actor.scale = Vector2.ONE*3.0
+		showcase.add_child(actor)
+		actor.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
+	for i in range(4):
+		var actor = actor_script.new()
+		actor.kind = ["brute","bloater","charger","shielded"][i]
+		actor.position = Vector2(170+i*310,490)
+		actor.scale = Vector2.ONE*3.0
+		showcase.add_child(actor)
+		actor.update_art(0.12,Vector2.RIGHT,Vector2.RIGHT)
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var lineup := root.get_texture().get_image()
+	if lineup.is_empty() or lineup.save_png(out.path_join("character_lineup.png"))!=OK:
+		push_error("CAPTURE FAILED character lineup")
+		quit(1)
+		return
+	showcase.queue_free()
+	print("PASS 0.23 character lineup render")
 	await create_timer(0.15).timeout
 	quit(0)
