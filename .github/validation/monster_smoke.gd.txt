@@ -1,0 +1,77 @@
+extends SceneTree
+
+class DummyTarget extends Node2D:
+	var health := 100.0
+	func take_damage(amount: float) -> void:
+		health -= amount
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func require(condition: bool,message: String) -> bool:
+	if not condition:
+		push_error("MONSTER PREFLIGHT FAILED: "+message)
+		quit(1)
+	return condition
+
+func _run() -> void:
+	var art_script = load("res://systems/actor_art.gd")
+	var enemy_script = load("res://systems/enemy.gd")
+	if not require(art_script!=null and enemy_script!=null,"scripts load"):
+		return
+	for kind in ["walker","runner","brute"]:
+		var actor = art_script.new()
+		actor.kind = kind
+		root.add_child(actor)
+		var active: bool = actor.uses_civilian_atlas() if kind=="walker" else (actor.uses_runner_atlas() if kind=="runner" else actor.uses_primordial_atlas())
+		if not require(active,kind+" actual atlas active"):
+			return
+		actor.queue_free()
+	await process_frame
+	var monster = enemy_script.new()
+	monster.kind = "brute"
+	root.add_child(monster)
+	var target := DummyTarget.new()
+	root.add_child(target)
+	target.position = Vector2(40.0,0.0)
+	monster.target = target
+	monster.attack_target = target
+	await physics_frame
+	monster._start_primordial_attack(Vector2.RIGHT)
+	if not require(monster.art.primordial_warning_visible() and monster.art.primordial_attack_variant==0,"quick warning and animation"):
+		return
+	monster.advance(0.49)
+	if not require(is_equal_approx(target.health,82.0),"quick strike damage"):
+		return
+	if not require(not monster.art.primordial_warning_visible(),"warning removed at contact"):
+		return
+	monster.velocity = Vector2.RIGHT*52.0
+	var initial: Vector2 = monster.position
+	monster.advance(0.05)
+	if not require(monster.position==initial and monster.velocity==Vector2.ZERO and monster.art.strike_left>0.0,"planted recovery"):
+		return
+	monster.art.cancel_attack()
+	monster._start_primordial_attack(Vector2.RIGHT)
+	if not require(monster.art.primordial_attack_variant==1 and is_equal_approx(monster.art.primordial_warning_range,60.0),"heavy warning and animation"):
+		return
+	target.position = Vector2(-40.0,0.0)
+	await physics_frame
+	monster.advance(0.85)
+	if not require(is_equal_approx(target.health,82.0),"heavy strike dodged"):
+		return
+	monster.art.cancel_attack()
+	target.position = Vector2(40.0,0.0)
+	await physics_frame
+	monster._start_primordial_attack(Vector2.RIGHT)
+	monster.hit(35.0,Vector2.LEFT*100.0)
+	if not require(monster.windup==0.0 and not monster.art.primordial_warning_visible() and monster.stagger>0.0,"stagger interrupts strike"):
+		return
+	monster.art.begin_death(Vector2.LEFT,6.0)
+	monster.art.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	if not require(monster.art.primordial_frame()==21,"death completed"):
+		return
+	monster.queue_free()
+	target.queue_free()
+	await process_frame
+	print("PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption")
+	quit(0)
