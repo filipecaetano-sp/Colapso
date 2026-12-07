@@ -229,7 +229,7 @@ func _load_photographic_art() -> void:
 					rubble_texture = image
 				else:
 					environment_materials[id] = image
-	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench"]:
+	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench","retail_shelf","turbine","relay_panel","car","barrier","maintenance_cart"]:
 		var path := "res://assets/art/generated/render_%s.png" % kind
 		if ResourceLoader.exists(path):
 			var image = load(path)
@@ -279,6 +279,14 @@ func _load_prop_detail() -> void:
 		if texture is Texture2D:
 			contact_texture = texture
 			detailed_sprite_count += 1
+
+# Match the rendered long axis to the physical fixture. Fit, rather than
+# stretching a portrait source into a landscape rectangle or vice versa.
+static func model_sprite_layout(source: Vector2,target: Vector2) -> Dictionary:
+	var rotated := (source.x>source.y)!=(target.x>target.y)
+	var bounds := Vector2(target.y,target.x) if rotated else target
+	var factor := minf(bounds.x/maxf(source.x,1.0),bounds.y/maxf(source.y,1.0))
+	return {"size":source*factor,"angle":PI/2.0 if rotated else 0.0}
 
 func _prop_texture(kind: String,variant: int,fallback: Texture2D) -> Texture2D:
 	if model_textures.has(kind):
@@ -1266,7 +1274,14 @@ func _draw_geometry() -> void:
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
 		draw_texture_rect(contact_texture,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
-		if p["kind"] in ["cargo","barrier","barricade","transformer","server","machine","rack","bed","pallet","sofa","bench","desk"] and rect.size.y>rect.size.x:
+		var rendered := (model_textures.has(style) or (not theme_textures.has(style) and model_textures.has(str(p["kind"]))))
+		if rendered:
+			var layout := model_sprite_layout(tex.get_size(),rect.size)
+			var visual_size: Vector2 = layout["size"]
+			draw_set_transform(rect.get_center(),float(layout["angle"]))
+			draw_texture_rect(tex,Rect2(-visual_size*0.5,visual_size),false)
+			draw_set_transform(Vector2.ZERO)
+		elif p["kind"] in ["cargo","barrier","barricade","transformer","server","machine","rack","bed","pallet","sofa","bench","desk"] and rect.size.y>rect.size.x:
 			draw_set_transform(rect.get_center(),PI/2.0)
 			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)
 			draw_set_transform(Vector2.ZERO)

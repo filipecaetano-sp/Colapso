@@ -51,6 +51,7 @@ class ModelImportTests(unittest.TestCase):
             self.assertEqual((source.parent/"textures/color map.png").read_bytes(), b"image-data")
             Image.new("RGBA",(16,16),(90,80,70,255)).save(args[-1])
         with TemporaryDirectory() as tmp, patch.object(importer,"OUT",Path(tmp)), \
+                patch.object(importer,"CACHE",Path(tmp)/"cache"), \
                 patch.object(importer,"files",return_value={"gltf":{"2k":{"gltf":model}}}), \
                 patch.object(importer,"verified",side_effect=lambda entry:payloads[entry["url"]]), \
                 patch.object(importer.subprocess,"run",side_effect=render) as run:
@@ -60,5 +61,12 @@ class ModelImportTests(unittest.TestCase):
             self.assertTrue((Path(tmp)/"render_test.png").is_file())
             self.assertEqual(report["render_test.png"]["width"],16)
             self.assertEqual(report["render_test.png"]["license"],"CC0 1.0")
+            importer.model(report,"test","fixture")
+            run.assert_called_once()
+            cached_png=next((Path(tmp)/"cache").glob("render-*.png"))
+            cached_png.write_bytes(b"corrupted")
+            importer.model(report,"test","fixture")
+            self.assertEqual(run.call_count,2)
+            self.assertEqual(report["render_test.png"]["width"],16)
 
 if __name__=="__main__": unittest.main()

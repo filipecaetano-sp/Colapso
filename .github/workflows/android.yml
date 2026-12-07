@@ -65,6 +65,7 @@ jobs:
           env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
           grep -F "PASS 0.41 seven photographic materials and three 3D-rendered props" /tmp/godot-photo.log
           grep -F "PASS 0.42 nine licensed 3D-rendered props" /tmp/godot-photo.log
+          grep -F "PASS 0.45 fifteen licensed 3D-rendered props" /tmp/godot-photo.log
           grep -F "PASS 0.41 three ambient loops and four concrete footstep clips" /tmp/godot-ambience.log
           grep -F "PASS 0.37 forty-one original raster sprites and decals" /tmp/godot-props.log
           grep -F "PASS 0.38 twelve specialized raster props" /tmp/godot-props.log
@@ -115,6 +116,7 @@ jobs:
           grep -F "PASS 0.40 independent campaign world plans and global encounters" /tmp/godot-slice.log
           grep -F "PASS 0.41 photographic materials, rendered props and layered ambience" /tmp/godot-slice.log
           grep -F "PASS 0.42 nine licensed props and themed render selection" /tmp/godot-slice.log
+          grep -F "PASS 0.45 fifteen models, thematic placement and aspect preservation" /tmp/godot-slice.log
           grep -F "PASS 0.43 109 additional authored furniture placements with physical bodies and room routes" /tmp/godot-slice.log
           grep -F "PASS 0.44 nine infected motion profiles and continuous attack recovery" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi

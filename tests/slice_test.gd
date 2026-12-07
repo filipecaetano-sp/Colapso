@@ -1993,7 +1993,7 @@ func _run() -> void:
 	root.add_child(hd_scene_041)
 	hd_scene_041.set_physics_process(false)
 	await physics_frame
-	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=9:
+	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=15:
 		fail("photographic art and rendered meshes loaded")
 		return
 	for key_041 in hd_scene_041.level.model_textures:
@@ -2027,7 +2027,7 @@ func _run() -> void:
 		world_042.open_campaign = true
 		root.add_child(world_042)
 		await physics_frame
-		if world_042.model_textures.size()!=9:
+		if world_042.model_textures.size()!=15:
 			fail("complete model library")
 			return
 		for item_042 in world_042.props:
@@ -2044,6 +2044,19 @@ func _run() -> void:
 		fail("model library integrated in actual campaign")
 		return
 	print("PASS 0.42 nine licensed props and themed render selection")
+	for key_045 in ["retail_shelf","turbine","relay_panel","maintenance_cart"]:
+		if not rendered_042.has(key_045):
+			fail("new themed model not used "+key_045)
+			return
+	var layout_045: Dictionary = level_script_032.model_sprite_layout(Vector2(512,1024),Vector2(100,50))
+	if layout_045["size"]!=Vector2(50,100) or not is_equal_approx(float(layout_045["angle"]),PI/2.0):
+		fail("rendered prop orientation and proportions")
+		return
+	var layout_flat_045: Dictionary = level_script_032.model_sprite_layout(Vector2(1024,512),Vector2(120,90))
+	if layout_flat_045["size"]!=Vector2(120,60):
+		fail("rendered prop aspect ratio")
+		return
+	print("PASS 0.45 fifteen models, thematic placement and aspect preservation")
 
 
 

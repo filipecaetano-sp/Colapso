@@ -5,7 +5,7 @@ retains provenance. Render models to transparent top-down sprites in Blender.
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urlparse,unquote
-import hashlib, io, json, tempfile, subprocess, time
+import hashlib, io, json, tempfile, subprocess, time, os
 from PIL import Image, ImageChops
 import numpy as np
 
@@ -22,7 +22,10 @@ MATERIALS={
 }
 MODELS={"push_crate":"wooden_military_crate","barrel":"barrel_03","rack":"painted_wooden_cabinet_02",
         "crate":"wooden_crate_02","desk":"metal_office_desk","sofa":"sofa_02",
-        "tool_cabinet":"metal_tool_chest","transformer":"utility_box_01","bench":"industrial_coffee_table"}
+        "tool_cabinet":"metal_tool_chest","transformer":"utility_box_01","bench":"industrial_coffee_table",
+        "retail_shelf":"steel_frame_shelves_01","turbine":"portable_generator",
+        "relay_panel":"power_box_01","car":"covered_car","barrier":"concrete_road_barrier_02",
+        "maintenance_cart":"tool_cart"}
 UA="COLAPSO game asset build/1.0 (https://github.com/filipecaetano-sp/Colapso)"
 LIMIT=96*1024*1024
 CACHE=ROOT/".asset-download-cache"
@@ -137,6 +140,31 @@ def model(report,kind,asset):
     info=files(asset)
     print("Resolving model",asset,"channels",sorted(info),flush=True)
     node=info["gltf"]["2k"]["gltf"]
+    # Cache is tied to the exact source dependency metadata and render script.
+    # An invalid/missing PNG or hash always triggers a real render.
+    renderer=ROOT/"tools/render_prop.py"
+    cache_key=hashlib.sha256(json.dumps({"asset":asset,"node":node,"renderer":hashlib.sha256(renderer.read_bytes()).hexdigest(),"denoise":os.environ.get("COLAPSO_CYCLES_DENOISE","1")},sort_keys=True).encode()).hexdigest()
+    cache_png=CACHE/("render-"+cache_key+".png")
+    cache_meta=CACHE/("render-"+cache_key+".json")
+    path=OUT/f"render_{kind}.png"
+    sources=[node["url"]]+[entry["url"] for entry in node.get("include",{}).values()]
+    if cache_png.is_file() and cache_meta.is_file():
+        try:
+            data=cache_png.read_bytes()
+            metadata=json.loads(cache_meta.read_text())
+            if hashlib.sha256(data).hexdigest()!=metadata["sha256"]:
+                raise ValueError("render cache checksum mismatch")
+            with Image.open(io.BytesIO(data)) as cached:
+                cached.load()
+                if cached.mode!="RGBA" or not cached.getchannel("A").getbbox() or max(cached.size)>1024:
+                    raise ValueError("invalid render cache image")
+            path.write_bytes(data)
+            record(report,path,asset,sources,"orthographic 3D render with PBR textures, transparent background")
+            print("Rendered model",kind,Image.open(path).size,"verified cache",flush=True)
+            return
+        except (OSError,ValueError,KeyError):
+            cache_png.unlink(missing_ok=True)
+            cache_meta.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         main=root/"model.gltf"
@@ -165,6 +193,9 @@ def model(report,kind,asset):
         path=OUT/f"render_{kind}.png"
         img.save(path,optimize=True)
         record(report,path,asset,sources,"orthographic 3D render with PBR textures, transparent background")
+        CACHE.mkdir(parents=True,exist_ok=True)
+        cache_png.write_bytes(path.read_bytes())
+        cache_meta.write_text(json.dumps({"sha256":report[path.name]["sha256"]}))
         print("Rendered model",kind,img.size,flush=True)
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
@@ -176,4 +207,5 @@ def main():
     assert len([k for k in report if k.startswith("render_")])==len(MODELS)
     print("PASS 0.41 seven photographic materials and three 3D-rendered props")
     print("PASS 0.42 nine licensed 3D-rendered props")
+    print("PASS 0.45 fifteen licensed 3D-rendered props")
 if __name__=="__main__": main()
