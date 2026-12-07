@@ -675,7 +675,7 @@ func shoot() -> bool:
 			var material: String = level.material_of(target)
 			_hit_prop(target,float(entry["damage"]),entry["force"])
 			fx.impact(entry["at"],-entry["direction"],material)
-			sound.play_at("impact",entry["at"],-23)
+			sound.play_material(entry["at"],material,-20)
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
 	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
 	flash_left = 0.08
@@ -749,7 +749,7 @@ func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	if destroyed["kind"]=="barrel":
 		pending_blasts.append(at)
 	elif destroyed["kind"] in ["door","barrier","barricade"]:
-		sound.play_at("collision",at,-9)
+		sound.play_material(at,material,-9)
 	elif destroyed["kind"] in ["crate","furniture"]:
 		if drops.size()<64:
 			drops.append({"at":at,"amount":8})

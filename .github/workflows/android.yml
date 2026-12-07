@@ -62,6 +62,8 @@ jobs:
           /usr/bin/python3 -u tools/test_photoreal.py
           python3 -u tools/test_ambience.py
           python3 -u tools/import_ambience.py | tee /tmp/godot-ambience.log
+          python3 -u tools/import_combat_audio.py | tee /tmp/godot-combat-audio.log
+          grep -F "PASS 0.47 six licensed material impact clips" /tmp/godot-combat-audio.log
           env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_photoreal.py | tee /tmp/godot-photo.log
           grep -F "PASS 0.41 seven photographic materials and three 3D-rendered props" /tmp/godot-photo.log
           grep -F "PASS 0.42 nine licensed 3D-rendered props" /tmp/godot-photo.log
@@ -101,6 +103,7 @@ jobs:
           grep -F "PASS 0.12 horde separation, flank roles and blocked-route recovery" /tmp/godot-slice.log
           grep -F "PASS 0.13 class selection, training persistence and active abilities" /tmp/godot-slice.log
           grep -F "PASS 0.14 sector lighting and audio mix recovery" /tmp/godot-slice.log
+          grep -F "PASS 0.47 material audio and room acoustic bus lifecycle" /tmp/godot-slice.log
           grep -F "PASS 0.15 six weapons, extraction unlocks and save migration" /tmp/godot-slice.log
           grep -F "PASS 0.16 three-phase boss, extraction reward and armor upgrades" /tmp/godot-slice.log
           grep -F "PASS 0.17 workshop modules and recurring survival bosses" /tmp/godot-slice.log

@@ -813,6 +813,35 @@ func _run() -> void:
 	lighting.queue_free()
 	await process_frame
 	print("PASS 0.14 sector lighting and audio mix recovery")
+	var audio_047 = sound_script.new()
+	var bus_count_047 := AudioServer.bus_count
+	root.add_child(audio_047)
+	for material_047 in ["metal","wood","concrete"]:
+		for i_audio_047 in range(2):
+			if not audio_047.streams.has("impact_%s_%d" % [material_047,i_audio_047]):
+				fail("surface audio clip missing")
+				return
+	if AudioServer.bus_count!=bus_count_047+2 or audio_047.room_reverb==null or audio_047.occlusion_filter==null:
+		fail("acoustic bus creation")
+		return
+	audio_047.mix_environment(true,2.0)
+	if not is_equal_approx(audio_047.room_reverb.wet,0.23):
+		fail("indoor reverberation")
+		return
+	audio_047.mix_environment(false,2.0)
+	if not is_equal_approx(audio_047.room_reverb.wet,0.025):
+		fail("outdoor reverberation")
+		return
+	audio_047.play_material(Vector2.ZERO,"wood")
+	if int(audio_047.surface_cursor.get("wood",-1))!=1:
+		fail("material sound selection")
+		return
+	audio_047.queue_free()
+	await process_frame
+	if AudioServer.bus_count!=bus_count_047:
+		fail("acoustic bus cleanup")
+		return
+	print("PASS 0.47 material audio and room acoustic bus lifecycle")
 	var arsenal_path := "user://expanded_arsenal_test.cfg"
 	if FileAccess.file_exists(arsenal_path):
 		DirAccess.remove_absolute(arsenal_path)
