@@ -226,6 +226,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Builds 91/92 falharam no canal Diffuse da API. Corrigida seleção por aliases normalizados com diagnóstico dos canais disponíveis, validação de resolução original, testes de contrato e cache de downloads verificados.
 - Seis novos modelos CC0 previstos: caixote, mesa de escritório, sofá, armário de ferramentas, caixa elétrica e bancada industrial. Nove modelos totais, câmera ortográfica oblíqua, enquadramento por projeção. Seleção por tipo e tema; sem novos colisores.
 - Testes de importação e integração, captura de oficina. 0.40–0.42 ainda sem APK validado; 0.39 último aprovado. Próxima prioridade: estabilizar CI completo antes de expandir cenário integrado (0.43).
+## Estabilização 0.42.0 — builds 93 e 94
+- #93: erro de escopo de unquote corrigido; teste de regressão cobre dependências glTF com nomes codificados.
+- #94: seis testes Python aprovados e sete materiais fotográficos gerados; Blender falhou por NumPy ausente no ambiente Ubuntu. Instalação explícita de python3-numpy e verificação do próprio importador Blender antes de iniciar downloads/renderização; execução com Python do sistema e sem PYTHONHOME/PYTHONPATH herdados para o pipeline fotográfico.
+- Renderização dos nove modelos, integração Godot, captura visual e APK continuam sujeitos à aprovação completa do CI. Sem desativar validações ou substituir modelos por placeholders.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.
