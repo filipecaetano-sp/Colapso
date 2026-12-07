@@ -33,3 +33,6 @@ Sete habilidades por classe, pré-requisitos e redistribuição, com quatro espe
 
 ## Evolução 0.30.0
 Doze setores autorais em quatro capítulos, cobertura e interiores distintos, pisos vetoriais próprios e spawn adaptado. Dimensões, portões e capítulo final de operação preservados. Ainda não há paridade gráfica ou de estrutura de missões com SAS 4. Próxima prioridade: arte ambiental raster e iluminação.
+
+## Evolução 0.31.0
+Materiais raster procedurais de maior resolução, superfícies específicas, detalhes de telhados, manchas e iluminação ambiental diferenciada. São recursos originais e não equivalem à arte pintada do SAS 4. Ainda faltam variedade de props detalhados, cenas autorais de maior densidade, animações e som. A qualidade real deve ser avaliada pelas capturas e playtest.

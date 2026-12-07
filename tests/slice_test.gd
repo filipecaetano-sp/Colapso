@@ -1537,6 +1537,36 @@ func _run() -> void:
 		chapter_030.queue_free()
 		await process_frame
 	print("PASS 0.30 twelve authored sectors, spawn routes, loot and extraction")
+	var previous_tints_031: Array[Color] = []
+	for stage_031 in range(4):
+		var material_scene = load("res://scenes/campaign_%d.tscn" % (stage_031+1)).instantiate()
+		root.add_child(material_scene)
+		material_scene.set_physics_process(false)
+		await physics_frame
+		if material_scene.level.raster_material_count!=7 or material_scene.level.ground_decals.size()>36:
+			fail("original raster material import and decal budget")
+			return
+		for id_031 in material_scene.level.environment_materials:
+			var material_texture: Texture2D = material_scene.level.environment_materials[id_031]
+			if material_texture.get_width()!=(256 if id_031=="oil" else 512):
+				fail("material raster dimensions")
+				return
+		material_scene.sector = 1
+		material_scene.player.position = Vector2(1800,640)
+		var revision_031: int = material_scene.level.nav_revision
+		material_scene._update_environment_lighting(1.0,false)
+		var exterior_031: Color = material_scene.ambient_light.color
+		if exterior_031 in previous_tints_031 or material_scene.scene_lights.size()!=3 or material_scene.scene_lights[0].position.x<1200.0:
+			fail("distinct chapter light profiles and bounded pool")
+			return
+		previous_tints_031.append(exterior_031)
+		material_scene._update_environment_lighting(1.0,true)
+		if material_scene.ambient_light.color.get_luminance()>=exterior_031.get_luminance() or material_scene.level.nav_revision!=revision_031:
+			fail("interior lighting without geometry changes")
+			return
+		material_scene.queue_free()
+		await process_frame
+	print("PASS 0.31 raster materials, bounded decals and chapter lighting")
 
 
 

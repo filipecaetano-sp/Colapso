@@ -694,7 +694,7 @@ func _build_lighting() -> void:
 	glow.energy = 0.0
 	glow.color = Color("#ffd2a0")
 	player.add_child(glow)
-	if mission_mode=="operation":
+	if mission_mode=="operation" or level.chapter_layout:
 		for i in range(3):
 			var local_light := PointLight2D.new()
 			local_light.texture = LIGHT_TEXTURE
@@ -702,13 +702,17 @@ func _build_lighting() -> void:
 			local_light.energy = 0.0
 			add_child(local_light)
 			scene_lights.append(local_light)
-		_update_environment_lighting(0.0,false)
+		_update_environment_lighting(1.0,false)
 
 func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var outside := Color(0.72,0.75,0.76) if mission_mode=="operation" else Color(0.76,0.78,0.74)
 	if mission_mode=="operation" and sector==2:
 		outside = Color(0.66,0.67,0.72)
-	ambient_light.color = ambient_light.color.lerp(Color(0.48,0.51,0.54) if inside else outside,minf(1.0,delta*2.0))
+	var interior_tint := Color(0.48,0.51,0.54)
+	if level.chapter_layout:
+		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
+		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
+	ambient_light.color = ambient_light.color.lerp(interior_tint if inside else outside,minf(1.0,delta*2.0))
 	lamp.energy = lerpf(lamp.energy,0.65 if inside else 0.34,minf(1.0,delta*2.0))
 	light_clock = fposmod(light_clock+delta,60.0)
 	if scene_lights.size()!=3:
@@ -716,11 +720,20 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var x := sector*1200.0
 	var placements := [Vector2(x+160,425),Vector2(x+810,845),Vector2(x+1060,620)]
 	var tint: Color = [Color("#e5b778"),Color("#b2d0dd"),Color("#e17e68")][sector]
+	if level.chapter_layout:
+		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
+		# Reuse the same three-light pool, one at each room entrance and one in the yard.
+		var room_a: Rect2 = level.interiors[sector*2]
+		var room_b: Rect2 = level.interiors[sector*2+1]
+		placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
 	for i in range(scene_lights.size()):
 		var local_light := scene_lights[i]
 		local_light.position = placements[i]
 		local_light.color = tint if i!=2 else Color("#d8c3a4")
-		local_light.energy = 0.40 + (0.035*sin(light_clock*3.4+i) if sector==2 and i==0 else 0.0)
+		var emergency := (mission_mode=="operation" and sector==2) or (level.chapter_layout and campaign_stage==1)
+		local_light.energy = 0.36 + (0.035*sin(light_clock*3.4+i) if emergency and i==0 else 0.0)
+		if level.chapter_layout and inside:
+			local_light.energy *= 0.75
 		local_light.visible = local_light.position.distance_to(player.position)<900.0
 func _collect() -> void:
 	for i in range(box_drops.size()-1,-1,-1):

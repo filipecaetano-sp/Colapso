@@ -177,6 +177,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Doze setores nos quatro primeiros capítulos, cobertura e pisos específicos, divisórias industriais/clínicas, portas de 180 px, três novos assets. Operação final e modos livres preservados.
 - Spawn por células livres, conectadas e afastadas, minimapa com obstáculos e interiores. Pré-verificação de rotas em grade local concluída; CI verifica loot, extração e quatro capturas. 0.29 aprovada integralmente, 0.30 pendente.
 - Ainda não há equivalência visual ao SAS 4. Próxima prioridade: texturas raster, iluminação e ambientação.
+## Entrega 0.31.0 — acabamento ambiental
+- Sete materiais raster originais gerados no CI, seis de 512×512 e decalque 256×256; procedência e hashes no manifesto. Desgaste multiescala, pisos clínico/industrial, telhados, paredes, vegetação e asfalto de fallback. Texturas licenciadas existentes preservadas.
+- Detalhes de cobertura dentro da geometria original, sombras direcionais estáticas, até 36 manchas por mapa. Sem novos corpos, alterações de colisão ou navmesh.
+- Perfis de cor por capítulo e interior, reutilização de três luzes locais e culling por distância. Nenhum shadow mapping novo. Testes de importação, dimensões, limites, cor e geometria; quatro capturas internas adicionais. 0.30 aprovada integralmente, 0.31 CI pendente. Sem benchmark Android ou paridade artística confirmada.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

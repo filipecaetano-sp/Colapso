@@ -191,6 +191,7 @@ func _run() -> void:
 		chapter_view.camera.reset_smoothing()
 		chapter_view._update_hud()
 		chapter_view.weather.advance(0.4,false)
+		chapter_view._update_environment_lighting(1.0,false)
 		await create_timer(0.25).timeout
 		await RenderingServer.frame_post_draw
 		var chapter_frame := root.get_texture().get_image()
@@ -198,9 +199,22 @@ func _run() -> void:
 			push_error("CAPTURE FAILED authored chapter "+str(stage_030+1))
 			quit(1)
 			return
+		var room_031: Rect2 = chapter_view.level.interiors[2]
+		chapter_view.player.position = room_031.get_center()
+		chapter_view.camera.reset_smoothing()
+		chapter_view._update_environment_lighting(1.0,true)
+		chapter_view.weather.advance(1.0,true)
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		var indoor_frame_031 := root.get_texture().get_image()
+		if indoor_frame_031.is_empty() or indoor_frame_031.save_png(out.path_join("chapter_%d_interior.png" % (stage_030+1)))!=OK:
+			push_error("CAPTURE FAILED chapter interior")
+			quit(1)
+			return
 		chapter_view.sound.stop_all()
 		chapter_view.queue_free()
 		await process_frame
 	print("PASS 0.30 four authored chapter captures")
+	print("PASS 0.31 four interior material and lighting captures")
 	await create_timer(0.15).timeout
 	quit(0)

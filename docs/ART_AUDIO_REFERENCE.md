@@ -23,3 +23,6 @@ O APK contém 395 arquivos WAV. As células XML possuem coordenadas, recorte, di
 
 ## Limites da versão 0.1.0
 Arte vetorial original temporária, movimento de pernas simplificado, som de granada provisório, amostras iniciais reaproveitadas sob CC0 e ausência de avaliação real de fluidez no dispositivo. A primeira missão existe, mas a experiência ainda não é equivalente ao jogo de referência.
+
+## Materiais originais 0.31.0
+`tools/generate_environment.py` gera seis superfícies periódicas 512×512 e uma mancha RGBA 256×256 com ruído multiescala e padrões de materiais; sem dependências externas ou conteúdo do APK de referência. Proveniência e SHA256 incluídos no relatório de arte. Fallbacks vetoriais permanecem para edição local sem importação. Sombra direcional é geometria estática, não shadow mapping em tempo real.
