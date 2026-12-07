@@ -224,6 +224,8 @@ func _physics_process(delta: float) -> void:
 		var nearest_enemy = null
 		var nearest_distance := 620.0
 		for candidate in enemies:
+			if not is_instance_valid(candidate) or candidate.dead:
+				continue
 			var distance: float = player.position.distance_to(candidate.position)
 			if distance<nearest_distance:
 				nearest_enemy = candidate
@@ -336,7 +338,7 @@ func spawn_enemy(kind: String = "") -> void:
 				continue
 			var occupied := false
 			for active in enemies:
-				if active.position.distance_to(point)<48.0:
+				if is_instance_valid(active) and not active.dead and active.position.distance_to(point)<48.0:
 					occupied = true
 					break
 			if not occupied:
@@ -522,8 +524,12 @@ func shoot() -> bool:
 				var element_tint := Color("#ff964a") if spec["element"]=="fire" else Color("#8ad7ef")
 				fx.emit(entry["at"],entry["direction"],4,element_tint,85.0,0.24)
 		else:
-			_hit_prop(target,float(entry["damage"]))
-			fx.sparks(entry["at"],-entry["direction"])
+			var material: String = level.material_of(target)
+			_hit_prop(target,float(entry["damage"]),entry["force"])
+			if material=="metal":
+				fx.sparks(entry["at"],-entry["direction"])
+			else:
+				fx.emit(entry["at"],-entry["direction"],5,level.material_tint(material),105.0,0.28)
 			sound.play_at("impact",entry["at"],-23)
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
 	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
@@ -583,17 +589,20 @@ func grenade() -> bool:
 		target = wall["position"]-player.facing*8.0
 	pending_blasts.append(target)
 	return true
-func _hit_prop(body: Object,amount: float) -> void:
+func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	var destroyed: Dictionary = level.damage_prop(body,amount)
 	if destroyed.is_empty():
 		return
 	var at: Vector2 = destroyed["at"]
-	fx.emit(at,Vector2.ZERO,12,Color(0.59,0.49,0.33),110,0.4)
+	var material: String = destroyed["material"]
+	var rect: Rect2 = destroyed["rect"]
+	fx.emit(at,Vector2.ZERO,12,level.material_tint(material),110,0.4)
+	fx.shatter(at,material,rect.size,force)
 	if destroyed["kind"]=="barrel":
 		pending_blasts.append(at)
-	elif destroyed["kind"]=="door":
+	elif destroyed["kind"] in ["door","barrier","barricade"]:
 		sound.play_at("collision",at,-9)
-	elif destroyed["kind"]!="door":
+	elif destroyed["kind"] in ["crate","furniture"]:
 		if drops.size()<64:
 			drops.append({"at":at,"amount":8})
 		queue_redraw()
@@ -610,11 +619,17 @@ func _process_blasts() -> void:
 				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))
 				if cover.is_empty():
 					_damage(enemy,125.0,at.direction_to(enemy.position)*220.0)
+		# Snapshot exposure before changing cover, so damage order cannot
+		# make one explosion pass through a barrier it just destroyed.
+		var exposed: Array[Object] = []
 		for body in level.damageables.keys():
 			if is_instance_valid(body) and body.position.distance_to(at)<=155.0:
 				var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,body.position,1))
 				if hit.is_empty() or hit.get("collider")==body:
-					_hit_prop(body,90.0)
+					exposed.append(body)
+		for body in exposed:
+			if is_instance_valid(body):
+				_hit_prop(body,90.0,at.direction_to(body.position)*220.0)
 func _advance_corpses(delta: float) -> void:
 	for i in range(corpses.size()-1,-1,-1):
 		var entry: Dictionary = corpses[i]

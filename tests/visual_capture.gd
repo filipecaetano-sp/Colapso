@@ -84,6 +84,8 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS 0.16 boss encounter render")
+	scene.enemies.erase(scene.active_boss)
+	scene.tactical_map.boss = null
 	scene.active_boss.queue_free()
 	scene.active_boss = null
 	await process_frame
@@ -105,6 +107,27 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS 0.22 distinct herald render")
+	scene.level._prop(Rect2(2830,570,112,24),"barricade")
+	scene.level._prop(Rect2(3040,740,105,30),"barrier")
+	var wood: Object = null
+	var concrete: Object = null
+	for body in scene.level.damageables:
+		if body.position.is_equal_approx(Vector2(2886,582)):
+			wood = body
+		if body.position.is_equal_approx(Vector2(3092.5,755)):
+			concrete = body
+	await physics_frame
+	scene._hit_prop(wood,120.0,Vector2.RIGHT*180.0)
+	scene._hit_prop(concrete,100.0)
+	scene.fx.advance(0.15)
+	await create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	var debris_image := root.get_texture().get_image()
+	if debris_image.is_empty() or debris_image.save_png(out.path_join("environment_destruction.png"))!=OK:
+		push_error("CAPTURE FAILED destruction")
+		quit(1)
+		return
+	print("PASS 0.24 environment damage render")
 	scene.sound.stop_all()
 	scene.queue_free()
 	await process_frame

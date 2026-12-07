@@ -12,6 +12,26 @@ const SHADOW = preload("res://assets/art/contact_shadow.svg")
 const CARGO = preload("res://assets/art/cargo_container.svg")
 const QUARANTINE = preload("res://assets/art/quarantine_barrier.svg")
 const WRECK = preload("res://assets/art/wrecked_van.svg")
+const BARRICADE = preload("res://assets/art/barricade.svg")
+const DEBRIS_WOOD = preload("res://assets/art/debris_wood.svg")
+const DEBRIS_CONCRETE = preload("res://assets/art/debris_concrete.svg")
+const MAX_RUBBLE := 64
+const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0}
+const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal"}
+var nav_revision := 0
+var rubble_materials: Array[String] = []
+
+static func material_tint(material: String) -> Color:
+	match material:
+		"wood": return Color("#9e8965")
+		"concrete": return Color("#a0a49d")
+		_: return Color("#909d9d")
+
+func material_of(body: Object) -> String:
+	for item in props:
+		if item["body"]==body:
+			return str(MATERIALS.get(item["kind"],"concrete"))
+	return "concrete"
 const CELL := 40
 const WIDTH := 3600
 const HEIGHT := 1440
@@ -140,6 +160,7 @@ func _build_operation_sector(index: int) -> void:
 			_prop(Rect2(x+690,475,220,60),"cargo")
 			_prop(Rect2(x+775,765,70,70),"crate")
 			_prop(Rect2(x+995,790,45,45),"barrel")
+			_prop(Rect2(x+450,780,112,24),"barricade")
 			_prop(Rect2(x+550,940,120,62),"wreck")
 		2:
 			# Quarantine station: open central kill zone, flanking rooms.
@@ -152,6 +173,7 @@ func _build_operation_sector(index: int) -> void:
 			_prop(Rect2(x+945,470,58,110),"barrier")
 			_prop(Rect2(x+545,875,110,55),"wreck")
 			_prop(Rect2(x+1050,820,44,44),"barrel")
+			_prop(Rect2(x+475,810,112,24),"barricade")
 
 func _body(rect: Rect2) -> StaticBody2D:
 	var body := StaticBody2D.new()
@@ -178,9 +200,10 @@ func _wall(rect: Rect2) -> void:
 	_mark(rect,true)
 func _prop(rect: Rect2,kind: String) -> void:
 	var body := _body(rect)
-	var item := {"rect":rect,"kind":kind,"body":body,"hp":50.0 if kind in ["crate","furniture"] else (32.0 if kind=="barrel" else (65.0 if kind=="door" else INF))}
+	var hp := float(PROP_HP.get(kind,INF))
+	var item := {"rect":rect,"kind":kind,"body":body,"hp":hp,"max_hp":hp}
 	props.append(item)
-	if kind in ["crate","barrel","furniture","door"]:
+	if PROP_HP.has(kind):
 		damageables[body] = item
 	_mark(rect,true)
 func _house(rect: Rect2,id: int) -> void:
@@ -271,6 +294,7 @@ func open_door(sector: int) -> void:
 	_rebuild_obstacles()
 	queue_redraw()
 func _rebuild_obstacles() -> void:
+	nav_revision += 1
 	for rect in walls:
 		_mark(rect,true)
 	for item in props:
@@ -281,7 +305,8 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	if not damageables.has(body) or amount<=0.0:
 		return {}
 	var item: Dictionary = damageables[body]
-	item["hp"] -= amount
+	item["hp"] = maxf(0.0,float(item["hp"])-amount)
+	queue_redraw()
 	if item["hp"]>0.0:
 		return {}
 	var rect: Rect2 = item["rect"]
@@ -294,11 +319,16 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	props.erase(item)
 	body.collision_layer = 0
 	body.queue_free()
+	if rubble.size()>=MAX_RUBBLE:
+		rubble.pop_front()
+		rubble_materials.pop_front()
 	rubble.append(rect)
+	var material := str(MATERIALS.get(kind,"concrete"))
+	rubble_materials.append(material)
 	_mark(rect,false)
 	_rebuild_obstacles()
 	queue_redraw()
-	return {"at":rect.get_center(),"kind":kind}
+	return {"at":rect.get_center(),"kind":kind,"material":material,"rect":rect}
 func _nearest_free(p: Vector2i) -> Vector2i:
 	if nav.is_in_boundsv(p) and not nav.is_point_solid(p):
 		return p
@@ -373,27 +403,40 @@ func _draw() -> void:
 		draw_rect(Rect2(rect.position.x,bottom-6,rect.size.x,6),Color(0.13,0.15,0.16,0.90))
 		draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color(0.64,0.64,0.59,0.65),2.0)
 		draw_line(rect.position,Vector2(rect.position.x,bottom),Color(0.49,0.51,0.49,0.65),2.0)
-	for rect in rubble:
-		for i in range(5):
-			var at: Vector2 = rect.get_center()+Vector2.from_angle(i*TAU/5.0)*rect.size.x*0.27
-			draw_rect(Rect2(at,Vector2(9,5)),Color(0.32,0.28,0.22))
+	for i in range(rubble.size()):
+		var rect: Rect2 = rubble[i]
+		var texture := DEBRIS_WOOD if rubble_materials[i]=="wood" else DEBRIS_CONCRETE
+		draw_texture_rect(texture,rect.grow(15.0),false)
 	for p in props:
 		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
 		match p["kind"]:
 			"cargo": tex = CARGO
 			"barrier": tex = QUARANTINE
 			"wreck": tex = WRECK
+			"barricade": tex = BARRICADE
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
-		if p["kind"] in ["cargo","barrier"] and rect.size.y>rect.size.x:
+		if p["kind"] in ["cargo","barrier","barricade"] and rect.size.y>rect.size.x:
 			draw_set_transform(rect.get_center(),PI/2.0)
 			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)
 			draw_set_transform(Vector2.ZERO)
 		else:
 			draw_texture_rect(tex,rect,false)
+		if float(p["max_hp"])<INF:
+			var damage := 1.0-float(p["hp"])/maxf(1.0,float(p["max_hp"]))
+			if damage>0.0:
+				var center := rect.get_center()
+				var extent := rect.size*0.42
+				var chips := clampi(ceili(damage*6.0),1,6)
+				for i in range(chips):
+					var start := center+Vector2(sin(float(i)*2.1)*extent.x,cos(float(i)*3.1)*extent.y)
+					var end := center+Vector2(cos(float(i)*2.6)*extent.x,sin(float(i)*2.9)*extent.y)
+					draw_line(start,end,Color(0.09,0.11,0.10,0.35+damage*0.45),2.0,true)
+				if damage>=0.5:
+					draw_rect(rect,Color(0.04,0.04,0.03,damage*0.19))
 	for item in caches:
 		if not item["taken"]:
 			var at: Vector2 = item["at"]

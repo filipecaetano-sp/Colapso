@@ -143,6 +143,11 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Blindado e explosivo recebem sprites vetoriais próprios, substituindo reutilização de charger/brute; pulso visual no explosivo, escudo integrado à textura. Sem mudança de colisão ou balanceamento.
 - Habilidade ativa tem indicação visual temporária. Morte de walker/runner congela quadro do estado corrente antes de cair, em vez de trocar automaticamente para caminhada.
 - Testes de identidade/ranks, feedback e texturas distintas, captura de sete personagens. 0.22.0 e correção de tipagem de HUD ainda em CI. Arte original vetorial complementar, não equivalência a sprites profissionais do SAS 4.
+## Entrega 0.24.0 — destruição ambiental
+- Barricadas de madeira 95 HP e barreiras de concreto 180 HP, dano visível progressivo; objetos quebrados deixam de bloquear física e navegação. Portões de missão, paredes estruturais e contêineres permanecem indestrutíveis. Replanejamento de caminho após mudança de geometria.
+- Três novos assets vetoriais (barricada, destroços madeira/concreto), efeitos por material, fragmentos visuais com trajetória limitada por raycast, máximo de 64 fragmentos transitórios e 64 remanescentes persistentes. Sem física de corpos rígidos.
+- Explosões mantêm potência anterior, cadeia limitada; cobertura de objetos fotografada antes de aplicar dano da mesma explosão, evitando dependência da ordem de iteração. Barricadas e barreiras não geram dinheiro. 
+- Correção da captura do Arauto: remover referência da lista de inimigos e minimapa antes de liberar o Carcereiro. Proteções adicionais em spawn e som. Build #70 passou gameplay e falhou em captura. Testes novos de dano parcial, liberação de rota, resistência, duplicação e limites; captura específica. CI pendente.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

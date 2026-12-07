@@ -53,3 +53,5 @@ A 0.15.0 também incorpora três assets originais de cenário (contêiner, barre
 0.22.0: animação por velocidade efetiva, fase de passada estável, recuperação de tiro separada do clarão, início/cancelamento explícito de recarga, último quadro de ataque, reação direcional, morte com deslocamento limitado por parede e sprite próprio do Arauto. Novos testes e captura, CI pendente. Não implementa ragdoll físico.
 
 0.23.0: cinco novos assets vetoriais de equipamento e infectados, identidade de classe sincronizada no menu e gameplay, detalhes de armadura aprimorada, feedback de habilidade e congelamento do quadro real na morte. Testes e captura de personagens adicionados. CI pendente; sem novos modelos raster completos.
+
+0.24.0: barricadas de madeira e barreiras de concreto destrutíveis, dano visual progressivo, detritos por material, fragmentos limitados com trajetória bloqueada por cobertura, atualização de rotas e exposição de explosão calculada antes da remoção dos objetos. Corrige referência inválida no teste de captura do Arauto. Build #70 aprovou gameplay 0.22, falhou na captura. CI pendente. Não simula corpos rígidos de destroços.

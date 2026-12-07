@@ -1230,6 +1230,56 @@ func _run() -> void:
 	identity.queue_free()
 	await process_frame
 	print("PASS 0.23 unique class kits, armor ranks and infected silhouettes")
+	var demolition = load("res://scenes/mission.tscn").instantiate()
+	demolition.profile_path = PATH
+	root.add_child(demolition)
+	demolition.set_physics_process(false)
+	await physics_frame
+	var fixture := Rect2(490,585,80,30)
+	var center := fixture.get_center()
+	if not demolition.level.spawn_cell_clear(center):
+		fail("destruction fixture initially blocked")
+		return
+	demolition.level._prop(fixture,"barricade")
+	var wood: Object = demolition.level.props.back()["body"]
+	var revision: int = demolition.level.nav_revision
+	await physics_frame
+	demolition._hit_prop(wood,40.0)
+	if not demolition.level.damageables.has(wood) or demolition.level.damageables[wood]["hp"]!=55.0 or demolition.level.spawn_cell_clear(center):
+		fail("partial barricade damage preserves collision")
+		return
+	demolition._hit_prop(wood,60.0,Vector2.RIGHT*100.0)
+	if demolition.level.damageables.has(wood) or not demolition.level.spawn_cell_clear(center) or demolition.level.nav_revision<=revision or demolition.fx.fragments.is_empty():
+		fail("destruction opens route and emits debris")
+		return
+	var count_before: int = demolition.level.rubble.size()
+	demolition._hit_prop(wood,1000.0)
+	if demolition.level.rubble.size()!=count_before:
+		fail("destruction cannot duplicate")
+		return
+	demolition.level._prop(Rect2(690,585,80,30),"barrier")
+	var concrete: Object = demolition.level.props.back()["body"]
+	await physics_frame
+	demolition._hit_prop(concrete,90.0)
+	if not demolition.level.damageables.has(concrete) or demolition.level.damageables[concrete]["hp"]!=90.0:
+		fail("concrete blast resistance")
+		return
+	demolition._hit_prop(concrete,90.0)
+	if demolition.level.damageables.has(concrete) or demolition.level.rubble_materials.back()!="concrete" or not demolition.drops.is_empty():
+		fail("concrete debris and no currency exploit")
+		return
+	for i in range(12):
+		demolition.fx.shatter(center,"wood",Vector2(30,20))
+	if demolition.fx.fragments.size()!=demolition.fx.MAX_FRAGMENTS:
+		fail("fragment budget")
+		return
+	demolition.fx.advance(1.0)
+	if not demolition.fx.fragments.is_empty():
+		fail("fragment cleanup")
+		return
+	demolition.queue_free()
+	await process_frame
+	print("PASS 0.24 destructible cover, material damage, navigation and debris budgets")
 
 
 

@@ -56,6 +56,7 @@ var target
 var level
 var art
 var path := PackedVector2Array()
+var known_nav_revision := -1
 var nav_timer := 0.0
 var attack_timer := 0.0
 var dead := false
@@ -146,6 +147,9 @@ func advance(delta: float) -> void:
 		art.update_art(delta,Vector2.ZERO,diff)
 		return
 	nav_timer -= delta
+	if known_nav_revision!=level.nav_revision:
+		known_nav_revision = level.nav_revision
+		nav_timer = 0.0
 	var visible := _clear_attack()
 	if nav_timer <= 0.0:
 		var destination: Vector2 = target.global_position
