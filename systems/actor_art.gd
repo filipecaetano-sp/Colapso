@@ -71,6 +71,8 @@ var ability_glow := 0.0
 var armor_overlay := true
 var death_sprite: Texture2D
 static var gear_textures: Dictionary = {}
+static var infected_body_textures: Dictionary = {}
+const INFECTED_BODY_KEYS := ["brute","spitter","charger","shielded","bloater","regenerator","frostguard"]
 const GEAR_KEYS := ["class_assault","class_medic","class_heavy","vest","helmet","boots"]
 
 func gear_texture(key: String,fallback: Texture2D) -> Texture2D:
@@ -85,7 +87,7 @@ func identity_texture() -> Texture2D:
 	return gear_texture("class_"+class_id,CLASS_GEAR[class_id])
 
 func body_texture() -> Texture2D:
-	return (HERALD if herald_skin else WARDEN) if boss_skin else ACTORS.get(kind,WALKER)
+	return (HERALD if herald_skin else WARDEN) if boss_skin else infected_body_textures.get(kind,ACTORS.get(kind,WALKER))
 
 func _draw_operator_kit(tint: Color) -> void:
 	if equipment.get("gloves",false):
@@ -212,6 +214,12 @@ func _ready() -> void:
 		if raster_frames.size()!=3:
 			raster_frames.clear()
 	if raster_users==1:
+		for key in INFECTED_BODY_KEYS:
+			var body_path := "res://assets/art/generated/infected_body_%s.png" % key
+			if ResourceLoader.exists(body_path):
+				var body_image = load(body_path)
+				if body_image is Texture2D:
+					infected_body_textures[key] = body_image
 		for key in GEAR_KEYS:
 			var gear_path := "res://assets/art/generated/gear_%s.png" % key
 			if ResourceLoader.exists(gear_path):
@@ -337,7 +345,8 @@ func _draw() -> void:
 			draw_texture_rect(ARM,Rect2(-6,-5,28+extension,10),false,tint)
 	draw_set_transform(body_offset+Vector2.from_angle(body_angle)*lunge,body_angle+torso_sway,Vector2(scale_value*(1.0+settled*0.35),scale_value*(1.0-settled*0.12)))
 	var texture: Texture2D = body_texture()
-	draw_texture_rect(texture,Rect2(-26,-25,52,50),false,tint)
+	var body_rect := Rect2(-31,-31,62,62) if not boss_skin and infected_body_textures.has(kind) else Rect2(-26,-25,52,50)
+	draw_texture_rect(texture,body_rect,false,tint)
 	if kind=="bloater" and not dead:
 		var pulse := 0.28+0.12*sin(animation_clock*5.0)
 		draw_circle(Vector2(-6,0),10,Color(0.68,0.65,0.26,pulse))
@@ -397,4 +406,5 @@ func _exit_tree() -> void:
 		raster_frames.clear()
 		survivor_frames.clear()
 		gear_textures.clear()
+		infected_body_textures.clear()
 		raster_checked = false

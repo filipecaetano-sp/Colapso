@@ -1276,6 +1276,33 @@ func _run() -> void:
 	gear_actor_048.queue_free()
 	await process_frame
 	print("PASS 0.48 rendered class kits and three armor pieces")
+	var infected_script_047 = load("res://systems/actor_art.gd")
+	var bodies_047 := {}
+	for kind_047 in ["brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
+		var actor_047 = infected_script_047.new()
+		actor_047.kind = kind_047
+		root.add_child(actor_047)
+		if not actor_047.infected_body_textures.has(kind_047):
+			fail("missing special infected render "+kind_047)
+			return
+		var body_047: Texture2D = actor_047.body_texture()
+		if body_047.get_size()!=Vector2(512,512) or body_047!=actor_047.infected_body_textures[kind_047]:
+			fail("special infected render selection")
+			return
+		bodies_047[body_047.resource_path] = true
+		actor_047.update_art(0.15,Vector2.RIGHT,Vector2.RIGHT)
+		actor_047.finish_attack()
+		actor_047.queue_free()
+		if bodies_047.size()==7:
+			actor_047.boss_skin = true
+			if actor_047.body_texture()==body_047:
+				fail("boss silhouette replaced by ordinary infected")
+				return
+	await process_frame
+	if bodies_047.size()!=7:
+		fail("special infected body diversity")
+		return
+	print("PASS 0.47 seven unique special infected bodies and retained animation layers")
 	var demolition = load("res://scenes/mission.tscn").instantiate()
 	demolition.profile_path = PATH
 	root.add_child(demolition)

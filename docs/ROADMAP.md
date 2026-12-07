@@ -276,6 +276,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Integração das preparações de arquitetura, quatro modelos médicos originais, quatro perfis gráficos e seis equipamentos táticos. Mantém a numeração 0.46 para uma entrega única, não três releases não validados.
 - Corrige enum inexistente PCF3 no Godot 4 (Alto usa sombra sem filtro, Ultra PCF5); mantém escala espacial das texturas reduzidas, limita ordenação de luzes próximas ao intervalo de atualização. Inclui capturas hospitalares Baixo/Ultra e testes de recursos, persistência e proporções.
 - CI da versão integrada ainda pendente; não afirmar renderizações novas ou performance Android validadas. Próxima etapa: infectados especiais completos e efeitos de combate, após estabilização.
+## Preparação 0.47 — infectados especiais com corpos 3D originais
+- Sete novos corpos superiores (brute, spitter, charger, shielded, bloater, regenerator, frostguard), com proporções anatômicas próprias, pele e roupas com materiais procedurais PBR e elementos distintos de cada arquétipo. Renderização superior +X, 512×512, pivô comum, transparência e proveniência. Não é arte escaneada nem personagem completo rigado.
+- Integração com camadas de braços e pernas já animadas, curvas de ataque, marcha, morte e estados elementais existentes. Preserva os sprites licenciados de walker/runner, arte dos chefes, atributos, colisões e regras de combate. Cache compartilhado com liberação ao sair do último ator. Fallback SVG preservado para desenvolvimento.
+- Sete texturas acrescentam no máximo 7 MiB RGBA bruto, fora overhead/mipmaps. CI exige sete renders distintos, dimensões e seleção correta; ainda não renderizado nem validado. Preparação separada enquanto #101 executa. Verificar alinhamento das camadas, silhuetas, legibilidade e custo no Android antes de afirmar melhora visual.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -58,7 +58,7 @@ jobs:
           sudo apt-get install -y blender python3-numpy 7zip
           /usr/bin/python3 -c 'import numpy; print("System NumPy", numpy.__version__)'
           env -u PYTHONHOME -u PYTHONPATH /usr/bin/blender -b --python-exit-code 1 --python-expr 'import numpy; from io_scene_gltf2.blender.imp.gltf2_blender_mesh import BlenderMesh; print("PASS Blender glTF dependencies", numpy.__version__)'
-          python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py tools/medical_models.py tools/import_medical_models.py tools/tactical_models.py tools/import_tactical_models.py
+          python3 -m py_compile tools/import_photoreal.py tools/render_prop.py tools/import_ambience.py tools/medical_models.py tools/import_medical_models.py tools/tactical_models.py tools/import_tactical_models.py tools/infected_models.py tools/import_infected_models.py
           /usr/bin/python3 -u tools/test_photoreal.py
           python3 -u tools/test_ambience.py
           python3 -u tools/import_ambience.py | tee /tmp/godot-ambience.log
@@ -70,6 +70,8 @@ jobs:
           grep -F "PASS 0.46 four original 3D medical and laboratory props" /tmp/godot-medical.log
           env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_tactical_models.py | tee /tmp/godot-tactical.log
           grep -F "PASS six original tactical equipment renders" /tmp/godot-tactical.log
+          env -u PYTHONHOME -u PYTHONPATH COLAPSO_CYCLES_DENOISE=0 PATH="/usr/bin:$PATH" /usr/bin/python3 -u tools/import_infected_models.py | tee /tmp/godot-infected.log
+          grep -F "PASS 0.47 seven original special infected body renders" /tmp/godot-infected.log
           grep -F "PASS 0.41 three ambient loops and four concrete footstep clips" /tmp/godot-ambience.log
           grep -F "PASS 0.37 forty-one original raster sprites and decals" /tmp/godot-props.log
           grep -F "PASS 0.38 twelve specialized raster props" /tmp/godot-props.log
@@ -128,6 +130,7 @@ jobs:
           grep -F "PASS 0.46 nineteen rendered props including four medical themes" /tmp/godot-slice.log
           grep -F "PASS 0.47 persisted graphics quality and real texture and shadow budgets" /tmp/godot-slice.log
           grep -F "PASS 0.48 rendered class kits and three armor pieces" /tmp/godot-slice.log
+          grep -F "PASS 0.47 seven unique special infected bodies and retained animation layers" /tmp/godot-slice.log
           grep -F "PASS 0.43 109 additional authored furniture placements with physical bodies and room routes" /tmp/godot-slice.log
           grep -F "PASS 0.44 nine infected motion profiles and continuous attack recovery" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
