@@ -209,6 +209,7 @@ func _ready() -> void:
 	sound.listener = player
 	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
+	weather.wind_enabled = level.open_campaign
 	weather.particle_limit = int(Graphics.RAIN_COUNT[graphics_tier])
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
@@ -280,8 +281,8 @@ func _physics_process(delta: float) -> void:
 	_collect_weapon_cache()
 	gear_notice_left = maxf(0.0,gear_notice_left-delta)
 	var inside: bool = level.is_inside(player.position)
-	sound.mix_environment(inside,delta,weather.target_intensity)
 	weather.advance(delta,inside)
+	sound.mix_environment(inside,delta,weather.target_intensity,weather.wind)
 	groan_timer -= delta
 	if groan_timer<=0.0 and not enemies.is_empty():
 		var nearest_enemy = null
@@ -757,7 +758,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			if is_instance_valid(field_objectives):
 				if encounter_boss_role=="final":
 					boss_defeated += 1
-				var probability := RunRules.PERMANENT_MINIBOSS_CHANCE if encounter_boss_role=="subchief" else RunRules.PERMANENT_BOSS_CHANCE
+				var probability := float(RunRules.PERMANENT_MINIBOSS_CHANCE if encounter_boss_role=="subchief" else RunRules.PERMANENT_BOSS_CHANCE)
 				if loot_rng.randf()<probability:
 					var reward: Dictionary = RunRules.roll_cache(loot_rng)
 					reward["tier"] = maxi(1,int(reward["tier"]))

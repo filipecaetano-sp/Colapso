@@ -1765,6 +1765,14 @@ func _run() -> void:
 		field_scene_036.set_physics_process(false)
 		await physics_frame
 		var goals_036 = field_scene_036.field_objectives
+		field_scene_036.weather.advance(2.0,false)
+		if field_scene_036.weather.wind<=0.0:
+			fail("wind without rain in campaign")
+			return
+		field_scene_036.weather.advance(4.0,true)
+		if field_scene_036.weather.wind>0.01:
+			fail("wind fades indoors")
+			return
 		if field_scene_036.player.available_weapons.count(true)!=1 or field_scene_036.player.weapon!=0 or field_scene_036.player.reserves[0]!=48:
 			fail("campaign starts with pistol and finite ammunition")
 			return
@@ -1863,6 +1871,10 @@ func _run() -> void:
 	DirAccess.remove_absolute(field_path_036)
 	print("PASS 0.36 open campaign network and nonlinear mission objectives")
 	var rules_047 = preload("res://systems/run_rules.gd")
+	var control_script_047 = preload("res://systems/controls.gd")
+	if control_script_047.response(Vector2(0.05,0))!=Vector2.ZERO or control_script_047.response(Vector2.RIGHT)!=Vector2.RIGHT:
+		fail("joystick deadzone and maximum response")
+		return
 	var random_047 := RandomNumberGenerator.new()
 	random_047.seed = 4707
 	var rare_count_047 := 0

@@ -89,11 +89,11 @@ func _ready() -> void:
 			rain_loop.loop_end = int(rain_loop.get_length()*rain_loop.mix_rate)
 		rain_ambience.stream = rain_loop
 		rain_ambience.play()
-func mix_environment(inside: bool,delta: float,rain: float=0.0) -> void:
+func mix_environment(inside: bool,delta: float,rain: float=0.0,wind: float=0.0) -> void:
 	room_mix = move_toward(room_mix,1.0 if inside else 0.0,delta*0.9)
 	duck = move_toward(duck,0.0,delta*2.8)
 	var ambience_gain := 1.0-duck*0.38
-	ambience.volume_db = linear_to_db(maxf(0.001,0.05*(1.0-room_mix)*ambience_gain))
+	ambience.volume_db = linear_to_db(maxf(0.001,(0.05+clampf(wind,0.0,1.0)*0.09)*(1.0-room_mix)*ambience_gain))
 	indoor_ambience.volume_db = linear_to_db(maxf(0.001,0.07*room_mix*ambience_gain))
 	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
 	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix*ambience_gain))

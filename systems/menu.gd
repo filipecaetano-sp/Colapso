@@ -231,7 +231,7 @@ func _graphics() -> void:
 func _controls() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Controles"
-	dialog.dialog_text = "Celular: controle esquerdo para mover, direito para mirar e atirar.\nBotões inferiores: recarregar, trocar arma, granada, ação e habilidade.\nPC: WASD + mouse, R recarrega, Q troca, G granada, E ação, F habilidade."
+	dialog.dialog_text = "Celular: controle esquerdo para mover, direito para mirar e atirar.\nBotões inferiores: recarregar, trocar arma, faca (campanha), granada, ação e habilidade.\nPC: WASD + mouse, R recarrega, Q troca, G granada, E ação, F habilidade, V faca (campanha)."
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(820,260))
 func _credits() -> void:
