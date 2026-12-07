@@ -2180,6 +2180,9 @@ func _run() -> void:
 			elif used_054.size.x<50 or used_054.size.y<50 or used_054.position.x<1 or used_054.position.y<1 or used_054.end.x>=272 or used_054.end.y>=272:
 				fail("runner empty or unpadded frame %d" % frame_054)
 				return
+		if absf(nurse_054.runner_frame_angle(11,0.0))>0.001 or absf(nurse_054.runner_frame_angle(4,0.0)+PI/4.0)>0.001 or absf(nurse_054.runner_frame_angle(18,0.0)+PI)>0.001:
+			fail("runner authored pose direction")
+			return
 		print("PASS runner 02 actual native RGBA atlas active")
 	else:
 		if nurse_054.uses_runner_atlas():

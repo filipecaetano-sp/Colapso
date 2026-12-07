@@ -57,6 +57,9 @@ jobs:
           python3 -u tools/generate_environment.py | tee /tmp/godot-environment.log
           grep -F "PASS 0.31 seven deterministic original raster materials" /tmp/godot-environment.log
           if ! command -v rsvg-convert >/dev/null || ! /usr/bin/python3 -c 'from PIL import Image' 2>/dev/null; then sudo apt-get update -q && sudo apt-get install -y librsvg2-bin python3-pil; fi
+          /usr/bin/python3 -u tools/prepare_runner02.py | tee /tmp/godot-runner.log
+          grep -F "PASS runner 02 23 native RGBA poses packed without resampling" /tmp/godot-runner.log
+          sha256sum assets/art/infected02/infectada02_runner.png > /tmp/runner-atlas.sha256
           /usr/bin/python3 -u tools/generate_props.py | tee /tmp/godot-props.log
           # Ubuntu's Blender glTF addon uses the system Python NumPy package.
           # Installing Blender alone does not guarantee this optional dependency.
@@ -134,16 +137,9 @@ jobs:
           grep -F "PASS 0.52 native RGBA civilian atlas and aligned fall orientation" /tmp/godot-slice.log
           grep -F "PASS 0.53 civilian path heading attack recovery and corpse anchor" /tmp/godot-slice.log
           grep -F "PASS 0.53.1 runner 02 atlas selector and fallback" /tmp/godot-slice.log
-          if test -f assets/art/infected02/infectada02_runner.png; then
-            runner_sha="$(sha256sum assets/art/infected02/infectada02_runner.png | cut -d ' ' -f1)"
-            case "$runner_sha" in
-              12d872088d216e4cfa34499ddacfd68030c8c1993cbeabbea6b8bb25890c13a4|649fafca4bd33867c79e298fc569a9ff8b91d8c94576a94a81c6023ad149bec0) ;;
-              *) echo "Unrecognized runner atlas checksum: $runner_sha"; exit 1 ;;
-            esac
-            grep -F "PASS runner 02 actual native RGBA atlas active" /tmp/godot-slice.log
-          else
-            echo "::warning::Infectada 02 PNG pending upload; previous runner art retained"
-          fi
+          test -s assets/art/infected02/infectada02_runner.png
+          sha256sum -c /tmp/runner-atlas.sha256
+          grep -F "PASS runner 02 actual native RGBA atlas active" /tmp/godot-slice.log
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
           grep -F "PASS 0.39 bounded dynamic shadows, moving occluders and fallback" /tmp/godot-slice.log

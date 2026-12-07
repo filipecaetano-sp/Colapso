@@ -17,8 +17,8 @@ const SHOOT_DURATION := 0.12
 # Original, user-approved generated artwork, isolated and arranged in 6x4 cells.
 const CIVILIAN_ATLAS = preload("res://assets/art/infected01/civilian.png")
 const CIVILIAN_CELL := 256
-# Infectada hospitalar 02: original user-supplied JPEG, extracted losslessly
-# into padded RGBA cells. Optional until the exact PNG has been uploaded.
+# Infectada hospitalar 02: user-supplied transparent PNG, packed into
+# padded native RGBA cells by tools/prepare_runner02.py before import.
 const RUNNER_ATLAS_PATH := "res://assets/art/infected02/infectada02_runner.png"
 const RUNNER_CELL := 272
 const RUNNER_DRAW_SIZE := 86.0
@@ -103,13 +103,24 @@ static func civilian_frame_angle(frame: int,heading: float) -> float:
 		return heading-PI
 	return heading-PI/2.0
 
+# The runner sheet has diagonal gait and right-facing attack poses;
+# compensate their authored directions without altering gameplay heading.
+static func runner_frame_angle(frame: int,heading: float) -> float:
+	if frame>=17:
+		return civilian_frame_angle(frame,heading)
+	if frame in [11,12]:
+		return heading
+	if frame in [2,3,4,5,6,7,8,9,15,16]:
+		return heading-PI/4.0
+	return heading-PI/2.0
+
 func _draw_native_infected(tint: Color) -> void:
 	var is_runner := uses_runner_atlas()
 	var frame := native_infected_frame()
 	var settled := death_progress(fall) if dead else 0.0
 	var center := civilian_body_offset()
 	var heading := death_facing+death_rotation*settled if dead else facing
-	var angle := civilian_frame_angle(frame,heading)
+	var angle := runner_frame_angle(frame,heading) if is_runner else civilian_frame_angle(frame,heading)
 	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
 	var breathing := 1.0+sin(animation_clock*TAU*0.65)*0.008 if frame<2 else 1.0
 	draw_set_transform(center,angle+sway,Vector2.ONE*breathing)
