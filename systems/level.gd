@@ -672,7 +672,7 @@ func _draw_route_corridors() -> void:
 		draw_texture_rect(pavement_texture,rect,true,Color("#afb8ad"))
 		draw_rect(rect.grow(-5),Color("#73887d"),false,2)
 		for i in range(6):
-			draw_rect(Rect2(rect.position+Vector2(16+float(i)*43.0,rect.size.y*0.5),22,4),Color("#c5b88f"))
+			draw_rect(Rect2(rect.position+Vector2(16+float(i)*43.0,rect.size.y*0.5),Vector2(22,4)),Color("#c5b88f"))
 
 func _draw_secondary_gates() -> void:
 	for id in secondary_gate_rects:
