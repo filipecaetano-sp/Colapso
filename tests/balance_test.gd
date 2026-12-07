@@ -90,5 +90,5 @@ func _run() -> void:
 		return
 	file.store_string(JSON.stringify(report,"  "))
 	file.close()
-	print("PASS 0.25 balance ",configs," configurations; 120 waves; 16000 seeded spawns")
+	print("PASS 0.26 balance ",configs," configurations; 120 waves; 16000 seeded spawns")
 	quit(0)

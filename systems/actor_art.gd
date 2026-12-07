@@ -281,7 +281,8 @@ func _draw() -> void:
 		var lower: float = sin(reload_pose*PI)
 		draw_set_transform(Vector2.ZERO,aim_angle+lower*0.7,Vector2.ONE)
 		var gun_length: float = float(Weapons.DATA[weapon]["muzzle"])+4.0
-		draw_texture_rect(GUNS[int(Weapons.DATA[weapon]["family"])],Rect2(4-recoil-lower*7.0,-7,gun_length,14),false)
+		var gun_texture: Texture2D = Weapons.preview_texture(weapon) if weapon>=6 else GUNS[int(Weapons.DATA[weapon]["family"])]
+		draw_texture_rect(gun_texture,Rect2(4-recoil-lower*7.0,-7,gun_length,14),false)
 		if weapon_tier>0:
 			draw_rect(Rect2(7-recoil-lower*7.0,-3,5,6),Weapons.COLORS[weapon_tier])
 		if flash > 0.0:

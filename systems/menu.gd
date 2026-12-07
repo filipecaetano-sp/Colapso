@@ -129,12 +129,7 @@ func _build_operator(parent: Control) -> void:
 	preview_area.resized.connect(_center_preview)
 	_center_preview.call_deferred()
 	var weapon: int = career["weapon_start"]
-	var texture_path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[weapon]["preview"])
-	var weapon_texture: Texture2D = ICONS[int(Weapons.DATA[weapon]["family"])]
-	if ResourceLoader.exists(texture_path):
-		var candidate = load(texture_path)
-		if candidate is Texture2D:
-			weapon_texture = candidate
+	var weapon_texture := Weapons.preview_texture(weapon)
 	var weapon_row := HBoxContainer.new()
 	col.add_child(weapon_row)
 	var icon := TextureRect.new()

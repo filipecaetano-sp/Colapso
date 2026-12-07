@@ -154,6 +154,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Pesos de composição por onda, evita 52% brutos na onda 2; elites entram progressivamente. Curvas assintóticas até 2,4× HP e 1,65× dano, incluindo especiais do Arauto. Pressão usa dano efetivo recebido, mesmo com cura. Campanha mantém encontros autorais.
 - Uma peça por duas ondas concluídas, bônus de chefes mantido, sem alterar custos antigos, saves ou moeda acumulada. Teste de recompensa de cinco ondas atualizado de 9 para 11 peças totais na fixture.
 - CI gera balance.json: 3600 combinações de arma/raridade/rank/módulo, 120 ondas, 16000 sorteios fixos, custos e recompensas. Ainda não é simulação integral de partida ou verificação em celular. 
+## Entrega 0.26.0 — arsenal e perfuração
+- Metralhadora de apoio (64 munições, 19 dano, 0,11 s, 3,2 s recarga) e rifle fictício de pulso (4 munições, 144 dano, 1,15 s, 2,6 s recarga). Dois previews vetoriais originais compartilhados pelo menu, arsenal e HUD; poses e sons das famílias existentes.
+- Precisão perfura até 2 infectados, 65% dano/força retidos; pulso até 3, 70% retidos por passagem. Limite de três raycasts por projétil, uma munição por disparo; nenhuma perfuração de cenário, mesmo que o impacto destrua a cobertura. Agregação de acertos preservada.
+- Novos caches nos interiores do depósito/quarentena, desbloqueio permanente por extração, oito armas com IDs antigos intactos. Testes de catálogo, munição, limites, atenuação, cobertura e previews. Balanceamento cobre 4800 combinações; DPS de alvo único não contabiliza benefício de múltiplos alvos. CI pendente. 
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

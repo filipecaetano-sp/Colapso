@@ -284,13 +284,13 @@ func _run() -> void:
 	var loot_path := "user://weapon_progression_test.cfg"
 	if FileAccess.file_exists(loot_path):
 		DirAccess.remove_absolute(loot_path)
-	if Profile.upgrade_weapon(0,loot_path)==OK or Profile.set_start_weapon(7,loot_path)==OK:
+	if Profile.upgrade_weapon(0,loot_path)==OK or Profile.set_start_weapon(99,loot_path)==OK:
 		fail("invalid upgrade and loadout guards")
 		return
 	if Profile.record(false,16,0,loot_path,[],[{"weapon":0,"tier":4}])!=OK or Profile.read(loot_path)["weapon_tier_0"]!=0:
 		fail("defeat cannot bank weapon rarity")
 		return
-	if Profile.record(true,16,500,loot_path,[],[{"weapon":0,"tier":1},{"weapon":0,"tier":2},{"weapon":7,"tier":4},{"weapon":1,"tier":9}])!=OK:
+	if Profile.record(true,16,500,loot_path,[],[{"weapon":0,"tier":1},{"weapon":0,"tier":2},{"weapon":99,"tier":4},{"weapon":1,"tier":9}])!=OK:
 		fail("rarity record")
 		return
 	var loot_data := Profile.read(loot_path)
@@ -797,7 +797,7 @@ func _run() -> void:
 	var arsenal_path := "user://expanded_arsenal_test.cfg"
 	if FileAccess.file_exists(arsenal_path):
 		DirAccess.remove_absolute(arsenal_path)
-	if Weapons.DATA.size()!=6 or Profile.set_start_weapon(3,arsenal_path)==OK:
+	if Weapons.DATA.size()!=8 or Profile.set_start_weapon(3,arsenal_path)==OK:
 		fail("new weapon lock")
 		return
 	if Profile.record(false,0,0,arsenal_path,[],[{"weapon":3,"tier":2}])!=OK or Weapons.unlocked(3,Profile.read(arsenal_path)):
@@ -812,7 +812,7 @@ func _run() -> void:
 	expanded.set_physics_process(false)
 	await physics_frame
 	var equipped = expanded.player
-	if equipped.weapon!=5 or equipped.magazines.size()!=6 or equipped.available_weapons[4]:
+	if equipped.weapon!=5 or equipped.magazines.size()!=Weapons.DATA.size() or equipped.available_weapons[4]:
 		fail("expanded loadout migration")
 		return
 	equipped.set_rarity(4,2)
@@ -1280,6 +1280,60 @@ func _run() -> void:
 	demolition.queue_free()
 	await process_frame
 	print("PASS 0.24 destructible cover, material damage, navigation and debris budgets")
+	var armory_path := "user://expanded_penetration_test.cfg"
+	if FileAccess.file_exists(armory_path):
+		DirAccess.remove_absolute(armory_path)
+	if Profile.set_start_weapon(7,armory_path)==OK or Profile.record(true,0,0,armory_path,[],[{"weapon":6,"tier":1},{"weapon":7,"tier":1}])!=OK or Profile.set_start_weapon(7,armory_path)!=OK:
+		fail("expanded arsenal save and locks")
+		return
+	var range_scene = load("res://scenes/operation.tscn").instantiate()
+	range_scene.profile_path = armory_path
+	root.add_child(range_scene)
+	range_scene.set_physics_process(false)
+	await physics_frame
+	if range_scene.player.weapon!=7 or range_scene.player.magazines[6]!=64 or range_scene.player.magazines[7]!=4 or Weapons.preview_texture(6)==Weapons.preview_texture(7):
+		fail("new weapon equipment and previews")
+		return
+	var available_caches := []
+	for item in range_scene.level.weapon_caches:
+		if int(item["weapon"])>=6:
+			available_caches.append(item["weapon"])
+			if not range_scene.level.spawn_cell_clear(item["at"]):
+				fail("new weapon cache reachable")
+				return
+	if not available_caches.has(6) or not available_caches.has(7):
+		fail("new physical weapon caches")
+		return
+	range_scene.player.position = Vector2(115,640)
+	range_scene.player.facing = Vector2.RIGHT
+	var targets: Array = []
+	for i in range(4):
+		range_scene.spawn_enemy("brute")
+		var dummy = range_scene.enemies.back()
+		dummy.position = Vector2(225+i*95,640)
+		dummy.health = 500.0
+		targets.append(dummy)
+	await physics_frame
+	range_scene.rng.seed = 123
+	var pulse_damage: float = range_scene.player.weapon_spec()["damage"]
+	if not range_scene.shoot() or range_scene.player.magazines[7]!=3:
+		fail("pulse shot consumes exactly one round")
+		return
+	if not is_equal_approx(targets[0].health,500.0-pulse_damage) or not is_equal_approx(targets[1].health,500.0-pulse_damage*0.7) or not is_equal_approx(targets[2].health,500.0-pulse_damage*0.49) or targets[3].health!=500.0:
+		fail("penetration diminishing damage and target cap")
+		return
+	range_scene.level._prop(Rect2(270,610,20,60),"barricade")
+	await physics_frame
+	var shielded_before: float = targets[1].health
+	range_scene.player.cooldown = 0.0
+	range_scene.shoot()
+	if targets[1].health!=shielded_before:
+		fail("cover stops piercing shots even when destroyed")
+		return
+	range_scene.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(armory_path)
+	print("PASS 0.26 eight weapons, new caches, limited penetration and cover")
 
 
 

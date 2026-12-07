@@ -68,6 +68,7 @@ jobs:
           grep -F "PASS 0.22 animation transitions, follow-through and directional death" /tmp/godot-slice.log
           grep -F "PASS 0.23 unique class kits, armor ranks and infected silhouettes" /tmp/godot-slice.log
           grep -F "PASS 0.24 destructible cover, material damage, navigation and debris budgets" /tmp/godot-slice.log
+          grep -F "PASS 0.26 eight weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
@@ -76,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout 60 godot --headless --path . --script res://tests/balance_test.gd 2>&1 | tee /tmp/godot-balance.log
-          grep -F "PASS 0.25 balance 3600 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
+          grep -F "PASS 0.26 balance 4800 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
           test -s build/balance.json
           if grep -E "SCRIPT ERROR|Parse Error|BALANCE FAILED" /tmp/godot-balance.log; then exit 1; fi
       - name: Measure CPU simulation with 8 and 32 infectados

@@ -107,6 +107,9 @@ func _refresh() -> void:
 		_label(info,Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
 		_label(info,"Dano %.1f × %d  |  %.1f tiros/s  |  Recarga %.2fs" % [spec["damage"],spec["pellets"],1.0/float(spec["interval"]),spec["reload"]],16)
 		_label(info,"DPS sustentado ideal: %.1f · 250 px: %.1f" % [Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))],15,UI.MUTED)
+		var role := Weapons.role_text(spec)
+		if role!="":
+			_label(info,role,14,UI.GOLD)
 		if mod!="":
 			_label(info,str(Weapons.MOD_DATA[mod]["name"])+" · Nível %d" % Weapons.mod_rank(data,i,mod),15,UI.GOLD)
 		var actions := HBoxContainer.new()
@@ -161,9 +164,4 @@ func _equip_armor(enabled: bool,slot: String) -> void:
 	_refresh()
 
 func _weapon_preview(index: int) -> Texture2D:
-	var path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[index]["preview"])
-	if ResourceLoader.exists(path):
-		var texture = load(path)
-		if texture is Texture2D:
-			return texture
-	return ICONS[int(Weapons.DATA[index]["family"])]
+	return Weapons.preview_texture(index)

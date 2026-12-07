@@ -500,16 +500,31 @@ func shoot() -> bool:
 	for i in range(int(spec["pellets"])):
 		var dir: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
 		var end: Vector2 = origin+dir*float(spec["range"])
-		var query := PhysicsRayQueryParameters2D.create(origin,end,1|4,[player.get_rid()])
-		var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
-		if not hit.is_empty():
-			end = hit["position"]
+		var excluded: Array[RID] = [player.get_rid()]
+		var strength := 1.0
+		var limit := clampi(int(spec.get("penetration",1)),1,3)
+		for pass_index in range(limit):
+			var query := PhysicsRayQueryParameters2D.create(origin,end,1|4,excluded)
+			query.hit_from_inside = true
+			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+			if hit.is_empty():
+				break
 			var target = hit["collider"]
-			if is_instance_valid(target):
-				var entry: Dictionary = hits.get(target,{"damage":0.0,"force":Vector2.ZERO,"at":end,"direction":dir})
-				entry["damage"] += float(spec["damage"])
-				entry["force"] += dir*float(spec["impact_force"])
-				hits[target] = entry
+			var point: Vector2 = hit["position"]
+			if not is_instance_valid(target):
+				end = point
+				break
+			var entry: Dictionary = hits.get(target,{"damage":0.0,"force":Vector2.ZERO,"at":point,"direction":dir})
+			entry["damage"] += float(spec["damage"])*strength
+			entry["force"] += dir*float(spec["impact_force"])*strength
+			hits[target] = entry
+			# Never penetrate scenery, including destructible cover.
+			# All targets are resolved before any damage changes the world.
+			if not enemies.has(target) or pass_index==limit-1:
+				end = point
+				break
+			excluded.append(target.get_rid())
+			strength *= clampf(float(spec.get("retention",1.0)),0.0,1.0)
 		# Ray starts at the actor for collision safety; visual trace begins at
 		# muzzle distance along the ray, never beyond a close obstruction.
 		var trace_start: Vector2 = origin+dir*minf(float(spec["muzzle"]),origin.distance_to(end))
@@ -1078,8 +1093,7 @@ func _update_hud() -> void:
 	ammo_text.text = "%02d / %d" % [player.magazines[player.weapon],player.reserves[player.weapon]]
 	if displayed_weapon!=player.weapon:
 		displayed_weapon = player.weapon
-		var path := "res://assets/art/generated/preview_%s.png" % str(Weapons.DATA[player.weapon]["preview"])
-		weapon_icon.texture = load(path) if ResourceLoader.exists(path) else null
+		weapon_icon.texture = Weapons.preview_texture(player.weapon)
 	ammo_text.add_theme_color_override("font_color",Color("#ff9884") if player.magazines[player.weapon]<=2 else UI.TEXT)
 	var reloading: bool = player.reload_left>0.0
 	reload_bar.visible = reloading

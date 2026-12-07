@@ -5,8 +5,32 @@ const DATA = [
 	{"name":"Escopeta","damage":16.0,"capacity":6,"interval":0.72,"reload":2.0,"range":380.0,"pellets":7,"spread":0.24,"reserve":48,"sound":"shotgun","impact_force":85.0,"recoil":8.0,"kick":48.0,"muzzle":42.0,"trace_width":2.0,"pose":"shotgun","preview":"shotgun","reload_sound":"reload_shotgun","family":2},
 	{"name":"Carabina","damage":27.0,"capacity":24,"interval":0.17,"reload":1.95,"range":760.0,"pellets":1,"spread":0.045,"reserve":144,"sound":"rifle_alt","impact_force":170.0,"recoil":4.8,"kick":18.0,"muzzle":43.0,"trace_width":1.7,"pose":"rifle","preview":"rifle","reload_sound":"reload_smg","family":1},
 	{"name":"Revólver pesado","damage":72.0,"capacity":6,"interval":0.48,"reload":1.85,"range":590.0,"pellets":1,"spread":0.025,"reserve":48,"sound":"pistol","impact_force":240.0,"recoil":7.0,"kick":32.0,"muzzle":34.0,"trace_width":2.2,"pose":"handgun","preview":"revolver","reload_sound":"reload","family":0},
-	{"name":"Rifle de precisão","damage":125.0,"capacity":5,"interval":0.78,"reload":2.2,"range":950.0,"pellets":1,"spread":0.012,"reserve":35,"sound":"rifle_alt","impact_force":260.0,"recoil":9.0,"kick":40.0,"muzzle":49.0,"trace_width":2.3,"pose":"rifle","preview":"sniper","reload_sound":"reload_smg","family":1}
+	{"name":"Rifle de precisão","damage":125.0,"capacity":5,"interval":0.78,"reload":2.2,"range":950.0,"pellets":1,"spread":0.012,"reserve":35,"sound":"rifle_alt","impact_force":260.0,"recoil":9.0,"kick":40.0,"muzzle":49.0,"trace_width":2.3,"pose":"rifle","preview":"sniper","reload_sound":"reload_smg","family":1,"penetration":2,"retention":0.65},
+	{"name":"Metralhadora de apoio","damage":19.0,"capacity":64,"interval":0.11,"reload":3.2,"range":620.0,"pellets":1,"spread":0.095,"reserve":192,"sound":"smg","impact_force":125.0,"recoil":4.2,"kick":12.0,"muzzle":46.0,"trace_width":1.6,"pose":"rifle","preview":"lmg","reload_sound":"reload_smg","family":1},
+	{"name":"Rifle de pulso","damage":144.0,"capacity":4,"interval":1.15,"reload":2.6,"range":870.0,"pellets":1,"spread":0.016,"reserve":24,"sound":"rifle_alt","impact_force":240.0,"recoil":8.0,"kick":35.0,"muzzle":53.0,"trace_width":3.0,"pose":"rifle","preview":"rail","reload_sound":"reload_smg","family":1,"penetration":3,"retention":0.70}
 ]
+const ORIGINAL_PREVIEWS := {"lmg":preload("res://assets/art/preview_lmg.svg"),"rail":preload("res://assets/art/preview_rail.svg")}
+const FALLBACK_PREVIEWS := [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
+
+static func preview_texture(index: int) -> Texture2D:
+	var spec: Dictionary = DATA[clampi(index,0,DATA.size()-1)]
+	var id := str(spec["preview"])
+	if ORIGINAL_PREVIEWS.has(id):
+		return ORIGINAL_PREVIEWS[id]
+	var path := "res://assets/art/generated/preview_%s.png" % id
+	if ResourceLoader.exists(path):
+		var tex = load(path)
+		if tex is Texture2D:
+			return tex
+	return FALLBACK_PREVIEWS[int(spec["family"])]
+
+static func role_text(spec: Dictionary) -> String:
+	var limit := int(spec.get("penetration",1))
+	if limit>1:
+		return "PERFURA ATÉ %d ALVOS · %d%% DANO RETIDO" % [limit,roundi(float(spec.get("retention",1.0))*100.0)]
+	if str(spec["preview"])=="lmg":
+		return "FOGO SUSTENTADO · 64 MUNIÇÕES"
+	return ""
 const STARTER_COUNT := 3
 
 static func unlocked(index: int,data: Dictionary) -> bool:
