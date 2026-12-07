@@ -206,6 +206,66 @@ func _run() -> void:
 	infected_showcase.queue_free()
 	await process_frame
 	print("PASS 0.44 nine infected motion showcase capture")
+	# Dedicated runtime render: all eight authored directions plus
+	# distinct animation states at a useful inspection scale.
+	var monster_board_057 := Node2D.new()
+	root.add_child(monster_board_057)
+	var monster_bg_057 := ColorRect.new()
+	monster_bg_057.color = Color("#233033")
+	monster_bg_057.size = Vector2(1280,720)
+	monster_board_057.add_child(monster_bg_057)
+	for pose_057 in range(16):
+		var monster_057 = actor_script.new()
+		monster_057.kind = "brute"
+		monster_057.position = Vector2(85.0+float(pose_057%8)*158.0,190.0+floorf(float(pose_057)/8.0)*320.0)
+		monster_057.scale = Vector2.ONE*1.35
+		monster_board_057.add_child(monster_057)
+		if not monster_057.uses_primordial_atlas():
+			push_error("CAPTURE FAILED primordial texture inactive")
+			quit(1)
+			return
+		var row_057 := pose_057%8
+		var heading_057 := float(row_057-2)*PI/4.0
+		monster_057.facing = heading_057
+		monster_057.primordial_direction_index = row_057
+		monster_057.animation_clock = 0.0
+		monster_057.stride_phase = 0.5
+		if pose_057>=8:
+			match row_057:
+				0:
+					monster_057.moving_visual = true
+					monster_057.move_blend = 0.5
+				1:
+					monster_057.moving_visual = true
+					monster_057.move_blend = 1.0
+				2,3:
+					monster_057.begin_attack(0.62,Vector2.from_angle(heading_057))
+					monster_057.primordial_attack_variant = row_057-2
+					monster_057.attack = 0.09
+				4:
+					monster_057.hurt = 0.09
+				5:
+					monster_057.begin_primordial_stagger(0.24)
+				6,7:
+					monster_057.begin_death(Vector2.from_angle(heading_057),0.0)
+					monster_057.fall = 0.50 if row_057==6 else 1.0
+		monster_057.queue_redraw()
+		var label_057 := Label.new()
+		label_057.text = ["N","NE","E","SE","S","SW","W","NW"][row_057] if pose_057<8 else ["Walk","Run","Attack A","Attack B","Hit","Stagger","Fall","Dead"][row_057]
+		label_057.position = monster_057.position+Vector2(-52.0,117.0)
+		label_057.size = Vector2(104.0,24.0)
+		label_057.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		monster_board_057.add_child(label_057)
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var monster_capture_057 := root.get_texture().get_image()
+	if monster_capture_057.is_empty() or monster_capture_057.save_png(out.path_join("primordial_actions.png"))!=OK:
+		push_error("CAPTURE FAILED primordial actions")
+		quit(1)
+		return
+	monster_board_057.queue_free()
+	await process_frame
+	print("PASS 0.57 primordial eight directions and action render")
 	for stage_030 in range(4):
 		var chapter_view = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
 		root.add_child(chapter_view)

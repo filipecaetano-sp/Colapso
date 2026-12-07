@@ -2276,6 +2276,39 @@ func _run() -> void:
 				if bounds_055.size.x<10 or bounds_055.size.y<10 or bounds_055.position.x<2 or bounds_055.position.y<2 or bounds_055.end.x>126 or bounds_055.end.y>126:
 					fail("primordial empty or unpadded cell")
 					return
+		# Exercise the actual event-based attack path, then cancellation
+		# and a fresh attack, rather than setting pose indices by hand.
+		var combat_057 = art_script.new()
+		combat_057.kind = "brute"
+		root.add_child(combat_057)
+		var initial_variant_057: int = combat_057.primordial_attack_variant
+		combat_057.begin_attack(0.62,Vector2.UP)
+		if combat_057.primordial_direction_index!=0 or combat_057.primordial_attack_variant==initial_variant_057:
+			fail("primordial committed attack start")
+			return
+		var variant_057: int = combat_057.primordial_attack_variant
+		combat_057.update_art(0.10,Vector2.ZERO,Vector2.LEFT)
+		if combat_057.primordial_direction_index!=0 or combat_057.primordial_attack_variant!=variant_057:
+			fail("primordial committed attack direction")
+			return
+		combat_057.cancel_attack()
+		combat_057.begin_attack(0.62,Vector2.DOWN)
+		if combat_057.primordial_direction_index!=4 or combat_057.primordial_attack_variant==variant_057:
+			fail("primordial interrupted attack alternation")
+			return
+		combat_057.begin_death(Vector2.RIGHT,8.0)
+		if combat_057.primordial_death_row!=4 or absf(combat_057.primordial_death_heading-PI/2.0)>0.001:
+			fail("primordial death direction locked")
+			return
+		combat_057.update_art(0.6,Vector2.ZERO,Vector2.LEFT)
+		if combat_057.primordial_frame()!=21 or combat_057.primordial_death_row!=4:
+			fail("primordial death end direction")
+			return
+		if not is_equal_approx(combat_057.primordial_corpse_opacity(21.0),1.0) or not is_equal_approx(combat_057.primordial_corpse_opacity(23.0),0.5) or not is_zero_approx(combat_057.primordial_corpse_opacity(25.0)):
+			fail("primordial corpse opacity curve")
+			return
+		combat_057.queue_free()
+		print("PASS 0.57 primordial attack commitment cancellation and corpse fade")
 		print("PASS primordial 176 extracted poses and texture active")
 	else:
 		if primordial_055.uses_primordial_atlas():

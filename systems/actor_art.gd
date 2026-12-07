@@ -26,6 +26,10 @@ const PRIMORDIAL_COLUMNS := 22
 const PRIMORDIAL_DRAW_SIZE := 144.0
 var primordial_atlas: Texture2D
 var primordial_attack_variant := 0
+var primordial_death_row := -1
+var primordial_death_heading := 0.0
+const PRIMORDIAL_FADE_START := 21.0
+const PRIMORDIAL_FADE_END := 25.0
 var primordial_attack_active := false
 var primordial_direction_index := -1
 var primordial_stagger_left := 0.0
@@ -74,6 +78,20 @@ static func primordial_stable_direction(heading: float,previous: int) -> int:
 		return previous
 	return primordial_direction(heading)
 
+# Select the animation at the actual attack event, not on the next
+# visual tick. Retain the committed view throughout the strike.
+func begin_attack(windup: float,aim: Vector2) -> void:
+	attack = maxf(0.01,windup)
+	attack_length = attack
+	if uses_primordial_atlas():
+		primordial_attack_variant = 1-primordial_attack_variant
+		primordial_attack_active = true
+		primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
+	queue_redraw()
+
+static func primordial_corpse_opacity(age: float) -> float:
+	return 1.0-smoothstep(PRIMORDIAL_FADE_START,PRIMORDIAL_FADE_END,age)
+
 func begin_primordial_stagger(duration: float) -> void:
 	if uses_primordial_atlas():
 		primordial_stagger_length = maxf(0.03,duration)
@@ -103,13 +121,19 @@ func _draw_primordial(tint: Color) -> void:
 	# Lock the death row to avoid a perspective flip halfway through the fall.
 	var heading := death_facing if dead else facing
 	var direction_index := primordial_direction(heading) if primordial_direction_index<0 else primordial_direction_index
+	if dead and primordial_death_row>=0:
+		direction_index = primordial_death_row
 	var region := primordial_region(direction_index,frame)
 	var center := civilian_body_offset()
-	# All final prone poses in the reference point right; compensate only that pose.
-	var angle := heading if frame==21 else 0.0
+	# The final prone sprites are authored sideways. Keep the final
+	# orientation frozen, rather than following a moving target.
+	var angle := primordial_death_heading if dead and frame==21 else 0.0
+	var modulation := tint
+	if dead:
+		modulation.a *= primordial_corpse_opacity(corpse_age)
 	draw_set_transform(center,angle,Vector2.ONE)
 	var rect := Rect2(-Vector2.ONE*PRIMORDIAL_DRAW_SIZE*0.5,Vector2.ONE*PRIMORDIAL_DRAW_SIZE)
-	draw_texture_rect_region(primordial_atlas,rect,region,tint,false,true)
+	draw_texture_rect_region(primordial_atlas,rect,region,modulation,false,true)
 	draw_set_transform(Vector2.ZERO)
 
 func uses_native_infected_atlas() -> bool:
@@ -351,6 +375,7 @@ func finish_attack(duration: float=0.12) -> void:
 func cancel_attack() -> void:
 	attack = 0.0
 	strike_left = 0.0
+	primordial_attack_active = false
 	queue_redraw()
 func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
@@ -365,6 +390,8 @@ func begin_death(force: Vector2,travel: float) -> void:
 	fall = 0.0
 	death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(facing)
 	death_facing = facing
+	primordial_death_row = primordial_direction(facing) if primordial_direction_index<0 else primordial_direction_index
+	primordial_death_heading = float(primordial_death_row-2)*PI/4.0
 	death_travel = clampf(travel,0.0,22.0)
 	death_rotation = clampf(sin(death_direction.angle()-facing)*0.58,-0.58,0.58)
 	death_duration = 0.32 if uses_runner_atlas() else (0.42 if uses_civilian_atlas() else (0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)))
@@ -443,6 +470,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 			queue_redraw()
 		elif uses_native_infected_atlas() and previous_frame!=native_infected_frame():
 			queue_redraw()
+		elif uses_primordial_atlas() and corpse_age>=PRIMORDIAL_FADE_START and corpse_age-delta<PRIMORDIAL_FADE_END:
+			queue_redraw()
 		return
 	animation_clock = fposmod(animation_clock+delta,120.0)
 	ability_glow = maxf(0.0,ability_glow-delta*1.5)
@@ -499,6 +528,8 @@ func _draw() -> void:
 		if dead:
 			shadow_scale *= Vector2(1.0+0.28*death_progress(fall),1.0-0.32*death_progress(fall))
 			shadow_alpha *= 1.0-0.08*float(civilian_decay_stage(corpse_age))
+			if uses_primordial_atlas():
+				shadow_alpha *= primordial_corpse_opacity(corpse_age)
 	draw_set_transform(shadow_center,0.0,shadow_scale)
 	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,shadow_alpha))
 	# Status rings and warning markers must remain at the actor's normal origin.
