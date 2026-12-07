@@ -1,9 +1,15 @@
 extends Button
+const BUTTON_SKIN = preload("res://assets/art/hud/button.png")
 # Independent touch ownership, including a third finger while both sticks are active.
 var symbol := "action"
 var counter := ""
 var touch_id := -1
 var held := false
+var touch_enabled := true
+func reset_touch() -> void:
+	touch_id = -1
+	held = false
+	queue_redraw()
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -14,6 +20,8 @@ func _ready() -> void:
 	add_theme_color_override("font_pressed_color",Color.TRANSPARENT)
 	add_theme_color_override("font_disabled_color",Color.TRANSPARENT)
 func _input(event: InputEvent) -> void:
+	if not touch_enabled:
+		return
 	if event is InputEventScreenTouch:
 		if not event.pressed and event.index==touch_id:
 			touch_id = -1
@@ -42,9 +50,10 @@ func _draw() -> void:
 	var edge := Color("#ff7777") if held or is_pressed() else Color("#d84b4b")
 	if disabled:
 		edge.a = 0.4
-	draw_circle(c,r,Color(0.12,0.015,0.025,0.76 if held else 0.56),true,-1,true)
-	draw_arc(c,r,0,TAU,64,edge,2,true)
-	draw_arc(c,r-5,0,TAU,64,Color(edge,0.55),1,true)
+	var opacity := 0.38 if disabled else (1.0 if held or is_pressed() else 0.80)
+	draw_texture_rect(BUTTON_SKIN,Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0),false,Color(1,1,1,opacity))
+	if held and not disabled:
+		draw_arc(c,r-2,0,TAU,40,edge,2,true)
 	var s := r*0.54
 	match symbol:
 		"reload":
@@ -67,8 +76,8 @@ func _draw() -> void:
 			draw_line(c-Vector2(s,0),c+Vector2(s,0),tint,2,true)
 			draw_line(c-Vector2(0,s),c+Vector2(0,s),tint,2,true)
 		"pause":
-			for x in [-8,4]:
-				draw_rect(Rect2(c+Vector2(x,-s*0.8),Vector2(5,s*1.6)),tint)
+			for y in [-7,0,7]:
+				draw_line(c+Vector2(-s,y),c+Vector2(s,y),tint,3,true)
 		"previous","next":
 			var sign_x := -1.0 if symbol=="previous" else 1.0
 			draw_polyline(PackedVector2Array([c+Vector2(-sign_x*s*0.4,-s*0.7),c+Vector2(sign_x*s*0.45,0),c+Vector2(-sign_x*s*0.4,s*0.7)]),tint,5,true)

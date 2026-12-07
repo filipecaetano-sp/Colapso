@@ -1,4 +1,5 @@
 extends Control
+const RADAR_SKIN = preload("res://assets/art/hud/stick.png")
 var level
 var player
 var active_sector := 0
@@ -50,7 +51,8 @@ func _draw() -> void:
 		return
 	var c := size*0.5
 	var r := minf(size.x,size.y)*0.5-8
-	draw_circle(c,r,Color(0.10,0.015,0.023,0.82),true,-1,true)
+	draw_texture_rect(RADAR_SKIN,Rect2(c-Vector2.ONE*(r+5),Vector2.ONE*(r+5)*2.0),false,Color(1,1,1,0.79))
+	draw_circle(c,r-5,Color(0.09,0.015,0.023,0.78),true,-1,true)
 	for fraction in [0.33,0.66,1.0]:
 		draw_arc(c,r*fraction,0,TAU,64,Color(0.9,0.22,0.25,0.24),1,true)
 	for wall in level.walls:

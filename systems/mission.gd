@@ -61,6 +61,7 @@ const Weapons = preload("res://systems/weapons.gd")
 const TacticalMap = preload("res://systems/tactical_map.gd")
 const Controls = preload("res://systems/controls.gd")
 const TouchAction = preload("res://systems/hud_touch_button.gd")
+const COMBAT_ZOOM := 0.84
 var hud_cash: Label
 var hud_boxes: Label
 var hud_time: Label
@@ -202,6 +203,7 @@ func _ready() -> void:
 	for slot in Profile.SLOTS:
 		player.set_equipment(slot,career["equip_"+slot])
 	camera = Camera2D.new()
+	camera.zoom = Vector2.ONE*COMBAT_ZOOM
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
 	camera.limit_left = 0
@@ -1053,11 +1055,18 @@ func _switch() -> void:
 	if state=="active":
 		player.switch_weapon()
 		_update_hud()
+func _set_action_input(enabled: bool) -> void:
+	for button in hud_actions:
+		button.set("touch_enabled",enabled)
+		button.reset_touch()
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+
 func toggle_pause() -> void:
 	if state=="active":
 		state = "paused"
 		controls.reset()
 		controls.enabled = false
+		_set_action_input(false)
 		feedback_layer.active = false
 		feedback_layer.queue_redraw()
 		sound.set_paused(true)
@@ -1068,6 +1077,7 @@ func toggle_pause() -> void:
 	elif state=="paused":
 		state = "active"
 		controls.enabled = true
+		_set_action_input(true)
 		feedback_layer.active = true
 		feedback_layer.damage_left = 0.0
 		decline_revive.hide()
@@ -1080,6 +1090,7 @@ func _offer_revive() -> void:
 	state = "revive_offer"
 	controls.reset()
 	controls.enabled = false
+	_set_action_input(false)
 	feedback_layer.active = false
 	feedback_layer.queue_redraw()
 	sound.set_paused(true)
@@ -1100,6 +1111,7 @@ func _revive() -> void:
 	projectiles.shots.clear()
 	state = "active"
 	controls.enabled = true
+	_set_action_input(true)
 	feedback_layer.active = true
 	feedback_layer.damage_left = 0.0
 	decline_revive.hide()
@@ -1113,6 +1125,7 @@ func finish(won: bool) -> void:
 	decline_revive.hide()
 	controls.reset()
 	controls.enabled = false
+	_set_action_input(false)
 	feedback_layer.active = false
 	feedback_layer.queue_redraw()
 	sound.set_paused(true)
@@ -1273,7 +1286,7 @@ func _build_hud() -> void:
 	_hud_action(canvas,"previous","Arma anterior",Vector2(-180,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_previous_weapon)
 	_hud_action(canvas,"next","Próxima arma",Vector2(122,-68),Vector2(58,58),Control.PRESET_CENTER_BOTTOM,_switch)
 	reload_button = _hud_action(canvas,"reload","Recarregar",Vector2(202,-79),Vector2(70,70),Control.PRESET_BOTTOM_LEFT,_reload)
-	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-265,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
+	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-302,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
 	interact_button = _hud_action(canvas,"action","Interagir",Vector2(-235,-294),Vector2(72,72),Control.PRESET_BOTTOM_RIGHT,interact)
 	ability_button = _hud_action(canvas,"ability","Habilidade",Vector2(244,-205),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_ability)
 	if is_instance_valid(field_objectives):
@@ -1338,6 +1351,7 @@ func _hud_label(parent: Control,value: String,points: int,tint: Color) -> Label:
 
 func _hud_action(parent: Node,symbol: String,hint: String,offset: Vector2,extent: Vector2,preset: int,callback: Callable) -> Button:
 	var button = TouchAction.new()
+	button.text = ""
 	button.symbol = symbol
 	button.tooltip_text = hint
 	parent.add_child(button)
@@ -1443,24 +1457,24 @@ func _update_hud() -> void:
 	var reloading: bool = player.reload_left>0.0
 	reload_bar.visible = reloading
 	reload_bar.value = clampf(1.0-player.reload_left/float(player.weapon_spec()["reload"]),0.0,1.0) if reloading else 0.0
-	reload_button.text = "RECARREGANDO" if reloading else "RECARREGAR"
+	reload_button.tooltip_text = "Recarregando" if reloading else "Recarregar"
 	reload_button.set("counter","..." if reloading else str(player.reserves[player.weapon]))
 	reload_button.queue_redraw()
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
-	grenade_button.text = "GRANADA %d" % player.grenades
+	grenade_button.tooltip_text = "Granadas: %d" % player.grenades
 	grenade_button.set("counter",str(player.grenades))
 	grenade_button.disabled = player.grenades<=0
 	grenade_button.queue_redraw()
 	if is_instance_valid(knife_button):
 		knife_button.disabled = knife_left>0.0
-		knife_button.text = "FACA ∞"
+		knife_button.tooltip_text = "Faca (ilimitada)"
 		knife_button.set("counter","∞")
 		knife_button.queue_redraw()
 	gear_label.text = "%s · PROTEÇÃO %d%%" % [Classes.DATA[player.class_id]["name"].to_upper(),roundi(player.damage_reduction()*100.0)]
 	gear_panel.visible = gear_notice_left>0.0
 	if gear_panel.visible:
 		gear_panel.get_node("Notice").text = gear_notice
-	ability_button.text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
+	ability_button.tooltip_text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
 	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
 	ability_button.set("counter",str(ceili(player.ability_cooldown)) if player.ability_cooldown>0.0 else "")
 	ability_button.queue_redraw()

@@ -1,6 +1,8 @@
 extends Control
 const RADIUS := 66.0
 const VISUAL_RADIUS := 95.0
+const STICK_SKIN = preload("res://assets/art/hud/stick.png")
+const THUMB_SKIN = preload("res://assets/art/hud/thumb.png")
 const DEADZONE := 0.10
 const FIRE_ON := 0.20
 const FIRE_OFF := 0.13
@@ -47,12 +49,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		if event.position.y < size.y*0.40:
 			return
-		if event.position.x < size.x*0.32 and left_id == -1:
+		if event.position.distance_to(stick_center(0))<=VISUAL_RADIUS+38.0 and left_id == -1:
 			left_id = event.index
-			left_origin = event.position
-		elif event.position.x > size.x*0.68 and right_id == -1:
+			left_origin = stick_center(0)+(event.position-stick_center(0)).limit_length(18.0)
+			get_viewport().set_input_as_handled()
+		elif event.position.distance_to(stick_center(1))<=VISUAL_RADIUS+38.0 and right_id == -1:
 			right_id = event.index
-			right_origin = event.position
+			right_origin = stick_center(1)+(event.position-stick_center(1)).limit_length(18.0)
+			get_viewport().set_input_as_handled()
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		_drag(event)
@@ -68,21 +72,19 @@ func stick_center(side: int) -> Vector2:
 	return Vector2(112 if side==0 else size.x-112,size.y-120)
 func _draw() -> void:
 	for side in [0,1]:
-		var active: bool = left_id >= 0 if side == 0 else right_id >= 0
-		var origin: Vector2 = (left_origin if side == 0 else right_origin) if active else stick_center(side)
-		var offset: Vector2 = (movement if side == 0 else aim)*RADIUS
-		var accent := Color(0.95,0.32,0.33,0.86)
-		accent.a *= 1.0 if active else 0.72
-		draw_circle(origin,VISUAL_RADIUS,Color(0.13,0.015,0.025,0.53 if active else 0.42),true,-1,true)
-		for ring in range(12,90,5):
-			draw_arc(origin,float(ring),0,TAU,64,Color(0.78,0.18,0.20,0.10),1,true)
-		draw_arc(origin,VISUAL_RADIUS,0,TAU,64,Color(0.78,0.8,0.82,0.19),1.5,true)
-		draw_arc(origin,VISUAL_RADIUS-5,0,TAU,64,accent,2.0,true)
-		for i in range(4):
-			var dir := Vector2.from_angle(i*PI/2.0)
-			draw_line(origin+dir*(VISUAL_RADIUS-13),origin+dir*(VISUAL_RADIUS-5),accent,2.0,true)
-		draw_circle(origin+offset,31,Color(0.02,0.02,0.025,0.87),true,-1,true)
-		draw_circle(origin+offset,23,Color(0.32,0.33,0.34,0.86),true,-1,true)
-		draw_line(origin+offset-Vector2(10,0),origin+offset+Vector2(10,0),Color.WHITE,1,true)
-		draw_line(origin+offset-Vector2(0,10),origin+offset+Vector2(0,10),Color.WHITE,1,true)
-		draw_arc(origin+offset,24,0,TAU,32,accent,2.0,true)
+		var active: bool = left_id>=0 if side==0 else right_id>=0
+		var origin: Vector2 = (left_origin if side==0 else right_origin) if active else stick_center(side)
+		var offset: Vector2 = (movement if side==0 else aim)*RADIUS
+		var radius := VISUAL_RADIUS
+		draw_texture_rect(STICK_SKIN,Rect2(origin-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false,Color(1,1,1,0.86 if active else 0.66))
+		var thumb := origin+offset
+		draw_texture_rect(THUMB_SKIN,Rect2(thumb-Vector2.ONE*35,Vector2.ONE*70),false,Color(1,1,1,0.98 if active else 0.85))
+		if side==1:
+			draw_arc(thumb,15.0,0,TAU,32,Color(0.9,0.92,0.92,0.8),1.5,true)
+			draw_line(thumb-Vector2(24,0),thumb+Vector2(24,0),Color(0.9,0.92,0.92,0.8),1.4,true)
+			draw_line(thumb-Vector2(0,24),thumb+Vector2(0,24),Color(0.9,0.92,0.92,0.8),1.4,true)
+		else:
+			for i in range(4):
+				var dir := Vector2.from_angle(i*PI*0.5)
+				var tip := thumb+dir*19
+				draw_colored_polygon(PackedVector2Array([tip,tip-dir*7+dir.orthogonal()*4,tip-dir*7-dir.orthogonal()*4]),Color(0.9,0.92,0.92,0.88))

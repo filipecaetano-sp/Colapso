@@ -1895,12 +1895,20 @@ func _run() -> void:
 	hud_scene_048.set_physics_process(false)
 	await process_frame
 	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
-	if hud_scene_048.hud_actions.size()!=7 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
-		fail("reference HUD placement")
+	if hud_scene_048.hud_actions.size()!=8 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
 	for button_048 in hud_scene_048.hud_actions:
 		if not bounds_048.encloses(button_048.get_global_rect()):
 			fail("touch button outside viewport")
+			return
+	if not hud_scene_048.camera.zoom.is_equal_approx(Vector2(0.84,0.84)):
+		fail("wider gameplay camera")
+		return
+	for texture_049 in [hud_scene_048.controls.STICK_SKIN,hud_scene_048.controls.THUMB_SKIN,hud_scene_048.grenade_button.BUTTON_SKIN]:
+		var image_049: Image = texture_049.get_image()
+		if image_049.is_empty() or image_049.detect_alpha()!=Image.ALPHA_BLEND or image_049.get_pixel(0,0).a>0.05:
+			fail("transparent HUD skin")
 			return
 	var grenade_048: Button = hud_scene_048.grenade_button
 	hud_scene_048.player.grenades = 2
@@ -1921,6 +1929,7 @@ func _run() -> void:
 	hud_scene_048.queue_free()
 	await process_frame
 	print("PASS 0.48 circular reference HUD and independent touch action")
+	print("PASS 0.49 generated transparent skins and wider camera")
 	var detail_world_037 = level_script_032.new()
 	detail_world_037.campaign_stage = 3
 	detail_world_037.layout_seed = 3701
