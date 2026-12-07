@@ -254,6 +254,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Preserva proporções de sprites estáticos renderizados, ajustando o eixo longo e escala dentro do retângulo físico. Colisores, caixotes móveis e demais regras físicas preservados; verificar se a cobertura visual continua coerente com o collider nas capturas.
 - Cache de renders por metadados do modelo, hash do renderizador e configuração de denoising, validado por SHA-256 e conteúdo PNG; teste de cache e corrupção. Reduz trabalho de compilação em builds posteriores, não memória GPU. CI exige quinze modelos, presença de quatro novos temas na campanha e teste de proporções.
 - Próxima prioridade: tubulações com peças individuais (não rasterizar kit modular inteiro como um objeto), equipamento médico real, perfis gráficos e memória em Android. Não afirmar paridade gráfica nem desempenho no aparelho.
+## Preparação 0.46 — instalações técnicas modulares
+- 25 trechos de instalações em 18 salas (7/8/6/4 por capítulo), com afastamento de 110 px do centro das portas, ausência de sobreposição com móveis e faixa de parede. Tubulação com válvulas e flanges, eletrodutos com caixas, trilhos médicos com tomadas e canaletas. Arte original raster usa amostras do metal fotográfico licenciado existente para acabamento.
+- Integrados ao atlas 3600×2640 já carregado, sem adicionar texturas em tempo de jogo, nós ou obstáculos. Não são tubulações 3D interativas nem equipamento médico completo; elementos de parede não alteram gameplay.
+- Testes offline de distribuição, margens, portas, móveis, determinismo e alfa, mais verificação de geração no CI. Geometria verificada previamente; testes Python e captura visual pendentes. Branch separada até a aprovação da 0.45.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

@@ -6,6 +6,7 @@ from pathlib import Path
 import hashlib,json,re
 import numpy as np
 from PIL import Image
+from architectural_details import read_plans,decorate_room
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets/art/generated"
@@ -57,10 +58,13 @@ def compose_room(material,stage,rect,index):
 
 def bake(source,materials):
     rows=room_specs(source)
+    plans=read_plans(source)
     result=[]
+    fixture_counts=[]
     for stage,rooms in enumerate(rows):
         atlas=Image.new("RGBA",SIZE)
         mask=np.zeros((SIZE[1],SIZE[0]),dtype=np.uint8)
+        count=0
         for index,(name,rect,floor) in enumerate(rooms):
             x,y,w,h=rect
             if any(v%SCALE for v in rect):
@@ -71,16 +75,21 @@ def bake(source,materials):
             if mask[by:by+bh,bx:bx+bw].any():
                 raise ValueError("Overlapping room art: "+name)
             room=compose_room(materials[floor],stage,rect,index)
+            count+=decorate_room(room,stage,plans[stage]['rooms'][index],index,materials['roof'])
             atlas.paste(room,(bx,by))
             mask[by:by+bh,bx:bx+bw]=255
         if not np.array_equal(np.asarray(atlas.getchannel("A")),mask):
             raise ValueError("Incorrect room alpha coverage")
         result.append(atlas)
+        fixture_counts.append(count)
+    if fixture_counts!=[7,8,6,4]:
+        raise ValueError(f'Unexpected service fixture count {fixture_counts}')
+    print('PASS 0.46 twenty-five modular architectural installations baked into HD atlas',flush=True)
     return result
 
 def main():
     source=(ROOT/"systems/world_plans.gd").read_text(encoding="utf-8")
-    materials={name:Image.open(OUT/f"photo_{name}.png").convert("RGB") for name in ("industrial","clinical")}
+    materials={name:Image.open(OUT/f"photo_{name}.png").convert("RGB") for name in ("industrial","clinical","roof")}
     manifest=OUT/"provenance.json"
     report=json.loads(manifest.read_text())
     for stage,atlas in enumerate(bake(source,materials)):
@@ -90,7 +99,7 @@ def main():
             "source":"COLAPSO authored room plans + Poly Haven CC0 materials",
             "license":"CC0 source materials; original COLAPSO composition",
             "files":[report[f"photo_{kind}.png"]["source"] for kind in materials],
-            "transformation":"native-resolution world-aligned photographic floor composition, wall shading, local light and seeded wear",
+            "transformation":"native-resolution world-aligned photographic floor composition, wall shading, local light, seeded wear and modular wall service installations",
             "width":atlas.width,"height":atlas.height,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()
         }
     manifest.write_text(json.dumps(report,indent=2),encoding="utf-8")
