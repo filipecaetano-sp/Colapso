@@ -30,3 +30,6 @@ Coleção de instâncias individuais recuperadas de caixas; grau 1–10, atribut
 
 ## Evolução 0.29.0
 Sete habilidades por classe, pré-requisitos e redistribuição, com quatro especializações adicionais por classe. As habilidades originais e pontos já gastos são preservados. Há uma habilidade ativa por classe; não equivalem a todas as habilidades originais do SAS 4. Próxima prioridade: mapas próprios e detalhamento visual.
+
+## Evolução 0.30.0
+Doze setores autorais em quatro capítulos, cobertura e interiores distintos, pisos vetoriais próprios e spawn adaptado. Dimensões, portões e capítulo final de operação preservados. Ainda não há paridade gráfica ou de estrutura de missões com SAS 4. Próxima prioridade: arte ambiental raster e iluminação.

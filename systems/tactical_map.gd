@@ -28,6 +28,13 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.027,0.033,0.85))
 	draw_rect(area,Color(0.20,0.21,0.23))
 	draw_rect(Rect2(area.position+Vector2(active_sector*1200.0,0)*factor,Vector2(1200,1440)*factor),Color(0.42,0.20,0.22,0.32))
+	if level.chapter_layout:
+		for room in level.interiors:
+			var rect: Rect2 = room
+			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.32,0.37,0.38))
+		for prop in level.props:
+			var rect: Rect2 = prop["rect"]
+			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.10,0.14,0.15))
 	for wall in level.walls:
 		var rect: Rect2 = wall
 		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.055,0.06,0.075))

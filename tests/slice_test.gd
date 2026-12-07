@@ -1498,6 +1498,45 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(advanced_path)
 	print("PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds")
+	var signatures_030 := {}
+	for stage_030 in range(4):
+		var chapter_030 = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
+		root.add_child(chapter_030)
+		chapter_030.set_physics_process(false)
+		await physics_frame
+		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=6:
+			fail("authored chapter layout")
+			return
+		var signature_030 := str(chapter_030.level.walls)+str(chapter_030.level.interiors)
+		if signatures_030.has(signature_030):
+			fail("unique chapter geometry")
+			return
+		signatures_030[signature_030] = true
+		for sector_030 in range(3):
+			var start_030 := Vector2(float(sector_030)*1200.0+115,640)
+			var points_030: Array[Vector2] = chapter_030.level.chapter_spawn_points(sector_030)
+			var reachable_030 := 0
+			for point_030 in points_030:
+				if chapter_030.level.spawn_cell_clear(point_030) and not chapter_030.level.path_between(point_030,start_030).is_empty():
+					reachable_030 += 1
+			if reachable_030<8:
+				fail("chapter safe spawn routes")
+				return
+		for body_030 in chapter_030.level.interior_doors.values():
+			chapter_030.level.opening_doors[body_030] = 0.0
+		chapter_030.level.advance_doors(1.0)
+		chapter_030.level.open_door(0)
+		chapter_030.level.open_door(1)
+		for cache_030 in chapter_030.level.caches+chapter_030.level.weapon_caches:
+			if not chapter_030.level.spawn_cell_clear(cache_030["at"]) or chapter_030.level.path_between(Vector2(115,640),cache_030["at"]).is_empty():
+				fail("chapter loot accessibility")
+				return
+		if chapter_030.level.path_between(Vector2(115,640),Vector2(3480,640)).is_empty():
+			fail("chapter extraction route")
+			return
+		chapter_030.queue_free()
+		await process_frame
+	print("PASS 0.30 twelve authored sectors, spawn routes, loot and extraction")
 
 
 

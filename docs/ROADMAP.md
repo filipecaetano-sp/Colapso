@@ -173,6 +173,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Assalto: precisão, suprimentos, proteção e menor cooldown. Médico: recarga, cura entre setores/ondas, proteção e menor cooldown. Pesado: recuo, capacidade de granadas, proteção e fortificação aprimorada. Uma habilidade ativa por classe mantida.
 - Build #76 falhou na importação de items.gd; ajuste conservador de identificadores e tipos e checagem direta no CI. Não se afirma causa confirmada nem correção validada antes do novo resultado.
 - Testes de pré-requisitos, compra, efeitos nas três classes e devolução de pontos. CI pendente; mapas e fidelidade artística seguem prioridade.
+## Entrega 0.30.0 — geometrias autorais
+- Doze setores nos quatro primeiros capítulos, cobertura e pisos específicos, divisórias industriais/clínicas, portas de 180 px, três novos assets. Operação final e modos livres preservados.
+- Spawn por células livres, conectadas e afastadas, minimapa com obstáculos e interiores. Pré-verificação de rotas em grade local concluída; CI verifica loot, extração e quatro capturas. 0.29 aprovada integralmente, 0.30 pendente.
+- Ainda não há equivalência visual ao SAS 4. Próxima prioridade: texturas raster, iluminação e ambientação.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

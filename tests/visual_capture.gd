@@ -181,5 +181,26 @@ func _run() -> void:
 		return
 	showcase.queue_free()
 	print("PASS 0.23 character lineup render")
+	await process_frame
+	for stage_030 in range(4):
+		var chapter_view = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
+		root.add_child(chapter_view)
+		chapter_view.set_physics_process(false)
+		chapter_view.player.position = Vector2(1800,640)
+		chapter_view.sector = 1
+		chapter_view.camera.reset_smoothing()
+		chapter_view._update_hud()
+		chapter_view.weather.advance(0.4,false)
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		var chapter_frame := root.get_texture().get_image()
+		if chapter_frame.is_empty() or chapter_frame.save_png(out.path_join("chapter_%d.png" % (stage_030+1)))!=OK:
+			push_error("CAPTURE FAILED authored chapter "+str(stage_030+1))
+			quit(1)
+			return
+		chapter_view.sound.stop_all()
+		chapter_view.queue_free()
+		await process_frame
+	print("PASS 0.30 four authored chapter captures")
 	await create_timer(0.15).timeout
 	quit(0)

@@ -327,9 +327,21 @@ func spawn_enemy(kind: String = "") -> void:
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
 	if mission_mode=="operation":
 		candidates.append_array([Vector2(x+110,680),Vector2(x+1050,650),Vector2(x+410,825),Vector2(x+650,570),Vector2(x+190,780),Vector2(x+870,610)])
+	if level.chapter_layout:
+		candidates = level.chapter_spawn_points(clampi(sector,0,2))
 	var reachable: Array[Vector2] = []
 	var distant: Array[Vector2] = []
 	for p in candidates:
+		if level.chapter_layout:
+			if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0:
+				continue
+			var occupied_chapter := false
+			for active in enemies:
+				if is_instance_valid(active) and not active.dead and active.position.distance_to(p)<48.0:
+					occupied_chapter = true
+					break
+			if occupied_chapter:
+				continue
 		if not level.path_between(p,player.position).is_empty():
 			reachable.append(p)
 			if player.position.distance_to(p)>300.0:
@@ -393,7 +405,7 @@ func spawn_enemy(kind: String = "") -> void:
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
 	next_horde_slot += 1
-	enemy.position = chosen if mission_mode=="operation" else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
+	enemy.position = chosen if mission_mode=="operation" or level.chapter_layout else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
 	enemy.target = player
 	enemy.level = level
 	enemy.z_index = 2

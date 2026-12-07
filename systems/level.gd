@@ -17,7 +17,7 @@ const DEBRIS_WOOD = preload("res://assets/art/debris_wood.svg")
 const DEBRIS_CONCRETE = preload("res://assets/art/debris_concrete.svg")
 const MAX_RUBBLE := 64
 const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0}
-const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal"}
+const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal"}
 var nav_revision := 0
 var rubble_materials: Array[String] = []
 
@@ -39,6 +39,11 @@ var nav := AStarGrid2D.new()
 var authored_operation := false
 var campaign_stage := -1
 const Campaign = preload("res://systems/campaign.gd")
+const Layouts = preload("res://systems/chapter_layouts.gd")
+const INDUSTRIAL = preload("res://assets/art/industrial_floor.svg")
+const CLINICAL = preload("res://assets/art/clinical_floor.svg")
+const TRANSFORMER = preload("res://assets/art/transformer.svg")
+var chapter_layout := false
 var road_texture: Texture2D = FLOOR
 var pavement_texture: Texture2D = CONCRETE
 var interior_texture: Texture2D = TILE
@@ -63,6 +68,7 @@ func _ready() -> void:
 		pavement_texture = load("res://assets/art/generated/concrete_hd.png")
 	if ResourceLoader.exists("res://assets/art/generated/interior_hd.png"):
 		interior_texture = load("res://assets/art/generated/interior_hd.png")
+	chapter_layout = not authored_operation and campaign_stage>=0 and campaign_stage<4
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	nav.region = Rect2i(0,0,90,36)
 	nav.cell_size = Vector2(CELL,CELL)
@@ -100,41 +106,41 @@ func _ready() -> void:
 			_mark(rect,true)
 	queue_redraw()
 func _build_campaign_sector(index: int) -> void:
-	# Keep the central route, existing gates and objective coordinates.
-	# Authored chapter footprints vary the northern/southern approaches.
 	var x := float(index)*1200.0
-	var shift: float = [0.0,48.0,-32.0][index]
-	match campaign_stage:
-		0:
-			_house(Rect2(x+140+shift,75,410,320),index)
-			_wall(Rect2(x+690,80,350,280))
-			_wall(Rect2(x+100,960,370,285))
-			_house(Rect2(x+730,910,340,330),index+3)
-			_prop(Rect2(x+350,470,112,52),"wreck")
-			_prop(Rect2(x+800,765,85,62),"crate")
-		1:
-			_house(Rect2(x+80,80,490,310),index)
-			_wall(Rect2(x+720,80,390,285))
-			_wall(Rect2(x+105,1020,410,230))
-			_house(Rect2(x+690,930,420,335),index+3)
-			_prop(Rect2(x+275,465,62,145),"cargo")
-			_prop(Rect2(x+790,455,170,58),"cargo")
-		2:
-			_house(Rect2(x+155,95,405,305),index)
-			_wall(Rect2(x+700,80,375,290))
-			_wall(Rect2(x+125,980,350,270))
-			_house(Rect2(x+705,900,380,350),index+3)
-			_prop(Rect2(x+260,450,140,58),"wreck")
-			_prop(Rect2(x+850,760,58,110),"barrier")
-		3:
-			_house(Rect2(x+95,80,420,320),index)
-			_wall(Rect2(x+700,80,415,265))
-			_wall(Rect2(x+100,1000,365,270))
-			_house(Rect2(x+710,920,390,335),index+3)
-			_prop(Rect2(x+310,460,58,115),"barrier")
-			_prop(Rect2(x+820,455,185,55),"cargo")
-	_prop(Rect2(x+1040,820,44,44),"barrel")
-	_prop(Rect2(x+620,720,44,44),"barrel")
+	var offset := Vector2(x,0)
+	var spec := Layouts.sector(campaign_stage,index)
+	var north: Rect2 = spec["north"]
+	var south: Rect2 = spec["south"]
+	north.position += offset
+	south.position += offset
+	_house(north,index)
+	_house(south,index+3)
+	for local in spec["structures"]:
+		var rect: Rect2 = local
+		rect.position += offset
+		_wall(rect)
+	for entry in spec["props"]:
+		var rect: Rect2 = entry[0]
+		rect.position += offset
+		_prop(rect,str(entry[1]))
+	if campaign_stage in [1,3]:
+		for room in [north,south]:
+			var rect: Rect2 = room
+			var half := rect.size.x*0.5
+			var y := rect.position.y+rect.size.y*0.5+65.0
+			_wall(Rect2(rect.position.x+22,y,half-102,18))
+			_wall(Rect2(rect.position.x+half+80,y,half-102,18))
+	_prop(Rect2(x+1040,850,44,44),"barrel")
+
+func chapter_spawn_points(index: int) -> Array[Vector2]:
+	var x := float(index)*1200.0
+	var points: Array[Vector2] = []
+	for y in [460.0,540.0,720.0,820.0,890.0]:
+		for local_x in [100.0,230.0,400.0,570.0,730.0,910.0,1080.0]:
+			var at := Vector2(x+local_x,y)
+			if spawn_cell_clear(at):
+				points.append(at)
+	return points
 
 func _build_operation_sector(index: int) -> void:
 	# Three original environments connected by the existing mission gates.
@@ -212,7 +218,7 @@ func _house(rect: Rect2,id: int) -> void:
 	var p: Vector2 = rect.position
 	var w: float = rect.size.x
 	var h: float = rect.size.y
-	var doorway: float = 120.0
+	var doorway: float = 180.0 if chapter_layout else 120.0
 	var side_width: float = (w-doorway)*0.5
 	var north: bool = id>=3
 	_wall(Rect2(p,Vector2(22,h)))
@@ -355,6 +361,17 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 	return nav.get_point_path(a,b)
 func _draw() -> void:
 	draw_texture_rect(road_texture,Rect2(0,0,WIDTH,HEIGHT),true)
+	if chapter_layout:
+		_draw_chapter_ground()
+	else:
+		_draw_standard_ground()
+	if authored_operation:
+		_draw_operation_details()
+	elif chapter_layout:
+		_draw_campaign_details()
+	_draw_geometry()
+
+func _draw_standard_ground() -> void:
 	for sector in range(3):
 		var x: float = 1200.0*sector
 		draw_texture_rect(pavement_texture,Rect2(x+44,1245,1112,150),true)
@@ -383,12 +400,12 @@ func _draw() -> void:
 			var at := Vector2(x+300.0+i*210.0,790.0-45.0*i)
 			draw_line(at,at+Vector2(95,-20),Color(0.11,0.14,0.11,0.20),4.0,true)
 			draw_line(at+Vector2(0,15),at+Vector2(95,-5),Color(0.11,0.14,0.11,0.20),4.0,true)
-	if authored_operation:
-		_draw_operation_details()
-	elif Campaign.valid(campaign_stage):
-		_draw_campaign_details()
+func _draw_geometry() -> void:
 	for rect in interiors:
-		draw_texture_rect(interior_texture,rect,true,Color(0.79,0.81,0.78))
+		var floor_art: Texture2D = CLINICAL if chapter_layout and campaign_stage in [2,3] else (INDUSTRIAL if chapter_layout and campaign_stage==1 else interior_texture)
+		draw_texture_rect(floor_art,rect,true,Color(0.79,0.81,0.78))
+		if chapter_layout:
+			draw_rect(rect.grow(-32),Color(Campaign.STAGES[campaign_stage]["tint"],0.24),false,2)
 		for side in [0,1]:
 			var y := rect.position.y if side==0 else rect.end.y-10
 			draw_rect(Rect2(rect.position.x,y,rect.size.x,10),Color(0.03,0.035,0.04,0.30))
@@ -418,12 +435,13 @@ func _draw() -> void:
 			"barrier": tex = QUARANTINE
 			"wreck": tex = WRECK
 			"barricade": tex = BARRICADE
+			"transformer": tex = TRANSFORMER
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
-		if p["kind"] in ["cargo","barrier","barricade"] and rect.size.y>rect.size.x:
+		if p["kind"] in ["cargo","barrier","barricade","transformer"] and rect.size.y>rect.size.x:
 			draw_set_transform(rect.get_center(),PI/2.0)
 			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)
 			draw_set_transform(Vector2.ZERO)
@@ -496,25 +514,49 @@ func _draw_operation_details() -> void:
 			draw_circle(p,3.0+float(i%7),Color(0.11,0.09,0.07,0.13))
 			draw_line(p,p+Vector2(11+i%19,-3+i%7),Color(0.10,0.11,0.10,0.22),1.5,true)
 
+func _draw_chapter_ground() -> void:
+	var accent: Color = Campaign.STAGES[campaign_stage]["tint"]
+	for s in range(3):
+		var x := float(s)*1200.0
+		var slab := Rect2(x+42,42,1116,1356)
+		match campaign_stage:
+			0:
+				draw_texture_rect(GRASS,Rect2(x+44,44,1112,390),true)
+				draw_texture_rect(GRASS,Rect2(x+44,910,1112,480),true)
+				for y in [430.0,875.0]:
+					draw_texture_rect(pavement_texture,Rect2(x+44,y,1112,28),true)
+				for i in range(12):
+					draw_rect(Rect2(x+55+i*95,634,46,5),Color("#92866a"))
+			1:
+				draw_texture_rect(INDUSTRIAL,slab,true,Color("#89948e"))
+				for y in [440.0,930.0]:
+					draw_rect(Rect2(x+52,y,1096,34),Color("#353e3b"))
+					for i in range(27):
+						draw_line(Vector2(x+55+i*40,y+2),Vector2(x+79+i*40,y+30),Color("#9a8652"),6.0,true)
+			2:
+				draw_texture_rect(pavement_texture,slab,true,Color("#b1ad9b"))
+				for i in range(5):
+					var bay := Rect2(x+65+i*220,475,185,92)
+					draw_rect(bay,Color(0.82,0.77,0.58,0.35),false,3)
+					draw_line(bay.position+Vector2(12,12),bay.position+Vector2(12,80),Color("#b5ad8b"),4)
+				draw_rect(Rect2(x+48,720,1104,46),Color(0.19,0.34,0.29,0.48))
+			3:
+				draw_texture_rect(INDUSTRIAL,slab,true,Color("#9ba9a6"))
+				draw_texture_rect(CLINICAL,Rect2(x+45,465,1110,415),true,Color("#8eaba9"))
+				for y in [475.0,870.0]:
+					draw_line(Vector2(x+50,y),Vector2(x+1150,y),Color("#639790"),5)
+				for i in range(8):
+					draw_rect(Rect2(x+78+i*140,655,85,6),Color("#738b88"))
+		for i in range(42):
+			var at := Vector2(x+70+float((i*173+s*81+campaign_stage*43)%1040),460+float((i*91+s*53)%435))
+			draw_line(at,at+Vector2(8+i%19,-5+i%11),Color(0.07,0.10,0.09,0.16),1.6,true)
+		draw_string(ThemeDB.fallback_font,Vector2(x+74,1356),str(Campaign.STAGES[campaign_stage]["area"]).to_upper()+" / "+str(s+1),HORIZONTAL_ALIGNMENT_LEFT,-1,22,accent.darkened(0.15))
+
 func _draw_campaign_details() -> void:
 	var accent: Color = Campaign.STAGES[campaign_stage]["tint"]
 	for s in range(3):
 		var x := float(s)*1200.0
-		if campaign_stage>0:
-			draw_texture_rect(pavement_texture,Rect2(x+45,435,1110,420),true,Color(0.62,0.65,0.63,0.73))
-		for i in range(6):
-			var bay := Rect2(x+70+i*180,440,145,62)
-			draw_rect(bay,accent.darkened(0.45),false,2.0)
-			draw_line(bay.position,bay.position+Vector2(18,18),accent,3.0,true)
-		for i in range(10):
-			var px := x+65+i*110
-			draw_line(Vector2(px,845),Vector2(px+55,845),accent.darkened(0.25),3.0,true)
-		if campaign_stage==1:
-			for i in range(3):
-				var at := Vector2(x+145+i*350,900)
-				draw_rect(Rect2(at,Vector2(150,20)),Color(0.21,0.24,0.22,0.8))
-				draw_line(at+Vector2(6,10),at+Vector2(144,10),Color("#ba9d56"),3.0,true)
-		elif campaign_stage==3:
+		if campaign_stage in [1,3]:
 			var mark := Vector2(x+590,800)
 			draw_arc(mark,62.0,0.0,TAU,36,accent,2.0,true)
 			draw_line(mark-Vector2(18,0),mark+Vector2(18,0),accent,4.0,true)
