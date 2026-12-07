@@ -68,6 +68,71 @@ var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var raster_material_count := 0
 var ground_decals: Array[Rect2] = []
+const DETAIL_KINDS := ["crate","furniture","barrel","cargo","barrier","wreck","car","transformer","barricade","push_crate","bed","bench","rack","desk","server","machine","sofa","pallet"]
+const DECAL_KINDS := ["crack","papers","tracks","grime"]
+const MAX_DETAIL_DECALS := 108
+var prop_textures: Dictionary = {}
+var detail_textures: Dictionary = {}
+var detailed_sprite_count := 0
+var detail_decals: Array[Dictionary] = []
+var contact_texture: Texture2D = SHADOW
+
+func _load_prop_detail() -> void:
+	for kind in DETAIL_KINDS:
+		for variant in range(2):
+			var key := "%s_%d" % [kind,variant]
+			var path := "res://assets/art/generated/prop_%s.png" % key
+			if ResourceLoader.exists(path):
+				var texture = load(path)
+				if texture is Texture2D:
+					prop_textures[key] = texture
+					detailed_sprite_count += 1
+	for kind in DECAL_KINDS:
+		var path := "res://assets/art/generated/decal_%s.png" % kind
+		if ResourceLoader.exists(path):
+			var texture = load(path)
+			if texture is Texture2D:
+				detail_textures[kind] = texture
+				detailed_sprite_count += 1
+	if ResourceLoader.exists("res://assets/art/generated/prop_contact_shadow.png"):
+		var texture = load("res://assets/art/generated/prop_contact_shadow.png")
+		if texture is Texture2D:
+			contact_texture = texture
+			detailed_sprite_count += 1
+
+func _prop_texture(kind: String,variant: int,fallback: Texture2D) -> Texture2D:
+	return prop_textures.get("%s_%d" % [kind,variant],fallback)
+
+func _detail_variant(rect: Rect2) -> int:
+	return posmod(floori(rect.position.x)*31+floori(rect.position.y)*17,2)
+
+func _add_detail(at: Vector2,kind: String,extent: Vector2,angle: float) -> void:
+	if detail_decals.size()>=MAX_DETAIL_DECALS or not detail_textures.has(kind) or not spawn_cell_clear(at):
+		return
+	detail_decals.append({"at":at,"kind":kind,"extent":extent,"angle":angle})
+
+func _prepare_detail_decals() -> void:
+	var detail_rng := RandomNumberGenerator.new()
+	detail_rng.seed = layout_seed+3700
+	# Keep clutter near room edges, never add collision or interactable markers.
+	for room in interiors:
+		for i in range(2):
+			var at := room.position+Vector2(room.size.x*(0.22 if i==0 else 0.78),room.size.y*0.68)
+			if room.size.x>=180.0 and room.size.y>=160.0:
+				_add_detail(at,"papers" if i==0 else "grime",Vector2(64,48),detail_rng.randf_range(-0.5,0.5))
+	for region in range(3):
+		for i in range(12):
+			var at := Vector2(region*1200.0+110.0+detail_rng.randf_range(0,980),detail_rng.randf_range(455,2520))
+			if not is_inside(at):
+				_add_detail(at,"tracks" if i%3==0 else "crack",Vector2(112,78),detail_rng.randf_range(-PI,PI))
+
+func _draw_detail_decals() -> void:
+	for item in detail_decals:
+		var extent: Vector2 = item["extent"]
+		var at: Vector2 = item["at"]
+		draw_set_transform(at,float(item["angle"]))
+		draw_texture_rect(detail_textures[item["kind"]],Rect2(-extent*0.5,extent),false,Color(1,1,1,0.75))
+	draw_set_transform(Vector2.ZERO)
 
 func _load_environment_materials() -> void:
 	var fallback := {"industrial":INDUSTRIAL,"clinical":CLINICAL,"wall":CONCRETE,"roof":ROOF,"grass":GRASS,"road":FLOOR,"oil":SHADOW}
@@ -228,6 +293,7 @@ func _ready() -> void:
 		interior_texture = load("res://assets/art/generated/interior_hd.png")
 	chapter_layout = not authored_operation and campaign_stage>=0 and campaign_stage<4
 	_load_environment_materials()
+	_load_prop_detail()
 	if not ResourceLoader.exists("res://assets/art/generated/asphalt_hd.png"):
 		road_texture = environment_materials["road"]
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -268,6 +334,7 @@ func _ready() -> void:
 		for index in range(2):
 			open_door(index)
 	_prepare_ground_decals()
+	_prepare_detail_decals()
 	queue_redraw()
 
 func _build_region_boundary(index: int) -> void:
@@ -591,20 +658,20 @@ func _wall(rect: Rect2) -> void:
 func _prop(rect: Rect2,kind: String) -> void:
 	var body := _body(rect)
 	var hp := float(PROP_HP.get(kind,INF))
-	var item := {"rect":rect,"kind":kind,"body":body,"hp":hp,"max_hp":hp}
+	var item := {"rect":rect,"kind":kind,"body":body,"hp":hp,"max_hp":hp,"variant":_detail_variant(rect)}
 	props.append(item)
 	if PROP_HP.has(kind):
 		damageables[body] = item
 	if kind=="push_crate":
 		mobile_crates[body] = {"zone":rect.grow(90)}
 		var shadow_sprite := Sprite2D.new()
-		shadow_sprite.texture = SHADOW
+		shadow_sprite.texture = contact_texture
 		shadow_sprite.position = Vector2(7,8)
-		shadow_sprite.scale = (rect.size+Vector2(26,26))/SHADOW.get_size()
+		shadow_sprite.scale = (rect.size+Vector2(26,26))/contact_texture.get_size()
 		body.add_child(shadow_sprite)
 		var crate_sprite := Sprite2D.new()
-		crate_sprite.texture = LARGE_CRATE
-		crate_sprite.scale = rect.size/LARGE_CRATE.get_size()
+		crate_sprite.texture = _prop_texture("push_crate",int(item["variant"]),LARGE_CRATE)
+		crate_sprite.scale = rect.size/crate_sprite.texture.get_size()
 		body.add_child(crate_sprite)
 	_mark(rect,true)
 func _house(rect: Rect2,id: int) -> void:
@@ -877,6 +944,7 @@ func _draw_geometry() -> void:
 		draw_texture_rect(tex,wing,true,Color("#c5cac3"))
 		draw_string(ThemeDB.fallback_font,main.position+Vector2(34,main.size.y*0.54),str(facility["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b1c0b1"))
 		draw_line(main.get_center()-Vector2(40,0),main.get_center()+Vector2(40,0),Color(0.7,0.75,0.59,0.24),2)
+	_draw_detail_decals()
 	for rect in room_clutter:
 		draw_texture_rect(CLUTTER,rect,false,Color(0.83,0.86,0.82))
 	for rect in walls:
@@ -922,11 +990,12 @@ func _draw_geometry() -> void:
 			"transformer": tex = TRANSFORMER
 		if ROOM_PROPS.has(p["kind"]):
 			tex = ROOM_PROPS[p["kind"]]
+		tex = _prop_texture(str(p["kind"]),int(p.get("variant",0)),tex)
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):
 			var fraction := clampf(float(opening_doors[p["body"]])/OPEN_TIME,0.0,1.0)
 			rect.size.x *= fraction
-		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
+		draw_texture_rect(contact_texture,Rect2(rect.position-Vector2(8,4),rect.size+Vector2(23,24)),false)
 		if p["kind"] in ["cargo","barrier","barricade","transformer","server","machine","rack","bed","pallet","sofa","bench","desk"] and rect.size.y>rect.size.x:
 			draw_set_transform(rect.get_center(),PI/2.0)
 			draw_texture_rect(tex,Rect2(-rect.size.y/2.0,-rect.size.x/2.0,rect.size.y,rect.size.x),false)

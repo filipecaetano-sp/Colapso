@@ -51,3 +51,6 @@ Doze instalações poligonais, quatro tipos de planta (octogonal, trapezoidal, a
 
 ## Evolução 0.36.0
 Os capítulos 1–4 passam a ter circulação aberta com três travessias por fronteira, objetivos em instalações, escolha de ordem de visita, encontros locais e extração dependente do objetivo. Elimina o bloqueio sequencial geográfico nesses capítulos, sem reconstruir o mundo inteiro: dimensões, arquitetura regional e três regiões espaciais permanecem. O quinto capítulo e modos livres continuam no modelo anterior. Ainda faltam plantas globais independentes e arte raster detalhada; não há paridade comprovada com SAS 4.
+
+## Evolução 0.37.0
+Acabamento raster derivado dos SVGs próprios, microtextura, desgaste por material, variação visual de props e decoração dos pisos. O resultado não é arte raster pintada/3D pré-renderizada nem constitui equivalência visual. Próxima etapa: conjuntos artísticos específicos por ambiente e composição de áreas menos vazias, seguida de avaliação real em aparelho.

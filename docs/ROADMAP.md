@@ -203,6 +203,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Capítulos 1–4 abertos desde o início, três conexões por fronteira, três objetivos por missão em instalações distribuídas. Encontros locais ativados por interação; ordem de objetivos livre em fuga/energia, dois primeiros livres e dependência final em resgate/pesquisa. A região física deixa de governar progressão.
 - Extração só após objetivos, escolta no resgate e retorno à entrada em até 180s após obter a amostra. HUD/minimapa indicam objetivos e estado. Operação final e modos livres preservados; progressão e saves mantidos.
 - Testes de acesso, ordem alternativa, dependência, spawn real, conclusão de quota sintética e extração; captura adicional. 0.34 aprovada; 0.35 em execução na hora do commit; 0.36 pendente. Topologia global continua parcialmente derivada da estrutura anterior; prioridade futura composição global independente e acabamento raster.
+## Entrega 0.37.0 — acabamento raster de objetos e interiores
+- 18 modelos de props, duas variantes de desgaste cada (36 sprites), quatro decalques transparentes e sombra de contato raster. Resolução no maior lado de 384 ou 512 px; geração determinística baseada nos SVGs originais, relevo por luminância, grão e riscos específicos de materiais. Manifesto e hashes.
+- Carregamento único por mapa, escolha estável por posição e fallback SVG; caixotes móveis mantêm variante ao deslocar. Até 108 decalques visuais, sem colisão/navegação adicional; orçamento de 28 MiB RGBA sem contar mipmaps e overhead. Preserva mapas, progressão e saves.
+- Testes de importação, variação, resolução, uso de sprite em caixote e orçamento; captura real adicional. CI 0.37 pendente. 0.36 já aprovou testes e exportação na hora da implementação. Próximo foco: conjuntos artísticos próprios por ambiente, iluminação e densidade visual; ainda não há paridade com SAS 4.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

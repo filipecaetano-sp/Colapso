@@ -1778,6 +1778,43 @@ func _run() -> void:
 		await process_frame
 	DirAccess.remove_absolute(field_path_036)
 	print("PASS 0.36 open campaign network and nonlinear mission objectives")
+	var detail_world_037 = level_script_032.new()
+	detail_world_037.campaign_stage = 3
+	detail_world_037.layout_seed = 3701
+	root.add_child(detail_world_037)
+	await physics_frame
+	if detail_world_037.detailed_sprite_count!=41 or detail_world_037.prop_textures.size()!=36 or detail_world_037.detail_textures.size()!=4:
+		fail("raster prop assets imported")
+		return
+	var detail_bytes_037 := 0
+	for key_037 in detail_world_037.prop_textures:
+		var prop_tex_037: Texture2D = detail_world_037.prop_textures[key_037]
+		if maxi(prop_tex_037.get_width(),prop_tex_037.get_height()) not in [384,512]:
+			fail("raster resolution")
+			return
+		detail_bytes_037 += prop_tex_037.get_width()*prop_tex_037.get_height()*4
+	if detail_bytes_037>28*1024*1024 or detail_world_037.detail_decals.is_empty() or detail_world_037.detail_decals.size()>108:
+		fail("visual memory and decal budget")
+		return
+	for kind_037 in detail_world_037.DETAIL_KINDS:
+		if detail_world_037.prop_textures[kind_037+"_0"]==detail_world_037.prop_textures[kind_037+"_1"]:
+			fail("distinct prop variation")
+			return
+	var mobile_body_037 = detail_world_037.mobile_crates.keys()[0]
+	var crate_item_037: Dictionary = detail_world_037.damageables[mobile_body_037]
+	var crate_art_037: Sprite2D = mobile_body_037.get_child(2)
+	if crate_art_037.texture!=detail_world_037.prop_textures["push_crate_"+str(crate_item_037["variant"])]:
+		fail("movable crate uses raster art")
+		return
+	var revision_037: int = detail_world_037.nav_revision
+	detail_world_037.queue_redraw()
+	await process_frame
+	if detail_world_037.nav_revision!=revision_037:
+		fail("visual detail does not modify navigation")
+		return
+	detail_world_037.queue_free()
+	await process_frame
+	print("PASS 0.37 raster prop variants, decal budget and movable crate art")
 
 
 

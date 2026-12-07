@@ -337,5 +337,24 @@ func _run() -> void:
 	field_view_036.sound.stop_all()
 	field_view_036.queue_free()
 	print("PASS 0.36 nonlinear mission render")
+	await process_frame
+	var details_view_037 = load("res://scenes/campaign_4.tscn").instantiate()
+	root.add_child(details_view_037)
+	details_view_037.set_physics_process(false)
+	details_view_037.player.position = details_view_037.level.annex_rooms[5].get_center()
+	details_view_037.sector = 1
+	details_view_037.camera.reset_smoothing()
+	details_view_037._update_environment_lighting(1.0,true)
+	details_view_037._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var details_image_037 := root.get_texture().get_image()
+	if details_image_037.is_empty() or details_image_037.save_png(out.path_join("raster_interior.png"))!=OK:
+		push_error("CAPTURE FAILED raster interior")
+		quit(1)
+		return
+	details_view_037.sound.stop_all()
+	details_view_037.queue_free()
+	print("PASS 0.37 raster interior render")
 	await create_timer(0.15).timeout
 	quit(0)
