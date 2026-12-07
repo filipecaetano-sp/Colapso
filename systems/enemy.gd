@@ -216,6 +216,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if impact_meter>=resistance:
 		impact_meter = 0.0
 		stagger = 0.12 if kind in ["brute","bloater"] else 0.19
+		art.begin_primordial_stagger(stagger+0.12)
 		push = force.limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0

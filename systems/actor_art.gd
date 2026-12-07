@@ -27,6 +27,9 @@ const PRIMORDIAL_DRAW_SIZE := 144.0
 var primordial_atlas: Texture2D
 var primordial_attack_variant := 0
 var primordial_attack_active := false
+var primordial_direction_index := -1
+var primordial_stagger_left := 0.0
+var primordial_stagger_length := 0.0
 const RUNNER_CELL := 272
 const RUNNER_DRAW_SIZE := 86.0
 var runner_atlas: Texture2D
@@ -61,6 +64,22 @@ static func primordial_direction(heading: float) -> int:
 	# The eight authored rows are N, NE, E, SE, S, SW, W, NW.
 	return posmod(roundi(heading/(PI/4.0))+2,8)
 
+# Keep the current authored view until heading crosses its sector by
+# another six degrees. This avoids flicker around diagonal boundaries.
+static func primordial_stable_direction(heading: float,previous: int) -> int:
+	if previous<0 or previous>=8:
+		return primordial_direction(heading)
+	var previous_heading := float(previous-2)*PI/4.0
+	if absf(angle_difference(previous_heading,heading))<=PI/8.0+deg_to_rad(6.0):
+		return previous
+	return primordial_direction(heading)
+
+func begin_primordial_stagger(duration: float) -> void:
+	if uses_primordial_atlas():
+		primordial_stagger_length = maxf(0.03,duration)
+		primordial_stagger_left = primordial_stagger_length
+		queue_redraw()
+
 static func primordial_region(direction: int,frame: int) -> Rect2:
 	return Rect2(Vector2(clampi(frame,0,21),posmod(direction,8))*PRIMORDIAL_CELL,Vector2.ONE*PRIMORDIAL_CELL)
 
@@ -71,6 +90,8 @@ func primordial_frame() -> int:
 		return 15 if hurt>0.06 else 16
 	if attack>0.0 or strike_left>0.0:
 		return 9+primordial_attack_variant*3+civilian_attack_frame(attack,attack_length,strike_left,strike_duration)-10
+	if primordial_stagger_left>0.0:
+		return 17 if primordial_stagger_left>primordial_stagger_length*0.5 else 18
 	if impact_offset.length_squared()>4.0 and not moving_visual:
 		return 17 if impact_offset.length_squared()>16.0 else 18
 	if moving_visual:
@@ -81,7 +102,8 @@ func _draw_primordial(tint: Color) -> void:
 	var frame := primordial_frame()
 	# Lock the death row to avoid a perspective flip halfway through the fall.
 	var heading := death_facing if dead else facing
-	var region := primordial_region(primordial_direction(heading),frame)
+	var direction_index := primordial_direction(heading) if primordial_direction_index<0 else primordial_direction_index
+	var region := primordial_region(direction_index,frame)
 	var center := civilian_body_offset()
 	# All final prone poses in the reference point right; compensate only that pose.
 	var angle := heading if frame==21 else 0.0
@@ -430,9 +452,11 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	time += delta*move_blend*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
 	stride_phase = fposmod(stride_phase+delta*move_blend*float(visual_profile[0]),1.0)
 	if uses_primordial_atlas():
+		primordial_stagger_left = maxf(0.0,primordial_stagger_left-delta)
 		var attacking_now := attack>0.0 or strike_left>0.0
 		if attacking_now and not primordial_attack_active:
 			primordial_attack_variant = 1-primordial_attack_variant
+			primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
 		primordial_attack_active = attacking_now
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
@@ -445,6 +469,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	var visual_heading := civilian_visual_heading(direction,aim)
 	if visual_heading.length_squared()>0.01:
 		facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
+	if uses_primordial_atlas() and not primordial_attack_active and hurt<=0.0 and primordial_stagger_left<=0.0:
+		primordial_direction_index = primordial_stable_direction(facing,primordial_direction_index)
 	if direction.length_squared()>0.025:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
 	if not moving_visual:

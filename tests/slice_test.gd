@@ -2209,6 +2209,9 @@ func _run() -> void:
 		if primordial_055.primordial_direction(angle_055)!=row_055:
 			fail("primordial directional row")
 			return
+	if primordial_055.primordial_stable_direction(deg_to_rad(24.0),2)!=2 or primordial_055.primordial_stable_direction(deg_to_rad(35.0),2)!=3:
+		fail("primordial heading hysteresis")
+		return
 	if primordial_055.primordial_region(7,21)!=Rect2(2688,896,128,128):
 		fail("primordial atlas cell mapping")
 		return
@@ -2239,6 +2242,17 @@ func _run() -> void:
 	primordial_055.hurt = 0.1
 	if primordial_055.primordial_frame()!=15:
 		fail("primordial hit priority")
+		return
+	primordial_055.hurt = 0.0
+	primordial_055.cancel_attack()
+	primordial_055.primordial_stagger_length = 0.24
+	primordial_055.primordial_stagger_left = 0.20
+	if primordial_055.primordial_frame()!=17:
+		fail("primordial stagger start")
+		return
+	primordial_055.primordial_stagger_left = 0.05
+	if primordial_055.primordial_frame()!=18:
+		fail("primordial stagger recovery")
 		return
 	primordial_055.begin_death(Vector2.RIGHT,10.0)
 	if primordial_055.primordial_frame()!=19:
