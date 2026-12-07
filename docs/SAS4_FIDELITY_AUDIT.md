@@ -57,3 +57,6 @@ Acabamento raster derivado dos SVGs próprios, microtextura, desgaste por materi
 
 ## Evolução 0.38.0
 Conjuntos específicos para ambientes temáticos, com 12 modelos originais e seleção por função da sala, preservando circulação. Direção artística mais coerente, ainda derivada de ilustrações vetoriais finalizadas por rasterização; não demonstra equivalência visual ao SAS 4. Próxima etapa iluminação e sombras avançadas, depois plantas globais independentes.
+
+## Evolução 0.39.0
+Iluminação local com sombras dinâmicas coerentes com obstáculos, caixotes, portas e paredes diagonais. Luzes ambientais internas e de emergência, ambientação de chuva e contraste preservando leitura. Não é equivalência artística ou iluminação 3D avançada. Próxima prioridade: plantas globais independentes e integração de objetivos em geometrias realmente diferentes.

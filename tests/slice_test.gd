@@ -1845,6 +1845,52 @@ func _run() -> void:
 		fail("all specialized assets integrated")
 		return
 	print("PASS 0.38 twelve specialized props and preserved room routes")
+	var shadows_039 = load("res://scenes/campaign_2.tscn").instantiate()
+	shadows_039.profile_path = PATH
+	root.add_child(shadows_039)
+	shadows_039.set_physics_process(false)
+	await physics_frame
+	var room_039: Rect2 = shadows_039.level.annex_rooms[0]
+	shadows_039.player.position = room_039.get_center()
+	shadows_039._update_environment_lighting(1.0,true)
+	var cast_count_039 := 0
+	for light_039 in shadows_039.scene_lights:
+		if light_039.shadow_enabled:
+			cast_count_039 += 1
+	if not shadows_039.lamp.shadow_enabled or cast_count_039!=1 or shadows_039.level.active_occluders<=0 or shadows_039.level.active_occluders>96:
+		fail("bounded dynamic shadows")
+		return
+	if not room_039.has_point(shadows_039.scene_lights[0].position):
+		fail("interior fixture placement")
+		return
+	var crate_039 = shadows_039.level.mobile_crates.keys()[0]
+	var occluder_039: LightOccluder2D = crate_039.get_node_or_null("WorldShadow")
+	if not is_instance_valid(occluder_039) or occluder_039.occluder.polygon.size()!=4:
+		fail("movable cover casts real shadow")
+		return
+	shadows_039.level.refresh_shadow_occluders(crate_039.position,true)
+	if not occluder_039.visible:
+		fail("nearby cover shadow enabled")
+		return
+	var before_039 := occluder_039.global_position
+	if not shadows_039.level.push_crate(crate_039,Vector2.RIGHT,0.05):
+		fail("shadow crate motion")
+		return
+	if occluder_039.global_position==before_039:
+		fail("shadow follows moving collider")
+		return
+	shadows_039.level.damage_prop(crate_039,999.0)
+	if occluder_039.visible or shadows_039.level.shadow_occluders.has(occluder_039):
+		fail("destroyed cover no longer casts shadows")
+		return
+	shadows_039.set_dynamic_shadows(false)
+	shadows_039._update_environment_lighting(1.0,true)
+	if shadows_039.lamp.shadow_enabled or shadows_039.local_shadow_index!=-1:
+		fail("shadow fallback")
+		return
+	shadows_039.queue_free()
+	await process_frame
+	print("PASS 0.39 bounded dynamic shadows, moving occluders and fallback")
 
 
 

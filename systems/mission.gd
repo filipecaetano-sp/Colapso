@@ -110,6 +110,25 @@ var ambient_light: CanvasModulate
 var lamp: PointLight2D
 var scene_lights: Array[PointLight2D] = []
 var light_clock := 0.0
+const NEUTRAL_LIGHT = preload("res://assets/art/neutral_light.svg")
+var shadow_quality_enabled := true
+var local_shadow_index := -1
+var lighting_refresh_left := 0.0
+
+func _configure_soft_shadows(light: PointLight2D) -> void:
+	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+	light.shadow_filter_smooth = 1.2
+	light.shadow_color = Color(0.035,0.055,0.05,0.62)
+	light.shadow_item_cull_mask = 1
+
+func set_dynamic_shadows(enabled: bool) -> void:
+	shadow_quality_enabled = enabled
+	if is_instance_valid(lamp):
+		lamp.shadow_enabled = enabled
+	for light in scene_lights:
+		light.shadow_enabled = false
+	local_shadow_index = -1
+	lighting_refresh_left = 0.0
 var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
@@ -770,9 +789,12 @@ func _build_lighting() -> void:
 	ambient_light.color = Color(0.76,0.78,0.74)
 	add_child(ambient_light)
 	lamp = PointLight2D.new()
-	lamp.texture = LIGHT_TEXTURE
+	lamp.texture = NEUTRAL_LIGHT
 	lamp.texture_scale = 2.4
 	lamp.energy = 0.32
+	lamp.color = Color("#e0e9dd")
+	_configure_soft_shadows(lamp)
+	lamp.shadow_enabled = shadow_quality_enabled
 	player.add_child(lamp)
 	glow = PointLight2D.new()
 	glow.texture = LIGHT_TEXTURE
@@ -783,7 +805,8 @@ func _build_lighting() -> void:
 	if mission_mode=="operation" or level.chapter_layout:
 		for i in range(3):
 			var local_light := PointLight2D.new()
-			local_light.texture = LIGHT_TEXTURE
+			local_light.texture = NEUTRAL_LIGHT
+			_configure_soft_shadows(local_light)
 			local_light.texture_scale = 1.65 if i==0 else 1.35
 			local_light.energy = 0.0
 			add_child(local_light)
@@ -798,8 +821,19 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	if level.chapter_layout:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
+	# Preserve legibility: ambient values are bounded rather than plunging rooms into black.
+	var rain_amount: float = clampf(weather.target_intensity,0.0,1.0)
+	if not inside:
+		outside = outside.lerp(outside*Color(0.83,0.89,0.97),rain_amount*0.45)
 	ambient_light.color = ambient_light.color.lerp(interior_tint if inside else outside,minf(1.0,delta*2.0))
-	lamp.energy = lerpf(lamp.energy,0.65 if inside else 0.34,minf(1.0,delta*2.0))
+	lamp.energy = lerpf(lamp.energy,0.82 if inside else 0.37,minf(1.0,delta*2.0))
+	lamp.shadow_enabled = shadow_quality_enabled
+	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
+	var refresh_lighting := lighting_refresh_left<=0.0
+	if refresh_lighting:
+		lighting_refresh_left = 0.125
+		if shadow_quality_enabled:
+			level.refresh_shadow_occluders(player.position)
 	light_clock = fposmod(light_clock+delta,60.0)
 	if scene_lights.size()!=3:
 		return
@@ -815,15 +849,38 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	if player.position.y>1440.0:
 		var local_sector := clampi(floori(player.position.x/1200.0),0,2)
 		placements = [level.annex_light_anchors[local_sector*3],level.annex_light_anchors[local_sector*3+1],level.annex_light_anchors[local_sector*3+2]]
+	# Place a fixture inside the occupied room instead of lighting only the courtyard.
+	if inside:
+		for rect in level.interiors:
+			var room: Rect2 = rect
+			if room.has_point(player.position) and room.size.x>180.0 and room.size.y>140.0:
+				placements[0] = room.get_center()+Vector2(-room.size.x*0.17,-room.size.y*0.16)
+				break
+		for item in level.polygon_facilities:
+			if Geometry2D.is_point_in_polygon(player.position,item["polygon"]):
+				var bounds: Rect2 = item["bounds"]
+				placements[0] = bounds.get_center()
+				break
+	var nearest_shadow := -1
+	var nearest_distance := 540.0
 	for i in range(scene_lights.size()):
 		var local_light := scene_lights[i]
 		local_light.position = placements[i]
 		local_light.color = tint if i!=2 else Color("#d8c3a4")
 		var emergency: bool = (mission_mode=="operation" and sector==2) or (level.chapter_layout and campaign_stage==1)
-		local_light.energy = 0.36 + (0.035*sin(light_clock*3.4+i) if emergency and i==0 else 0.0)
-		if level.chapter_layout and inside:
-			local_light.energy *= 0.75
-		local_light.visible = local_light.position.distance_to(player.position)<900.0
+		if emergency and i==0:
+			local_light.color = Color("#e39972")
+		var flicker := 0.055*sin(light_clock*3.4+i)+0.022*sin(light_clock*11.0) if emergency and i==0 else 0.0
+		local_light.energy = (0.52 if inside and i==0 else 0.36)+flicker
+		var distance: float = local_light.position.distance_to(player.position)
+		local_light.visible = distance<850.0
+		if local_light.visible and distance<nearest_distance:
+			nearest_shadow = i
+			nearest_distance = distance
+	# At most two shadow maps: the player lamp plus one nearby fixture.
+	local_shadow_index = nearest_shadow if shadow_quality_enabled else -1
+	for i in range(scene_lights.size()):
+		scene_lights[i].shadow_enabled = i==local_shadow_index
 func _collect() -> void:
 	for i in range(box_drops.size()-1,-1,-1):
 		if collected_boxes.size()<Loot.MAX_SESSION and player.position.distance_to(box_drops[i]["at"])<42.0:

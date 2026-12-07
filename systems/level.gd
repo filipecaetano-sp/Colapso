@@ -19,6 +19,61 @@ const MAX_RUBBLE := 64
 const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
 const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood","server":"metal","machine":"metal","sofa":"wood","pallet":"wood"}
 var nav_revision := 0
+# Real 2D occluders follow the physical body transform, including movable cover.
+const SHADOW_RADIUS := 1100.0
+const MAX_ACTIVE_OCCLUDERS := 96
+var shadow_occluders: Array[LightOccluder2D] = []
+var active_occluders := 0
+var last_shadow_at := Vector2.INF
+var last_shadow_revision := -1
+
+func _add_shadow_occluder(body: StaticBody2D,extent: Vector2) -> void:
+	var half := extent*0.5
+	var polygon := OccluderPolygon2D.new()
+	polygon.polygon = PackedVector2Array([Vector2(-half.x,-half.y),Vector2(half.x,-half.y),half,Vector2(-half.x,half.y)])
+	polygon.closed = true
+	var occluder := LightOccluder2D.new()
+	occluder.name = "WorldShadow"
+	occluder.occluder = polygon
+	occluder.occluder_light_mask = 1
+	occluder.set_meta("half_extent",half)
+	occluder.visible = false
+	body.add_child(occluder)
+	shadow_occluders.append(occluder)
+
+func _disable_body_shadow(body: Object) -> void:
+	if not is_instance_valid(body):
+		return
+	var occluder := body.get_node_or_null("WorldShadow") as LightOccluder2D
+	if is_instance_valid(occluder):
+		occluder.hide()
+		shadow_occluders.erase(occluder)
+		last_shadow_revision = -1
+
+func refresh_shadow_occluders(at: Vector2,force: bool=false) -> void:
+	if not force and last_shadow_revision==nav_revision and last_shadow_at.distance_squared_to(at)<4096.0:
+		return
+	last_shadow_at = at
+	last_shadow_revision = nav_revision
+	var candidates: Array[Dictionary] = []
+	for occluder in shadow_occluders:
+		if not is_instance_valid(occluder):
+			continue
+		var body := occluder.get_parent() as StaticBody2D
+		var half: Vector2 = occluder.get_meta("half_extent")
+		var local := body.to_local(at)
+		var nearest := local.clamp(-half,half)
+		var distance := local.distance_squared_to(nearest)
+		if distance<=SHADOW_RADIUS*SHADOW_RADIUS and body.collision_layer!=0:
+			candidates.append({"node":occluder,"distance":distance})
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
+	var selected := {}
+	for i in range(mini(MAX_ACTIVE_OCCLUDERS,candidates.size())):
+		selected[candidates[i]["node"]] = true
+	for occluder in shadow_occluders:
+		if is_instance_valid(occluder):
+			occluder.visible = selected.has(occluder)
+	active_occluders = selected.size()
 var rubble_materials: Array[String] = []
 
 static func material_tint(material: String) -> Color:
@@ -212,6 +267,7 @@ func _angled_wall(a: Vector2,b: Vector2) -> void:
 	body.add_child(collider)
 	add_child(body)
 	angled_walls.append({"a":a,"b":b,"body":body})
+	_add_shadow_occluder(body,shape.size)
 	_mark_angled_wall(a,b)
 
 func _polygon_facility(bounds: Rect2,sector: int) -> void:
@@ -656,6 +712,7 @@ func _body(rect: Rect2) -> StaticBody2D:
 	collider.shape = shape
 	body.add_child(collider)
 	add_child(body)
+	_add_shadow_occluder(body,rect.size)
 	return body
 func _mark(rect: Rect2,solid: bool) -> void:
 	var expanded := rect.grow(22.0)
@@ -686,6 +743,15 @@ func _prop(rect: Rect2,kind: String) -> void:
 		crate_sprite.texture = _prop_texture("push_crate",int(item["variant"]),LARGE_CRATE)
 		crate_sprite.scale = rect.size/crate_sprite.texture.get_size()
 		body.add_child(crate_sprite)
+	# Keep collider and sprite indices stable for the existing movable-crate path.
+	var shadow := body.get_node_or_null("WorldShadow")
+	if shadow!=null:
+		if kind in ["furniture","desk","bed","sofa","bench","barrel"]:
+			shadow_occluders.erase(shadow)
+			body.remove_child(shadow)
+			shadow.queue_free()
+		elif kind=="push_crate":
+			body.move_child(shadow,body.get_child_count()-1)
 	_mark(rect,true)
 func _house(rect: Rect2,id: int) -> void:
 	interiors.append(rect)
@@ -763,6 +829,7 @@ func advance_doors(delta: float) -> void:
 				if interior_doors[id]==body:
 					interior_doors.erase(id)
 			props.erase(item)
+			_disable_body_shadow(body)
 			body.collision_layer = 0
 			body.queue_free()
 			_mark(rect,false)
@@ -772,12 +839,14 @@ func open_door(sector: int) -> void:
 	if not doors.has(sector):
 		return
 	var body: StaticBody2D = doors[sector]
+	_disable_body_shadow(body)
 	body.collision_layer = 0
 	body.queue_free()
 	doors.erase(sector)
 	_mark(door_rects[sector],false)
 	if secondary_gates.has(sector):
 		var secondary: StaticBody2D = secondary_gates[sector]
+		_disable_body_shadow(secondary)
 		secondary.collision_layer = 0
 		secondary.queue_free()
 		secondary_gates.erase(sector)
@@ -815,6 +884,7 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 		if interior_doors[id]==body:
 			interior_doors.erase(id)
 	props.erase(item)
+	_disable_body_shadow(body)
 	body.collision_layer = 0
 	body.queue_free()
 	if rubble.size()>=MAX_RUBBLE:

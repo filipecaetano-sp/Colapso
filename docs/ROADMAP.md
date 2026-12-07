@@ -211,6 +211,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Doze novos modelos originais (armário de ferramentas, elevador de motor, caixa de loja, prateleira comercial, mesa cirúrgica, carrinho médico, painel de relés, turbina, console de segurança, armário de armas, estação de laboratório e cápsula de contenção), rasterizados em 512 px. Substituições temáticas por função em 19 tipos de sala; mesmos volumes de colisão.
 - Pisos com sinalização desgastada específica por função, áreas discretas de equipamentos. 53 imagens geradas pelo pipeline; limite de 35 MiB RGBA sem mipmaps. Fallbacks SVG preservados. Sem alteração de rotas, saves ou combate.
 - Testes de integração dos 12 modelos nos cinco capítulos, resolução e acessibilidade dos ambientes; captura de laboratório. CI 0.38 pendente; 0.37 em validação. Próxima etapa: iluminação avançada, contraste de interiores/exteriores e sombras coerentes; fidelidade ao SAS 4 ainda insuficiente.
+## Entrega 0.39.0 — iluminação e sombras
+- Sombras dinâmicas 2D com oclusores retangulares orientados, filhos de corpos físicos; portas abertas e props destruídos deixam de projetar sombra. Caixotes mantêm sombra sincronizada. Móveis pequenos mantêm sombras raster de contato.
+- Até duas luzes com sombra PCF5 (jogador e luminária próxima), seleção de até 96 oclusores num raio de 1100, atualização espacial quando deslocamento >=64 px ou mudança de navegação. Luz neutra, luminária no interior, oscilação de emergência e variação de chuva. Fallback interno sem sombras dinâmicas; sem interface de opções nesta etapa.
+- Testes de limite, posição de luminária, movimentação e remoção de sombra, fallback; duas capturas. Validação de SVGs antecipada com nome do arquivo. CI pendente; sem medição de FPS Android nem paridade visual SAS 4. Próxima etapa 0.40: topologias globais independentes.
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

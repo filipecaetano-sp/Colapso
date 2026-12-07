@@ -32,3 +32,6 @@ Arte vetorial original temporária, movimento de pernas simplificado, som de gra
 
 ## Arte temática 0.38.0
 Doze SVGs autorais dedicados a equipamentos industriais, comerciais, médicos, elétricos, de segurança e pesquisa, rasterizados a 512 px pelo pipeline de props, um sprite por tipo. Total de 53 imagens geradas; orçamento RGBA 35 MiB, excluindo mipmaps/overhead. A geometria física preexistente é reutilizada. Nenhum asset do SAS 4 foi incorporado.
+
+## Iluminação 0.39.0
+Textura neutra original de luz radial e sombras Light2D PCF5 com occluders filhos dos corpos físicos. Mantém sombras de contato raster estáticas existentes; não implementa SSAO, iluminação global nem normal maps. Até 96 oclusores selecionados por distância, duas luzes com sombras, fallback sem sombras dinâmicas por método interno. Avaliar custo real em dispositivo. Referência técnica: https://docs.godotengine.org/en/stable/tutorials/2d/2d_lights_and_shadows.html

@@ -158,6 +158,14 @@ def main():
     manifest=OUT/"provenance.json"
     report=json.loads(manifest.read_text()) if manifest.exists() else {}
     outputs={}
+    # Fail fast with the actual filename instead of discovering malformed SVG
+    # after minutes of rasterization.
+    for stem,_ in list(SPECS.values())+list(SPECIAL.values()):
+        source=ART/(stem+".svg")
+        try:
+            ET.parse(source)
+        except ET.ParseError as error:
+            raise ValueError(f"Invalid original SVG: {source}: {error}") from error
     for index,(kind,(stem,material)) in enumerate(SPECS.items()):
         source=ART/(stem+".svg")
         image=raster(source,512 if kind in LARGE else 384)

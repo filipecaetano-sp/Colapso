@@ -378,5 +378,33 @@ func _run() -> void:
 	theme_view_038.sound.stop_all()
 	theme_view_038.queue_free()
 	print("PASS 0.38 themed laboratory render")
+	await process_frame
+	var shadow_view_039 = load("res://scenes/campaign_2.tscn").instantiate()
+	root.add_child(shadow_view_039)
+	shadow_view_039.set_physics_process(false)
+	var room_shadow_039: Rect2 = shadow_view_039.level.annex_rooms[0]
+	shadow_view_039.player.position = room_shadow_039.get_center()
+	shadow_view_039.camera.reset_smoothing()
+	shadow_view_039._update_environment_lighting(1.0,true)
+	shadow_view_039._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var shadow_frame_039 := root.get_texture().get_image()
+	if shadow_frame_039.is_empty() or shadow_frame_039.save_png(out.path_join("dynamic_shadows.png"))!=OK:
+		push_error("CAPTURE FAILED dynamic shadows")
+		quit(1)
+		return
+	shadow_view_039.set_dynamic_shadows(false)
+	shadow_view_039._update_environment_lighting(1.0,true)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var no_shadow_frame_039 := root.get_texture().get_image()
+	if no_shadow_frame_039.is_empty() or no_shadow_frame_039.save_png(out.path_join("shadow_fallback.png"))!=OK:
+		push_error("CAPTURE FAILED shadow fallback")
+		quit(1)
+		return
+	shadow_view_039.sound.stop_all()
+	shadow_view_039.queue_free()
+	print("PASS 0.39 dynamic shadow and fallback captures")
 	await create_timer(0.15).timeout
 	quit(0)
