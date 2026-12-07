@@ -466,5 +466,31 @@ func _run() -> void:
 	prop_view_042.sound.stop_all()
 	prop_view_042.queue_free()
 	print("PASS 0.42 rendered workshop capture")
+	await process_frame
+	for stage_043 in range(4):
+		var view_043 = load("res://scenes/campaign_%d.tscn" % (stage_043+1)).instantiate()
+		root.add_child(view_043)
+		view_043.set_physics_process(false)
+		var best_room_043: Rect2 = view_043.level.annex_rooms[0]
+		var best_count_043 := 0
+		for room_043 in view_043.level.world_plan["rooms"]:
+			if room_043["props"].size()>best_count_043:
+				best_count_043 = room_043["props"].size()
+				best_room_043 = room_043["rect"]
+		view_043.player.position = best_room_043.get_center()
+		view_043.camera.reset_smoothing()
+		view_043._update_environment_lighting(1.0,true)
+		view_043._update_hud()
+		await create_timer(0.3).timeout
+		await RenderingServer.frame_post_draw
+		var frame_043 := root.get_texture().get_image()
+		if frame_043.is_empty() or frame_043.save_png(out.path_join("furnished_%d.png" % (stage_043+1)))!=OK:
+			push_error("CAPTURE FAILED furnished world")
+			quit(1)
+			return
+		view_043.sound.stop_all()
+		view_043.queue_free()
+		await process_frame
+	print("PASS 0.43 four furnished world captures")
 	await create_timer(0.15).timeout
 	quit(0)

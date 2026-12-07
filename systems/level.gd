@@ -178,6 +178,19 @@ func global_spawn_candidates(at: Vector2) -> Array[Vector2]:
 func _draw_global_ground() -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
 	draw_texture_rect(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),true)
+	# Irregular islands of photographic grass and broken concrete, away from doors,
+	# goals and road strips. Ground-only detail does not imply collision.
+	for entry in WorldPlans.landscape(campaign_stage):
+		var patch_rect: Rect2 = entry[0]
+		var patch_kind := str(entry[1])
+		var patch_texture: Texture2D = rubble_texture if patch_kind=="rubble" and is_instance_valid(rubble_texture) else environment_materials["grass" if patch_kind=="grass" else "industrial"]
+		var p := patch_rect.position
+		var sz := patch_rect.size
+		var face := PackedVector2Array([p+sz*Vector2(0.10,0.23),p+sz*Vector2(0.42,0.04),p+sz*Vector2(0.83,0.12),p+sz*Vector2(0.99,0.50),p+sz*Vector2(0.79,0.91),p+sz*Vector2(0.30,0.98),p+sz*Vector2(0.02,0.66)])
+		var uv := PackedVector2Array()
+		for point in face:
+			uv.append(point/patch_texture.get_size())
+		draw_polygon(face,PackedColorArray([Color(0.69,0.75,0.63,0.85) if patch_kind=="grass" else Color(0.69,0.70,0.66,0.82)]),uv,patch_texture)
 	# Photographic surface strips replace flat-color roads. UVs follow the actual
 	# length and width of each segment rather than stretching a single image.
 	for raw in world_plan["roads"]:
