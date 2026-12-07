@@ -561,7 +561,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	add_child(enemy)
 	enemy.spit.connect(projectiles.launch)
 	if not is_boss and kind in LIVE_MONSTERS:
-		enemy.primordial_cue.connect(_primordial_cue)
+		enemy.primordial_cue.connect(_primordial_cue.bind(kind=="predator"))
 	if is_boss:
 		active_boss = enemy
 		encounter_boss_role = role
@@ -585,7 +585,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	enemies.append(enemy)
 	sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
-func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2) -> void:
+func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2,predator: bool=false) -> void:
 	# Existing licensed clips, tuned per action. Distance gate and the
 	# shared voice pool bound CPU/audio pressure in crowded encounters.
 	if not is_instance_valid(player) or player.global_position.distance_to(at)>700.0:
@@ -595,14 +595,14 @@ func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2) ->
 			var key := "metalstep_%d" % (variant%4) if level.is_inside(at) else "step_%d" % (variant%4)
 			if not sound.streams.has(key):
 				key = "step_%d" % (variant%4)
-			sound.play_at(key,at,-19.0,0.72)
+			sound.play_at(key,at,-23.0 if predator else -19.0,1.05 if predator else 0.72)
 		"windup":
-			sound.play_at("zombie_%d" % (1+variant),at,-16.0,0.82 if variant==0 else 0.68)
+			sound.play_at("zombie_%d" % (1+variant),at,-18.0 if predator else -16.0,(1.12 if variant==0 else 0.96) if predator else (0.82 if variant==0 else 0.68))
 		"hit":
-			sound.play_at("collision",at,-15.0 if variant==0 else -11.0,0.84 if variant==0 else 0.70)
+			sound.play_at("collision",at,(-19.0 if variant==0 else -15.0) if predator else (-15.0 if variant==0 else -11.0),(1.02 if variant==0 else 0.90) if predator else (0.84 if variant==0 else 0.70))
 			# Small dust burst at the attacker's feet; bounded by the existing
 			# particle budget. No fabricated blood or additional damage.
-			if variant==1:
+			if variant==1 and not predator:
 				fx.emit(at,heading,5,Color(0.55,0.51,0.43,0.28),46.0,0.22)
 		"miss":
 			# No hit sound or false damage feedback on a successful dodge.

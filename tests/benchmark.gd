@@ -16,13 +16,18 @@ func _run() -> void:
 		scene.sound.set_paused(true)
 		for i in range(count):
 			var enemy := Enemy.new()
-			enemy.kind = ["walker","runner","brute","spitter"][i%4]
+			enemy.kind = "brute" if i%4==0 else "predator"
 			enemy.target = scene.player
 			enemy.level = scene.level
 			enemy.horde_slot = i
 			enemy.position = Vector2(160.0+float(i%8)*120.0,530.0+float(i/8)*70.0)
 			scene.add_child(enemy)
 			enemy.spit.connect(scene.projectiles.launch)
+			enemy.primordial_cue.connect(scene._primordial_cue.bind(enemy.kind=="predator"))
+			if not enemy.art.uses_directional_atlas():
+				push_error("BENCHMARK FAILED missing live monster atlas")
+				quit(1)
+				return
 			scene.enemies.append(enemy)
 		await physics_frame
 		var times: Array[float] = []
@@ -47,7 +52,7 @@ func _run() -> void:
 		var sum := 0.0
 		for value in times:
 			sum += value
-		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"note":"Headless Linux CPU simulation, not Android FPS"}
+		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"roster":"75% Predator / 25% Primordial","note":"Headless Linux CPU simulation, not Android FPS"}
 		output.append(row)
 		print("BENCHMARK ",JSON.stringify(row))
 		scene.queue_free()

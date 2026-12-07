@@ -86,6 +86,7 @@ const PREDATOR_ATTACKS := [
 	{"windup":0.42,"cooldown":0.84,"recovery":0.18,"range":50.0,"arc_dot":0.45,"damage_scale":1.35}
 ]
 const PRIMORDIAL_STEP_DISTANCE := 29.0
+const PREDATOR_STEP_DISTANCE := 42.0
 var primordial_next_attack := 0
 var primordial_attack_index := 0
 var primordial_step_progress := 0.0
@@ -258,10 +259,11 @@ func advance(delta: float) -> void:
 	else:
 		stuck = 0.0
 	previous_position = global_position
-	if is_primordial():
+	if is_directional_fighter():
+		var step_distance := PREDATOR_STEP_DISTANCE if kind=="predator" else PRIMORDIAL_STEP_DISTANCE
 		primordial_step_progress += global_position.distance_to(before_move)
-		if primordial_step_progress>=PRIMORDIAL_STEP_DISTANCE:
-			primordial_step_progress = fposmod(primordial_step_progress,PRIMORDIAL_STEP_DISTANCE)
+		if primordial_step_progress>=step_distance:
+			primordial_step_progress = fposmod(primordial_step_progress,step_distance)
 			primordial_cue.emit(global_position,"step",posmod(int(art.animation_clock*4.0),4),direction)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():

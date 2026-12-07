@@ -2,7 +2,6 @@
 from pathlib import Path
 from PIL import Image, ImageFilter
 import hashlib
-import statistics
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "assets/art/predador02/file_000000005e90820e9713dc29f10b9618.png"
@@ -81,7 +80,11 @@ def main():
                 boundaries.append(min(range(lo,hi+1),key=lambda x:(sum(proj[max(0,x-1):x+2]),abs(x-expected))))
             boundaries.append(group.width)
             for l,r in zip(boundaries,boundaries[1:]):
-                crop = group.crop((l,0,r,group.height))
+                # East / attack B / last pose: include the verified dark
+                # gutter pixel at x=1511, without entering the red divider.
+                # Keep the original split selection and all RGBA pixels.
+                extension = 1 if (row,col)==(2,14) else 0
+                crop = src.crop((x0+l,y0,x0+r+extension,y1))
                 sprite,b = extract(crop)
                 w,h = sprite.size
                 if min(w,h)<10 or max(w,h)>124:
@@ -93,6 +96,8 @@ def main():
                 col+=1
         if col!=22:
             raise ValueError("Predator column count")
+    if touching:
+        raise ValueError(f"Predator source crop touches a pose: {touching}")
     if len(sizes)!=176 or hashlib.sha256(atlas.tobytes()).hexdigest()!=PIXEL_SHA256:
         raise ValueError("Predator pixel integrity mismatch")
     for row in range(8):

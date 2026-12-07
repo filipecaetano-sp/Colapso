@@ -65,4 +65,5 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/monster-import.log; then exit 1; fi
           timeout 90 godot --headless --path "$sandbox" --script res://monster_smoke.gd 2>&1 | tee /tmp/monster-smoke.log
           grep -F "PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption" /tmp/monster-smoke.log
+          grep -F "PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death" /tmp/monster-smoke.log
           if grep -E "SCRIPT ERROR|Parse Error|MONSTER PREFLIGHT FAILED" /tmp/monster-smoke.log; then exit 1; fi

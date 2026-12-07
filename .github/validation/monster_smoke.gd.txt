@@ -84,5 +84,53 @@ func _run() -> void:
 	monster.queue_free()
 	target.queue_free()
 	await process_frame
+	var predator = enemy_script.new()
+	predator.kind = "predator"
+	root.add_child(predator)
+	var victim := DummyTarget.new()
+	root.add_child(victim)
+	victim.position = Vector2(40,0)
+	predator.target = victim
+	predator.attack_target = victim
+	await physics_frame
+	predator._start_primordial_attack(Vector2.RIGHT)
+	if not require(predator.art.uses_predator_atlas() and predator.art.primordial_frame()==9,"predator quick start"):
+		return
+	predator.art.update_art(0.02,Vector2.ZERO,Vector2.LEFT)
+	if not require(predator.art.primordial_direction_index==2 and absf(predator.art.facing)<0.001,"predator locked heading"):
+		return
+	predator.advance(0.25)
+	if not require(is_equal_approx(victim.health,92.0) and predator.art.primordial_frame()==11,"predator quick contact and frame"):
+		return
+	predator.advance(0.05)
+	if not require(predator.velocity==Vector2.ZERO and predator.art.strike_left>0.0,"predator planted recovery"):
+		return
+	predator.art.cancel_attack()
+	predator._start_primordial_attack(Vector2.RIGHT)
+	victim.position = Vector2(48,0)
+	await physics_frame
+	predator.advance(0.43)
+	if not require(is_equal_approx(victim.health,81.2) and predator.art.primordial_frame()==14,"predator heavy reach and damage"):
+		return
+	predator.art.cancel_attack()
+	predator._start_primordial_attack(Vector2.RIGHT)
+	victim.position = Vector2(-40,0)
+	await physics_frame
+	predator.advance(0.25)
+	if not require(is_equal_approx(victim.health,81.2),"predator dodge avoids damage"):
+		return
+	predator.art.cancel_attack()
+	predator._start_primordial_attack(Vector2.DOWN)
+	predator.hit(21.0,Vector2.UP*80)
+	if not require(predator.windup==0.0 and predator.stagger>0.0 and not predator.art.primordial_warning_visible(),"predator stagger cancels attack"):
+		return
+	predator.art.begin_death(Vector2.UP,5.0)
+	predator.art.update_art(0.5,Vector2.ZERO,Vector2.ZERO)
+	if not require(predator.art.primordial_frame()==21 and predator.art.primordial_death_row==4,"predator committed death direction"):
+		return
+	predator.queue_free()
+	victim.queue_free()
+	await process_frame
+	print("PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death")
 	print("PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption")
 	quit(0)

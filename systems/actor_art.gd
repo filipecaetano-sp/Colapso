@@ -99,7 +99,9 @@ func begin_attack(windup: float,aim: Vector2,variant: int=-1) -> void:
 	if uses_directional_atlas():
 		primordial_attack_variant = clampi(variant,0,1) if variant>=0 else 1-primordial_attack_variant
 		primordial_attack_active = true
-		primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
+		if aim.length_squared()>0.01:
+			facing = aim.angle()
+		primordial_direction_index = primordial_direction(facing)
 	queue_redraw()
 
 func set_primordial_warning(heading: Vector2,reach: float,arc_dot: float) -> void:
@@ -520,7 +522,9 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		var attacking_now := attack>0.0 or strike_left>0.0
 		if attacking_now and not primordial_attack_active:
 			primordial_attack_variant = 1-primordial_attack_variant
-			primordial_direction_index = primordial_direction(aim.angle() if aim.length_squared()>0.01 else facing)
+			if aim.length_squared()>0.01:
+				facing = aim.angle()
+			primordial_direction_index = primordial_direction(facing)
 		primordial_attack_active = attacking_now
 	hurt = maxf(0.0,hurt-delta)
 	attack = maxf(0.0,attack-delta)
@@ -531,7 +535,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	if aim.length_squared()>0.01:
 		aim_angle = aim.angle()
 	var visual_heading := civilian_visual_heading(direction,aim)
-	if visual_heading.length_squared()>0.01:
+	if visual_heading.length_squared()>0.01 and not (uses_directional_atlas() and primordial_attack_active):
 		facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
 	if uses_directional_atlas() and not primordial_attack_active and hurt<=0.0 and primordial_stagger_left<=0.0:
 		primordial_direction_index = primordial_stable_direction(facing,primordial_direction_index)
