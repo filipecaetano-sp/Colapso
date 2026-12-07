@@ -296,5 +296,25 @@ func _run() -> void:
 	route_view.sound.stop_all()
 	route_view.queue_free()
 	print("PASS 0.34 alternate route and integrated facility captures")
+	await process_frame
+	var radial_view = load("res://scenes/campaign_4.tscn").instantiate()
+	root.add_child(radial_view)
+	radial_view.set_physics_process(false)
+	var radial_bounds: Rect2 = radial_view.level.polygon_facilities[1]["bounds"]
+	radial_view.player.position = radial_bounds.get_center()
+	radial_view.sector = 1
+	radial_view.camera.reset_smoothing()
+	radial_view._update_environment_lighting(1.0,true)
+	radial_view._update_hud()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var radial_image := root.get_texture().get_image()
+	if radial_image.is_empty() or radial_image.save_png(out.path_join("radial_facility.png"))!=OK:
+		push_error("CAPTURE FAILED radial facility")
+		quit(1)
+		return
+	radial_view.sound.stop_all()
+	radial_view.queue_free()
+	print("PASS 0.35 radial facility render")
 	await create_timer(0.15).timeout
 	quit(0)

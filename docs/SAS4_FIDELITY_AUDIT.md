@@ -45,3 +45,6 @@ Inspeção direta dos 13 arquivos minimap do APK 2.2.2: Compound, Crash_Site, Ep
 
 ## Evolução 0.34.0
 Rotas alternativas ligam efetivamente a expansão ao restante da campanha; duas passagens por fronteira, ambas dependem da progressão. Seis instalações em L substituem blocos sólidos nos capítulos 1–4, com usos específicos por capítulo. A arquitetura principal ainda conserva fronteiras e objetivos sequenciais; não é equivalência de planta ao SAS 4. Próxima prioridade: topologias não ortogonais, caminhos de missão distribuídos, composição visual e raster de props.
+
+## Evolução 0.35.0
+Doze instalações poligonais, quatro tipos de planta (octogonal, trapezoidal, assimétrica e octogonal alongada), paredes diagonais com colisão real e piso recortado. A fase sequencial e limites do mapa ainda são os anteriores; não se declara fidelidade visual alcançada. Próximo foco: topologia global independente por missão, integração dos objetivos a locais variados e densidade artística raster.

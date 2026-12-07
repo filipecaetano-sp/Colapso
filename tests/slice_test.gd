@@ -1069,7 +1069,7 @@ func _run() -> void:
 		root.add_child(chapter)
 		chapter.set_physics_process(false)
 		await physics_frame
-		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=(30 if index<4 else 18):
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or chapter.level.interiors.size()!=(24 if index<4 else 18):
 			fail("campaign chapter configuration")
 			return
 		for s in range(3):
@@ -1504,7 +1504,7 @@ func _run() -> void:
 		root.add_child(chapter_030)
 		chapter_030.set_physics_process(false)
 		await physics_frame
-		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=30:
+		if not chapter_030.level.chapter_layout or chapter_030.level.interiors.size()!=24:
 			fail("authored chapter layout")
 			return
 		var signature_030 := str(chapter_030.level.walls)+str(chapter_030.level.interiors)
@@ -1673,6 +1673,42 @@ func _run() -> void:
 		world_034.queue_free()
 		await process_frame
 	print("PASS 0.34 concave facilities and objective-gated alternate routes")
+	for stage_035 in range(4):
+		var world_035 = level_script_032.new()
+		world_035.campaign_stage = stage_035
+		world_035.layout_seed = 901
+		root.add_child(world_035)
+		await physics_frame
+		if world_035.polygon_facilities.size()!=3 or world_035.angled_walls.size()<18:
+			fail("nonorthogonal facilities created")
+			return
+		for facility_035 in world_035.polygon_facilities:
+			var bounds_035: Rect2 = facility_035["bounds"]
+			var center_035 := bounds_035.get_center()
+			var origin_035 := Vector2(floorf(center_035.x/1200.0)*1200.0+115,640)
+			if not world_035.is_inside(center_035) or not world_035.spawn_cell_clear(center_035) or world_035.path_between(origin_035,center_035).is_empty():
+				fail("polygon center accessible")
+				return
+			var polygon_035: PackedVector2Array = facility_035["polygon"]
+			var diagonal_035 := false
+			for i_035 in range(polygon_035.size()):
+				var a_035 := polygon_035[i_035]
+				var b_035 := polygon_035[(i_035+1)%polygon_035.size()]
+				if absf(a_035.x-b_035.x)>1.0 and absf(a_035.y-b_035.y)>1.0:
+					diagonal_035 = true
+					var middle_035 := (a_035+b_035)*0.5
+					var normal_035 := (b_035-a_035).normalized().orthogonal()
+					var hit_035 := world_035.get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(middle_035-normal_035*35.0,middle_035+normal_035*35.0,1))
+					if hit_035.is_empty() or world_035.spawn_cell_clear(middle_035):
+						fail("diagonal wall physics and navigation")
+						return
+					break
+			if not diagonal_035:
+				fail("actual diagonal footprint")
+				return
+		world_035.queue_free()
+		await process_frame
+	print("PASS 0.35 twelve polygon facilities, diagonal collision and navigation")
 
 
 

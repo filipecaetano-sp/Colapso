@@ -38,6 +38,13 @@ func _draw() -> void:
 		for prop in level.props:
 			var rect: Rect2 = prop["rect"]
 			draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.10,0.14,0.15))
+	for facility in level.polygon_facilities:
+		var points := PackedVector2Array()
+		for point in facility["polygon"]:
+			points.append(area.position+Vector2(point)*factor)
+		draw_colored_polygon(points,Color(0.34,0.40,0.41))
+	for wall in level.angled_walls:
+		draw_line(area.position+Vector2(wall["a"])*factor,area.position+Vector2(wall["b"])*factor,Color("#101619"),1.3,true)
 	for wall in level.walls:
 		var rect: Rect2 = wall
 		draw_rect(Rect2(area.position+rect.position*factor,rect.size*factor),Color(0.055,0.06,0.075))

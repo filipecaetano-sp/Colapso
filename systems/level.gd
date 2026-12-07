@@ -104,6 +104,100 @@ var door_rects: Dictionary = {}
 var secondary_gates: Dictionary = {}
 var secondary_gate_rects: Dictionary = {}
 var core_facilities: Array[Dictionary] = []
+const PolygonArchitecture = preload("res://systems/polygon_architecture.gd")
+const ANGLED_WALL_THICKNESS := 18.0
+var polygon_facilities: Array[Dictionary] = []
+var angled_walls: Array[Dictionary] = []
+
+func _mark_angled_wall(a: Vector2,b: Vector2) -> void:
+	# Exact oriented-wall clearance for grid cells, not an oversized AABB.
+	var radius := ANGLED_WALL_THICKNESS*0.5+22.0
+	var box := Rect2(a,Vector2.ZERO).expand(b).grow(radius+1.0)
+	for y in range(maxi(0,floori(box.position.y/CELL)),mini(HEIGHT/CELL,ceili(box.end.y/CELL))):
+		for x in range(maxi(0,floori(box.position.x/CELL)),mini(WIDTH/CELL,ceili(box.end.x/CELL))):
+			var point := Vector2(x*CELL+CELL*0.5,y*CELL+CELL*0.5)
+			if point.distance_to(Geometry2D.get_closest_point_to_segment(point,a,b))<=radius:
+				nav.set_point_solid(Vector2i(x,y),true)
+
+func _angled_wall(a: Vector2,b: Vector2) -> void:
+	if a.distance_to(b)<1.0:
+		return
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = (a+b)*0.5
+	body.rotation = (b-a).angle()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(a.distance_to(b)+2.0,ANGLED_WALL_THICKNESS)
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
+	angled_walls.append({"a":a,"b":b,"body":body})
+	_mark_angled_wall(a,b)
+
+func _polygon_facility(bounds: Rect2,sector: int) -> void:
+	var polygon := PolygonArchitecture.footprint(bounds,campaign_stage)
+	var landmark := bounds.get_center()
+	var floor_name := "clinical" if campaign_stage in [2,3] else "industrial"
+	var name_text: String = PolygonArchitecture.NAMES[campaign_stage]
+	var info := {"bounds":bounds,"polygon":polygon,"name":name_text,"floor":floor_name,"sector":sector}
+	core_facilities.append(info)
+	polygon_facilities.append(info)
+	core_landmarks.append(landmark)
+	for edge in PolygonArchitecture.wall_segments(polygon,bounds):
+		_angled_wall(edge[0],edge[1])
+	# Furniture stays clear of the entrance and central radial circulation.
+	# Candidate positions are accepted only when every corner is inside and
+	# no corner lies near the wall; narrow footprints can remain open.
+	for side in [-1.0,1.0]:
+		var center := landmark+Vector2(side*bounds.size.x*0.28,-bounds.size.y*0.12)
+		var rect := Rect2(center-Vector2(32,20),Vector2(64,40))
+		var safe := true
+		for corner in [rect.position,rect.end,Vector2(rect.position.x,rect.end.y),Vector2(rect.end.x,rect.position.y)]:
+			if not Geometry2D.is_point_in_polygon(corner,polygon):
+				safe = false
+			for edge in PolygonArchitecture.wall_segments(polygon,bounds):
+				if Vector2(corner).distance_to(Geometry2D.get_closest_point_to_segment(corner,edge[0],edge[1]))<35.0:
+					safe = false
+		if safe:
+			_prop(rect,"machine" if campaign_stage==1 else ("bed" if campaign_stage==2 else ("server" if campaign_stage==3 else "rack")))
+
+func _draw_polygon_facilities() -> void:
+	for facility in polygon_facilities:
+		var polygon: PackedVector2Array = facility["polygon"]
+		var tex: Texture2D = environment_materials[facility["floor"]]
+		var uv := PackedVector2Array()
+		for point in polygon:
+			uv.append(point/tex.get_size())
+		draw_polygon(polygon,PackedColorArray([Color("#c3ccc3")]),uv,tex)
+		var bounds: Rect2 = facility["bounds"]
+		var center := bounds.get_center()
+		var radius := minf(bounds.size.x,bounds.size.y)*0.24
+		# Radial floor joints, concentric maintenance rings and industrial signage.
+		for ring in [0.55,0.80,1.0]:
+			draw_arc(center,radius*ring,0.0,TAU,40,Color(0.29,0.43,0.39,0.58),2.0,true)
+		for i in range(8):
+			var direction := Vector2.from_angle(TAU*float(i)/8.0)
+			draw_line(center+direction*radius*0.58,center+direction*radius,Color("#859a8c"),2.0,true)
+		draw_string(ThemeDB.fallback_font,center+Vector2(-radius,-radius-10),str(facility["name"]).to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("#aabeb0"))
+
+func _draw_angled_walls() -> void:
+	for wall in angled_walls:
+		var a: Vector2 = wall["a"]
+		var b: Vector2 = wall["b"]
+		var normal := (b-a).normalized().orthogonal()
+		draw_line(a+Vector2(8,12),b+Vector2(8,12),Color(0.03,0.05,0.05,0.38),32.0,true)
+		draw_line(a,b,Color("#2b3534"),ANGLED_WALL_THICKNESS+5.0,true)
+		var half := ANGLED_WALL_THICKNESS*0.5
+		var face := PackedVector2Array([a+normal*half,b+normal*half,b-normal*half,a-normal*half])
+		var tex: Texture2D = environment_materials["wall"]
+		var uv := PackedVector2Array()
+		for point in face:
+			uv.append(point/tex.get_size())
+		draw_polygon(face,PackedColorArray([Color("#a1aca3")]),uv,tex)
+		draw_line(a-normal*half,b-normal*half,Color("#a2ada3"),2.0,true)
+		draw_line(a+normal*half,b+normal*half,Color("#333e3b"),3.0,true)
 var core_landmarks: Array[Vector2] = []
 var route_corridors: Array[Rect2] = []
 var gate_hint_cache := {}
@@ -229,7 +323,10 @@ func _build_core_facilities() -> void:
 		for i in range(2):
 			var bounds: Rect2 = spec["structures"][i]
 			bounds.position.x += s*1200.0
-			_core_facility(bounds,s,i)
+			if i==0:
+				_polygon_facility(bounds,s)
+			else:
+				_core_facility(bounds,s,i)
 
 func _core_facility(bounds: Rect2,sector: int,which: int) -> void:
 	# Axis-aligned concave footprint with a recessed courtyard. Existing solid
@@ -535,6 +632,9 @@ func weapon_cache_at(at: Vector2) -> Dictionary:
 			return item.duplicate()
 	return {}
 func is_inside(at: Vector2) -> bool:
+	for facility in polygon_facilities:
+		if Geometry2D.is_point_in_polygon(at,facility["polygon"]):
+			return true
 	for rect in interiors:
 		if rect.has_point(at):
 			return true
@@ -594,6 +694,8 @@ func open_door(sector: int) -> void:
 	queue_redraw()
 func _rebuild_obstacles() -> void:
 	nav_revision += 1
+	for wall in angled_walls:
+		_mark_angled_wall(wall["a"],wall["b"])
 	for rect in walls:
 		_mark(rect,true)
 	for item in props:
@@ -750,7 +852,10 @@ func _draw_geometry() -> void:
 			var y := rect.position.y if side==0 else rect.end.y-10
 			draw_rect(Rect2(rect.position.x,y,rect.size.x,10),Color(0.03,0.035,0.04,0.30))
 		draw_rect(rect,Color(0.32,0.35,0.32),false,3)
+	_draw_polygon_facilities()
 	for facility in core_facilities:
+		if facility.has("polygon"):
+			continue
 		var main: Rect2 = facility["main"]
 		var wing: Rect2 = facility["wing"]
 		var tex: Texture2D = environment_materials[facility["floor"]]
@@ -786,6 +891,7 @@ func _draw_geometry() -> void:
 		draw_rect(Rect2(rect.position.x,bottom-6,rect.size.x,6),Color(0.13,0.15,0.16,0.90))
 		draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color(0.64,0.64,0.59,0.65),2.0)
 		draw_line(rect.position,Vector2(rect.position.x,bottom),Color(0.49,0.51,0.49,0.65),2.0)
+	_draw_angled_walls()
 	for i in range(rubble.size()):
 		var rect: Rect2 = rubble[i]
 		var texture := DEBRIS_WOOD if rubble_materials[i]=="wood" else DEBRIS_CONCRETE
