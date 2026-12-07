@@ -444,5 +444,27 @@ func _run() -> void:
 	hd_view_041.sound.stop_all()
 	hd_view_041.queue_free()
 	print("PASS 0.41 photographic environment capture")
+	await process_frame
+	var prop_view_042 = load("res://scenes/campaign_1.tscn").instantiate()
+	root.add_child(prop_view_042)
+	prop_view_042.set_physics_process(false)
+	for item_042 in prop_view_042.level.props:
+		if str(item_042.get("style",""))=="tool_cabinet":
+			var box_042: Rect2 = item_042["rect"]
+			prop_view_042.player.position = box_042.get_center()+Vector2(0,105)
+			break
+	prop_view_042.camera.reset_smoothing()
+	prop_view_042._update_environment_lighting(1.0,true)
+	prop_view_042._update_hud()
+	await create_timer(0.35).timeout
+	await RenderingServer.frame_post_draw
+	var frame_042 := root.get_texture().get_image()
+	if frame_042.is_empty() or frame_042.save_png(out.path_join("rendered_workshop.png"))!=OK:
+		push_error("CAPTURE FAILED rendered workshop")
+		quit(1)
+		return
+	prop_view_042.sound.stop_all()
+	prop_view_042.queue_free()
+	print("PASS 0.42 rendered workshop capture")
 	await create_timer(0.15).timeout
 	quit(0)

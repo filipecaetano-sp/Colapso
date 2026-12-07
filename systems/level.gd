@@ -215,7 +215,7 @@ func _load_photographic_art() -> void:
 					rubble_texture = image
 				else:
 					environment_materials[id] = image
-	for kind in ["push_crate","barrel","rack"]:
+	for kind in ["push_crate","barrel","rack","crate","desk","sofa","tool_cabinet","transformer","bench"]:
 		var path := "res://assets/art/generated/render_%s.png" % kind
 		if ResourceLoader.exists(path):
 			var image = load(path)
@@ -1236,7 +1236,9 @@ func _draw_geometry() -> void:
 			tex = ROOM_PROPS[p["kind"]]
 		tex = _prop_texture(str(p["kind"]),int(p.get("variant",0)),tex)
 		var style := str(p.get("style",""))
-		if theme_textures.has(style):
+		if model_textures.has(style):
+			tex = model_textures[style]
+		elif theme_textures.has(style):
 			tex = theme_textures[style]
 		var rect: Rect2 = p["rect"]
 		if p["kind"]=="door" and opening_doors.has(p["body"]):

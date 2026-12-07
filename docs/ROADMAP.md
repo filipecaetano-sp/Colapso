@@ -222,6 +222,10 @@ Referência de experiência: SAS: Zombie Assault 4. Código e arte originais, á
 - Mudança de prioridade solicitada: não apenas filtros de SVG. Sete materiais fotográficos CC0 com três 2K e quatro 1K; três modelos CC0 pré-renderizados no Blender, até 1024 px, para caixote, barril e armário. Estradas passam a usar textura real. Concreto quebrado importado para futura destruição; integração visual dos seis outros materiais.
 - Três loops ambientais por capítulo, quatro passos no concreto, mix de interior/exterior. Proveniência, verificação de licenças, download no CI e uso offline. Créditos Powered by Poly Haven. Falha de fonte externa bloqueia a nova release em vez de omitir assets.
 - Correção da entrada poligonal comercial que bloqueou #90; testes anteriores ajustados para novas resoluções e caixote renderizado. Testes de integração e captura adicionais. CI ainda não aprovado; 0.39 último APK validado. Próxima prioridade: cenários integrados e maior variedade de props 3D pré-renderizados, áudio de armas/impactos, física ambiental, refinamento e performance. Nenhuma promessa de paridade exata com SAS 4.
+## Entrega 0.42.0 — biblioteca de modelos e robustez
+- Builds 91/92 falharam no canal Diffuse da API. Corrigida seleção por aliases normalizados com diagnóstico dos canais disponíveis, validação de resolução original, testes de contrato e cache de downloads verificados.
+- Seis novos modelos CC0 previstos: caixote, mesa de escritório, sofá, armário de ferramentas, caixa elétrica e bancada industrial. Nove modelos totais, câmera ortográfica oblíqua, enquadramento por projeção. Seleção por tipo e tema; sem novos colisores.
+- Testes de importação e integração, captura de oficina. 0.40–0.42 ainda sem APK validado; 0.39 último aprovado. Próxima prioridade: estabilizar CI completo antes de expandir cenário integrado (0.43).
 ## Critérios antes de expandir
 - Validar multitouch simultâneo, câmera, tempo de resposta e legibilidade no Android.
 - Validar animações e assets raster HD coerentes com a perspectiva de referência.

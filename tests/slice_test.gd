@@ -1943,7 +1943,7 @@ func _run() -> void:
 	root.add_child(hd_scene_041)
 	hd_scene_041.set_physics_process(false)
 	await physics_frame
-	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=3:
+	if hd_scene_041.level.photo_material_count!=7 or hd_scene_041.level.model_textures.size()!=9:
 		fail("photographic art and rendered meshes loaded")
 		return
 	for key_041 in hd_scene_041.level.model_textures:
@@ -1970,6 +1970,30 @@ func _run() -> void:
 	hd_scene_041.queue_free()
 	await process_frame
 	print("PASS 0.41 photographic materials, rendered props and layered ambience")
+	var rendered_042 := {}
+	for stage_042 in range(4):
+		var world_042 = level_script_032.new()
+		world_042.campaign_stage = stage_042
+		world_042.open_campaign = true
+		root.add_child(world_042)
+		await physics_frame
+		if world_042.model_textures.size()!=9:
+			fail("complete model library")
+			return
+		for item_042 in world_042.props:
+			var kind_042 := str(item_042["kind"])
+			var style_042 := str(item_042.get("style",""))
+			if world_042.model_textures.has(style_042):
+				rendered_042[style_042] = true
+			elif world_042.model_textures.has(kind_042) and not world_042.theme_textures.has(style_042):
+				rendered_042[kind_042] = true
+		world_042.queue_free()
+		await process_frame
+	# Three new models also serve legacy maps (loose crates, transformer, sofas).
+	if not rendered_042.has("push_crate") or not rendered_042.has("tool_cabinet"):
+		fail("model library integrated in actual campaign")
+		return
+	print("PASS 0.42 nine licensed props and themed render selection")
 
 
 

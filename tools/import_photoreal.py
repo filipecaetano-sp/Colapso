@@ -19,9 +19,12 @@ MATERIALS={
  "road":("asphalt_floor",2048),
  "rubble":("cracked_concrete",1024),
 }
-MODELS={"push_crate":"wooden_military_crate","barrel":"barrel_03","rack":"painted_wooden_cabinet_02"}
+MODELS={"push_crate":"wooden_military_crate","barrel":"barrel_03","rack":"painted_wooden_cabinet_02",
+        "crate":"wooden_crate_02","desk":"metal_office_desk","sofa":"sofa_02",
+        "tool_cabinet":"metal_tool_chest","transformer":"utility_box_01","bench":"industrial_coffee_table"}
 UA="COLAPSO game asset build/1.0 (https://github.com/filipecaetano-sp/Colapso)"
 LIMIT=96*1024*1024
+CACHE=ROOT/".asset-download-cache"
 def fetch(url,limit=LIMIT):
     if urlparse(url).scheme!="https" or urlparse(url).hostname not in {"api.polyhaven.com","dl.polyhaven.org","cdn.polyhaven.com","polyhaven.com","www.polyhaven.com"}:
         raise ValueError("Unexpected source host: "+url)
@@ -37,26 +40,48 @@ def fetch(url,limit=LIMIT):
 def files(asset):
     return json.loads(fetch("https://api.polyhaven.com/files/"+asset,4*1024*1024))
 def verified(entry):
-    data=fetch(entry["url"])
-    if entry.get("md5") and hashlib.md5(data).hexdigest()!=entry["md5"]:
-        raise ValueError("Source checksum mismatch "+entry["url"])
-    if entry.get("size") and len(data)!=entry["size"]:
-        raise ValueError("Source size mismatch "+entry["url"])
+    url=entry["url"]
+    key=hashlib.sha256(url.encode()).hexdigest()
+    path=CACHE/key
+    def valid(data):
+        return (not entry.get("md5") or hashlib.md5(data).hexdigest()==entry["md5"]) and (not entry.get("size") or len(data)==entry["size"])
+    if path.is_file() and entry.get("md5"):
+        data=path.read_bytes()
+        if len(data)<=LIMIT and valid(data):
+            return data
+        path.unlink()
+    data=fetch(url)
+    if not valid(data):
+        raise ValueError("Source checksum or size mismatch "+url)
+    if entry.get("md5"):
+        CACHE.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(data)
     return data
 def map_entry(info,kind,res):
-    for key in (kind,kind.lower(),kind.capitalize()):
-        if key in info:
-            data=info[key][res]
-            return data.get("jpg") or data.get("png")
-    raise ValueError("Map unavailable "+kind)
+    aliases={"diff":("diffuse","diff","color","colour","albedo","basecolor","basecolour","col"),
+             "ao":("ao","ambientocclusion")}
+    def normalize(key):
+        return "".join(c for c in key.lower() if c.isalnum())
+    groups={normalize(k):v for k,v in info.items() if isinstance(v,dict)}
+    for alias in aliases.get(kind,(kind,)):
+        group=groups.get(normalize(alias),{})
+        data=group.get(res,{})
+        for fmt in ("jpg","jpeg","png"):
+            entry=data.get(fmt)
+            if isinstance(entry,dict) and entry.get("url"):
+                return entry
+    raise ValueError(f"Map unavailable {kind} {res}; API keys: {sorted(info)}")
 def record(report,path,asset,sources,method):
     img=Image.open(path)
     report[path.name]={"source":"https://polyhaven.com/a/"+asset,"license":"CC0 1.0","author":"Poly Haven contributors","files":sources,"transformation":method,"sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"width":img.width,"height":img.height}
 def material(report,kind,asset,size):
     info=files(asset)
+    print("Resolving material",asset,"channels",sorted(info),flush=True)
     entry=map_entry(info,"diff","2k")
     img=Image.open(io.BytesIO(verified(entry))).convert("RGB")
     # Retain true 2K source; downsample only small-scale materials.
+    if min(img.size)<size:
+        raise ValueError(f"Source {asset} smaller than required {size}: {img.size}")
     img=img.resize((size,size),Image.Resampling.LANCZOS)
     sources=[entry["url"]]
     try:
@@ -73,6 +98,7 @@ def material(report,kind,asset,size):
     print("Photographic material",kind,img.size,flush=True)
 def model(report,kind,asset):
     info=files(asset)
+    print("Resolving model",asset,"channels",sorted(info),flush=True)
     node=info["gltf"]["2k"]["gltf"]
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
@@ -111,5 +137,7 @@ def main():
     for kind,(asset,size) in MATERIALS.items(): material(report,kind,asset,size)
     for kind,asset in MODELS.items(): model(report,kind,asset)
     manifest.write_text(json.dumps(report,indent=2),encoding="utf-8")
+    assert len([k for k in report if k.startswith("render_")])==len(MODELS)
     print("PASS 0.41 seven photographic materials and three 3D-rendered props")
+    print("PASS 0.42 nine licensed 3D-rendered props")
 if __name__=="__main__": main()
