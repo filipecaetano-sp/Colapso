@@ -1148,6 +1148,7 @@ func _run() -> void:
 	root.add_child(lighting)
 	lighting.set_physics_process(false)
 	await physics_frame
+	lighting.set_environment_period(0)
 	lighting.sector = 2
 	lighting.player.position = Vector2(2910,640)
 	lighting._update_environment_lighting(1.0,false)
@@ -2093,6 +2094,7 @@ func _run() -> void:
 			if material_texture.get_width()!=(256 if id_031=="oil" else 2048):
 				fail("material raster dimensions")
 				return
+		material_scene.set_environment_period(0)
 		material_scene.sector = 1
 		material_scene.player.position = Vector2(1800,640)
 		var revision_031: int = material_scene.level.nav_revision
@@ -3046,6 +3048,72 @@ func _run() -> void:
 	shadows_039.queue_free()
 	await process_frame
 	print("PASS 0.39 bounded dynamic shadows, moving occluders and fallback")
+	var environment_075 = preload("res://systems/environment.gd")
+	if environment_075.period_for_roll(0.1)!=0 or environment_075.period_for_roll(0.5)!=1 or environment_075.period_for_roll(0.9)!=2:
+		fail("random period mapping")
+		return
+	var env_scene_075 = load("res://scenes/campaign_2.tscn").instantiate()
+	env_scene_075.profile_path = PATH
+	env_scene_075.environment_seed_override = 24075
+	env_scene_075.environment_period_override = 0
+	root.add_child(env_scene_075)
+	env_scene_075.set_physics_process(false)
+	await physics_frame
+	env_scene_075.player.position = env_scene_075.level.world_entry
+	env_scene_075.set_environment_period(0)
+	env_scene_075._update_environment_lighting(1.0,false)
+	var day_075: float = env_scene_075.ambient_light.color.get_luminance()
+	var fixed_075: Array = env_scene_075.environment_system.fixtures.duplicate(true)
+	env_scene_075.set_environment_period(2)
+	env_scene_075._update_environment_lighting(1.0,false)
+	if env_scene_075.ambient_light.color.get_luminance()>=day_075*0.65 or env_scene_075.lamp.energy<0.9 or fixed_075.size()<8:
+		fail("night contrast, lamp and fixed source coverage")
+		return
+	var visible_075 := 0
+	for light_075 in env_scene_075.scene_lights+env_scene_075.extra_scene_lights:
+		if light_075.visible:
+			visible_075 += 1
+			var anchored_075 := false
+			for item_075 in fixed_075:
+				if light_075.position==item_075["at"]:
+					anchored_075 = true
+			if not anchored_075:
+				fail("light must be anchored to map")
+				return
+	if visible_075<1 or visible_075>8:
+		fail("bounded visible night fixtures")
+		return
+	env_scene_075.player.position = env_scene_075.level.annex_rooms[0].get_center()
+	env_scene_075._update_environment_lighting(1.0,true)
+	if env_scene_075.environment_system.fixtures!=fixed_075:
+		fail("fixtures cannot move with camera")
+		return
+	env_scene_075.fx.blast(env_scene_075.player.position)
+	env_scene_075._update_blast_lighting()
+	if not env_scene_075.blast_lights[0].visible or env_scene_075.blast_lights[0].energy<=0.0:
+		fail("explosion emits local light")
+		return
+	env_scene_075.fx.advance(1.0)
+	env_scene_075._update_blast_lighting()
+	if env_scene_075.blast_lights[0].visible:
+		fail("temporary explosion light released")
+		return
+	var fx_075 = preload("res://systems/fx.gd")
+	if fx_075.fragment_height(0.0,10.0,0.3)!=0.0 or fx_075.fragment_height(0.35,10.0,0.3)<9.9 or fx_075.fragment_height(0.85,10.0,0.3)>3.01 or fx_075.fragment_height(1.0,10.0,0.3)!=0.0:
+		fail("ballistic fragment and rebound")
+		return
+	var crate_075 = env_scene_075.level.mobile_crates.keys()[0]
+	env_scene_075.level.add_crate_impulse(crate_075,Vector2.RIGHT*80.0)
+	if not env_scene_075.level.crate_impulses.has(crate_075):
+		fail("crate impulse registration")
+		return
+	env_scene_075.level.damage_prop(crate_075,999.0)
+	if env_scene_075.level.crate_impulses.has(crate_075):
+		fail("crate impulse cleanup")
+		return
+	env_scene_075.queue_free()
+	await process_frame
+	print("PASS 0.75 randomized environment, anchored lighting, blast lights and physical debris")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

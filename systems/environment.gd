@@ -1,0 +1,141 @@
+extends Node2D
+# Independent visual RNG: weather and lighting never consume loot/combat rolls.
+const DAY := 0
+const DUSK := 1
+const NIGHT := 2
+const MAX_FIXTURES := 140
+const MAX_LOCAL_LIGHTS := 8
+var rng := RandomNumberGenerator.new()
+var period := DAY
+var fixtures: Array[Dictionary] = []
+var rain_base := 0.0
+var rain_goal := 0.0
+var rain_now := 0.0
+var weather_left := 0.0
+var lightning_left := 0.0
+var lightning := 0.0
+var visual_darkness := 0.0
+
+static func period_for_roll(roll: float) -> int:
+	return DAY if roll<0.45 else (DUSK if roll<0.65 else NIGHT)
+
+func configure(seed_value: int,base_rain: float) -> void:
+	rng.seed = seed_value
+	set_period(period_for_roll(rng.randf()))
+	rain_base = clampf(base_rain,0.0,1.0)
+	rain_goal = rain_base
+	rain_now = rain_base
+	weather_left = rng.randf_range(22.0,48.0)
+	lightning_left = rng.randf_range(12.0,30.0)
+
+func set_period(value: int) -> void:
+	period = clampi(value,DAY,NIGHT)
+	visual_darkness = [0.12,0.62,1.0][period]
+	queue_redraw()
+
+func advance_weather(delta: float,indoors: bool) -> void:
+	weather_left -= delta
+	if weather_left<=0.0:
+		weather_left = rng.randf_range(24.0,52.0)
+		rain_goal = clampf(rain_base+rng.randf_range(-0.20,0.46),maxf(0.0,rain_base-0.20),1.0)
+		if rain_base<0.1 and rng.randf()<0.50:
+			rain_goal = 0.0
+	rain_now = move_toward(rain_now,rain_goal,delta*0.035)
+	lightning = move_toward(lightning,0.0,delta*0.75)
+	lightning_left -= delta
+	if lightning_left<=0.0:
+		lightning_left = rng.randf_range(15.0,38.0)
+		if not indoors and rain_now>0.66:
+			lightning = 0.16
+
+func ambient_for(outside: Color,interior: Color,indoors: bool,rain: float) -> Color:
+	var day_tint := outside if not indoors else interior
+	var dusk_tint := (outside*Color(0.73,0.60,0.62)) if not indoors else interior*Color(0.87,0.84,0.87)
+	var night_tint := Color(0.25,0.31,0.41).lerp(outside*Color(0.45,0.51,0.60),0.25) if not indoors else interior*Color(0.74,0.79,0.86)
+	var result: Color = [day_tint,dusk_tint,night_tint][period]
+	if not indoors:
+		result = result.lerp(result*Color(0.79,0.87,0.96),clampf(rain,0.0,1.0)*0.42)
+		result = result.lerp(Color(0.76,0.83,0.94),lightning)
+	return result
+
+func lamp_energy(indoors: bool) -> float:
+	return (0.76 if indoors else 0.24) if period==DAY else ((0.90 if indoors else 0.70) if period==DUSK else (1.02 if indoors else 1.12))
+
+func _add_fixture(at: Vector2,kind: String,room: Rect2=Rect2()) -> void:
+	if fixtures.size()>=MAX_FIXTURES:
+		return
+	for item in fixtures:
+		var existing: Vector2 = item["at"]
+		if existing.distance_squared_to(at)<72.0*72.0:
+			return
+	fixtures.append({"at":at,"kind":kind,"room":room,"id":fixtures.size()})
+
+func build_fixtures(level) -> void:
+	fixtures.clear()
+	# Fixed overhead fixtures are anchored to actual rooms and outdoor
+	# walkable cells; their positions never follow the camera.
+	for raw in level.interiors:
+		var room: Rect2 = raw
+		if room.size.x<120.0 or room.size.y<100.0:
+			continue
+		_add_fixture(room.get_center(),"room",room)
+		if room.size.x>440.0:
+			_add_fixture(room.get_center()+Vector2(room.size.x*0.25,0),"room",room)
+	for facility in level.polygon_facilities:
+		var bounds: Rect2 = facility["bounds"]
+		_add_fixture(bounds.get_center(),"room",bounds)
+	for sector in range(3):
+		var origin := float(sector)*1200.0
+		for offset in [Vector2(160,425),Vector2(810,845),Vector2(1060,620),Vector2(420,640),Vector2(610,1130),Vector2(220,1850),Vector2(820,2100)]:
+			var at: Vector2 = Vector2(origin,0)+offset
+			if level.spawn_cell_clear(at) and not level.is_inside(at):
+				_add_fixture(at,"emergency" if sector==2 and fixtures.size()%3==0 else "street")
+	for yy in range(240,level.HEIGHT-100,380):
+		for xx in range(200,level.WIDTH-100,420):
+			var at := Vector2(xx,yy)
+			if level.spawn_cell_clear(at) and not level.is_inside(at):
+				_add_fixture(at,"street")
+	queue_redraw()
+
+func nearest_fixtures(at: Vector2,inside: bool,limit: int) -> Array[Dictionary]:
+	var ranked: Array[Dictionary] = []
+	for item in fixtures:
+		var point: Vector2 = item["at"]
+		var distance := point.distance_squared_to(at)
+		if distance>1050.0*1050.0:
+			continue
+		var room: Rect2 = item["room"]
+		var occupied := inside and room.has_point(at)
+		ranked.append({"item":item,"score":distance-(1000000.0 if occupied else 0.0)})
+	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])<float(b["score"]))
+	var result: Array[Dictionary] = []
+	for i in range(mini(clampi(limit,0,MAX_LOCAL_LIGHTS),ranked.size())):
+		result.append(ranked[i]["item"])
+	return result
+
+func fixture_color(item: Dictionary,theme: Color) -> Color:
+	match str(item["kind"]):
+		"emergency": return Color("#f59767")
+		"room": return theme
+		_: return Color("#ffd3a0")
+
+func fixture_energy(item: Dictionary,clock: float) -> float:
+	var kind := str(item["kind"])
+	var base := (0.57 if kind=="room" else 0.16) if period==DAY else ((0.72 if kind=="room" else 0.62) if period==DUSK else (0.87 if kind=="room" else 0.96))
+	var phase := float(item["id"])*1.73
+	return maxf(0.05,base+(sin(clock*2.5+phase)*0.065 if kind=="emergency" else 0.0))
+
+func _draw() -> void:
+	for item in fixtures:
+		var at: Vector2 = item["at"]
+		var room := str(item["kind"])=="room"
+		var tint := Color("#d3e2df") if room else Color("#ffd19a")
+		if str(item["kind"])=="emergency":
+			tint = Color("#f18c64")
+		if room:
+			draw_rect(Rect2(at-Vector2(14,6),Vector2(28,12)),Color(0.14,0.17,0.18,0.95))
+			draw_rect(Rect2(at-Vector2(11,3),Vector2(22,6)),tint.lerp(Color(0.33,0.38,0.39),0.32*(1.0-visual_darkness)))
+		else:
+			draw_circle(at+Vector2(4,5),12.0,Color(0.05,0.06,0.07,0.50))
+			draw_circle(at,8.0,Color("#30383a"))
+			draw_circle(at,5.0,tint.lerp(Color("#827b67"),0.48*(1.0-visual_darkness)))

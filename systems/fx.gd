@@ -11,6 +11,15 @@ var blasts: Array[Dictionary] = []
 var particles: Array[Dictionary] = []
 const MAX_PARTICLES := 220
 const MAX_FRAGMENTS := 64
+const DEBRIS_GRAVITY := 280.0
+
+static func fragment_height(progress: float,peak: float,bounce: float) -> float:
+	var p := clampf(progress,0.0,1.0)
+	if p<0.70:
+		var flight := p/0.70
+		return 4.0*peak*flight*(1.0-flight)
+	var rebound := (p-0.70)/0.30
+	return 4.0*peak*bounce*rebound*(1.0-rebound)
 var fragments: Array[Dictionary] = []
 
 func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2.ZERO) -> void:
@@ -29,7 +38,9 @@ func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2
 		if not hit.is_empty():
 			target = hit["position"]-direction*2.0
 		var life := randf_range(0.35,0.65)
-		fragments.append({"start":start,"end":target,"time":life,"life":life,"spin":randf_range(-4.0,4.0),"size":Vector2(randf_range(6,14),randf_range(3,6)) if material=="wood" else Vector2(randf_range(4,9),randf_range(4,8)),"color":tint})
+		var restitution := 0.30 if material=="metal" else (0.20 if material=="wood" else 0.10)
+		var peak := DEBRIS_GRAVITY*pow(life*0.70,2.0)/8.0+randf_range(4.0,10.0)
+		fragments.append({"start":start,"end":target,"time":life,"life":life,"peak":peak,"bounce":restitution,"spin":randf_range(-5.0,5.0),"size":Vector2(randf_range(6,14),randf_range(3,6)) if material=="wood" else Vector2(randf_range(4,9),randf_range(4,8)),"color":tint})
 	queue_redraw()
 func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,life: float) -> void:
 	for i in range(count):
@@ -112,7 +123,7 @@ func _draw() -> void:
 	for fragment in fragments:
 		var progress := 1.0-clampf(float(fragment["time"])/float(fragment["life"]),0.0,1.0)
 		var at: Vector2 = fragment["start"].lerp(fragment["end"],1.0-pow(1.0-progress,2.0))
-		var height := sin(progress*PI)*15.0
+		var height := fragment_height(progress,float(fragment["peak"]),float(fragment["bounce"]))
 		var tint: Color = fragment["color"]
 		var dims: Vector2 = fragment["size"]
 		draw_ellipse_shadow(at,dims)

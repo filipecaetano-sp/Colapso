@@ -46,6 +46,10 @@ var boss_reinforcement_timer := 0.0
 var operation
 var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
+const EnvironmentSystem = preload("res://systems/environment.gd")
+var environment_system = null
+var environment_seed_override := -1
+var environment_period_override := -1
 var weather
 var groan_timer := 1.0
 const Devices = preload("res://systems/objective_devices.gd")
@@ -159,7 +163,9 @@ const NEUTRAL_LIGHT = preload("res://assets/art/neutral_light.svg")
 var shadow_quality_enabled := true
 var local_shadow_index := -1
 var lighting_refresh_left := 0.0
-var cached_room_lights: Array[Vector2] = []
+var extra_scene_lights: Array[PointLight2D] = []
+var blast_lights: Array[PointLight2D] = []
+var selected_fixtures: Array[Dictionary] = []
 
 func _configure_soft_shadows(light: PointLight2D) -> void:
 	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5 if graphics_tier==3 else Light2D.SHADOW_FILTER_NONE
@@ -171,7 +177,7 @@ func set_dynamic_shadows(enabled: bool) -> void:
 	shadow_quality_enabled = enabled
 	if is_instance_valid(lamp):
 		lamp.shadow_enabled = enabled
-	for light in scene_lights:
+	for light in scene_lights+extra_scene_lights:
 		light.shadow_enabled = false
 	local_shadow_index = -1
 	lighting_refresh_left = 0.0
@@ -246,13 +252,21 @@ func _ready() -> void:
 	sound.listener = player
 	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
-	weather.wind_enabled = level.open_campaign
+	weather.wind_enabled = true
 	weather.particle_limit = int(Graphics.RAIN_COUNT[graphics_tier])
 	weather.z_index = 4
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
 	if Campaign.valid(campaign_stage):
 		weather.target_intensity = float(Campaign.STAGES[campaign_stage]["rain"])
 	player.add_child(weather)
+	environment_system = EnvironmentSystem.new()
+	environment_system.z_index = -1
+	var visual_seed: int = environment_seed_override if environment_seed_override>=0 else int(Time.get_ticks_usec())
+	environment_system.configure(visual_seed,weather.target_intensity)
+	if environment_period_override>=0:
+		environment_system.set_period(environment_period_override)
+	environment_system.build_fixtures(level)
+	add_child(environment_system)
 	_build_lighting()
 	_build_hud()
 	_update_hud()
@@ -280,6 +294,7 @@ func _physics_process(delta: float) -> void:
 		if movement.dot(contact.get_normal())<-0.2:
 			if level.push_crate(contact.get_collider(),-contact.get_normal(),delta):
 				break
+	level.advance_crate_impulses(delta)
 	_update_camera(delta,movement,aim)
 	tactical_map.update_map(delta,sector,sector_clear)
 	if movement.length()>0.2:
@@ -328,6 +343,8 @@ func _physics_process(delta: float) -> void:
 	_collect_weapon_cache()
 	gear_notice_left = maxf(0.0,gear_notice_left-delta)
 	var inside: bool = level.is_inside(player.position)
+	environment_system.advance_weather(delta,inside)
+	weather.target_intensity = environment_system.rain_now
 	weather.advance(delta,inside)
 	sound.mix_environment(inside,delta,weather.target_intensity,weather.wind)
 	groan_timer -= delta
@@ -349,8 +366,9 @@ func _physics_process(delta: float) -> void:
 	_process_blasts()
 	_advance_boss_reinforcements(delta)
 	flash_left = maxf(0.0,flash_left-delta)
-	glow.energy = flash_left*9.0
+	glow.energy = flash_left*(15.0 if environment_system.period==EnvironmentSystem.NIGHT else 9.0)
 	fx.advance(delta)
+	_update_blast_lighting()
 	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
 	if is_instance_valid(field_objectives):
 		_advance_exploration_ambush(delta,player.position.distance_to(before_exploration_move))
@@ -962,6 +980,8 @@ func shoot() -> bool:
 			sound.play_at("impact",entry["at"],-23)
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
 	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
+	var muzzle_wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(origin,visual_muzzle,1))
+	glow.position = visual_muzzle-origin if muzzle_wall.is_empty() else Vector2.ZERO
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
@@ -1079,7 +1099,9 @@ func _process_blasts() -> void:
 					exposed.append(body)
 		for body in exposed:
 			if is_instance_valid(body):
+				var impulse: Vector2 = at.direction_to(body.position)*140.0
 				_hit_prop(body,90.0,at.direction_to(body.position)*220.0)
+				level.add_crate_impulse(body,impulse)
 func _advance_corpses(delta: float) -> void:
 	for i in range(corpses.size()-1,-1,-1):
 		var entry: Dictionary = corpses[i]
@@ -1089,6 +1111,11 @@ func _advance_corpses(delta: float) -> void:
 			corpses.remove_at(i)
 		else:
 			entry["node"].art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
+func set_environment_period(value: int) -> void:
+	environment_system.set_period(value)
+	lighting_refresh_left = 0.0
+	_update_environment_lighting(1.0,level.is_inside(player.position))
+
 func _build_lighting() -> void:
 	ambient_light = CanvasModulate.new()
 	ambient_light.color = Color(0.76,0.78,0.74)
@@ -1107,95 +1134,82 @@ func _build_lighting() -> void:
 	glow.energy = 0.0
 	glow.color = Color("#ffd2a0")
 	player.add_child(glow)
-	if mission_mode=="operation" or level.chapter_layout:
-		for i in range(3):
-			var local_light := PointLight2D.new()
-			local_light.texture = NEUTRAL_LIGHT
-			_configure_soft_shadows(local_light)
-			local_light.texture_scale = 1.65 if i==0 else 1.35
-			local_light.energy = 0.0
-			add_child(local_light)
+	for i in range(EnvironmentSystem.MAX_LOCAL_LIGHTS):
+		var local_light := PointLight2D.new()
+		local_light.texture = NEUTRAL_LIGHT
+		_configure_soft_shadows(local_light)
+		local_light.texture_scale = 2.0
+		local_light.energy = 0.0
+		local_light.visible = false
+		add_child(local_light)
+		if i<3:
 			scene_lights.append(local_light)
-		_update_environment_lighting(1.0,false)
+		else:
+			extra_scene_lights.append(local_light)
+	for i in range(2):
+		var effect := PointLight2D.new()
+		effect.texture = LIGHT_TEXTURE
+		effect.texture_scale = 2.2
+		effect.color = Color("#ffb370")
+		effect.energy = 0.0
+		effect.visible = false
+		add_child(effect)
+		blast_lights.append(effect)
+	_update_environment_lighting(1.0,level.is_inside(player.position))
+
+func _update_blast_lighting() -> void:
+	for i in range(blast_lights.size()):
+		var effect := blast_lights[i]
+		var index: int = fx.blasts.size()-1-i
+		effect.visible = index>=0 and i< (2 if graphics_tier>=2 else 1)
+		if effect.visible:
+			var entry: Dictionary = fx.blasts[index]
+			effect.position = entry["at"]
+			var amount := clampf(float(entry["time"])/0.55,0.0,1.0)
+			effect.energy = amount*amount*1.7
+			effect.texture_scale = 2.0+(1.0-amount)*0.9
+		else:
+			effect.energy = 0.0
 
 func _update_environment_lighting(delta: float,inside: bool) -> void:
-	var outside := Color(0.72,0.75,0.76) if mission_mode=="operation" else Color(0.76,0.78,0.74)
+	var outside := Color(0.81,0.84,0.80) if mission_mode!="operation" else Color(0.77,0.80,0.81)
 	if mission_mode=="operation" and sector==2:
-		outside = Color(0.66,0.67,0.72)
-	var interior_tint := Color(0.48,0.51,0.54)
+		outside = Color(0.70,0.73,0.80)
+	var interior_tint := Color(0.51,0.55,0.58)
+	var tint := Color("#d9e3e4")
 	if level.chapter_layout:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
-	# Preserve legibility: ambient values are bounded rather than plunging rooms into black.
-	var rain_amount: float = clampf(weather.target_intensity,0.0,1.0)
-	if not inside:
-		outside = outside.lerp(outside*Color(0.83,0.89,0.97),rain_amount*0.45)
-	ambient_light.color = ambient_light.color.lerp(interior_tint if inside else outside,minf(1.0,delta*2.0))
-	lamp.energy = lerpf(lamp.energy,0.82 if inside else 0.37,minf(1.0,delta*2.0))
+		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
+	ambient_light.color = ambient_light.color.lerp(environment_system.ambient_for(outside,interior_tint,inside,weather.target_intensity),minf(1.0,delta*2.0))
+	lamp.energy = lerpf(lamp.energy,environment_system.lamp_energy(inside),minf(1.0,delta*3.0))
+	lamp.texture_scale = 2.75 if environment_system.period==EnvironmentSystem.NIGHT else 2.4
 	lamp.shadow_enabled = shadow_quality_enabled
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
-	var refresh_lighting := lighting_refresh_left<=0.0
-	if refresh_lighting:
-		lighting_refresh_left = 0.125 if graphics_tier==3 else 0.25
+	if lighting_refresh_left<=0.0:
+		lighting_refresh_left = 0.15 if graphics_tier>=2 else 0.30
 		if shadow_quality_enabled:
 			level.refresh_shadow_occluders(player.position)
-	light_clock = fposmod(light_clock+delta,60.0)
-	if scene_lights.size()!=3:
-		return
-	var x := sector*1200.0
-	var placements := [Vector2(x+160,425),Vector2(x+810,845),Vector2(x+1060,620)]
-	var tint: Color = [Color("#e5b778"),Color("#b2d0dd"),Color("#e17e68")][sector]
-	if level.chapter_layout:
-		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
-		# Reuse the same three-light pool, one at each room entrance and one in the yard.
-		if level.world_plan.is_empty():
-			var room_a: Rect2 = level.interiors[sector*2]
-			var room_b: Rect2 = level.interiors[sector*2+1]
-			placements = [Vector2(room_a.get_center().x,room_a.end.y+35.0),Vector2(room_b.get_center().x,room_b.position.y-35.0),Vector2(x+650,640)]
-		else:
-			if refresh_lighting or cached_room_lights.size()!=3:
-				var fixtures: Array[Vector2] = []
-				for room in level.annex_rooms:
-					var rect: Rect2 = room
-					fixtures.append(rect.get_center())
-				fixtures.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.distance_squared_to(player.position)<b.distance_squared_to(player.position))
-				cached_room_lights.assign(fixtures.slice(0,3))
-			placements = [cached_room_lights[0],cached_room_lights[1],cached_room_lights[2]]
-	if player.position.y>1440.0 and level.world_plan.is_empty():
-		var local_sector := clampi(floori(player.position.x/1200.0),0,2)
-		placements = [level.annex_light_anchors[local_sector*3],level.annex_light_anchors[local_sector*3+1],level.annex_light_anchors[local_sector*3+2]]
-	# Place a fixture inside the occupied room instead of lighting only the courtyard.
-	if inside:
-		for rect in level.interiors:
-			var room: Rect2 = rect
-			if room.has_point(player.position) and room.size.x>180.0 and room.size.y>140.0:
-				placements[0] = room.get_center()+Vector2(-room.size.x*0.17,-room.size.y*0.16)
-				break
-		for item in level.polygon_facilities:
-			if Geometry2D.is_point_in_polygon(player.position,item["polygon"]):
-				var bounds: Rect2 = item["bounds"]
-				placements[0] = bounds.get_center()
-				break
-	var nearest_shadow := -1
-	var nearest_distance := 540.0
-	for i in range(scene_lights.size()):
-		var local_light := scene_lights[i]
-		local_light.position = placements[i]
-		local_light.color = tint if i!=2 else Color("#d8c3a4")
-		var emergency: bool = (mission_mode=="operation" and sector==2) or (level.chapter_layout and campaign_stage==1)
-		if emergency and i==0:
-			local_light.color = Color("#e39972")
-		var flicker := 0.055*sin(light_clock*3.4+i)+0.022*sin(light_clock*11.0) if emergency and i==0 else 0.0
-		local_light.energy = (0.52 if inside and i==0 else 0.36)+flicker
-		var distance: float = local_light.position.distance_to(player.position)
-		local_light.visible = i<int(Graphics.LIGHT_COUNT[graphics_tier]) and distance<850.0
-		if local_light.visible and distance<nearest_distance:
-			nearest_shadow = i
-			nearest_distance = distance
-	# At most two shadow maps: the player lamp plus one nearby fixture.
-	local_shadow_index = nearest_shadow if shadow_quality_enabled and graphics_tier==3 else -1
-	for i in range(scene_lights.size()):
-		scene_lights[i].shadow_enabled = i==local_shadow_index
+		selected_fixtures = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[graphics_tier]))
+	light_clock = fposmod(light_clock+delta,120.0)
+	var pool: Array = scene_lights+extra_scene_lights
+	local_shadow_index = -1
+	for i in range(pool.size()):
+		var fixture: PointLight2D = pool[i]
+		fixture.visible = i<selected_fixtures.size()
+		fixture.shadow_enabled = false
+		if not fixture.visible:
+			fixture.energy = 0.0
+			continue
+		var item: Dictionary = selected_fixtures[i]
+		fixture.position = item["at"]
+		fixture.color = environment_system.fixture_color(item,tint)
+		fixture.texture_scale = 1.85 if str(item["kind"])=="room" else 2.35
+		fixture.energy = environment_system.fixture_energy(item,light_clock)
+		# Keep two shadow maps maximum: player's lamp plus nearest fixture.
+		if i==0 and shadow_quality_enabled and graphics_tier==3:
+			fixture.shadow_enabled = true
+			local_shadow_index = 0
 func _collect() -> void:
 	for i in range(permanent_drops.size()-1,-1,-1):
 		if player.position.distance_to(permanent_drops[i]["at"])<42.0:

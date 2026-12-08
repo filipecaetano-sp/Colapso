@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.selected_fixtures.size()>8 or scene.blast_lights.size()!=2 or scene.environment_system.fixtures.size()>140:
+				push_error("BENCHMARK FAILED environment budget")
+				quit(1)
+				return
 			if scene.level.route_cache.size()>scene.level.ROUTE_CACHE_LIMIT:
 				push_error("BENCHMARK FAILED route cache capacity")
 				quit(1)

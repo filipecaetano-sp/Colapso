@@ -115,6 +115,9 @@ var annex_rooms: Array[Rect2] = []
 var room_clutter: Array[Rect2] = []
 var mobile_crates: Dictionary = {}
 const PUSH_SPEED := 95.0
+const CRATE_DRAG := 150.0
+const MAX_CRATE_IMPULSE := 95.0
+var crate_impulses: Dictionary = {}
 var nav := AStarGrid2D.new()
 var authored_operation := false
 var campaign_stage := -1
@@ -769,11 +772,34 @@ func _crate_cell_signature(rect: Rect2) -> Rect2i:
 	return Rect2i(start,end-start)
 
 func push_crate(body: Object,movement: Vector2,delta: float) -> bool:
-	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or movement.length_squared()<0.04:
+	if _move_crate(body,movement.limit_length()*PUSH_SPEED*clampf(delta,0.0,0.05)):
+		crate_impulses[body] = movement.limit_length()*30.0
+		return true
+	return false
+
+func add_crate_impulse(body: Object,impulse: Vector2) -> void:
+	if is_instance_valid(body) and mobile_crates.has(body) and damageables.has(body):
+		var current: Vector2 = crate_impulses.get(body,Vector2.ZERO)
+		crate_impulses[body] = (current+impulse*0.48).limit_length(MAX_CRATE_IMPULSE)
+
+func advance_crate_impulses(delta: float) -> void:
+	var step := clampf(delta,0.0,0.05)
+	for body in crate_impulses.keys():
+		if not is_instance_valid(body) or not mobile_crates.has(body):
+			crate_impulses.erase(body)
+			continue
+		var motion: Vector2 = crate_impulses[body]
+		if motion.length()<3.0 or not _move_crate(body,motion*step):
+			crate_impulses.erase(body)
+		else:
+			crate_impulses[body] = motion.move_toward(Vector2.ZERO,CRATE_DRAG*step)
+
+func _move_crate(body: Object,displacement: Vector2) -> bool:
+	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or displacement.length_squared()<0.0001:
 		return false
 	var item: Dictionary = damageables[body]
 	var current: Rect2 = item["rect"]
-	var next := Rect2(current.position+movement.limit_length()*PUSH_SPEED*clampf(delta,0.0,0.05),current.size)
+	var next := Rect2(current.position+displacement,current.size)
 	var zone: Rect2 = mobile_crates[body]["zone"]
 	if not zone.encloses(next):
 		return false
@@ -1067,6 +1093,7 @@ func damage_prop(body: Object,amount: float) -> Dictionary:
 	var kind: String = item["kind"]
 	damageables.erase(body)
 	mobile_crates.erase(body)
+	crate_impulses.erase(body)
 	opening_doors.erase(body)
 	for id in interior_doors.keys():
 		if interior_doors[id]==body:

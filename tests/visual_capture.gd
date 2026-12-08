@@ -758,5 +758,28 @@ func _run() -> void:
 		await process_frame
 	DirAccess.remove_absolute(profile_046+".graphics")
 	print("PASS 0.46 hospital and tactical equipment captures low and ultra")
+	var environment_view_075 = load("res://scenes/campaign_2.tscn").instantiate()
+	environment_view_075.environment_seed_override = 24075
+	environment_view_075.environment_period_override = 0
+	root.add_child(environment_view_075)
+	environment_view_075.set_physics_process(false)
+	environment_view_075.player.position = environment_view_075.level.world_entry
+	environment_view_075.camera.reset_smoothing()
+	for period_075 in [0,1,2]:
+		environment_view_075.weather.target_intensity = 0.85 if period_075==2 else 0.0
+		environment_view_075.weather.advance(1.0,false)
+		environment_view_075.set_environment_period(period_075)
+		environment_view_075._update_environment_lighting(1.0,false)
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		var frame_075 := root.get_texture().get_image()
+		if frame_075.is_empty() or frame_075.save_png(out.path_join("environment_period_%d.png" % period_075))!=OK:
+			push_error("CAPTURE FAILED environment period")
+			quit(1)
+			return
+	environment_view_075.sound.stop_all()
+	environment_view_075.queue_free()
+	await process_frame
+	print("PASS 0.75 daytime, dusk and rainy night captures")
 	await create_timer(0.15).timeout
 	quit(0)
