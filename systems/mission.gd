@@ -1163,7 +1163,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 		if not is_instance_valid(field_objectives) and mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
 			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
 			queue_redraw()
-		var defeated_boss := enemy==active_boss
+		var defeated_boss: bool = enemy==active_boss
 		if defeated_boss:
 			active_boss = null
 			tactical_map.boss = null
@@ -1275,7 +1275,9 @@ func _advance_corpses(delta: float) -> void:
 			corpses.remove_at(i)
 		else:
 			var body = entry["node"]
-			var wet := atmosphere_layer.wetness>0.45 and not level.is_inside(body.position) if body.corpse_velocity.length_squared()>4.0 else false
+			var wet: bool = false
+			if body.corpse_velocity.length_squared()>4.0:
+				wet = float(atmosphere_layer.wetness)>0.45 and not level.is_inside(body.position)
 			body.advance_corpse(delta,wet)
 func set_environment_period(value: int) -> void:
 	environment_system.set_period(value)
