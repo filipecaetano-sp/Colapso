@@ -3357,6 +3357,57 @@ func _run() -> void:
 	scene_084.queue_free()
 	await process_frame
 	print("PASS 0.84 electrical faults, material audio, roof-aware smoke and bounded impacts")
+	var audit_085 = load("res://scenes/campaign_2.tscn").instantiate()
+	audit_085.profile_path = PATH
+	audit_085.environment_seed_override = 8500
+	root.add_child(audit_085)
+	audit_085.set_physics_process(false)
+	await physics_frame
+	audit_085.weather.target_intensity = 0.9
+	audit_085.weather.advance(1.0,false)
+	audit_085.weather.advance(1.0,true)
+	if audit_085.weather.intensity>0.01 or audit_085.weather.world_intensity<0.89 or audit_085.weather.world_wind<=0.0:
+		fail("roof attenuates listener but preserves world climate")
+		return
+	var atmos_085 = audit_085.atmosphere_layer
+	atmos_085.advance(4.0,audit_085.player.position,false,1.0,Vector2.RIGHT,2,3,audit_085.selected_fixtures)
+	var fog_085: float = atmos_085.fog
+	atmos_085.advance(1.0,audit_085.player.position,true,1.0,Vector2.RIGHT,2,3,audit_085.selected_fixtures)
+	if atmos_085.fog<fog_085-0.001:
+		fail("outdoor fog independent of roof over listener")
+		return
+	atmos_085.advance(0.001,audit_085.player.position,true,1.0,Vector2.RIGHT,2,0,audit_085.selected_fixtures)
+	if atmos_085.nearby_puddles.size()>10 or atmos_085.nearby_banks.size()>2:
+		fail("immediate adaptive atmospheric budget")
+		return
+	audit_085.level.set_runtime_materials(false)
+	if audit_085.level.runtime_materials_enabled:
+		fail("runtime material fallback")
+		return
+	audit_085.level.set_runtime_materials(true)
+	var spot_085: Vector2 = audit_085.player.position
+	audit_085.fx.ignite(spot_085+Vector2(1200,0),false)
+	audit_085.fx.ignite(spot_085+Vector2(50,0),false)
+	audit_085.fx.blast(spot_085+Vector2(1400,0))
+	audit_085._update_blast_lighting()
+	if not audit_085.blast_lights[0].visible or audit_085.blast_lights[0].position.distance_to(spot_085)>60.0:
+		fail("nearby fire light not starved by distant effects")
+		return
+	var crate_085 = audit_085.level.mobile_crates.keys()[0]
+	audit_085.level.add_crate_impulse(crate_085,Vector2.RIGHT*90)
+	var impulse_085: Vector2 = audit_085.level.crate_impulses[crate_085]
+	audit_085.level.advance_crate_impulses(0.0)
+	if audit_085.level.crate_impulses.get(crate_085,Vector2.ZERO)!=impulse_085:
+		fail("zero delta preserves crate impulse")
+		return
+	audit_085.fx.material_impact(spot_085,Vector2.RIGHT,"wood")
+	audit_085.fx.advance(25.0)
+	if not audit_085.fx.impact_marks.is_empty():
+		fail("impact marks expire")
+		return
+	audit_085.queue_free()
+	await process_frame
+	print("PASS 0.85 environmental integration audit and adaptive budgets")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

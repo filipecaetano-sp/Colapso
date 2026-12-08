@@ -216,7 +216,7 @@ func _surface_repeat_size(tex: Texture2D) -> Vector2:
 
 func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE) -> void:
 	var period := _surface_repeat_size(tex)
-	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex)
+	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex) if runtime_materials_enabled else tex
 	if period==tex.get_size():
 		draw_texture_rect(rendered_texture,rect,true,tint)
 		return
@@ -265,6 +265,12 @@ func _draw_global_ground() -> void:
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var lit_surfaces: Dictionary = {}
+var runtime_materials_enabled := true
+
+func set_runtime_materials(enabled: bool) -> void:
+	if runtime_materials_enabled!=enabled:
+		runtime_materials_enabled = enabled
+		queue_redraw()
 const WALL_NORMAL = preload("res://assets/art/environment_wall_normal.svg")
 const FLOOR_NORMAL = preload("res://assets/art/environment_floor_normal.svg")
 const SURFACE_SPECULAR = preload("res://assets/art/environment_surface_specular.svg")
@@ -849,6 +855,8 @@ func add_crate_impulse(body: Object,impulse: Vector2) -> void:
 
 func advance_crate_impulses(delta: float,wet: bool=false) -> void:
 	var step := clampf(delta,0.0,0.05)
+	if step<=0.0:
+		return
 	var transfers := {}
 	for body in crate_impulses.keys():
 		if not is_instance_valid(body) or not mobile_crates.has(body):

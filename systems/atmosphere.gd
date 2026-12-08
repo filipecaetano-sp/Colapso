@@ -79,9 +79,13 @@ func _nearby(items: Array[Dictionary],at: Vector2,limit: int) -> Array[Dictionar
 	result.assign(ranked.slice(0,mini(limit,ranked.size())))
 	return result
 
-func advance(delta: float,at: Vector2,inside: bool,rain: float,wind: Vector2,period: int,quality_value: int,sources: Array[Dictionary]) -> void:
+func advance(delta: float,at: Vector2,_inside: bool,rain: float,wind: Vector2,period: int,quality_value: int,sources: Array[Dictionary]) -> void:
 	viewer = at
-	quality = clampi(quality_value,0,3)
+	var next_quality := clampi(quality_value,0,3)
+	if quality!=next_quality:
+		refresh_left = 0.0
+		detail_draw_left = 0.0
+	quality = next_quality
 	rain_amount = clampf(rain,0.0,1.0)
 	wind_vector = wind.limit_length()
 	wetness = update_wetness(wetness,rain,delta)
@@ -99,9 +103,7 @@ func advance(delta: float,at: Vector2,inside: bool,rain: float,wind: Vector2,per
 		for source in sources:
 			if str(source["kind"])!="room":
 				reflection_sources.append(source)
-	# Wet surfaces remain outdoors even when the viewer enters a room.
-	if inside:
-		fog = minf(fog,0.35)
+	# Fog banks are world-anchored outdoors; crossing a roof must not change their density.
 	detail_draw_left -= delta
 	if detail_draw_left<=0.0:
 		detail_draw_left = [0.12,0.08,0.05,0.033][quality]

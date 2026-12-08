@@ -500,10 +500,21 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		corpse_velocity = corpse_impulse(kind,force)
 		corpse_spin = clampf(Vector2.from_angle(art.facing).cross(direction)*minf(force.length()*0.008/body_mass(kind),1.4),-2.0,2.0)
 		if travel>0.0:
-			var ray := PhysicsRayQueryParameters2D.create(global_position,global_position+direction*(travel+18.0),1)
-			var wall := get_world_2d().direct_space_state.intersect_ray(ray)
-			if not wall.is_empty():
-				travel = clampf(global_position.distance_to(wall["position"])-18.0,0.0,travel)
+			# Sweep the same footprint as post-death sliding, not just its center.
+			var death_shape := CircleShape2D.new()
+			death_shape.radius = 19.0 if kind=="brute" else 15.0
+			var death_query := PhysicsShapeQueryParameters2D.new()
+			death_query.shape = death_shape
+			death_query.transform = Transform2D(0.0,global_position)
+			death_query.collision_mask = 1
+			death_query.exclude = [get_rid()]
+			var space := get_world_2d().direct_space_state
+			if not space.intersect_shape(death_query,1).is_empty():
+				travel = 0.0
+			else:
+				death_query.motion = direction*travel
+				var fractions := space.cast_motion(death_query)
+				travel *= clampf(float(fractions[0]),0.0,1.0) if fractions.size()>=2 else 0.0
 		art.begin_death(force,travel)
 		collision_layer = 0
 		collision_mask = 0

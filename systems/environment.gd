@@ -81,7 +81,10 @@ func advance_electrical(delta: float,viewer: Vector2) -> void:
 		if float(unit["fault"])<=0.0:
 			continue
 		changed = true
-		unit["fault"] = move_toward(float(unit["fault"]),0.0,delta*0.035)
+		var old_fault := float(unit["fault"])
+		unit["fault"] = move_toward(old_fault,0.0,maxf(0.0,delta)*0.035)
+		if old_fault>0.0 and float(unit["fault"])==0.0:
+			electrical_redraw = 0.0
 		var at: Vector2 = unit["at"]
 		if float(unit["fault"])>0.25 and float(unit["cooldown"])<=0.0 and at.distance_squared_to(viewer)<750.0*750.0:
 			unit["cooldown"] = 1.4+fposmod(float(unit["phase"])+electrical_clock,1.6)
@@ -119,6 +122,7 @@ func configure(seed_value: int,base_rain: float) -> void:
 	cloud_cover = clampf(rain_base*0.65,0.0,1.0)
 	thunder_delay = -1.0
 	thunder_pending = false
+	lightning = 0.0
 	weather_left = rng.randf_range(22.0,48.0)
 	lightning_left = rng.randf_range(12.0,30.0)
 
@@ -127,7 +131,8 @@ func set_period(value: int) -> void:
 	visual_darkness = [0.12,0.62,1.0][period]
 	queue_redraw()
 
-func advance_weather(delta: float,indoors: bool) -> void:
+func advance_weather(delta: float,_indoors: bool) -> void:
+	delta = maxf(0.0,delta)
 	weather_left -= delta
 	if weather_left<=0.0:
 		weather_left = rng.randf_range(24.0,52.0)
@@ -145,7 +150,7 @@ func advance_weather(delta: float,indoors: bool) -> void:
 	lightning_left -= delta
 	if lightning_left<=0.0:
 		lightning_left = rng.randf_range(15.0,38.0)
-		if not indoors and rain_now>0.66:
+		if rain_now>0.66:
 			lightning = 0.16
 			thunder_delay = rng.randf_range(1.2,3.6)
 

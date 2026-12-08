@@ -46,7 +46,7 @@ func material_impact(at: Vector2,direction: Vector2,material: String) -> void:
 		smoke(at,direction,0.38,10.0)
 	if impact_marks.size()>=MAX_IMPACT_MARKS:
 		impact_marks.pop_front()
-	impact_marks.append({"at":at,"direction":direction.normalized(),"material":material})
+	impact_marks.append({"at":at,"direction":direction.normalized(),"material":material,"time":24.0})
 	queue_redraw()
 
 func ignite(at: Vector2,indoors: bool) -> void:
@@ -157,8 +157,12 @@ func blast(at: Vector2) -> void:
 	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty() and arcs.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty() and arcs.is_empty() and impact_marks.is_empty():
 		return
+	for i in range(impact_marks.size()-1,-1,-1):
+		impact_marks[i]["time"] -= delta
+		if float(impact_marks[i]["time"])<=0.0:
+			impact_marks.remove_at(i)
 	for i in range(arcs.size()-1,-1,-1):
 		arcs[i]["time"] -= delta
 		if float(arcs[i]["time"])<=0.0:
@@ -183,7 +187,7 @@ func advance(delta: float) -> void:
 			var fragment: Dictionary = fragments[i]
 			if settled_fragments.size()>=MAX_SETTLED:
 				settled_fragments.pop_front()
-			settled_fragments.append({"at":fragment["end"],"size":fragment["size"],"color":fragment["color"],"angle":fragment["spin"],"time":12.0})
+			settled_fragments.append({"at":fragment["end"],"size":fragment["size"],"color":fragment["color"],"angle":fragment["spin"],"material":fragment.get("material",""),"time":12.0})
 			fragments.remove_at(i)
 	for i in range(settled_fragments.size()-1,-1,-1):
 		settled_fragments[i]["time"] -= delta
@@ -236,8 +240,10 @@ func _draw() -> void:
 		var material := str(mark["material"])
 		if material=="glass":
 			continue
-		draw_circle(at,2.1,Color(0.06,0.07,0.07,0.60))
+		var fade := clampf(float(mark["time"])/3.0,0.0,1.0)
+		draw_circle(at,2.1,Color(0.06,0.07,0.07,0.60*fade))
 		var tint := Color(0.65,0.67,0.65,0.50) if material=="metal" else Color(0.58,0.52,0.41,0.42)
+		tint.a *= fade
 		draw_line(at+side.orthogonal()*2.4,at-side.orthogonal()*2.4,tint,0.8,true)
 	for arc in arcs:
 		var at: Vector2 = arc["at"]
@@ -266,7 +272,10 @@ func _draw() -> void:
 		tint.a = minf(0.65,float(piece["time"])*0.4)
 		var dims: Vector2 = piece["size"]
 		draw_set_transform(piece["at"],float(piece["angle"]))
-		draw_rect(Rect2(-dims*0.5,dims),tint)
+		if str(piece.get("material",""))=="glass":
+			draw_colored_polygon(PackedVector2Array([-dims*0.5,Vector2(dims.x*0.5,-dims.y*0.2),Vector2(0,dims.y*0.5)]),tint)
+		else:
+			draw_rect(Rect2(-dims*0.5,dims),tint)
 		draw_set_transform(Vector2.ZERO)
 	for cloud in smoke_clouds:
 		var ratio := clampf(float(cloud["time"])/float(cloud["life"]),0.0,1.0)

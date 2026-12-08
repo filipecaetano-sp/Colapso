@@ -272,6 +272,7 @@ func _ready() -> void:
 		weather.target_intensity = float(Campaign.STAGES[campaign_stage]["rain"])
 	weather.configure_cover(level)
 	player.add_child(weather)
+	fx.cover = weather
 	environment_system = EnvironmentSystem.new()
 	environment_system.z_index = -1
 	var visual_seed: int = environment_seed_override if environment_seed_override>=0 else int(Time.get_ticks_usec())
@@ -321,6 +322,7 @@ func _process(delta: float) -> void:
 		runtime_visual_tier = next
 		lighting_refresh_left = 0.0
 		weather.particle_limit = int(Graphics.RAIN_COUNT[next])
+		level.set_runtime_materials(next>=2)
 
 func _physics_process(delta: float) -> void:
 	if state!="active":
@@ -416,9 +418,8 @@ func _physics_process(delta: float) -> void:
 			sound.play_at("zombie_%d"%rng.randi_range(0,3),nearest_enemy.position,-20)
 		groan_timer = rng.randf_range(1.8,3.4)
 	_update_environment_lighting(delta,inside)
-	atmosphere_layer.advance(delta,player.position,inside,environment_system.rain_now,weather.wind_direction*weather.wind,environment_system.period,runtime_visual_tier,selected_fixtures)
-	fx.airflow = weather.wind_direction*weather.wind*28.0
-	fx.cover = weather
+	atmosphere_layer.advance(delta,player.position,inside,environment_system.rain_now,weather.wind_direction*weather.world_wind,environment_system.period,runtime_visual_tier,selected_fixtures)
+	fx.airflow = weather.wind_direction*weather.world_wind*28.0
 	environment_system.advance_electrical(delta,player.position)
 	for at in environment_system.drain_electrical_events():
 		fx.electrical_arc(at)
@@ -1230,26 +1231,40 @@ func _build_lighting() -> void:
 	_update_environment_lighting(1.0,level.is_inside(player.position))
 
 func _update_blast_lighting() -> void:
+	var sources: Array[Dictionary] = []
+	var limit := 2 if runtime_visual_tier>=2 else 1
+	# Only visible-range explosions consume the two transient light slots.
+	for index in range(fx.blasts.size()-1,-1,-1):
+		var entry: Dictionary = fx.blasts[index]
+		var point: Vector2 = entry["at"]
+		if point.distance_squared_to(player.position)>=900.0*900.0:
+			continue
+		var amount := clampf(float(entry["time"])/0.55,0.0,1.0)
+		sources.append({"at":point,"energy":amount*amount*1.7,"scale":2.0+(1.0-amount)*0.9,"color":Color("#ffb370")})
+		if sources.size()>=limit:
+			break
+	if sources.size()<limit:
+		var nearby: Array[Dictionary] = []
+		for fire in fx.fires:
+			var point: Vector2 = fire["at"]
+			if point.distance_squared_to(player.position)<900.0*900.0:
+				nearby.append(fire)
+		nearby.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return player.position.distance_squared_to(a["at"])<player.position.distance_squared_to(b["at"]))
+		for fire in nearby:
+			sources.append({"at":fire["at"],"energy":fx.fire_energy(float(fire["time"]),float(fire["age"])),"scale":1.45,"color":Color("#ffc179")})
+			if sources.size()>=limit:
+				break
 	for i in range(blast_lights.size()):
-		var effect := blast_lights[i]
-		var index: int = fx.blasts.size()-1-i
-		effect.visible = index>=0 and i< (2 if runtime_visual_tier>=2 else 1)
-		if effect.visible:
-			var entry: Dictionary = fx.blasts[index]
-			effect.position = entry["at"]
-			var amount := clampf(float(entry["time"])/0.55,0.0,1.0)
-			effect.energy = amount*amount*1.7
-			effect.texture_scale = 2.0+(1.0-amount)*0.9
-		else:
-			var fire_index: int = i-fx.blasts.size()
-			if fire_index>=0 and fire_index<fx.fires.size() and i<(2 if runtime_visual_tier>=2 else 1):
-				var fire: Dictionary = fx.fires[fire_index]
-				effect.position = fire["at"]
-				effect.visible = effect.position.distance_squared_to(player.position)<900.0*900.0
-				effect.energy = fx.fire_energy(float(fire["time"]),float(fire["age"])) if effect.visible else 0.0
-				effect.texture_scale = 1.45
-			else:
-				effect.energy = 0.0
+		var effect: PointLight2D = blast_lights[i]
+		effect.visible = i<sources.size()
+		if not effect.visible:
+			effect.energy = 0.0
+			continue
+		var source: Dictionary = sources[i]
+		effect.position = source["at"]
+		effect.energy = source["energy"]
+		effect.texture_scale = source["scale"]
+		effect.color = source["color"]
 
 func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var outside := Color(0.81,0.84,0.80) if mission_mode!="operation" else Color(0.77,0.80,0.81)
@@ -1269,7 +1284,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	lamp.height = 0.35
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	if lighting_refresh_left<=0.0:
-		lighting_refresh_left = 0.15 if graphics_tier>=2 else 0.30
+		lighting_refresh_left = 0.15 if runtime_visual_tier>=2 else 0.30
 		if shadow_quality_enabled and runtime_visual_tier>=2:
 			level.refresh_shadow_occluders(player.position)
 		level.set_ambient_shadow(environment_system.projected_shadow(),environment_system.projected_shadow_alpha())

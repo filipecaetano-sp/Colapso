@@ -34,6 +34,9 @@ static func make_material_clip(kind: String) -> AudioStreamWAV:
 			"wood_impact":
 				value = low*1.5+high*0.13+sin(time*TAU*185.0)*0.14
 				env = exp(-time*31.0)
+			"glass_impact":
+				value = high*0.40+sin(time*TAU*2530.0)*0.18+sin(time*TAU*3740.0)*0.08
+				env = exp(-time*39.0)
 			"glass_break":
 				value = high*0.65+sin(time*TAU*3100.0)*0.12
 				env = exp(-time*8.5)*(0.5+0.5*absf(sin(time*79.0)))

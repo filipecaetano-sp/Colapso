@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if not is_finite(scene.weather.world_intensity) or scene.weather.world_intensity<0.0 or scene.weather.world_intensity>1.001 or not is_finite(scene.weather.world_wind) or scene.weather.world_wind<0.0 or scene.weather.world_wind>1.001:
+				push_error("BENCHMARK FAILED world climate bounds")
+				quit(1)
+				return
 			if scene.fx.arcs.size()>12 or scene.fx.impact_marks.size()>96 or scene.environment_system.electrical_units.size()>18:
 				push_error("BENCHMARK FAILED electrical and impact budgets")
 				quit(1)
