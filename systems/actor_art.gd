@@ -28,8 +28,8 @@ const PRIMORDIAL_DRAW_SIZE := 144.0
 const PREDATOR_DRAW_SIZE := 120.0
 # Presentation-only scale. Atlas pixels, actor transform, collision and
 # attack geometry deliberately remain independent of sprite size.
-const PRIMORDIAL_VISUAL_SCALE := 1.40
-const PREDATOR_VISUAL_SCALE := 1.25
+const PRIMORDIAL_VISUAL_SCALE := 1.68
+const PREDATOR_VISUAL_SCALE := 1.50
 var primordial_atlas: Texture2D
 var primordial_attack_variant := 0
 var primordial_death_row := -1
@@ -210,11 +210,19 @@ func _draw_primordial(tint: Color) -> void:
 	var region := primordial_region(directional_source_row(direction_index,frame),frame)
 	var center := civilian_body_offset()
 	var angle := directional_pose_angle(direction_index,frame,heading)
+	var gait_scale := Vector2.ONE
+	if not dead and moving_visual and frame>=3 and frame<=8:
+		var phase := stride_phase*TAU
+		var strength := minf(move_blend,1.0)
+		center += Vector2.from_angle(heading).orthogonal()*sin(phase)*1.8*strength
+		center.y -= (0.5-0.5*cos(phase*2.0))*2.2*strength
+		angle += sin(phase)*0.025*strength
+		gait_scale = Vector2(1.0+sin(phase*2.0)*0.012*strength,1.0-sin(phase*2.0)*0.012*strength)
 	var flip := directional_source_mirrored(direction_index,frame)
 	var modulation := tint
 	if dead:
 		modulation.a *= primordial_corpse_opacity(corpse_age)
-	draw_set_transform(center,angle,Vector2(-1.0,1.0) if flip else Vector2.ONE)
+	draw_set_transform(center,angle,gait_scale*Vector2(-1.0,1.0) if flip else gait_scale)
 	var rect := directional_draw_rect()
 	draw_texture_rect_region(directional_texture(),rect,region,modulation,false,true)
 	draw_set_transform(Vector2.ZERO)
@@ -389,14 +397,15 @@ func _draw_operator_kit(tint: Color) -> void:
 	if equipment.get("pants",false):
 		for side in [-1,1]:
 			draw_rect(Rect2(-21,float(side)*7.0-4.0,10,8),Color("#566969")*tint)
-	draw_texture_rect(identity_texture(),Rect2(-24,-22,34,44),false,tint)
+	# Class is a gameplay identity, not an automatically equipped bulky mesh.
+	# Keep the identity texture for inventory, not as an unconditional overlay.
 	if equipment.get("vest",false):
-		draw_texture_rect(gear_texture("vest",VEST),Rect2(-17,-15,24,30),false,tint)
+		draw_texture_rect(VEST,Rect2(-16,-14,22,28),false,tint*Color(0.76,0.81,0.73))
 		var rank := clampi(int(armor_ranks.get("vest",0)),0,5)
 		for i in range(rank):
 			draw_rect(Rect2(-17+float(i)*3.1,-15,2.2,3.0),Color("#b9b8a0")*tint)
 	if equipment.get("helmet",false):
-		draw_texture_rect(gear_texture("helmet",HELMET),Rect2(-7,-10,20,20),false,tint)
+		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint*Color(0.76,0.81,0.73))
 		if int(armor_ranks.get("helmet",0))>0:
 			draw_line(Vector2(-5,-8),Vector2(5,-8),Color("#b3c0bd")*tint,1.5,true)
 var boss_skin := false
@@ -435,6 +444,60 @@ var shot_pose_duration := SHOOT_DURATION
 var operator_aim_row := 2
 var operator_move_row := 2
 var operator_layered_hold := 0.0
+const KNIFE_POSE_DURATION := 0.32
+var knife_pose_left := 0.0
+var knife_heading := 0.0
+
+func begin_knife(heading: float) -> void:
+	if kind!="soldier" or dead:
+		return
+	knife_heading = heading
+	knife_pose_left = KNIFE_POSE_DURATION
+	queue_redraw()
+
+func knife_pose_active() -> bool:
+	return kind=="soldier" and not dead and knife_pose_left>0.0
+
+static func knife_sweep(progress: float) -> float:
+	var t := clampf(progress,0.0,1.0)
+	if t<0.20:
+		return lerpf(0.0,-0.96,smoothstep(0.0,0.20,t))
+	if t<0.64:
+		return lerpf(-0.96,0.96,smoothstep(0.20,0.64,t))
+	return lerpf(0.96,0.0,smoothstep(0.64,1.0,t))
+
+# The approved rifle atlas has no knife pose. Use the existing independent
+# feet and an original articulated arm/blade pose only for the short action.
+func _draw_knife(tint: Color,moving: bool) -> void:
+	var phase := clampf(1.0-knife_pose_left/KNIFE_POSE_DURATION,0.0,1.0)
+	var sweep := knife_sweep(phase)
+	if survivor_frames.size()==17:
+		var feet: Array = survivor_frames["survivor_feet_"+operator_lower_key(moving)]
+		var foot: Texture2D = feet[operator_lower_frame(moving,feet.size())]
+		draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+		draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint)
+	else:
+		draw_set_transform(Vector2.ZERO,gait_angle,Vector2.ONE)
+		draw_texture_rect(BOOT,Rect2(-22,-12,28,9),false,tint)
+		draw_texture_rect(BOOT,Rect2(-22,3,28,9),false,tint)
+	var lean := sin(phase*PI)*3.0
+	draw_set_transform(Vector2.from_angle(knife_heading)*lean,knife_heading,Vector2.ONE)
+	draw_texture_rect(SOLDIER,Rect2(-26,-25,52,50),false,tint)
+	_draw_operator_kit(tint)
+	var shoulder := Vector2(2,12).rotated(knife_heading)
+	var arm_angle := knife_heading+sweep
+	var elbow := shoulder+Vector2.from_angle(arm_angle)*12.0
+	var hand := elbow+Vector2.from_angle(arm_angle-0.12)*13.0
+	draw_line(shoulder,elbow,Color("#212c25")*tint,10.0,true)
+	draw_line(shoulder,elbow,Color("#67715b")*tint,7.0,true)
+	draw_line(elbow,hand,Color("#38463b")*tint,8.0,true)
+	draw_circle(hand,4.5,Color("#202a27")*tint)
+	draw_set_transform(hand,arm_angle,Vector2.ONE)
+	draw_rect(Rect2(-2,-2,8,4),Color("#393a32")*tint)
+	draw_line(Vector2(5,-4),Vector2(5,4),Color("#7b817a")*tint,2.0,true)
+	draw_colored_polygon(PackedVector2Array([Vector2(6,-3),Vector2(21,-2),Vector2(25,0),Vector2(6,3)]),Color("#aebbb9")*tint)
+	draw_line(Vector2(7,-2),Vector2(21,-1),Color("#e0e7e4")*tint,1.0,true)
+	draw_set_transform(Vector2.ZERO)
 var render_culled := false
 
 # Hide only the art CanvasItem. CharacterBody, damage, routing, state
@@ -494,6 +557,7 @@ func clear_weapon_animation() -> void:
 	shot_pose_left = 0.0
 	flash = 0.0
 	recoil = 0.0
+	knife_pose_left = 0.0
 	operator_layered_hold = 0.0
 	end_reload()
 func begin_reload() -> void:
@@ -661,6 +725,7 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	attack = maxf(0.0,attack-delta)
 	strike_left = maxf(0.0,strike_left-delta)
 	shot_pose_left = maxf(0.0,shot_pose_left-delta)
+	knife_pose_left = maxf(0.0,knife_pose_left-delta)
 	impact_offset = impact_offset.move_toward(Vector2.ZERO,delta*55.0)
 	motion = direction
 	if aim.length_squared()>0.01:
@@ -708,6 +773,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		queue_redraw()
 func _draw() -> void:
 	var scale_value := 1.65 if boss_skin else (1.28 if kind in ["brute","bloater"] else (1.15 if kind=="charger" else 1.0))
+	if kind!="soldier" and not uses_directional_atlas() and not uses_native_infected_atlas():
+		scale_value *= 1.20
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)
 	if dead:
 		tint = Color(0.72,0.69,0.60,0.95)
@@ -757,6 +824,9 @@ func _draw() -> void:
 	# Missing textures are a build error; no silent old sprite substitution.
 	if requires_custom_atlas():
 		draw_set_transform(Vector2.ZERO)
+		return
+	if knife_pose_active():
+		_draw_knife(tint,moving)
 		return
 	if operator_draws_full_body(moving):
 		_draw_operator_carbine(moving,tint)
@@ -930,7 +1000,7 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 	if equipment.get("boots",false) and int(armor_ranks.get("boots",0))>0:
 		var step := sin(stride_phase*TAU)*5.0 if moving else 0.0
 		for side in [-1,1]:
-			draw_texture_rect(gear_texture("boots",BOOT_ARMOR),Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint)
+			draw_texture_rect(BOOT_ARMOR,Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint*Color(0.76,0.81,0.73))
 	var gun: String = Weapons.DATA[weapon]["pose"]
 	var state := operator_upper_state(moving)
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]

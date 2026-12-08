@@ -22,7 +22,8 @@ var ability_cooldown := 0.0
 var ability_left := 0.0
 var health := 100.0
 signal damaged(amount: float)
-var speed := 230.0
+const BASE_MOVE_SPEED := 200.0
+var speed := BASE_MOVE_SPEED
 var weapon := 0
 var weapon_tiers: Array[int] = []
 var weapon_ranks: Array[int] = []

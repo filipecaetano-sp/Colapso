@@ -34,8 +34,8 @@ func _run() -> void:
 		if not require(actor.body_texture()==texture,kind+" same texture in attack"):
 			return
 		if actor.uses_directional_atlas():
-			var expected_size := 150.0 if kind=="predator" else 201.6
-			var expected_scale := 1.25 if kind=="predator" else 1.40
+			var expected_size := 180.0 if kind=="predator" else 241.92
+			var expected_scale := 1.50 if kind=="predator" else 1.68
 			var sprite_rect: Rect2 = actor.directional_draw_rect()
 			if not require(is_equal_approx(sprite_rect.size.x,expected_size) and sprite_rect.get_center().is_zero_approx(),kind+" centered enlarged sprite"):
 				return

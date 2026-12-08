@@ -1041,6 +1041,7 @@ func melee() -> bool:
 	knife_left = RunRules.KNIFE_COOLDOWN
 	knife_flash = 0.16
 	knife_angle = player.facing.angle()
+	player.art.begin_knife(knife_angle)
 	var candidates: Array = []
 	for target in enemies:
 		if not is_instance_valid(target) or target.dead:
@@ -1060,6 +1061,7 @@ func melee() -> bool:
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
+	player.art.knife_pose_left = 0.0
 	var spec: Dictionary = player.weapon_spec()
 	var premium := int(premium_rounds.get(player.weapon,0))>0
 	if premium:
@@ -1420,12 +1422,19 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		if fixture.shadow_enabled!=cast_shadow:
 			fixture.shadow_enabled = cast_shadow
 		if not fixture.visible:
-			if fixture.energy!=0.0:
+			if i>=selected_fixtures.size() and fixture.energy!=0.0:
 				fixture.energy = 0.0
 			continue
 		var item: Dictionary = selected_fixtures[i]
 		var new_position: Vector2 = item["at"]
 		if fixture.position!=new_position:
+			# Fade out the old anchored source before reusing its pooled node.
+			# Never teleport a live light across the map while walking.
+			if fixture.energy>0.005 and delta<0.25:
+				fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
+				if cast_shadow:
+					local_shadow_index = 0
+				continue
 			fixture.position = new_position
 			fixture.energy = 0.0
 		var wanted_color: Color = environment_system.fixture_color(item,tint)
@@ -1440,7 +1449,9 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		var energy: float = environment_system.fixture_energy(item,light_clock)
 		if not cast_shadow:
 			energy *= float(fixture_visibility.get(item["id"],1.0))
-		var wanted_energy := move_toward(fixture.energy,energy,maxf(delta,0.0)*3.5)
+		var wanted_energy := lerpf(fixture.energy,energy,minf(1.0,maxf(delta,0.0)*7.0))
+		if absf(wanted_energy-energy)<0.002:
+			wanted_energy = energy
 		if absf(fixture.energy-wanted_energy)>0.001:
 			fixture.energy = wanted_energy
 		# Keep two shadow maps maximum: player's lamp plus nearest fixture.

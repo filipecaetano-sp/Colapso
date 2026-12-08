@@ -2939,8 +2939,8 @@ func _run() -> void:
 		return
 	# Validate scale in actual spawned enemies, not merely an isolated preview.
 	for live_062 in mission_061.enemies:
-		var expected_062 := 150.0 if live_062.kind=="predator" else 201.6
-		var factor_062 := 1.25 if live_062.kind=="predator" else 1.40
+		var expected_062 := 180.0 if live_062.kind=="predator" else 241.92
+		var factor_062 := 1.50 if live_062.kind=="predator" else 1.68
 		var radius_062 := 15.0 if live_062.kind=="predator" else 19.0
 		var rect_062: Rect2 = live_062.art.directional_draw_rect()
 		if not is_equal_approx(rect_062.size.x,expected_062) or not is_equal_approx(rect_062.size.y,expected_062) or not rect_062.get_center().is_zero_approx():
@@ -3585,6 +3585,36 @@ func _run() -> void:
 			return
 	print("PASS 0.89 original branding runtime textures")
 	print("PASS 0.89 loading progress UI and fallback")
+	var art_090 = preload("res://systems/actor_art.gd")
+	var player_090 = preload("res://systems/player.gd")
+	if not is_equal_approx(player_090.BASE_MOVE_SPEED,200.0):
+		fail("new standard operator speed")
+		return
+	if not is_zero_approx(art_090.knife_sweep(0.0)) or not is_zero_approx(art_090.knife_sweep(1.0)) or art_090.knife_sweep(0.20)>-0.9 or art_090.knife_sweep(0.64)<0.9:
+		fail("knife windup strike recovery curve")
+		return
+	var knife_actor_090 = art_090.new()
+	root.add_child(knife_actor_090)
+	knife_actor_090.begin_knife(PI*0.5)
+	if not knife_actor_090.knife_pose_active() or not is_equal_approx(knife_actor_090.knife_heading,PI*0.5):
+		fail("knife visual trigger")
+		return
+	knife_actor_090.update_art(0.12,Vector2.RIGHT,Vector2.UP)
+	if not knife_actor_090.knife_pose_active():
+		fail("knife remains active while moving")
+		return
+	knife_actor_090.update_art(0.25,Vector2.ZERO,Vector2.RIGHT)
+	if knife_actor_090.knife_pose_active():
+		fail("knife visual recovers")
+		return
+	knife_actor_090.begin_knife(0.0)
+	knife_actor_090.clear_weapon_animation()
+	if knife_actor_090.knife_pose_active():
+		fail("knife reset on weapon transition")
+		return
+	knife_actor_090.queue_free()
+	await process_frame
+	print("PASS 0.90 knife animation lifecycle, movement speed and enlarged monsters")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

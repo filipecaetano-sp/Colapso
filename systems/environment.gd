@@ -227,7 +227,9 @@ func nearest_fixtures(at: Vector2,inside: bool,limit: int,previous: Array[Dictio
 			continue
 		var room: Rect2 = item["room"]
 		var occupied := inside and room.has_point(at)
-		var hysteresis := 9000.0 if previous_ids.has(item["id"]) and not occupied else 0.0
+		var hysteresis := 42000.0 if previous_ids.has(item["id"]) else 0.0
+		if not previous.is_empty() and item["id"]==previous[0]["id"]:
+			hysteresis += 18000.0
 		var room_penalty := 18000.0 if inside and not occupied else 0.0
 		ranked.append({"item":item,"score":distance-(1000000.0 if occupied else 0.0)-hysteresis+room_penalty})
 	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])<float(b["score"]))

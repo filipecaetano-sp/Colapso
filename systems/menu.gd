@@ -128,6 +128,7 @@ func _build_operator(parent: Control) -> void:
 	preview_area.clip_contents = true
 	preview_panel.add_child(preview_area)
 	preview = Art.new()
+	preview.operator_enabled = true
 	var ranks := {}
 	for slot in Profile.SLOTS:
 		ranks[slot] = career.get("armor_rank_"+slot,0)
