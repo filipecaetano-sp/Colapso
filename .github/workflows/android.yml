@@ -463,6 +463,18 @@ jobs:
           grep -F "package: name='com.filipecaetano.colapso.vulkanlab'" /tmp/godot-vulkan-badging.log
           unzip -tq build/Colapso-vulkan-lab.apk
           sha256sum build/Colapso-vulkan-lab.apk > build/VULKAN-SHA256SUMS.txt
+      - name: Preserve independently verified Vulkan APK
+        if: success() && hashFiles('build/VULKAN-SHA256SUMS.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-verified-VULKAN-APK-${{ github.run_number }}
+          path: |
+            build/Colapso-vulkan-lab.apk
+            build/VULKAN-SHA256SUMS.txt
+            /tmp/godot-vulkan-signature.log
+            /tmp/godot-vulkan-badging.log
+          if-no-files-found: error
+          retention-days: 30
       - name: Preserve verified APK and diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -481,6 +493,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish verified development APK
+        id: publish_release
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -503,6 +516,36 @@ jobs:
           sha256sum -c build/VULKAN-SHA256SUMS.txt
           version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
           gh release upload "dev-${version}-${GITHUB_RUN_ID}" build/Colapso-vulkan-lab.apk build/VULKAN-SHA256SUMS.txt
+      - name: Summarize APK delivery and validation
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## COLAPSO — entrega Android'
+            echo
+            echo "Versão: $(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
+            echo
+            if [ -s build/SHA256SUMS.txt ] && sha256sum -c build/SHA256SUMS.txt >/dev/null 2>&1; then
+              echo "- APK principal: assinatura e SHA-256 verificados; procure o artefato COLAPSO-verified-APK-${GITHUB_RUN_NUMBER}."
+            else
+              echo "- APK principal: não validado."
+            fi
+            if [ -s build/VULKAN-SHA256SUMS.txt ] && sha256sum -c build/VULKAN-SHA256SUMS.txt >/dev/null 2>&1; then
+              echo "- Vulkan Lab: APK experimental verificado; procure o artefato COLAPSO-verified-VULKAN-APK-${GITHUB_RUN_NUMBER}."
+              echo "- Instalação independente. Confira o renderizador real no diagnóstico: a exportação não comprova inicialização Vulkan."
+            else
+              echo "- Vulkan Lab: não validado; não usar arquivo parcial."
+            fi
+            echo "- Publicação em Releases: ${{ steps.publish_release.outcome }}."
+            echo "- Os artefatos independem da permissão de publicação em Releases."
+            if [ -s build/renderer_status.txt ]; then
+              echo
+              echo '### Laboratório de renderizadores (CI em software, não FPS Android)'
+              echo '~~~'
+              cat build/renderer_status.txt
+              echo '~~~'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize diagnostics
         if: always()
         shell: bash
