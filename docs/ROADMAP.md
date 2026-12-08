@@ -635,3 +635,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.1 — correções do teste Android e reconstrução do distrito comercial
 - Protótipo híbrido no mapa 1: fontes fixas em campo espacial, iluminação dinâmica reservada a fontes variáveis e lanterna/explosões. A/B e testes de invariância. Zumbis ~40% maiores, correção de continuidade de cadáver, corpo carabina sem troca para rig antigo. Primeira revisão de rua, detritos e identificação de objetivos. Pendentes: revisão de todos os frames de morte, arte nativa de maior resolução, animações dedicadas para outras armas e faca, reconstrução completa de layout/props, prewarm e validação Android.
+
+
+## 0.96.1 — correção de compilação
+- Corrigidos tipos GDScript e expectativas antigas do preflight. Regressão de identidade da carabina e continuidade do cadáver reforçadas. Diagnóstico diferencia campo fixo de luzes pontuais; uniformes redundantes evitados. Rebuild necessário antes de prosseguir com arte e mapa.

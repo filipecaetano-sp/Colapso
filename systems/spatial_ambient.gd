@@ -13,6 +13,7 @@ var fixed_period := -1
 var fixed_active := false
 var fixed_build_usec := 0
 var fixed_field_image: Image
+var fixed_gain := Vector3.ZERO
 
 # Build the union of fixed rectangular and polygonal roof footprints.
 # A separable 3-tap tent filter softens only ambient boundaries; no
@@ -148,7 +149,10 @@ func _update_fixed_field(environment,theme: Color) -> void:
 func update_fixed_lighting(environment,theme: Color,exterior: Color,enabled: bool) -> void:
 	if enabled:
 		_update_fixed_field(environment,theme)
-		material.set_shader_parameter("fixed_gain",Vector3(2.0/maxf(exterior.r,0.05),2.0/maxf(exterior.g,0.05),2.0/maxf(exterior.b,0.05)))
+		var next_gain := Vector3(2.0/maxf(exterior.r,0.05),2.0/maxf(exterior.g,0.05),2.0/maxf(exterior.b,0.05))
+		if not fixed_gain.is_equal_approx(next_gain):
+			fixed_gain = next_gain
+			material.set_shader_parameter("fixed_gain",fixed_gain)
 	if fixed_active!=enabled:
 		fixed_active = enabled
 		material.set_shader_parameter("fixed_enabled",enabled)

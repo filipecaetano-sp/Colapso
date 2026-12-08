@@ -105,7 +105,7 @@ func instruction(at: Vector2,kills: int) -> String:
 	if index<0:
 		return "LOCALIZE O OBJETIVO"
 	var distance := ceili(at.distance_to(sites[index]))
-	var action := ACTIONS[index] if stage==0 else TITLES[stage][index]
+	var action: String = str(ACTIONS[index]) if stage==0 else str(TITLES[stage][index])
 	return ("%s · INTERAJA" % action) if distance<=80 else ("%s · SIGA O MARCADOR" % action)
 
 func _draw() -> void:
@@ -122,7 +122,7 @@ func _draw() -> void:
 			draw_rect(Rect2(p-Vector2(18,15),Vector2(36,30)),Color("#263b3e"))
 			draw_rect(Rect2(p-Vector2(14,11),Vector2(28,14)),Color(tint,0.82))
 			draw_line(p+Vector2(-12,9),p+Vector2(12,9),Color("#8b9e96"),3.0)
-		var label := str(i+1)+" · "+TITLES[stage][i]+(" ✓" if done[i] else "")
+		var label: String = str(i+1)+" · "+str(TITLES[stage][i])+(" ✓" if done[i] else "")
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 		draw_rect(Rect2(p+Vector2(-width*0.5-8,-59),Vector2(width+16,23)),Color(0.025,0.04,0.045,0.88))

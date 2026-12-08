@@ -61,7 +61,8 @@ func _run() -> void:
 	var original_weather: bool = scene.weather.visible
 	var original_world: bool = scene.level.visible
 	var original_fixtures: bool = scene.environment_system.visible
-	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_atmosphere_weather","without_fixture_art","without_world_and_child_occluders","baseline_after"]:
+	var original_fixed: bool = scene.spatial_ambient.fixed_active
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_world_and_child_occluders","baseline_after"]:
 		for i in range(lights.size()):
 			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
 			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
@@ -71,6 +72,8 @@ func _run() -> void:
 		# Preserve the exterior CanvasModulate and all light energies. The
 		# shader-only case must not additionally switch global ambient tint.
 		scene._set_spatial_ambient_reference(scenario=="without_spatial_shader")
+		var field_on := original_fixed and scenario not in ["without_spatial_shader","without_fixed_irradiance","without_point_lights"]
+		scene.spatial_ambient.material.set_shader_parameter("fixed_enabled",field_on)
 		scene.atmosphere_layer.visible = original_atmosphere and scenario!="without_atmosphere_weather"
 		scene.weather.visible = original_weather and scenario!="without_atmosphere_weather"
 		scene.level.visible = original_world and scenario!="without_world_and_child_occluders"

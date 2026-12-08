@@ -34,8 +34,8 @@ func _run() -> void:
 		if not require(actor.body_texture()==texture,kind+" same texture in attack"):
 			return
 		if actor.uses_directional_atlas():
-			var expected_size := 180.0 if kind=="predator" else 241.92
-			var expected_scale := 1.50 if kind=="predator" else 1.68
+			var expected_size := 252.0 if kind=="predator" else 338.4
+			var expected_scale := 2.10 if kind=="predator" else 2.35
 			var sprite_rect: Rect2 = actor.directional_draw_rect()
 			if not require(is_equal_approx(sprite_rect.size.x,expected_size) and sprite_rect.get_center().is_zero_approx(),kind+" centered enlarged sprite"):
 				return
@@ -153,6 +153,8 @@ func _run() -> void:
 			var mirror_066: bool = actor_066.directional_source_mirrored(row_066,4)
 			if not require(source_066==(5 if kind_066=="brute" and row_066==3 else row_066) and mirror_066==(kind_066=="brute" and row_066==3),kind_066+" authored direction correction"):
 				return
+			if not require(actor_066.directional_source_row(row_066,21)==source_066 and actor_066.directional_source_mirrored(row_066,21)==mirror_066,kind_066+" stable terminal corpse orientation"):
+				return
 			actor_066.hurt = 0.12
 			actor_066.update_art(0.016,-travel_066,travel_066)
 			if not require(actor_066.primordial_direction_index==posmod(row_066+4,8),kind_066+" movement during hit"):
@@ -193,6 +195,20 @@ func _run() -> void:
 			return
 	if not require(operator_064.operator_pose_anchor(2,9).is_equal_approx(Vector2(-11.375,0)),"measured operator body anchor"):
 		return
+	for aim_row in range(8):
+		var aim := Vector2.from_angle(float(aim_row-2)*PI/4.0)
+		for move_row in range(8):
+			operator_064.clear_weapon_animation()
+			operator_064.update_art(0.25,Vector2.from_angle(float(move_row-2)*PI/4.0),aim)
+			if not require(operator_064.operator_draws_full_body(true),"same carbine body during movement"):
+				return
+			operator_064.begin_shot(0.17)
+			if not require(operator_064.operator_draws_full_body(true),"same carbine body during shot"):
+				return
+			operator_064.begin_reload()
+			if not require(operator_064.operator_draws_full_body(true),"same carbine body during reload"):
+				return
+	operator_064.clear_weapon_animation()
 	operator_064.update_art(0.25,Vector2.ZERO,Vector2.UP)
 	operator_064.begin_operator_knockdown()
 	if not require(operator_064.dead and operator_064.operator_render_column(false)==19 and operator_064.operator_render_row(false)==0,"operator fall start"):

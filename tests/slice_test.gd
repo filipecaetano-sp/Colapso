@@ -2257,6 +2257,9 @@ func _run() -> void:
 			if not field_0957.fixed_active or field_0957.fixed_ids.is_empty() or field_0957.fixed_field_image==null:
 				fail("commercial map fixed irradiance field")
 				return
+			if not material_scene.field_objectives.instruction(material_scene.field_objectives.sites[0],0).contains("INTERAJA"):
+				fail("commercial objective interaction cue")
+				return
 			var cached_period_0961: int = field_0957.fixed_period
 			var fixed_tex_0961: Texture2D = field_0957.fixed_textures[cached_period_0961]
 			material_scene.player.position += Vector2(100,0)

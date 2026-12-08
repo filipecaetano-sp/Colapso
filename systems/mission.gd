@@ -1621,7 +1621,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var interior_ambient: Color = environment_system.ambient_for(outside,interior_tint,true,weather.target_intensity)
 	if is_instance_valid(spatial_ambient):
 		spatial_ambient.set_ambient(exterior_ambient,interior_ambient)
-		spatial_ambient.update_fixed_lighting(environment_system,tint,exterior_ambient,fixed_lighting_map and not fixed_lighting_reference and not spatial_ambient_reference)
+		spatial_ambient.update_fixed_lighting(environment_system,tint,exterior_ambient,fixed_lighting_map and not fixed_lighting_reference and not spatial_ambient_reference and perf_scenario!="sem_luzes_dinamicas")
 	var target_ambient := exterior_ambient.lerp(interior_ambient,0.38) if spatial_ambient_reference and inside else exterior_ambient
 	var ambient_next := ambient_light.color.lerp(target_ambient,1.0-exp(-maxf(delta,0.0)*2.0))
 	if delta>=1.0 or ambient_next.is_equal_approx(target_ambient):
