@@ -13,7 +13,7 @@ static func skin(id: String,padding: float=9.0) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = load(KIT+id+".svg") as Texture2D
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
-		style.set_texture_margin(side,24.0)
+		style.set_texture_margin(side,24.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 14.0)
 		style.set_content_margin(side,padding)
 	return style
 static func frame(fill: Color=SURFACE,edge: Color=EDGE,padding: float=12.0) -> StyleBoxFlat:

@@ -1501,6 +1501,13 @@ func _run() -> void:
 	if command.preview.weapon!=int(command.career["weapon_start"]) or command.preview.weapon_tier!=int(command.career["weapon_tier_"+str(command.preview.weapon)]):
 		fail("operator preview reflects equipped loadout")
 		return
+	# Wait for deferred Container sorting in headless and reject oversized layout.
+	await process_frame
+	await process_frame
+	var menu_view_093: Rect2 = command.get_viewport_rect()
+	if command.dashboard.get_global_rect().end.x>menu_view_093.size.x+1.0 or command.footer.get_global_rect().end.y>menu_view_093.size.y+1.0:
+		fail("command dashboard exceeds viewport: %s / %s" % [command.dashboard.get_global_rect(),command.footer.get_global_rect()])
+		return
 	command.queue_free()
 	await process_frame
 	for name in ["inventory","training","workshop","campaign"]:

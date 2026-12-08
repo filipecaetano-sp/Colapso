@@ -232,7 +232,7 @@ func _run() -> void:
 			return
 		if screen_name=="menu":
 			if screen.dashboard.get_global_rect().end.y>720.0 or screen.footer.get_global_rect().end.y>720.0 or screen.dashboard.get_global_rect().end.x>1280.0:
-				push_error("CAPTURE FAILED dashboard overflow")
+				push_error("CAPTURE FAILED dashboard overflow: dashboard=%s footer=%s header=%s" % [screen.dashboard.get_global_rect(),screen.footer.get_global_rect(),screen.header.get_global_rect()])
 				quit(1)
 				return
 		screen.queue_free()
