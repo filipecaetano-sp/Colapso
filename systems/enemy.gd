@@ -115,7 +115,7 @@ func advance_corpse(delta: float,wet: bool=false) -> void:
 	var motion := corpse_velocity*step
 	if corpse_query==null:
 		corpse_collision_shape = CircleShape2D.new()
-		corpse_collision_shape.radius = 19.0 if kind=="brute" else 15.0
+		corpse_collision_shape.radius = body_radius(kind)
 		corpse_query = PhysicsShapeQueryParameters2D.new()
 		corpse_query.shape = corpse_collision_shape
 		corpse_query.collision_mask = 1
@@ -224,8 +224,13 @@ func attack_distance() -> float:
 const BULLET_HIT_LAYER := 16
 var bullet_hurtbox: Area2D
 
+static func body_radius(kind_id: String) -> float:
+	return 19.0 if kind_id=="brute" else 15.0
+
 static func bullet_radius(kind_id: String) -> float:
-	return 38.0 if kind_id=="brute" else (30.0 if kind_id=="predator" else 18.0)
+	# Apply the same accessibility rule to every enemy, including legacy
+	# fixtures and future enemy variants, not just the live roster.
+	return body_radius(kind_id)*2.0
 
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
@@ -238,7 +243,7 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var collider := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
-	circle.radius = 19.0 if kind == "brute" else 15.0
+	circle.radius = body_radius(kind)
 	collider.shape = circle
 	add_child(collider)
 	bullet_hurtbox = Area2D.new()
@@ -536,7 +541,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		if travel>0.0:
 			# Sweep the same footprint as post-death sliding, not just its center.
 			var death_shape := CircleShape2D.new()
-			death_shape.radius = 19.0 if kind=="brute" else 15.0
+			death_shape.radius = body_radius(kind)
 			var death_query := PhysicsShapeQueryParameters2D.new()
 			death_query.shape = death_shape
 			death_query.transform = Transform2D(0.0,global_position)

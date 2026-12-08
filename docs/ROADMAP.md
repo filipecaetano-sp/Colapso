@@ -648,3 +648,6 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.2 — reparo de build
 - Monster preflight 48178241156 aprovado. Android 48178241122 falhou por inferência de `point` em controls.gd:77. Conversões Vector2 explícitas em ambos os caminhos; liberação de toque mesmo com controles desativados; testes de coordenadas transformadas, cancelamento, recaptura, tiro tangencial e exclusão dupla. Checagem estática explícita de controles, horde e benchmark. Versão/código mantidos; novo build necessário.
+
+## 0.96.2 — correção da regressão de hitbox
+- Run 48179349226 passou pela compilação dos scripts e pelo teste twin-stick, mas falhou em `enlarged hurtbox actual grazing projectile hit`. O teste cria explicitamente walker legado (raio de tiro anterior 18), não Predator (30); regra inconsistente corrigida para `bullet_radius = 2 * body_radius` em todas as variantes. Colisão física permanece 15/19. Teste aguarda sincronização física, exige raio 30 e registra diagnóstico de raycast se falhar. Preflight cobre a regra para todos os tipos. Nenhum recurso solicitado removido. Validação CI pendente.

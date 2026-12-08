@@ -47,6 +47,11 @@ func _run() -> void:
 			return
 		actor.queue_free()
 	await process_frame
+	for test_kind in ["walker","runner","predator","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
+		var physical: float = enemy_script.body_radius(test_kind)
+		var hittable: float = enemy_script.bullet_radius(test_kind)
+		if not require(is_equal_approx(hittable,physical*2.0),test_kind+" doubled projectile radius"):
+			return
 	var monster = enemy_script.new()
 	monster.kind = "brute"
 	root.add_child(monster)

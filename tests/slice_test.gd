@@ -117,9 +117,21 @@ func _run() -> void:
 	# intersect the enlarged 30-unit projectile area in actual physics.
 	enemy.position = Vector2(250,664)
 	await physics_frame
+	# Let the new Area2D and its translated transform reach the physics
+	# server before reading direct-space state in a headless test.
+	await physics_frame
 	var exclusions: Array[RID] = [scene.player.get_rid()]
+	var hurtbox_shape: CollisionShape2D = enemy.bullet_hurtbox.get_child(0)
+	if not is_equal_approx(hurtbox_shape.shape.radius,30.0):
+		fail("enlarged radius for legacy and live infantry")
+		return
 	var grazing_hit: Dictionary = scene._bullet_ray(Vector2(115,640),Vector2(300,640),exclusions)
 	if grazing_hit.get("collider")!=enemy:
+		var raw_query := PhysicsRayQueryParameters2D.create(Vector2(115,640),Vector2(300,640),16,exclusions)
+		raw_query.collide_with_areas = true
+		raw_query.collide_with_bodies = false
+		var raw_hit := scene.get_world_2d().direct_space_state.intersect_ray(raw_query)
+		print("HURTBOX_DIAGNOSTIC kind=",enemy.kind," center=",enemy.global_position," area=",enemy.bullet_hurtbox.global_position," radius=",hurtbox_shape.shape.radius," raw_hit=",raw_hit," resolved=",grazing_hit)
 		fail("enlarged hurtbox actual grazing projectile hit")
 		return
 	exclusions.append(enemy.get_rid())
