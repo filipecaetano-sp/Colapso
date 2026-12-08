@@ -806,5 +806,31 @@ func _run() -> void:
 	advanced_view_080.queue_free()
 	await process_frame
 	print("PASS 0.80 advanced rainy night environment capture")
+	var polished_081 = load("res://scenes/campaign_2.tscn").instantiate()
+	polished_081.environment_seed_override = 8000
+	polished_081.environment_period_override = 2
+	root.add_child(polished_081)
+	polished_081.set_physics_process(false)
+	var patches_081: Array = polished_081.atmosphere_layer.puddles
+	if not patches_081.is_empty():
+		polished_081.player.position = patches_081[0]["at"]
+	polished_081.player.facing = Vector2.RIGHT
+	polished_081.camera.reset_smoothing()
+	polished_081.weather.target_intensity = 0.92
+	polished_081.weather.advance(1.0,false)
+	polished_081._update_environment_lighting(1.0,false)
+	polished_081.atmosphere_layer.wetness = 1.0
+	polished_081.atmosphere_layer.advance(2.0,polished_081.player.position,false,0.92,Vector2.RIGHT,2,3,polished_081.selected_fixtures)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var wet_frame_081 := root.get_texture().get_image()
+	if wet_frame_081.is_empty() or wet_frame_081.save_png(out.path_join("environment_wet_materials.png"))!=OK:
+		push_error("CAPTURE FAILED wet materials")
+		quit(1)
+		return
+	polished_081.sound.stop_all()
+	polished_081.queue_free()
+	await process_frame
+	print("PASS 0.81 wet surface lighting capture")
 	await create_timer(0.15).timeout
 	quit(0)

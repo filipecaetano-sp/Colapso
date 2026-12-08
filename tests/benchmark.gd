@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.fx.casings.size()>scene.fx.MAX_CASINGS:
+				push_error("BENCHMARK FAILED casing budget")
+				quit(1)
+				return
 			if scene.fx.smoke_clouds.size()>scene.fx.MAX_SMOKE or scene.fx.settled_fragments.size()>scene.fx.MAX_SETTLED or scene.atmosphere_layer.nearby_puddles.size()>36 or scene.atmosphere_layer.nearby_banks.size()>9:
 				push_error("BENCHMARK FAILED advanced environment budget")
 				quit(1)

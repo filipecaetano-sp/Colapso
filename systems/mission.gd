@@ -176,6 +176,7 @@ var lighting_refresh_left := 0.0
 var extra_scene_lights: Array[PointLight2D] = []
 var blast_lights: Array[PointLight2D] = []
 var selected_fixtures: Array[Dictionary] = []
+var fixture_visibility: Dictionary = {}
 
 func _configure_soft_shadows(light: PointLight2D) -> void:
 	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5 if graphics_tier==3 else Light2D.SHADOW_FILTER_NONE
@@ -269,6 +270,7 @@ func _ready() -> void:
 	weather.target_intensity = 0.85 if mission_mode=="power" else (0.45 if mission_mode=="vaccine" else (0.28 if mission_mode=="operation" else 0.0))
 	if Campaign.valid(campaign_stage):
 		weather.target_intensity = float(Campaign.STAGES[campaign_stage]["rain"])
+	weather.configure_cover(level)
 	player.add_child(weather)
 	environment_system = EnvironmentSystem.new()
 	environment_system.z_index = -1
@@ -337,13 +339,13 @@ func _physics_process(delta: float) -> void:
 		aim = player.global_position.direction_to(get_global_mouse_position())
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
 	var before_exploration_move: Vector2 = player.position
+	level.advance_crate_impulses(delta,atmosphere_layer.wetness>0.45)
 	player.advance(delta,movement,aim)
 	for collision_index in range(player.get_slide_collision_count()):
 		var contact: KinematicCollision2D = player.get_slide_collision(collision_index)
 		if movement.dot(contact.get_normal())<-0.2:
 			if level.push_crate(contact.get_collider(),-contact.get_normal(),delta):
 				break
-	level.advance_crate_impulses(delta,atmosphere_layer.wetness>0.45)
 	_update_camera(delta,movement,aim)
 	tactical_map.update_map(delta,sector,sector_clear)
 	if movement.length()>0.2:
@@ -1240,12 +1242,23 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	lamp.texture_scale = 1.72 if environment_system.period==EnvironmentSystem.NIGHT else 1.42
 	lamp.rotation = lerp_angle(lamp.rotation,player.facing.angle(),minf(1.0,delta*13.0))
 	lamp.shadow_enabled = shadow_quality_enabled and runtime_visual_tier>=2
+	lamp.height = 0.35
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	if lighting_refresh_left<=0.0:
 		lighting_refresh_left = 0.15 if graphics_tier>=2 else 0.30
 		if shadow_quality_enabled and runtime_visual_tier>=2:
 			level.refresh_shadow_occluders(player.position)
-		selected_fixtures = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[runtime_visual_tier]),selected_fixtures)
+		var ranked: Array[Dictionary] = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[runtime_visual_tier]),selected_fixtures)
+		selected_fixtures = EnvironmentSystem.stable_slots(ranked,selected_fixtures)
+		fixture_visibility.clear()
+		for item in selected_fixtures:
+			var at: Vector2 = item["at"]
+			var room: Rect2 = item["room"]
+			var same_room := inside and room.has_point(player.position)
+			var blocked := false
+			if not same_room and at.distance_squared_to(player.position)>64.0:
+				blocked = not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,at,1)).is_empty()
+			fixture_visibility[item["id"]] = 0.24 if blocked else 1.0
 	light_clock = fposmod(light_clock+delta,120.0)
 	var pool: Array = scene_lights+extra_scene_lights
 	local_shadow_index = -1
@@ -1265,7 +1278,10 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			fixture.energy = 0.0
 		fixture.color = environment_system.fixture_color(item,tint)
 		fixture.texture_scale = 1.85 if str(item["kind"])=="room" else 2.35
+		fixture.height = 0.65 if str(item["kind"])=="room" else 0.42
 		var energy: float = environment_system.fixture_energy(item,light_clock)
+		if not cast_shadow:
+			energy *= float(fixture_visibility.get(item["id"],1.0))
 		fixture.energy = move_toward(fixture.energy,energy,maxf(delta,0.0)*3.5)
 		# Keep two shadow maps maximum: player's lamp plus nearest fixture.
 		if cast_shadow:

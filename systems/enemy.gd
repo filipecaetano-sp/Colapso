@@ -66,6 +66,8 @@ var route_age := 0.0
 var attack_timer := 0.0
 var dead := false
 var corpse_velocity := Vector2.ZERO
+var corpse_collision_shape: CircleShape2D
+var corpse_query: PhysicsShapeQueryParameters2D
 
 static func body_mass(monster_kind: String) -> float:
 	return 2.7 if monster_kind=="brute" else (1.0 if monster_kind=="predator" else 1.25)
@@ -77,22 +79,28 @@ func advance_corpse(delta: float) -> void:
 	if not dead:
 		return
 	art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
-	if art.fall<1.0 or corpse_velocity.length()<2.0:
+	if art.fall<1.0:
+		return
+	if corpse_velocity.length()<2.0:
+		corpse_velocity = Vector2.ZERO
 		return
 	var step := clampf(delta,0.0,0.05)
 	var motion := corpse_velocity*step
-	var circle := CircleShape2D.new()
-	circle.radius = 19.0 if kind=="brute" else 15.0
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = circle
+	if corpse_query==null:
+		corpse_collision_shape = CircleShape2D.new()
+		corpse_collision_shape.radius = 19.0 if kind=="brute" else 15.0
+		corpse_query = PhysicsShapeQueryParameters2D.new()
+		corpse_query.shape = corpse_collision_shape
+		corpse_query.collision_mask = 1
+		corpse_query.exclude = [get_rid()]
+	var query := corpse_query
 	query.transform = Transform2D(0.0,global_position+art.civilian_body_offset())
-	query.motion = motion
-	query.collision_mask = 1
-	query.exclude = [get_rid()]
+	query.motion = Vector2.ZERO
 	var space := get_world_2d().direct_space_state
 	if not space.intersect_shape(query,1).is_empty():
 		corpse_velocity = Vector2.ZERO
 		return
+	query.motion = motion
 	var fractions := space.cast_motion(query)
 	var safe := float(fractions[0]) if fractions.size()>=2 else 0.0
 	global_position += motion*safe

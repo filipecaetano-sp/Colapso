@@ -3180,6 +3180,47 @@ func _run() -> void:
 	view_080.queue_free()
 	await process_frame
 	print("PASS 0.80 directional light, wet surfaces, fog, mass, thunder and bounded effects")
+	var atmosphere_081 = preload("res://systems/atmosphere.gd")
+	var environment_081 = preload("res://systems/environment.gd")
+	if not is_equal_approx(atmosphere_081.update_wetness(0.5,0.4,1.0),0.555):
+		fail("wetness follows saturation target, not raw rain")
+		return
+	var rank_081: Array[Dictionary] = [{"id":1},{"id":3},{"id":2}]
+	var previous_081: Array[Dictionary] = [{"id":1},{"id":2},{"id":3}]
+	var stable_081: Array[Dictionary] = environment_081.stable_slots(rank_081,previous_081)
+	if stable_081!=previous_081:
+		fail("stable light slots prevent unnecessary resets")
+		return
+	var scene_081 = load("res://scenes/campaign_2.tscn").instantiate()
+	scene_081.profile_path = PATH
+	scene_081.environment_seed_override = 8000
+	root.add_child(scene_081)
+	scene_081.set_physics_process(false)
+	await physics_frame
+	var room_081: Rect2 = scene_081.level.annex_rooms[0]
+	if not scene_081.weather.covered(room_081.get_center()):
+		fail("rain roof spatial index")
+		return
+	if scene_081.atmosphere_layer.wet_material.normal_texture==null or scene_081.atmosphere_layer.wet_material.specular_texture==null:
+		fail("wet surface material maps")
+		return
+	for bank_081 in scene_081.atmosphere_layer.banks:
+		var dims_081: Vector2 = bank_081["dims"]
+		if not scene_081.atmosphere_layer._outdoor_patch(scene_081.level,bank_081["at"],dims_081+Vector2(48,32)):
+			fail("fog footprint must clear roof and obstacles")
+			return
+	for i_081 in range(60):
+		scene_081.fx.casing(scene_081.level.world_entry,Vector2.RIGHT)
+	if scene_081.fx.casings.size()!=48:
+		fail("casing budget")
+		return
+	scene_081.fx.advance(13.0)
+	if not scene_081.fx.casings.is_empty():
+		fail("casing cleanup")
+		return
+	scene_081.queue_free()
+	await process_frame
+	print("PASS 0.81 roof masking, stable lighting, surface materials and casing lifecycle")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

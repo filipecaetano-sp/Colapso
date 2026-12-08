@@ -136,6 +136,24 @@ func nearest_fixtures(at: Vector2,inside: bool,limit: int,previous: Array[Dictio
 		result.append(ranked[i]["item"])
 	return result
 
+# Preserve existing slots while keeping the highest priority fixture first.
+static func stable_slots(ranked: Array[Dictionary],previous: Array[Dictionary]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if ranked.is_empty():
+		return result
+	result.append(ranked[0])
+	var pending: Array[Dictionary] = []
+	pending.assign(ranked.slice(1))
+	for i in range(1,ranked.size()):
+		var retained := -1
+		if i<previous.size():
+			for j in range(pending.size()):
+				if pending[j]["id"]==previous[i]["id"]:
+					retained = j
+					break
+		result.append(pending.pop_at(retained if retained>=0 else 0))
+	return result
+
 func fixture_color(item: Dictionary,theme: Color) -> Color:
 	match str(item["kind"]):
 		"emergency": return Color("#f59767")

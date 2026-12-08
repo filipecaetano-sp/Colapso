@@ -14,6 +14,8 @@ const MAX_FRAGMENTS := 64
 const DEBRIS_GRAVITY := 280.0
 const MAX_SETTLED := 80
 const MAX_SMOKE := 24
+const MAX_CASINGS := 48
+var casings: Array[Dictionary] = []
 const MIST_TEXTURE = preload("res://assets/art/environment_mist.svg")
 var settled_fragments: Array[Dictionary] = []
 var smoke_clouds: Array[Dictionary] = []
@@ -67,7 +69,15 @@ func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,
 func sparks(at: Vector2,direction: Vector2) -> void:
 	emit(at,direction,5,Color(0.96,0.74,0.42),210,0.18)
 func casing(at: Vector2,direction: Vector2) -> void:
-	emit(at,direction,1,Color(0.70,0.56,0.30),115,0.50)
+	if casings.size()>=MAX_CASINGS:
+		casings.pop_front()
+	var dir := direction.normalized().rotated(randf_range(-0.35,0.35))
+	var end := at+dir*randf_range(15.0,32.0)
+	var hit := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,end,1))
+	if not hit.is_empty():
+		end = hit["position"]-dir*1.5
+	casings.append({"start":at,"end":end,"age":0.0,"spin":randf_range(-PI,PI)})
+	queue_redraw()
 func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
 	var count := 5 if weapon==2 else 2
 	emit(at,direction,count,Color(0.55,0.56,0.53,0.35),42.0,0.23)
@@ -100,8 +110,12 @@ func blast(at: Vector2) -> void:
 	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty():
 		return
+	for i in range(casings.size()-1,-1,-1):
+		casings[i]["age"] += delta
+		if float(casings[i]["age"])>=12.0:
+			casings.remove_at(i)
 	for i in range(fragments.size()-1,-1,-1):
 		fragments[i]["time"] -= delta
 		if float(fragments[i]["time"])<=0.0:
@@ -155,6 +169,16 @@ func _draw() -> void:
 		var core := 26.0+phase*65.0
 		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
 		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
+	for casing_item in casings:
+		var age := float(casing_item["age"])
+		var progress := clampf(age/0.34,0.0,1.0)
+		var at: Vector2 = casing_item["start"].lerp(casing_item["end"],progress*(2.0-progress))
+		var rise := fragment_height(progress,6.0,0.25)
+		var fade := clampf((12.0-age)/2.0,0.0,1.0)
+		draw_set_transform(at-Vector2(0,rise),float(casing_item["spin"])+progress*2.0)
+		draw_rect(Rect2(-2.5,-1.0,5.0,2.0),Color(0.66,0.48,0.22,fade))
+		draw_line(Vector2(-1.8,-0.6),Vector2(1.8,-0.6),Color(0.95,0.77,0.40,fade),0.7)
+		draw_set_transform(Vector2.ZERO)
 	for piece in settled_fragments:
 		var tint: Color = piece["color"]
 		tint.a = minf(0.65,float(piece["time"])*0.4)

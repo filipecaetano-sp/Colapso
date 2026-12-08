@@ -800,7 +800,7 @@ func advance_crate_impulses(delta: float,wet: bool=false) -> void:
 		if motion.length()<3.0 or not _move_crate(body,motion*step):
 			crate_impulses.erase(body)
 		else:
-			crate_impulses[body] = motion.move_toward(Vector2.ZERO,surface_drag("wood",wet)*step)
+			crate_impulses[body] = motion.move_toward(Vector2.ZERO,surface_drag("wood",wet and not is_inside(body.position))*step)
 
 func _move_crate(body: Object,displacement: Vector2) -> bool:
 	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or displacement.length_squared()<0.0001:
@@ -815,10 +815,18 @@ func _move_crate(body: Object,displacement: Vector2) -> bool:
 	shape.size = next.size
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
-	query.transform = Transform2D(0.0,next.get_center())
+	query.transform = Transform2D(0.0,current.get_center())
 	query.collision_mask = 1|2|4|8
 	query.exclude = [body.get_rid()]
-	if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
+	var space := get_world_2d().direct_space_state
+	query.motion = displacement
+	var fractions := space.cast_motion(query)
+	if fractions.size()<2 or fractions[0]<0.999:
+		return false
+	# cast_motion ignores initial overlaps; verify the destination too.
+	query.motion = Vector2.ZERO
+	query.transform = Transform2D(0.0,next.get_center())
+	if not space.intersect_shape(query,1).is_empty():
 		return false
 	body.position = next.get_center()
 	item["rect"] = next
