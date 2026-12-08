@@ -15,11 +15,14 @@ const DEBRIS_GRAVITY := 280.0
 
 static func fragment_height(progress: float,peak: float,bounce: float) -> float:
 	var p := clampf(progress,0.0,1.0)
+	if p<=0.0 or p>=1.0:
+		return 0.0
+	var safe_peak := maxf(0.0,peak)
 	if p<0.70:
-		var flight := p/0.70
-		return 4.0*peak*flight*(1.0-flight)
-	var rebound := (p-0.70)/0.30
-	return 4.0*peak*bounce*rebound*(1.0-rebound)
+		var flight := clampf(p/0.70,0.0,1.0)
+		return maxf(0.0,4.0*safe_peak*flight*(1.0-flight))
+	var rebound := clampf((p-0.70)/0.30,0.0,1.0)
+	return maxf(0.0,4.0*safe_peak*clampf(bounce,0.0,1.0)*rebound*(1.0-rebound))
 var fragments: Array[Dictionary] = []
 
 func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2.ZERO) -> void:

@@ -3099,9 +3099,14 @@ func _run() -> void:
 		fail("temporary explosion light released")
 		return
 	var fx_075 = preload("res://systems/fx.gd")
-	if fx_075.fragment_height(0.0,10.0,0.3)!=0.0 or fx_075.fragment_height(0.35,10.0,0.3)<9.9 or fx_075.fragment_height(0.85,10.0,0.3)>3.01 or fx_075.fragment_height(1.0,10.0,0.3)!=0.0:
+	if not is_zero_approx(fx_075.fragment_height(0.0,10.0,0.3)) or not is_equal_approx(fx_075.fragment_height(0.35,10.0,0.3),10.0) or not is_equal_approx(fx_075.fragment_height(0.85,10.0,0.3),3.0) or not is_zero_approx(fx_075.fragment_height(1.0,10.0,0.3)):
 		fail("ballistic fragment and rebound")
 		return
+	for sample_075 in range(101):
+		var height_075: float = fx_075.fragment_height(float(sample_075)/100.0,10.0,0.3)
+		if not is_finite(height_075) or height_075<0.0 or height_075>10.001:
+			fail("fragment height remains above ground and bounded")
+			return
 	var crate_075 = env_scene_075.level.mobile_crates.keys()[0]
 	env_scene_075.level.add_crate_impulse(crate_075,Vector2.RIGHT*80.0)
 	if not env_scene_075.level.crate_impulses.has(crate_075):
