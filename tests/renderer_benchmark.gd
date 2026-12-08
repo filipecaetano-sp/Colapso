@@ -72,7 +72,7 @@ func _run() -> void:
 		# Preserve the exterior CanvasModulate and all light energies. The
 		# shader-only case must not additionally switch global ambient tint.
 		scene._set_spatial_ambient_reference(scenario=="without_spatial_shader")
-		var field_on := original_fixed and scenario not in ["without_spatial_shader","without_fixed_irradiance","without_point_lights"]
+		var field_on: bool = original_fixed and scenario not in ["without_spatial_shader","without_fixed_irradiance","without_point_lights"]
 		scene.spatial_ambient.material.set_shader_parameter("fixed_enabled",field_on)
 		scene.atmosphere_layer.visible = original_atmosphere and scenario!="without_atmosphere_weather"
 		scene.weather.visible = original_weather and scenario!="without_atmosphere_weather"
