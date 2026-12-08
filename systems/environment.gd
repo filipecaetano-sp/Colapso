@@ -16,11 +16,34 @@ var lightning_left := 0.0
 var lightning := 0.0
 var visual_darkness := 0.0
 var street_glow: Node2D
+var decoration_view := Rect2()
+var decoration_view_active := false
+
+# The largest decorative footprint is the 96x96 street glow. Keep a
+# 320-unit working margin and rebuild only near its inner edge.
+func set_render_window(view: Rect2) -> bool:
+	if view.size.x<=0.0 or view.size.y<=0.0:
+		return false
+	if decoration_view_active and decoration_view.grow(-100.0).encloses(view):
+		return false
+	decoration_view = view.grow(320.0)
+	decoration_view_active = true
+	if is_instance_valid(street_glow):
+		street_glow.render_bounds = decoration_view
+		street_glow.bounds_active = true
+		street_glow.queue_redraw()
+	queue_redraw()
+	return true
+
+static func decoration_visible(at: Vector2,bounds: Rect2,active: bool) -> bool:
+	return not active or bounds.intersects(Rect2(at-Vector2.ONE*48.0,Vector2.ONE*96.0),true)
 
 class StreetGlow extends Node2D:
 	const SOFT = preload("res://assets/art/neutral_light.svg")
 	var sources: Array[Dictionary] = []
 	var darkness := 0.0
+	var render_bounds := Rect2()
+	var bounds_active := false
 	func _ready() -> void:
 		var additive := CanvasItemMaterial.new()
 		additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -31,6 +54,8 @@ class StreetGlow extends Node2D:
 			if str(item["kind"])=="room":
 				continue
 			var at: Vector2 = item["at"]
+			if bounds_active and not render_bounds.intersects(Rect2(at-Vector2.ONE*48.0,Vector2.ONE*96.0),true):
+				continue
 			var tint := Color("#ffc37e") if str(item["kind"])=="street" else Color("#ff875f")
 			tint.a = 0.10+darkness*0.18
 			draw_texture_rect(SOFT,Rect2(at-Vector2.ONE*48.0,Vector2.ONE*96.0),false,tint)
@@ -43,6 +68,8 @@ func sync_street_glow() -> void:
 		add_child(street_glow)
 	street_glow.sources = fixtures
 	street_glow.darkness = visual_darkness
+	street_glow.render_bounds = decoration_view
+	street_glow.bounds_active = decoration_view_active
 	street_glow.queue_redraw()
 var thunder_delay := -1.0
 var thunder_pending := false
@@ -304,6 +331,8 @@ func fixture_energy(item: Dictionary,clock: float) -> float:
 func _draw() -> void:
 	for unit in electrical_units:
 		var at: Vector2 = unit["at"]
+		if not decoration_visible(at,decoration_view,decoration_view_active):
+			continue
 		var fault := float(unit["fault"])
 		var color := Color("#8ebda2") if fault<0.25 else Color("#e8ad6e")
 		draw_rect(Rect2(at+Vector2(-11,-8),Vector2(22,5)),Color(0.07,0.10,0.10,0.86))
@@ -312,6 +341,8 @@ func _draw() -> void:
 			draw_rect(Rect2(at+Vector2(-9+j*6,-7),Vector2(4,3)),Color(color,pulse))
 	for item in fixtures:
 		var at: Vector2 = item["at"]
+		if not decoration_visible(at,decoration_view,decoration_view_active):
+			continue
 		var room := str(item["kind"])=="room"
 		var tint := Color("#d3e2df") if room else Color("#ffd19a")
 		if str(item["kind"])=="emergency":

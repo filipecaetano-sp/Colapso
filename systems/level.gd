@@ -226,23 +226,25 @@ func _surface_repeat_size(tex: Texture2D) -> Vector2:
 		return Vector2(2048,2048)
 	return tex.get_size()
 
-func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE) -> void:
+func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE,target: CanvasItem=null) -> void:
+	if target==null:
+		target = self
 	if not render_contains(rect):
 		return
 	var period := _surface_repeat_size(tex)
 	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex) if runtime_materials_enabled else tex
 	if period==tex.get_size():
-		draw_texture_rect(rendered_texture,rect,true,tint)
+		target.draw_texture_rect(rendered_texture,rect,true,tint)
 		return
 	var points := PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
 	var uv := PackedVector2Array()
 	for point in points:
 		uv.append((point-rect.position)/period)
-	draw_polygon(points,PackedColorArray([tint]),uv,rendered_texture)
+	target.draw_polygon(points,PackedColorArray([tint]),uv,rendered_texture)
 
-func _draw_global_ground() -> void:
+func _draw_global_ground(target: CanvasItem) -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
-	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80))
+	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),Color.WHITE,target)
 	# Irregular islands of photographic grass and broken concrete, away from doors,
 	# goals and road strips. Ground-only detail does not imply collision.
 	for entry in WorldPlans.landscape(campaign_stage):
@@ -257,12 +259,12 @@ func _draw_global_ground() -> void:
 		var uv := PackedVector2Array()
 		for point in face:
 			uv.append(point/_surface_repeat_size(patch_texture))
-		draw_polygon(face,PackedColorArray([Color(0.69,0.75,0.63,0.85) if patch_kind=="grass" else Color(0.69,0.70,0.66,0.82)]),uv,patch_texture)
+		target.draw_polygon(face,PackedColorArray([Color(0.69,0.75,0.63,0.85) if patch_kind=="grass" else Color(0.69,0.70,0.66,0.82)]),uv,patch_texture)
 	# Photographic surface strips replace flat-color roads. UVs follow the actual
 	# length and width of each segment rather than stretching a single image.
 	for raw in world_plan["roads"]:
 		var points := PackedVector2Array(raw)
-		draw_polyline(points,Color("#39443e"),158.0,true)
+		target.draw_polyline(points,Color("#39443e"),158.0,true)
 		for i in range(points.size()-1):
 			var a := points[i]
 			var b := points[i+1]
@@ -271,13 +273,13 @@ func _draw_global_ground() -> void:
 			var uv := PackedVector2Array()
 			for point in face:
 				uv.append(point/_surface_repeat_size(road_texture))
-			draw_polygon(face,PackedColorArray([Color("#b6bcb0")]),uv,road_texture)
-		draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
+			target.draw_polygon(face,PackedColorArray([Color("#b6bcb0")]),uv,road_texture)
+		target.draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
 	for raw in world_plan["zones"]:
 		var rect: Rect2 = raw
-		draw_rect(rect,Color(0.27,0.35,0.30,0.24))
-		draw_rect(rect,Color("#918968"),false,2.0)
-	draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
+		target.draw_rect(rect,Color(0.27,0.35,0.30,0.24))
+		target.draw_rect(rect,Color("#918968"),false,2.0)
+	target.draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var lit_surfaces: Dictionary = {}
@@ -286,6 +288,26 @@ var render_bounds_active := false
 var render_window_updates := 0
 var drawn_wall_count := 0
 var drawn_prop_count := 0
+var ground_layer: Node2D
+var ground_draw_rebuilds := 0
+
+func _install_ground_cache() -> void:
+	ground_layer = Node2D.new()
+	ground_layer.name = "StaticGroundCommands"
+	ground_layer.show_behind_parent = true
+	ground_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	ground_layer.draw.connect(_draw_cached_ground)
+	add_child(ground_layer)
+
+func _draw_cached_ground() -> void:
+	ground_draw_rebuilds += 1
+	_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT),Color.WHITE,ground_layer)
+	if not world_plan.is_empty():
+		_draw_global_ground(ground_layer)
+
+func _invalidate_ground() -> void:
+	if is_instance_valid(ground_layer):
+		ground_layer.queue_redraw()
 
 # Cache draw commands for a padded camera region. Only rebuild when the
 # visible viewport approaches the cache edge, never for every camera tick.
@@ -297,6 +319,7 @@ func set_render_window(view: Rect2) -> bool:
 	render_bounds = view.grow(320.0)
 	render_bounds_active = true
 	render_window_updates += 1
+	_invalidate_ground()
 	queue_redraw()
 	return true
 
@@ -307,6 +330,7 @@ var runtime_materials_enabled := true
 func set_runtime_materials(enabled: bool) -> void:
 	if runtime_materials_enabled!=enabled:
 		runtime_materials_enabled = enabled
+		_invalidate_ground()
 		queue_redraw()
 const WALL_NORMAL = preload("res://assets/art/environment_wall_normal.svg")
 const FLOOR_NORMAL = preload("res://assets/art/environment_floor_normal.svg")
@@ -634,6 +658,7 @@ func _ready() -> void:
 		_build_global_world()
 		_prepare_ground_decals()
 		_prepare_detail_decals()
+		_install_ground_cache()
 		queue_redraw()
 		return
 	for sector in range(3):
@@ -665,6 +690,7 @@ func _ready() -> void:
 			open_door(index)
 	_prepare_ground_decals()
 	_prepare_detail_decals()
+	_install_ground_cache()
 	queue_redraw()
 
 func _build_region_boundary(index: int) -> void:
@@ -1310,9 +1336,13 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 	route_cache[key] = result.duplicate()
 	return result
 func _draw() -> void:
-	_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT))
+	# Background commands live on a behind-parent canvas; geometry redraws
+	# (doors, props, projected shadows) no longer rebuild the ground.
+	if not is_instance_valid(ground_layer):
+		_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT))
+		if not world_plan.is_empty():
+			_draw_global_ground(self)
 	if not world_plan.is_empty():
-		_draw_global_ground()
 		_draw_ground_decals()
 		_draw_geometry()
 		return

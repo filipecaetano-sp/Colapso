@@ -157,6 +157,8 @@ func _refresh_render_window() -> void:
 	render_bounds_enabled = true
 	level.set_render_window(render_view)
 	fx.set_render_window(render_view)
+	if is_instance_valid(environment_system):
+		environment_system.set_render_window(render_view)
 	var actor_view := render_view.grow(300.0)
 	for enemy in enemies:
 		if is_instance_valid(enemy) and is_instance_valid(enemy.art):
@@ -288,6 +290,7 @@ var shadow_quality_enabled := true
 var local_shadow_index := -1
 var lighting_refresh_left := 0.0
 var extra_scene_lights: Array[PointLight2D] = []
+var fixture_light_pool: Array[PointLight2D] = []
 var blast_lights: Array[PointLight2D] = []
 var selected_fixtures: Array[Dictionary] = []
 var fixture_visibility: Dictionary = {}
@@ -445,7 +448,7 @@ func _process(delta: float) -> void:
 		performance_clock = 0.0
 		var stats := PerfStats.summarize(perf_frame_samples)
 		perf_frame_samples.clear()
-		var report := {"frames":stats,"gpu_ms":null,"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),"physics_objects":Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS),"physics_pairs":Performance.get_monitor(Performance.PHYSICS_2D_COLLISION_PAIRS),"route_cache_hits":level.route_cache_hits,"route_cache_misses":level.route_cache_misses,"render_window_updates":level.render_window_updates,"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}
+		var report := {"frames":stats,"gpu_ms":null,"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),"physics_objects":Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS),"physics_pairs":Performance.get_monitor(Performance.PHYSICS_2D_COLLISION_PAIRS),"route_cache_hits":level.route_cache_hits,"route_cache_misses":level.route_cache_misses,"render_window_updates":level.render_window_updates,"ground_draw_rebuilds":level.ground_draw_rebuilds,"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}
 		print("COLAPSO_PERF ",JSON.stringify(report))
 		if is_instance_valid(perf_overlay):
 			perf_overlay.text = "FPS %.1f | 1%% low %.1f | P99 %.2f ms\nCPU process %.2f ms | Physics %.2f ms\nDraw calls %d | Nodes %d | Enemies %d\nGPU: external profiler" % [float(stats.get("fps_mean",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],perf_draw_calls,int(report["nodes"]),enemies.size()]
@@ -1384,6 +1387,7 @@ func _build_lighting() -> void:
 		local_light.energy = 0.0
 		local_light.visible = false
 		add_child(local_light)
+		fixture_light_pool.append(local_light)
 		if i<3:
 			scene_lights.append(local_light)
 		else:
@@ -1494,7 +1498,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			var street_outside := not inside and str(item["kind"])!="room"
 			fixture_visibility[item["id"]] = (0.72 if street_outside else 0.24) if blocked else 1.0
 	light_clock = fposmod(light_clock+delta,120.0)
-	var pool: Array = scene_lights+extra_scene_lights
+	var pool: Array[PointLight2D] = fixture_light_pool
 	local_shadow_index = -1
 	for i in range(pool.size()):
 		var fixture: PointLight2D = pool[i]

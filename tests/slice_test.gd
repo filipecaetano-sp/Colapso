@@ -3749,6 +3749,18 @@ func _run() -> void:
 	if not found_092 or not is_instance_valid(env_092.street_glow):
 		fail("street fixtures with static glow")
 		return
+	# 0.95.2: the cached ground is a separate behind-parent canvas;
+	# a geometry redraw must not invalidate its command list.
+	if not is_instance_valid(street_092.level.ground_layer) or not street_092.level.ground_layer.show_behind_parent:
+		fail("static ground cache missing")
+		return
+	var test_view_0952 := Rect2(Vector2(100,100),Vector2(640,360))
+	if not env_092.set_render_window(test_view_0952) or env_092.set_render_window(test_view_0952):
+		fail("decoration view cache stability")
+		return
+	if not env_092.decoration_visible(Vector2(100,100),env_092.decoration_view,true) or env_092.decoration_visible(Vector2(100000,100000),env_092.decoration_view,true):
+		fail("decoration broad phase")
+		return
 	street_092.set_environment_period(2)
 	street_092._update_environment_lighting(1.0,false)
 	if street_092.selected_fixtures.is_empty() or str(street_092.selected_fixtures[0]["kind"])=="room" or street_092.scene_lights[0].energy<0.8:

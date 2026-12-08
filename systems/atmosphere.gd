@@ -20,6 +20,7 @@ var nearby_puddles: Array[Dictionary] = []
 var nearby_banks: Array[Dictionary] = []
 var nearby_details: Array[Dictionary] = []
 var reflection_sources: Array[Dictionary] = []
+var reflection_strengths := {}
 var wetness := 0.0
 var fog := 0.0
 var clock := 0.0
@@ -103,6 +104,16 @@ func advance(delta: float,at: Vector2,_inside: bool,rain: float,wind: Vector2,pe
 		for source in sources:
 			if str(source["kind"])!="room":
 				reflection_sources.append(source)
+		# Both the puddles and selected fixture anchors are fixed between
+		# refreshes. Cache only the invariant strength; shimmer remains live.
+		reflection_strengths.clear()
+		for item in nearby_puddles:
+			var puddle_at: Vector2 = item["at"]
+			var strongest := 0.0
+			for source in reflection_sources:
+				var point: Vector2 = source["at"]
+				strongest = maxf(strongest,1.0-clampf(point.distance_to(puddle_at)/280.0,0.0,1.0))
+			reflection_strengths[puddle_at] = strongest
 	# Fog banks are world-anchored outdoors; crossing a roof must not change their density.
 	detail_draw_left -= delta
 	if detail_draw_left<=0.0:
@@ -133,15 +144,9 @@ func _draw() -> void:
 			var surface: Texture2D = wet_material if quality>=2 and is_instance_valid(wet_material) else PUDDLE
 			draw_texture_rect(surface,Rect2(at-dims*0.5,dims),false,Color(0.82,0.94,1.0,wetness*0.80))
 			# Approximate specular reflections from nearby fixed sources.
-			var strongest := 0.0
-			var tint := Color(0.68,0.79,0.88)
-			for source in reflection_sources:
-				var point: Vector2 = source["at"]
-				var strength := 1.0-clampf(point.distance_to(at)/280.0,0.0,1.0)
-				if strength>strongest:
-					strongest = strength
-					tint = Color("#ffd5a0") if str(source["kind"])!="room" else Color("#c0dce5")
+			var strongest := float(reflection_strengths.get(at,0.0))
 			if strongest>0.04:
+				var tint := Color("#ffd5a0") # reflection sources exclude rooms
 				tint.a = wetness*strongest*0.36
 				for j in range(3):
 					var shimmer := sin(clock*3.0+float(item["phase"])+j)*3.0
