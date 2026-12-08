@@ -442,13 +442,18 @@ jobs:
           fi
           export LIBGL_ALWAYS_SOFTWARE=1
           gl_status=0
-          timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd 2>&1 | tee /tmp/godot-renderer-gl.log || gl_status=$?
+          timeout 210 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd 2>&1 | tee /tmp/godot-renderer-gl.log || gl_status=$?
           vk_status=0
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name '*lvp*' | head -n 1)"
-          timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd -- --expect-mobile 2>&1 | tee /tmp/godot-renderer-vulkan.log || vk_status=$?
+          timeout 210 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd -- --expect-mobile 2>&1 | tee /tmp/godot-renderer-vulkan.log || vk_status=$?
           printf 'OpenGL exit=%s\nVulkan exit=%s\n' "$gl_status" "$vk_status" | tee build/renderer_status.txt
           if [ "$gl_status" != 0 ] || [ "$vk_status" != 0 ]; then exit 1; fi
-          grep -F "PASS 0.95.9 renderer lab gl_compatibility" /tmp/godot-renderer-gl.log && grep -F "PASS 0.95.9 renderer lab mobile" /tmp/godot-renderer-vulkan.log
+          grep -F "PASS 0.95.9 renderer lab gl_compatibility" /tmp/godot-renderer-gl.log &&
+          grep -F "PASS 0.95.9 renderer lab mobile" /tmp/godot-renderer-vulkan.log &&
+          grep -F "PASS 0.96.0 renderer isolation gl_compatibility" /tmp/godot-renderer-gl.log &&
+          grep -F "PASS 0.96.0 renderer isolation mobile" /tmp/godot-renderer-vulkan.log &&
+          test -s build/renderer_isolation_gl_compatibility.json &&
+          test -s build/renderer_isolation_mobile.json
       - name: Export isolated Vulkan lab APK
         continue-on-error: true
         shell: bash

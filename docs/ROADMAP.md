@@ -627,3 +627,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.0 — consolidação de shaders e validação
 - Normalização UV no vertex shader, teste de paridade com referência, gates explícitos de cache/iluminação e correção do status do laboratório. Qualidade Ultra inalterada. Build e desempenho no dispositivo pendentes; não avançar em novos sistemas antes de validar.
+
+
+## 0.96.0 — auditoria de renderização e isolamento
+- Dois APKs aprovados e publicados; paridade de shader e luminárias comprovada no CI. Testes Mesa mostram vantagem Vulkan em software; Android real ainda pendente. Novo diagnóstico automatizado de nove cenários isolados, priorizando custo do mundo estático, luzes, sombras e materiais. Sem mudança no jogo ou version code.

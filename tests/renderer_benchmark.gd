@@ -5,6 +5,8 @@ const Art = preload("res://systems/actor_art.gd")
 const Stats = preload("res://systems/performance_stats.gd")
 const WARMUP := 20
 const SAMPLES := 60
+const ISOLATION_WARMUP := 8
+const ISOLATION_SAMPLES := 24
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -20,6 +22,7 @@ func _run() -> void:
 	root.size = Vector2i(1280,720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	seed(9590)
 	var scene = load("res://scenes/campaign_1.tscn").instantiate()
 	scene.profile_path = "user://renderer_lab_isolated.cfg"
 	scene.environment_seed_override = 9590
@@ -40,6 +43,50 @@ func _run() -> void:
 	var rows: Array[Dictionary] = []
 	var rid := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid,true)
+	# One-factor render isolation at zero scripted actors, in the very same
+	# loaded scene. Restore the exact original states before every case.
+	# Hiding the level also hides its child occluders: this is deliberately
+	# labelled a coupled world-visibility measurement, not a pure GPU cost.
+	var isolation: Array[Dictionary] = []
+	var lights: Array[PointLight2D] = []
+	lights.assign(scene.fixture_light_pool+scene.blast_lights+[scene.lamp,scene.glow])
+	var light_enabled: Array[bool] = []
+	var shadow_enabled: Array[bool] = []
+	for light in lights:
+		light_enabled.append(light.enabled)
+		shadow_enabled.append(light.shadow_enabled)
+	var original_materials: bool = scene.level.runtime_materials_enabled
+	var original_puddles: bool = scene.atmosphere_layer.diagnostic_plain_puddles
+	var original_atmosphere: bool = scene.atmosphere_layer.visible
+	var original_weather: bool = scene.weather.visible
+	var original_world: bool = scene.level.visible
+	var original_fixtures: bool = scene.environment_system.visible
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_atmosphere_weather","without_fixture_art","without_world_and_child_occluders","baseline_after"]:
+		for i in range(lights.size()):
+			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
+			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
+		scene.level.set_runtime_materials(original_materials and scenario!="without_normal_specular")
+		scene.atmosphere_layer.diagnostic_plain_puddles = original_puddles or scenario=="without_normal_specular"
+		scene.atmosphere_layer.queue_redraw()
+		# Preserve the exterior CanvasModulate and all light energies. The
+		# shader-only case must not additionally switch global ambient tint.
+		scene._set_spatial_ambient_reference(scenario=="without_spatial_shader")
+		scene.atmosphere_layer.visible = original_atmosphere and scenario!="without_atmosphere_weather"
+		scene.weather.visible = original_weather and scenario!="without_atmosphere_weather"
+		scene.level.visible = original_world and scenario!="without_world_and_child_occluders"
+		scene.environment_system.visible = original_fixtures and scenario!="without_fixture_art"
+		var measured: Dictionary = await _measure_static(rid)
+		measured["scenario"] = scenario
+		isolation.append(measured)
+		print("RENDERER_ISOLATION ",JSON.stringify(measured))
+	var isolation_file := FileAccess.open("res://build/renderer_isolation_"+requested+".json",FileAccess.WRITE)
+	if isolation_file==null:
+		push_error("RENDERER LAB isolation report unavailable")
+		quit(1)
+		return
+	isolation_file.store_string(JSON.stringify({"renderer":actual,"adapter":RenderingServer.get_video_adapter_name(),"note":"Same-scene diagnostic toggles only; costs are not additive; software CI does not predict Android GPU FPS.","rows":isolation},"  "))
+	isolation_file.close()
+	print("PASS 0.96.0 renderer isolation "+requested)
 	for count in [0,16,64]:
 		while actors.size()<count:
 			var i := actors.size()
@@ -94,3 +141,28 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(rid,false)
 	print("PASS 0.95.9 renderer lab "+requested)
 	quit(0)
+
+func _measure_static(rid: RID) -> Dictionary:
+	var frames := PackedFloat64Array()
+	var gpu_samples := PackedFloat64Array()
+	var cpu_samples := PackedFloat64Array()
+	var calls := PackedFloat64Array()
+	var start := Time.get_ticks_usec()
+	for i in range(ISOLATION_WARMUP+ISOLATION_SAMPLES):
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		if i>=ISOLATION_WARMUP:
+			frames.append(float(now-start)/1000.0)
+			var gpu := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+			var cpu := RenderingServer.viewport_get_measured_render_time_cpu(rid)
+			if is_finite(gpu) and gpu>0.0:
+				gpu_samples.append(gpu)
+			if is_finite(cpu) and cpu>0.0:
+				cpu_samples.append(cpu)
+			calls.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		start = now
+		await process_frame
+	var call_sum := 0.0
+	for value in calls:
+		call_sum += value
+	return {"frames":Stats.summarize(frames),"gpu":Stats.summarize(gpu_samples),"render_cpu":Stats.summarize(cpu_samples),"draw_calls_mean":call_sum/maxf(1.0,float(calls.size()))}
