@@ -282,6 +282,8 @@ func advance(delta: float) -> void:
 		return
 	attack_timer = maxf(0.0,attack_timer-delta)
 	stagger = maxf(0.0,stagger-delta)
+	if stagger<=0.0:
+		push = Vector2.ZERO
 	impact_meter = maxf(0.0,impact_meter-delta*44.0)
 	if (windup>0.0 or charge_left>0.0) and not is_instance_valid(attack_target):
 		windup = 0.0

@@ -116,9 +116,14 @@ func _run() -> void:
 		return
 	scene.player.position = scene.drops[0]["at"]
 	scene._collect()
-	if scene.cash!=6:
-		fail("physical pickup")
+	if scene.cash!=6 or not scene.drops.is_empty():
+		fail("physical pickup credits exactly six and removes bundle")
 		return
+	scene._collect()
+	if scene.cash!=6:
+		fail("cash pickup cannot duplicate")
+		return
+	var extracted_cash_092: int = scene.cash
 	scene.toggle_pause()
 	var elapsed: float = scene.elapsed
 	scene._physics_process(1.0)
@@ -148,8 +153,8 @@ func _run() -> void:
 	scene._physics_process(0.016)
 	scene.finish(true)
 	var saved := Profile.read(PATH)
-	if scene.state!="finished" or saved["runs"]!=1 or saved["wins"]!=1 or saved["cash"]!=4:
-		fail("extraction and single save")
+	if scene.state!="finished" or saved["runs"]!=1 or saved["wins"]!=1 or saved["cash"]!=extracted_cash_092:
+		fail("extraction and single save: expected %d collected credits, got %d" % [extracted_cash_092,int(saved["cash"])])
 		return
 	DirAccess.remove_absolute(PATH)
 	print("PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence")
@@ -3711,6 +3716,17 @@ func _run() -> void:
 	if street_092.selected_fixtures.is_empty() or str(street_092.selected_fixtures[0]["kind"])=="room" or street_092.scene_lights[0].energy<0.8:
 		fail("night street lamp priority and energy")
 		return
+	# Validate the cap with guaranteed boss drops without any random outcome.
+	street_092.drops.clear()
+	for drop_092 in range(rules_092.CASH_MAX_GROUND+3):
+		street_092._roll_cash_drop(Vector2(500+drop_092*50,500),"boss")
+	var total_092 := 0
+	for bundle_092 in street_092.drops:
+		total_092 += int(bundle_092["amount"])
+	if street_092.drops.size()!=rules_092.CASH_MAX_GROUND or total_092!=(rules_092.CASH_MAX_GROUND+3)*24:
+		fail("boss cash never lost at ground cap")
+		return
+	street_092.drops.clear()
 	if not street_092.sound.streams.has("cash_pickup") or street_092.sound.streams["cash_pickup"].get_length()<0.3:
 		fail("dedicated money pickup sound")
 		return

@@ -75,6 +75,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED advanced environment budget")
 				quit(1)
 				return
+			if scene.drops.size()>24:
+				push_error("BENCHMARK FAILED ground cash budget")
+				quit(1)
+				return
 			if scene.selected_fixtures.size()>8 or scene.blast_lights.size()!=2 or scene.environment_system.fixtures.size()>140:
 				push_error("BENCHMARK FAILED environment budget")
 				quit(1)

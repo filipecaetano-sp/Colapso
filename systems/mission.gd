@@ -18,12 +18,28 @@ var cash_rng := RandomNumberGenerator.new()
 const CASH_BUNDLE_ART = preload("res://assets/art/cash_bundle.svg")
 
 func _roll_cash_drop(at: Vector2,kind: String) -> void:
-	if drops.size()>=RunRules.CASH_MAX_GROUND:
+	# Reserve a slot for boss rewards. Never discard existing cash to make
+	# room; if the cap is reached by bosses, consolidate the nearest bundle.
+	var limit := RunRules.CASH_MAX_GROUND
+	if kind!="boss" and drops.size()>=limit-1:
 		return
 	var amount: int = RunRules.cash_drop_amount(kind,cash_rng.randf())
-	if amount>0:
+	if amount<=0:
+		return
+	if drops.size()>=limit:
+		var nearest := 0
+		var best := INF
+		for i in range(drops.size()):
+			var point: Vector2 = drops[i]["at"]
+			var distance := point.distance_squared_to(at)
+			if distance<best:
+				best = distance
+				nearest = i
+		drops[nearest]["amount"] = int(drops[nearest]["amount"])+amount
+		drops[nearest]["at"] = at
+	else:
 		drops.append({"at":at,"amount":amount})
-		queue_redraw()
+	queue_redraw()
 var box_drops: Array[Dictionary] = []
 var collected_boxes: Array[int] = []
 var operator_level := 1
