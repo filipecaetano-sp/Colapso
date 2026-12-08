@@ -7,6 +7,7 @@ on:
       - '.github/validation/**'
       - 'systems/actor_art.gd'
       - 'systems/enemy.gd'
+      - 'systems/horde.gd'
       - 'systems/weapons.gd'
       - 'assets/art/**'
       - 'tools/prepare_runner02.py'
@@ -55,7 +56,7 @@ jobs:
           set -euo pipefail
           sandbox="$(mktemp -d)"
           mkdir -p "$sandbox/systems" "$sandbox/assets/art/infected01" "$sandbox/assets/art/infected02" "$sandbox/assets/art/primordial01" "$sandbox/assets/art/predador02"
-          cp systems/{actor_art,enemy,weapons}.gd "$sandbox/systems/"
+          cp systems/{actor_art,enemy,weapons,horde}.gd "$sandbox/systems/"
           cp assets/art/*.svg "$sandbox/assets/art/"
           cp assets/art/infected01/civilian.png "$sandbox/assets/art/infected01/"
           cp assets/art/infected02/infectada02_runner.png "$sandbox/assets/art/infected02/"
