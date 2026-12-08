@@ -280,8 +280,35 @@ func take_damage(amount: float) -> void:
 		hit_guard = 0.16
 		art.hurt = 0.16
 		art.react_to_hit(-facing*75.0)
+		if health<=0.0:
+			mark_downed()
 		damaged.emit(before-health)
+func mark_downed() -> void:
+	if health>0.0:
+		return
+	velocity = Vector2.ZERO
+	kick = Vector2.ZERO
+	reload_left = 0.0
+	reload_duration = 0.0
+	art.clear_weapon_animation()
+	art.begin_operator_knockdown()
+
+func restore_after_revive() -> void:
+	velocity = Vector2.ZERO
+	kick = Vector2.ZERO
+	reload_left = 0.0
+	reload_duration = 0.0
+	art.reset_operator_knockdown()
+
+func _process(delta: float) -> void:
+	# Mission physics stops when the revival/result overlay opens. Finish
+	# the visual fall independently without advancing gameplay or timers.
+	if health<=0.0 and is_instance_valid(art) and art.dead and art.fall<1.0:
+		art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
+
 func reload() -> bool:
+	if health<=0.0:
+		return false
 	var spec := weapon_spec()
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
 		return false
@@ -308,6 +335,9 @@ func switch_weapon(direction: int=1) -> void:
 		if select_weapon(candidate):
 			return
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
+	if health<=0.0:
+		mark_downed()
+		return
 	ability_cooldown = maxf(0.0,ability_cooldown-delta)
 	ability_left = maxf(0.0,ability_left-delta)
 	hit_guard = maxf(0.0,hit_guard-delta)
@@ -331,7 +361,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 		art.ability_glow = maxf(art.ability_glow,0.50)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
-	if not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
+	if health<=0.0 or not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
 		return false
 	magazines[weapon] -= 1
 	cooldown = float(weapon_spec()["interval"])

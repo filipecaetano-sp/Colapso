@@ -90,6 +90,17 @@ func _run() -> void:
 		push_error("CAPTURE FAILED operator carbine gameplay")
 		quit(1)
 		return
+	scene.player.art.begin_operator_knockdown()
+	scene.player.art.update_art(0.65,Vector2.ZERO,Vector2.ZERO)
+	await create_timer(0.20).timeout
+	await RenderingServer.frame_post_draw
+	var downed_capture_065 := root.get_texture().get_image()
+	if downed_capture_065.is_empty() or downed_capture_065.save_png(out.path_join("operator_downed.png"))!=OK:
+		push_error("CAPTURE FAILED operator downed")
+		quit(1)
+		return
+	scene.player.art.reset_operator_knockdown()
+	print("PASS 0.65 operator downed gameplay capture")
 	scene.player.select_weapon(previous_weapon_064)
 	for i_064 in range(scene.enemies.size()):
 		scene.enemies[i_064].position = saved_positions_062[i_064]

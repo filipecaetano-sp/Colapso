@@ -158,6 +158,21 @@ func _run() -> void:
 		operator_064.reload_pose = 0.8
 		if not require(operator_064.operator_render_column(false)==16,"operator reload frame"):
 			return
+	if not require(operator_064.operator_pose_anchor(2,9).is_equal_approx(Vector2(-11.375,0)),"measured operator body anchor"):
+		return
+	operator_064.update_art(0.25,Vector2.ZERO,Vector2.UP)
+	operator_064.begin_operator_knockdown()
+	if not require(operator_064.dead and operator_064.operator_render_column(false)==19 and operator_064.operator_render_row(false)==0,"operator fall start"):
+		return
+	operator_064.update_art(0.30,Vector2.RIGHT,Vector2.RIGHT)
+	if not require(operator_064.operator_render_column(false)==20 and operator_064.operator_render_row(false)==0,"operator fall direction locked"):
+		return
+	operator_064.update_art(0.35,Vector2.ZERO,Vector2.ZERO)
+	if not require(operator_064.operator_render_column(false)==21 and is_equal_approx(operator_064.operator_pose_angle(0,21),-PI/2.0),"operator final prone direction"):
+		return
+	operator_064.reset_operator_knockdown()
+	if not require(not operator_064.dead and operator_064.operator_render_column(false) in [9,10],"operator reset after revival"):
+		return
 	operator_064.weapon = 0
 	if not require(not operator_064.uses_operator_atlas(),"pistol retains own rig"):
 		return

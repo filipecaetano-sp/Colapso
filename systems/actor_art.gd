@@ -417,6 +417,20 @@ var operator_move_row := 2
 const OPERATOR_PATH := "res://assets/art/operator_runtime/operator.png"
 const OPERATOR_CARBINE := 3
 const OPERATOR_DRAW_SIZE := 112.0
+# Median opaque x in a seven-pixel strip at 55% of each pose's occupied
+# height, measured from the verified concept atlas. This is an approximate
+# pelvis anchor, not a new rig; do not move the collision or gameplay muzzle.
+const OPERATOR_ANCHOR_X := [
+	[-1,1,-1,0,-1,-1,1,-2,-3,-2,-4,-13,-11,-11,-2,-3,-4,2,-1,-2,5,2],
+	[-4,-3,-3,-4,-6,-4,-6,-6,-10,-13,-13,-15,-13,-12,-12,-5,-9,-7,-7,-6,-4,2],
+	[-14,-14,-13,-12,-11,-10,-9,-12,-11,-13,-16,-18,-18,-20,-16,-13,-15,-12,-9,-8,-7,-1],
+	[-10,-11,-8,-8,-5,-2,-5,-13,-8,-16,-17,-19,-16,-15,-13,-12,-12,-11,-7,-1,7,-1],
+	[0,-1,1,0,0,2,1,4,2,0,-1,0,0,0,-1,-1,0,2,4,2,-4,8],
+	[3,2,2,3,4,4,8,5,5,-1,-4,-9,-10,-11,-1,0,1,2,0,0,1,6],
+	[9,9,9,10,8,6,5,3,5,12,14,7,6,10,8,7,11,9,7,2,0,2],
+	[2,1,1,1,-1,-2,1,-1,-3,7,5,3,1,1,4,2,3,0,1,1,2,2]
+]
+var operator_death_row := 2
 var operator_enabled := false
 var operator_atlas: Texture2D
 var strike_left := 0.0
@@ -468,6 +482,30 @@ func cancel_attack() -> void:
 func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
 	queue_redraw()
+func begin_operator_knockdown() -> void:
+	if dead or not uses_operator_atlas():
+		return
+	clear_weapon_animation()
+	begin_death(-Vector2.from_angle(aim_angle),8.0)
+	death_facing = aim_angle
+	operator_death_row = primordial_direction(death_facing)
+	death_duration = 0.60
+	queue_redraw()
+
+func reset_operator_knockdown() -> void:
+	dead = false
+	fall = 0.0
+	corpse_age = 0.0
+	death_travel = 0.0
+	impact_offset = Vector2.ZERO
+	hurt = 0.0
+	move_blend = 0.0
+	moving_visual = false
+	foot_pose = "idle"
+	motion = Vector2.ZERO
+	clear_weapon_animation()
+	queue_redraw()
+
 func begin_death(force: Vector2,travel: float) -> void:
 	corpse_age = 0.0
 	dead = true
@@ -608,7 +646,7 @@ func _draw() -> void:
 	var shadow_center := Vector2(3,5)
 	var shadow_scale := Vector2.ONE*scale_value
 	var shadow_alpha := 0.65
-	if uses_native_infected_atlas() or uses_directional_atlas():
+	if uses_native_infected_atlas() or uses_directional_atlas() or uses_operator_atlas():
 		shadow_center += civilian_body_offset()
 		if uses_directional_atlas():
 			shadow_scale = directional_shadow_scale(shadow_scale)
@@ -705,12 +743,14 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
 
 func uses_operator_atlas() -> bool:
-	return kind=="soldier" and operator_enabled and operator_atlas!=null and weapon==OPERATOR_CARBINE and not dead
+	return kind=="soldier" and operator_enabled and operator_atlas!=null and weapon==OPERATOR_CARBINE
 
 # The source diagonal firing poses for SE/SW point horizontally or
 # toward the wrong side. Substitute the clean side pose and rotate its
 # projection by the residual angle; never rotate the physical actor.
 func operator_render_row(moving: bool) -> int:
+	if dead:
+		return operator_death_row
 	var row := operator_aim_row
 	if not moving or operator_upper_state(moving) in ["shoot","reload"]:
 		if row==3:
@@ -723,6 +763,8 @@ func operator_render_angle(row: int) -> float:
 	return angle_difference(float(row-2)*PI/4.0,aim_angle)
 
 func operator_render_column(moving: bool) -> int:
+	if dead:
+		return 19+mini(2,floori(clampf(fall,0.0,1.0)*3.0))
 	var state := operator_upper_state(moving)
 	if state=="reload":
 		return 14+operator_upper_frame("reload",3)
@@ -738,17 +780,34 @@ func operator_render_column(moving: bool) -> int:
 		return start+cycle_index(stride_phase,3,reverse)
 	return 9+posmod(floori(animation_clock*3.0),2)
 
+func operator_pose_anchor(row: int,column: int) -> Vector2:
+	return Vector2(float(OPERATOR_ANCHOR_X[clampi(row,0,7)][clampi(column,0,21)])*OPERATOR_DRAW_SIZE/128.0,0.0)
+
+func operator_pose_angle(row: int,column: int) -> float:
+	if not dead:
+		return operator_render_angle(row)
+	# Last prone frames face right in rows 0–4 and left in rows 5–7.
+	# Lock the heading at knockdown rather than following subsequent input.
+	if column==21:
+		return angle_difference(0.0 if row<=4 else PI,death_facing)
+	return angle_difference(float(row-2)*PI/4.0,death_facing)
+
 func _draw_operator_carbine(moving: bool,tint: Color) -> void:
 	var row := operator_render_row(moving)
 	var column := operator_render_column(moving)
-	var center := impact_offset-Vector2.from_angle(aim_angle)*recoil*0.35
-	draw_set_transform(center,operator_render_angle(row),Vector2.ONE)
+	var angle := operator_pose_angle(row,column)
+	var center := civilian_body_offset() if dead else impact_offset-Vector2.from_angle(aim_angle)*recoil*0.35
+	# Compensate horizontal silhouette drift from the rifle and gait.
+	# Keep the prone frame centered after the body settles.
+	if column<21:
+		center -= operator_pose_anchor(row,column).rotated(angle)
+	draw_set_transform(center,angle,Vector2.ONE)
 	var region := primordial_region(row,column)
 	var size_value := Vector2.ONE*OPERATOR_DRAW_SIZE
 	draw_texture_rect_region(operator_atlas,Rect2(-size_value*0.5,size_value),region,tint,false,true)
 	# Keep the flash at the same world-space muzzle as the gameplay trace.
 	# Do not overlay the old rig's armor on the incompatible body geometry.
-	if flash>0.0 and not reload_active:
+	if flash>0.0 and not reload_active and not dead:
 		draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
 		draw_texture_rect(MUZZLE,Rect2(float(Weapons.DATA[weapon]["muzzle"])-4.0,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
 	draw_set_transform(Vector2.ZERO)

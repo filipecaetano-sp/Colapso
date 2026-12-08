@@ -576,12 +576,38 @@ func _run() -> void:
 	revival.profile_path = mode_path
 	root.add_child(revival)
 	revival.set_physics_process(false)
+	var check_operator_065 := OS.get_environment("COLAPSO_REQUIRE_OPERATOR")=="1"
+	if check_operator_065:
+		revival.player.grant_run_weapon(3,1)
+		if not revival.player.select_weapon(3) or not revival.player.art.uses_operator_atlas():
+			fail("operator revive fixture")
+			return
+		revival.player.art.update_art(0.25,Vector2.ZERO,Vector2.UP)
+		revival.player.art.flash = 0.06
 	revival.player.health = 0.0
 	revival._offer_revive()
 	if revival.state!="revive_offer" or Profile.read(mode_path)["tokens"]!=1:
 		fail("revive choice before spending")
 		return
+	if check_operator_065:
+		var fallen_065 = revival.player.art
+		if not fallen_065.dead or fallen_065.operator_render_column(false)!=19 or fallen_065.operator_death_row!=0 or fallen_065.flash!=0.0 or revival.player.consume_shot() or revival.player.reload():
+			fail("operator knockdown cancels combat")
+			return
+		revival.player._process(0.30)
+		if fallen_065.operator_render_column(false)!=20:
+			fail("operator middle fall frame")
+			return
+		revival.player._process(0.35)
+		if fallen_065.operator_render_column(false)!=21 or not fallen_065.uses_operator_atlas() or not is_equal_approx(fallen_065.fall,1.0):
+			fail("operator final prone frame")
+			return
 	revival._revive()
+	if check_operator_065:
+		if revival.player.art.dead or revival.player.art.fall!=0.0 or not revival.player.art.uses_operator_atlas() or revival.player.art.operator_render_column(false) not in [9,10]:
+			fail("operator revive restores live atlas")
+			return
+		print("PASS 0.65 operator knockdown and revive lifecycle")
 	if revival.state!="active" or revival.player.health!=65.0 or Profile.read(mode_path)["tokens"]!=0 or not revival.revive_used:
 		fail("revive transaction")
 		return

@@ -1152,6 +1152,7 @@ func toggle_pause() -> void:
 		sound.set_paused(false)
 		overlay.hide()
 func _offer_revive() -> void:
+	player.mark_downed()
 	if revive_used or int(Profile.read(profile_path)["tokens"])<=0:
 		finish(false)
 		return
@@ -1174,6 +1175,7 @@ func _revive() -> void:
 		return
 	revive_used = true
 	player.health = 65.0
+	player.restore_after_revive()
 	player.hit_guard = 2.5
 	player.grenades = maxi(player.grenades,1)
 	projectiles.shots.clear()
@@ -1189,6 +1191,8 @@ func _revive() -> void:
 func finish(won: bool) -> void:
 	if state=="finished":
 		return
+	if player.health<=0.0:
+		player.mark_downed()
 	state = "finished"
 	decline_revive.hide()
 	controls.reset()
