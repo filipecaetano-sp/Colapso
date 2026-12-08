@@ -938,6 +938,45 @@ func _run() -> void:
 		fail("bounded moving-target route refresh")
 		return
 	print("PASS 0.72 occluded pursuit and bounded moving-target repath")
+	var support_front_073: Array[Vector2] = [Vector2(30,0)]
+	var support_busy_073: Array[Vector2] = [Vector2(30,0),Vector2(20,30)]
+	var support_empty_073: Array[Vector2] = []
+	var support_a_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_front_073,0)
+	var support_b_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_front_073,1)
+	var support_c_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_busy_073,1)
+	if support_a_073.y*support_b_073.y>=0.0 or support_a_073.x<=0.0 or support_c_073.y*support_b_073.y>=0.0:
+		fail("close support uses opposite and less occupied sides")
+		return
+	if horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_empty_073,0)!=Vector2.ZERO or horde_script.close_support_direction(Vector2.ZERO,Vector2(60,0),support_front_073,0)!=Vector2.ZERO or horde_script.close_support_direction(Vector2.ZERO,Vector2(170,0),support_front_073,0)!=Vector2.ZERO:
+		fail("close support only in crowded approach band")
+		return
+	var support_scene_073 = load("res://scenes/mission.tscn").instantiate()
+	support_scene_073.profile_path = PATH
+	root.add_child(support_scene_073)
+	support_scene_073.set_physics_process(false)
+	support_scene_073.player.position = Vector2(580,640)
+	await physics_frame
+	support_scene_073.spawn_enemy("predator")
+	support_scene_073.spawn_enemy("predator")
+	if support_scene_073.enemies.size()!=2:
+		fail("close support fixture")
+		return
+	var support_follower_073 = support_scene_073.enemies[0]
+	var support_leader_073 = support_scene_073.enemies[1]
+	support_follower_073.position = Vector2(470,640)
+	support_leader_073.position = Vector2(500,640)
+	support_scene_073.horde.refresh(0.2,support_scene_073.enemies)
+	if support_follower_073.crowd_support.length()<0.99 or support_leader_073.crowd_support!=Vector2.ZERO:
+		fail("live close support assignment")
+		return
+	support_leader_073.position = Vector2(500,690)
+	support_scene_073.horde.refresh(0.2,support_scene_073.enemies)
+	if support_follower_073.crowd_support!=Vector2.ZERO:
+		fail("live close support release")
+		return
+	support_scene_073.queue_free()
+	await process_frame
+	print("PASS 0.73 close crowd support, side choice and live release")
 	var exploration_068 = horde_script.new()
 	exploration_068.advance_exploration(1.0,180.0)
 	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):

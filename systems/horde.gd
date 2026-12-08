@@ -128,6 +128,34 @@ static func following_factor(at: Vector2,heading: Vector2,nearby: Array[Vector2]
 		factor = minf(factor,lerpf(FOLLOW_MIN,1.0,clampf((ahead-24.0)/(FOLLOW_GAP-24.0),0.0,1.0)))
 	return factor
 
+# Close support is only used in open sight, outside striking distance.
+# Choose the less occupied side; a stable slot breaks symmetric ties.
+static func close_support_direction(at: Vector2,destination: Vector2,nearby: Array[Vector2],slot: int) -> Vector2:
+	var distance := at.distance_to(destination)
+	if distance<72.0 or distance>150.0:
+		return Vector2.ZERO
+	var forward := at.direction_to(destination)
+	if following_factor(at,forward,nearby)>=0.72:
+		return Vector2.ZERO
+	var lateral := forward.orthogonal()
+	var left_cost := 0.0
+	var right_cost := 0.0
+	for other in nearby:
+		var diff := other-at
+		var ahead := diff.dot(forward)
+		if ahead < -20.0 or ahead>64.0:
+			continue
+		var side := diff.dot(lateral)
+		var weight := clampf(1.0-diff.length()/PERSONAL_SPACE,0.0,1.0)
+		if side < -8.0:
+			left_cost += weight
+		elif side>8.0:
+			right_cost += weight
+	var choice := -1.0 if posmod(slot,2)==0 else 1.0
+	if absf(left_cost-right_cost)>0.08:
+		choice = -1.0 if left_cost<right_cost else 1.0
+	return (forward*0.42+lateral*choice*0.90).normalized()
+
 static func lane_heading(at: Vector2,route: PackedVector2Array,destination: Vector2) -> Vector2:
 	for point in route:
 		if at.distance_squared_to(point)>25.0*25.0:
@@ -189,11 +217,14 @@ func refresh(delta: float,enemies: Array) -> void:
 		enemy.crowd_steering = separation(enemy.global_position,neighbors,enemy.horde_slot)
 		enemy.crowd_follow_factor = 1.0
 		enemy.crowd_lane_heading = Vector2.ZERO
+		enemy.crowd_support = Vector2.ZERO
 		if is_instance_valid(enemy.target):
 			var destination: Vector2 = enemy.target.global_position
 			var heading := lane_heading(enemy.global_position,enemy.path,destination)
 			enemy.crowd_lane_heading = heading
 			enemy.crowd_follow_factor = following_factor(enemy.global_position,heading,neighbors)
+			if enemy.kind=="predator" and enemy.behavior_role!="standard":
+				enemy.crowd_support = close_support_direction(enemy.global_position,destination,neighbors,enemy.horde_slot)
 			# Packed followers use their leader's route direction rather
 			# than repeatedly selecting competing lateral goals.
 			var target_velocity := Vector2.ZERO

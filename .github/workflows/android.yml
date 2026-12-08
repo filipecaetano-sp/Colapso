@@ -240,6 +240,8 @@ jobs:
           grep -F "PASS 0.69 real boss phase reinforcements and separate counters" /tmp/godot-slice.log
           grep -F "PASS 0.70 lane following, corner heading and live queue release" /tmp/godot-slice.log
           grep -F "PASS 0.71 stable monster roles, bounded interception and smoothed ammo-aware pacing" /tmp/godot-slice.log
+          grep -F "PASS 0.72 occluded pursuit and bounded moving-target repath" /tmp/godot-slice.log
+          grep -F "PASS 0.73 close crowd support, side choice and live release" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

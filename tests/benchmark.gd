@@ -53,6 +53,10 @@ func _run() -> void:
 					push_error("BENCHMARK FAILED missing live personality")
 					quit(1)
 					return
+				if not enemy.crowd_support.is_finite() or enemy.crowd_support.length()>1.001:
+					push_error("BENCHMARK FAILED close support bound")
+					quit(1)
+					return
 				if not is_finite(enemy.crowd_follow_factor) or enemy.crowd_follow_factor<0.319 or enemy.crowd_follow_factor>1.001:
 					push_error("BENCHMARK FAILED queue factor bound")
 					quit(1)

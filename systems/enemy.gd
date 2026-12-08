@@ -84,6 +84,7 @@ signal breach_hit(body: Object,amount: float,force: Vector2)
 var crowd_steering := Vector2.ZERO
 var crowd_follow_factor := 1.0
 var crowd_lane_heading := Vector2.ZERO
+var crowd_support := Vector2.ZERO
 var flank_offset := Vector2.ZERO
 var attack_target: Node2D
 var previous_target: Node2D
@@ -198,6 +199,7 @@ func advance(delta: float) -> void:
 		previous_target = target
 		path.clear()
 		flank_offset = Vector2.ZERO
+		crowd_support = Vector2.ZERO
 		last_route_target = Vector2.INF
 		nav_timer = 0.0
 	var diff: Vector2 = target.global_position-global_position
@@ -303,7 +305,16 @@ func advance(delta: float) -> void:
 	var following := 1.0
 	if direction.dot(crowd_lane_heading)>0.7 and diff.length()>90.0:
 		following = crowd_follow_factor
-	if direction.length_squared()>0.01 and crowd_steering.length_squared()>0.01:
+	var supporting := false
+	if visible and diff.length()>=72.0 and diff.length()<=150.0 and crowd_support.length_squared()>0.5 and crowd_support.dot(diff.normalized())>0.15:
+		# A wall or blocked grid cell cancels the maneuver, leaving normal
+		# collision-resolved pursuit intact. Do not override attack range.
+		var side_point := global_position+crowd_support*48.0
+		if level.spawn_cell_clear(global_position+crowd_support*24.0) and level.spawn_cell_clear(side_point) and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,side_point,1)).is_empty():
+			direction = crowd_support
+			following = 0.90
+			supporting = true
+	if not supporting and direction.length_squared()>0.01 and crowd_steering.length_squared()>0.01:
 		# Reduce lateral jostling in queues; never steer into a solid cell.
 		var lateral_weight := 0.30 if diff.length()<90.0 or following<0.72 else 0.65
 		var blended := (direction+crowd_steering*lateral_weight).normalized()
