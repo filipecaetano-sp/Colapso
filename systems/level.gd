@@ -353,6 +353,75 @@ var photo_material_count := 0
 var model_textures: Dictionary = {}
 var rubble_texture: Texture2D
 var room_art_atlas: Texture2D
+# Native HD atlas has alpha only inside authored rectangular rooms.
+# Partition into non-overlapping row spans, including a conservative
+# four-world-pixel guard for texture filtering. Keep the original texture.
+const ROOM_ART_TILE := 128
+const ROOM_ART_GUARD := 4.0
+var room_art_regions: Array[Rect2] = []
+var room_art_full_reference := false
+var room_art_draw_area := 0.0
+var room_art_draw_regions := 0
+
+static func build_room_art_regions(rooms: Array[Rect2],world_size: Vector2i) -> Array[Rect2]:
+	var regions: Array[Rect2] = []
+	if rooms.is_empty() or world_size.x<=0 or world_size.y<=0:
+		return regions
+	for y in range(0,world_size.y,ROOM_ART_TILE):
+		var height := mini(ROOM_ART_TILE,world_size.y-y)
+		var run_start := -1
+		for x in range(0,world_size.x+ROOM_ART_TILE,ROOM_ART_TILE):
+			var occupied := false
+			var width := mini(ROOM_ART_TILE,world_size.x-x)
+			if width>0:
+				var tile := Rect2(x,y,width,height)
+				for room in rooms:
+					if tile.intersects(room.grow(ROOM_ART_GUARD)):
+						occupied = true
+						break
+			if occupied and run_start<0:
+				run_start = x
+			elif not occupied and run_start>=0:
+				regions.append(Rect2(run_start,y,mini(x,world_size.x)-run_start,height))
+				run_start = -1
+	return regions
+
+func _prepare_room_art_regions() -> void:
+	room_art_regions.clear()
+	# Low/medium downsampled variants have a different filtering footprint.
+	# Keep those unchanged; optimize the exact native atlas only.
+	if not is_instance_valid(room_art_atlas) or room_art_atlas.get_size()!=Vector2(WIDTH,HEIGHT) or world_plan.is_empty():
+		return
+	var rooms: Array[Rect2] = []
+	for item in world_plan["rooms"]:
+		rooms.append(item["rect"])
+	room_art_regions = build_room_art_regions(rooms,Vector2i(WIDTH,HEIGHT))
+
+func set_room_art_reference(enabled: bool) -> void:
+	if room_art_full_reference==enabled:
+		return
+	room_art_full_reference = enabled
+	queue_redraw()
+
+func _draw_room_art() -> void:
+	room_art_draw_area = 0.0
+	room_art_draw_regions = 0
+	if not is_instance_valid(room_art_atlas):
+		return
+	if room_art_full_reference or room_art_regions.is_empty():
+		draw_texture_rect(room_art_atlas,Rect2(0,0,WIDTH,HEIGHT),false)
+		room_art_draw_area = float(WIDTH)*HEIGHT
+		room_art_draw_regions = 1
+		return
+	for region in room_art_regions:
+		if not render_contains(region):
+			continue
+		# Same source and destination coordinates; do not clamp UVs at
+		# internal tile boundaries, so linear filtering can cross seams.
+		draw_texture_rect_region(room_art_atlas,region,region,Color.WHITE,false,false)
+		room_art_draw_area += region.get_area()
+		room_art_draw_regions += 1
+
 
 func _load_photographic_art() -> void:
 	for id in ["industrial","clinical","wall","roof","grass","road","rubble"]:
@@ -656,6 +725,7 @@ func _ready() -> void:
 		layout_seed = int(Time.get_ticks_usec())
 	if open_campaign:
 		_build_global_world()
+		_prepare_room_art_regions()
 		_prepare_ground_decals()
 		_prepare_detail_decals()
 		_install_ground_cache()
@@ -1474,8 +1544,7 @@ func _draw_room_identity() -> void:
 func _draw_geometry() -> void:
 	drawn_wall_count = 0
 	drawn_prop_count = 0
-	if is_instance_valid(room_art_atlas):
-		draw_texture_rect(room_art_atlas,Rect2(0,0,WIDTH,HEIGHT),false)
+	_draw_room_art()
 	for rect in interiors:
 		if not render_contains(rect,64.0):
 			continue

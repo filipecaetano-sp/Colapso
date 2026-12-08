@@ -637,6 +637,59 @@ func _run() -> void:
 		push_error("CAPTURE FAILED raster interior")
 		quit(1)
 		return
+	# Isolate the atlas itself in a real rendered SubViewport. Compare
+	# full-quad sampling against the production region geometry at native
+	# fractional zoom. Save both images for seam review; no GPU FPS claim.
+	var atlas_view_0954 := SubViewport.new()
+	atlas_view_0954.size = Vector2i(960,540)
+	atlas_view_0954.transparent_bg = true
+	atlas_view_0954.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(atlas_view_0954)
+	var atlas_node_0954 := Node2D.new()
+	atlas_node_0954.position = Vector2(-110.25,-72.5)
+	atlas_node_0954.scale = Vector2.ONE*0.77
+	atlas_view_0954.add_child(atlas_node_0954)
+	var atlas_texture_0954: Texture2D = details_view_037.level.room_art_atlas
+	var regions_0954: Array[Rect2] = details_view_037.level.room_art_regions
+	var reference_0954 := [true]
+	atlas_node_0954.draw.connect(func():
+		if reference_0954[0]:
+			atlas_node_0954.draw_texture_rect(atlas_texture_0954,Rect2(0,0,3600,2640),false)
+		else:
+			for region_0954 in regions_0954:
+				atlas_node_0954.draw_texture_rect_region(atlas_texture_0954,region_0954,region_0954,Color.WHITE,false,false))
+	atlas_node_0954.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var full_0954 := atlas_view_0954.get_texture().get_image()
+	reference_0954[0] = false
+	atlas_node_0954.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var cropped_0954 := atlas_view_0954.get_texture().get_image()
+	if full_0954.is_empty() or cropped_0954.is_empty() or full_0954.save_png(out.path_join("room_atlas_reference.png"))!=OK or cropped_0954.save_png(out.path_join("room_atlas_regions.png"))!=OK:
+		push_error("CAPTURE FAILED room atlas comparison")
+		quit(1)
+		return
+	# Allow a small rasterization rounding tolerance, but detect visible
+	# changes across the whole sampled area.
+	var error_sum_0954 := 0.0
+	var large_errors_0954 := 0
+	for y_0954 in range(full_0954.get_height()):
+		for x_0954 in range(full_0954.get_width()):
+			var a_0954 := full_0954.get_pixel(x_0954,y_0954)
+			var b_0954 := cropped_0954.get_pixel(x_0954,y_0954)
+			var error_0954 := maxf(maxf(absf(a_0954.r-b_0954.r),absf(a_0954.g-b_0954.g)),maxf(absf(a_0954.b-b_0954.b),absf(a_0954.a-b_0954.a)))
+			error_sum_0954 += error_0954
+			if error_0954>3.0/255.0:
+				large_errors_0954 += 1
+	var pixels_0954 := full_0954.get_width()*full_0954.get_height()
+	print("ROOM_ATLAS_RENDER_DIFF mean=",error_sum_0954/float(pixels_0954)," pixels_over_3=",large_errors_0954)
+	if large_errors_0954>pixels_0954*0.002 or error_sum_0954/float(pixels_0954)>0.001:
+		push_error("CAPTURE FAILED room atlas visual parity")
+		quit(1)
+		return
+	atlas_view_0954.queue_free()
 	details_view_037.sound.stop_all()
 	details_view_037.queue_free()
 	print("PASS 0.37 raster interior render")

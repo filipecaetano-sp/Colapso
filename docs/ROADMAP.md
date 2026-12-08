@@ -598,3 +598,8 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 - Prioridade exclusiva: iluminação, renderização, estabilidade e desempenho. Sem novas funcionalidades de gameplay.
 - Primeira iteração: atenuação de postes independente do observador, transição ambiental moderada, sombras menos opacas e diagnóstico Android opt-in com relatório e isolamento manual.
 - Pendências: comparação em GPU Android, iluminação espacial híbrida, matriz completa de isolamento, comparação de renderizadores, sessões prolongadas e meta 60/90/120 FPS. Nenhum ganho de FPS é afirmado sem medições. Consulte PERFORMANCE_LAB.md.
+
+
+## 0.95.4 — otimização geométrica do atlas de interiores
+- Otimização de overdraw do atlas nativo com regiões não sobrepostas, guarda de filtragem e culling, sem editar assets. A/B Android e métricas de cobertura submetida.
+- Contrato de cobertura e captura comparativa de atlas isolado adicionados; resultados de CI e GPU real pendentes. Iluminação híbrida e comparação de renderizadores continuam bloqueando expansão.

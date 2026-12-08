@@ -3814,6 +3814,32 @@ func _run() -> void:
 		if not is_instance_valid(world_040.room_art_atlas) or world_040.room_art_atlas.get_size()!=Vector2(3600,2640):
 			fail("baked campaign room art")
 			return
+		# Native atlas coverage must include every authored room + filter
+		# guard without any overlapping draw regions or UV rescaling.
+		var atlas_area_0954 := 0.0
+		var atlas_regions_0954: Array[Rect2] = world_040.room_art_regions
+		for i_0954 in range(atlas_regions_0954.size()):
+			var region_0954: Rect2 = atlas_regions_0954[i_0954]
+			atlas_area_0954 += region_0954.get_area()
+			if not Rect2(0,0,3600,2640).encloses(region_0954):
+				fail("room atlas region outside world")
+				return
+			for j_0954 in range(i_0954):
+				if region_0954.intersects(atlas_regions_0954[j_0954]):
+					fail("room atlas region overlap")
+					return
+		if atlas_area_0954<=0.0 or atlas_area_0954>=3600.0*2640.0*0.65:
+			fail("room atlas transparent coverage budget")
+			return
+		for room_0954 in world_040.world_plan["rooms"]:
+			var padded_0954: Rect2 = room_0954["rect"].grow(4.0)
+			var coverage_0954 := 0.0
+			for region_0954 in atlas_regions_0954:
+				coverage_0954 += region_0954.intersection(padded_0954).get_area()
+			if not is_equal_approx(coverage_0954,padded_0954.get_area()):
+				fail("room atlas lost authored pixels or filter guard")
+				return
+		print("ROOM_ATLAS_COVERAGE ",stage_040," ",atlas_area_0954," / 9504000")
 		var landscape_043: Array = load("res://systems/world_plans.gd").landscape(stage_040)
 		if landscape_043.size()!=[12,12,11,12][stage_040]:
 			fail("exterior surface composition")

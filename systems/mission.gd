@@ -100,7 +100,7 @@ var perf_overlay_layer: CanvasLayer
 var perf_profile_enabled := false
 var perf_reports: Array[Dictionary] = []
 var perf_scenario := "normal"
-const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual"]
+const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia"]
 
 func _perf_reset_window() -> void:
 	perf_last_usec = 0
@@ -118,6 +118,7 @@ func _perf_apply_scenario(index: int) -> void:
 		light.enabled = lights_on
 	set_dynamic_shadows(runtime_visual_tier>=2 and perf_scenario!="sem_sombras" and lights_on)
 	level.set_runtime_materials(runtime_visual_tier>=2 and perf_scenario!="sem_materiais_normais")
+	level.set_room_art_reference(perf_scenario=="atlas_integral_referencia")
 	atmosphere_layer.diagnostic_plain_puddles = perf_scenario=="sem_materiais_normais"
 	atmosphere_layer.visible = perf_scenario!="sem_clima_visual"
 	weather.visible = perf_scenario!="sem_clima_visual"
@@ -135,7 +136,7 @@ func _perf_enrich(report: Dictionary) -> void:
 				shadows += 1
 	var pixels := get_viewport().get_texture().get_size()
 	var window_pixels := DisplayServer.window_get_size()
-	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size()})
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference})
 
 func _perf_export(status: Label) -> void:
 	var report := {"schema":1,"note":"Process frame intervals, not GPU/presentation timestamps; engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
@@ -162,7 +163,7 @@ func _perf_dialog() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(info)
 	var scenarios := OptionButton.new()
-	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual"]:
+	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)"]:
 		scenarios.add_item(title_text)
 	scenarios.select(maxi(0,PERF_SCENARIOS.find(perf_scenario)))
 	content.add_child(scenarios)
