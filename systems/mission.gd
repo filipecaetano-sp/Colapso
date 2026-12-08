@@ -1551,17 +1551,7 @@ func _hud_action(parent: Node,symbol: String,hint: String,offset: Vector2,extent
 func _previous_weapon() -> void:
 	if state!="active" or player.available_weapons.count(true)<2:
 		return
-	for step in range(1,Weapons.DATA.size()+1):
-		var candidate := posmod(player.weapon-step,Weapons.DATA.size())
-		if player.available_weapons[candidate]:
-			player.weapon = candidate
-			player.reload_left = 0.0
-			player.art.end_reload()
-			player.art.shot_pose_left = 0.0
-			player.cooldown = maxf(player.cooldown,0.15)
-			player.art.weapon = candidate
-			player.art.weapon_tier = player.weapon_tiers[candidate]
-			break
+	player.switch_weapon(-1)
 	_update_hud()
 
 func _ignore_hud_input(node: Node) -> void:

@@ -412,6 +412,13 @@ var shot_pose_duration := SHOOT_DURATION
 # production raster rig retains its continuous, aim-relative foot poses.
 var operator_aim_row := 2
 var operator_move_row := 2
+# First in-game use of the approved concept: carbine only. Other weapons
+# still use the established layered rig. No baked muzzle-flash frames.
+const OPERATOR_PATH := "res://assets/art/operator_runtime/operator.png"
+const OPERATOR_CARBINE := 3
+const OPERATOR_DRAW_SIZE := 112.0
+var operator_enabled := false
+var operator_atlas: Texture2D
 var strike_left := 0.0
 var strike_duration := 0.12
 var reload_active := false
@@ -478,6 +485,14 @@ func begin_death(force: Vector2,travel: float) -> void:
 	queue_redraw()
 func _ready() -> void:
 	visual_profile = motion_profile(kind,boss_skin)
+	if kind=="soldier" and operator_enabled:
+		if ResourceLoader.exists(OPERATOR_PATH):
+			var operator_candidate := load(OPERATOR_PATH) as Texture2D
+			if operator_candidate!=null and operator_candidate.get_size()==Vector2(2816,1024):
+				operator_atlas = operator_candidate
+		if operator_atlas==null and OS.get_environment("COLAPSO_REQUIRE_OPERATOR")=="1":
+			push_error("Required operator runtime atlas unavailable")
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if kind=="runner" and not boss_skin and ResourceLoader.exists(RUNNER_ATLAS_PATH):
 		var candidate := load(RUNNER_ATLAS_PATH) as Texture2D
 		if candidate!=null and candidate.get_size()==Vector2(RUNNER_CELL*6,RUNNER_CELL*4):
@@ -636,6 +651,9 @@ func _draw() -> void:
 	if requires_custom_atlas():
 		draw_set_transform(Vector2.ZERO)
 		return
+	if uses_operator_atlas():
+		_draw_operator_carbine(moving,tint)
+		return
 	if kind=="soldier" and survivor_frames.size()==17 and not dead:
 		_draw_survivor(moving,tint)
 		return
@@ -685,6 +703,55 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 	if absf(relative.y)>0.707:
 		return "strafe_right" if relative.y>0.0 else "strafe_left"
 	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
+
+func uses_operator_atlas() -> bool:
+	return kind=="soldier" and operator_enabled and operator_atlas!=null and weapon==OPERATOR_CARBINE and not dead
+
+# The source diagonal firing poses for SE/SW point horizontally or
+# toward the wrong side. Substitute the clean side pose and rotate its
+# projection by the residual angle; never rotate the physical actor.
+func operator_render_row(moving: bool) -> int:
+	var row := operator_aim_row
+	if not moving or operator_upper_state(moving) in ["shoot","reload"]:
+		if row==3:
+			return 2
+		if row==5:
+			return 6
+	return row
+
+func operator_render_angle(row: int) -> float:
+	return angle_difference(float(row-2)*PI/4.0,aim_angle)
+
+func operator_render_column(moving: bool) -> int:
+	var state := operator_upper_state(moving)
+	if state=="reload":
+		return 14+operator_upper_frame("reload",3)
+	if hurt>0.0:
+		return 17 if hurt>0.08 else 18
+	if state=="shoot":
+		# 11–13 contain inconsistent baked flashes; use clean aim poses
+		# with real-time recoil and the game's correctly oriented flash.
+		return 9+mini(1,operator_upper_frame("shoot",3))
+	if moving:
+		var reverse := motion.normalized().dot(Vector2.from_angle(aim_angle)) < -0.707
+		var start := 6 if foot_pose=="run" else 3
+		return start+cycle_index(stride_phase,3,reverse)
+	return 9+posmod(floori(animation_clock*3.0),2)
+
+func _draw_operator_carbine(moving: bool,tint: Color) -> void:
+	var row := operator_render_row(moving)
+	var column := operator_render_column(moving)
+	var center := impact_offset-Vector2.from_angle(aim_angle)*recoil*0.35
+	draw_set_transform(center,operator_render_angle(row),Vector2.ONE)
+	var region := primordial_region(row,column)
+	var size_value := Vector2.ONE*OPERATOR_DRAW_SIZE
+	draw_texture_rect_region(operator_atlas,Rect2(-size_value*0.5,size_value),region,tint,false,true)
+	# Keep the flash at the same world-space muzzle as the gameplay trace.
+	# Do not overlay the old rig's armor on the incompatible body geometry.
+	if flash>0.0 and not reload_active:
+		draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
+		draw_texture_rect(MUZZLE,Rect2(float(Weapons.DATA[weapon]["muzzle"])-4.0,-10,24,20),false,Color(1,1,1,clampf(flash/0.06,0.0,1.0)))
+	draw_set_transform(Vector2.ZERO)
 
 func operator_upper_state(moving: bool) -> String:
 	if reload_active or reload_pose>0.0:

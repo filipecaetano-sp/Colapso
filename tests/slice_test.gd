@@ -1285,6 +1285,42 @@ func _run() -> void:
 		fail("operator weapon switch visual cleanup")
 		return
 	print("PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions")
+	if OS.get_environment("COLAPSO_REQUIRE_OPERATOR")=="1":
+		animation.player.grant_run_weapon(3,1)
+		if not animation.player.select_weapon(3) or not operator_art.uses_operator_atlas():
+			fail("operator carbine atlas not active in gameplay")
+			return
+		var operator_texture_064: Texture2D = operator_art.operator_atlas
+		if operator_texture_064.resource_path!="res://assets/art/operator_runtime/operator.png" or operator_texture_064.get_size()!=Vector2(2816,1024):
+			fail("operator exact runtime atlas")
+			return
+		for dir_064 in range(8):
+			var aim_064 := Vector2.from_angle(float(dir_064-2)*PI/4.0)
+			operator_art.clear_weapon_animation()
+			operator_art.update_art(0.25,Vector2.RIGHT,aim_064)
+			var row_064: int = operator_art.operator_render_row(true)
+			if row_064!=dir_064 or operator_art.operator_render_column(true) not in range(3,9):
+				fail("operator directional movement")
+				return
+			operator_art.begin_shot(0.17)
+			var firing_064: int = operator_art.operator_render_column(true)
+			if firing_064 not in [9,10] or operator_art.operator_render_row(true)!=(2 if dir_064==3 else (6 if dir_064==5 else dir_064)):
+				fail("operator clean shot pose and corrected direction")
+				return
+			operator_art.begin_reload()
+			operator_art.reload_pose = 0.5
+			if operator_art.operator_render_column(true)!=15:
+				fail("operator reload pose")
+				return
+		operator_art.flash = 0.06
+		animation.player.switch_weapon(-1)
+		if operator_art.uses_operator_atlas() or operator_art.flash!=0.0 or animation.player.reload_duration!=0.0:
+			fail("operator previous weapon cleanup and appropriate rig")
+			return
+		if not animation.player.select_weapon(3) or not operator_art.uses_operator_atlas():
+			fail("operator return to carbine")
+			return
+		print("PASS 0.64 real operator carbine atlas, eight aim directions and weapon transitions")
 	animation.spawn_enemy("walker",true)
 	var animated_enemy = animation.enemies.back()
 	animated_enemy.art.finish_attack()

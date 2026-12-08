@@ -11,3 +11,6 @@ The actor now exposes separate `operator_aim_row` and `operator_move_row` plus u
 
 ## Layer diagnostics
 After extracting the original preview, run `python3 .github/validation/inspect_operator_layers.py build/operator_preview.png build/operator-review/layers`. Produces 72 lower and 40 upper review cells plus a 64-combination contact sheet and anchors. The split is approximate, rifle remains baked into the upper layer, and cross-direction seams are not production quality. Do not activate these files in gameplay. Source absence now fails the concept workflow explicitly.
+
+## 0.64.0: restricted live carbine prototype
+Original source upload confirmed, concept workflow #4 passed. Runtime atlas is generated under assets/art/operator_runtime/ and is not the raw poster. Only player carbine (weapon index 3) selects this full-body artwork. Existing rigs remain for other weapons; no baked muzzle flash columns used. Direction correction and approximate gait/reload; equipment visuals and fully separate limbs are not finished. This is not the universal operator replacement. No changes to unlocks or combat rules.

@@ -269,6 +269,7 @@ func _ready() -> void:
 	shape.shape = circle
 	add_child(shape)
 	art = Art.new()
+	art.operator_enabled = true
 	add_child(art)
 	art.equipment = equipment.duplicate()
 	configure_weaponry({})
@@ -288,18 +289,24 @@ func reload() -> bool:
 	reload_left = reload_duration
 	art.begin_reload()
 	return true
-func switch_weapon() -> void:
-	for step in range(1,Weapons.DATA.size()+1):
-		var candidate: int = (weapon+step)%Weapons.DATA.size()
-		if available_weapons[candidate]:
-			weapon = candidate
-			break
+func select_weapon(index: int) -> bool:
+	if index<0 or index>=available_weapons.size() or not available_weapons[index]:
+		return false
+	weapon = index
 	reload_left = 0.0
 	reload_duration = 0.0
 	art.clear_weapon_animation()
 	cooldown = maxf(cooldown,0.15)
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
+	return true
+
+func switch_weapon(direction: int=1) -> void:
+	var step_sign := -1 if direction<0 else 1
+	for step in range(1,Weapons.DATA.size()+1):
+		var candidate := posmod(weapon+step*step_sign,Weapons.DATA.size())
+		if select_weapon(candidate):
+			return
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	ability_cooldown = maxf(0.0,ability_cooldown-delta)
 	ability_left = maxf(0.0,ability_left-delta)

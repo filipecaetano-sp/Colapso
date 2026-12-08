@@ -73,6 +73,27 @@ func _run() -> void:
 	for i_062 in range(scene.enemies.size()):
 		scene.enemies[i_062].position = saved_positions_062[i_062]
 	print("PASS 0.62 monster scale gameplay capture")
+	var previous_weapon_064: int = scene.player.weapon
+	scene.player.grant_run_weapon(3,1)
+	if not scene.player.select_weapon(3) or not scene.player.art.uses_operator_atlas():
+		push_error("CAPTURE FAILED operator carbine asset")
+		quit(1)
+		return
+	for i_064 in range(scene.enemies.size()):
+		scene.enemies[i_064].position = scene.player.position+scale_offsets_062[i_064%scale_offsets_062.size()]
+	scene.player.art.update_art(0.25,Vector2.DOWN,Vector2.RIGHT)
+	scene._update_hud()
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var operator_capture_064 := root.get_texture().get_image()
+	if operator_capture_064.is_empty() or operator_capture_064.save_png(out.path_join("operator_carbine_gameplay.png"))!=OK:
+		push_error("CAPTURE FAILED operator carbine gameplay")
+		quit(1)
+		return
+	scene.player.select_weapon(previous_weapon_064)
+	for i_064 in range(scene.enemies.size()):
+		scene.enemies[i_064].position = saved_positions_062[i_064]
+	print("PASS 0.64 operator carbine gameplay capture")
 	for sector in [1,2]:
 		scene.player.position = Vector2(1660,800) if sector==1 else Vector2(2910,640)
 		scene.sector = sector

@@ -139,6 +139,31 @@ func _run() -> void:
 	predator.queue_free()
 	victim.queue_free()
 	await process_frame
+	var operator_064 = art_script.new()
+	operator_064.operator_enabled = true
+	operator_064.weapon = 3
+	root.add_child(operator_064)
+	if not require(operator_064.uses_operator_atlas(),"real operator carbine texture"):
+		return
+	for dir_064 in range(8):
+		var aim_064 := Vector2.from_angle(float(dir_064-2)*PI/4.0)
+		operator_064.clear_weapon_animation()
+		operator_064.update_art(0.25,Vector2.ZERO,aim_064)
+		if not require(operator_064.operator_render_column(false) in [9,10],"clean operator aim"):
+			return
+		operator_064.begin_shot(0.17)
+		if not require(operator_064.operator_render_column(false) in [9,10],"no baked flash"):
+			return
+		operator_064.begin_reload()
+		operator_064.reload_pose = 0.8
+		if not require(operator_064.operator_render_column(false)==16,"operator reload frame"):
+			return
+	operator_064.weapon = 0
+	if not require(not operator_064.uses_operator_atlas(),"pistol retains own rig"):
+		return
+	operator_064.queue_free()
+	await process_frame
+	print("PASS 0.64 operator atlas and clean directional states")
 	print("PASS 0.62 enlarged sprite and centered shadow scale")
 	print("PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death")
 	print("PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption")
