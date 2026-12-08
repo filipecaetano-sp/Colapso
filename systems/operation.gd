@@ -1,12 +1,12 @@
 extends Node2D
 # Original mission script. Triggers are separate from ambient endless waves.
 const BEACONS := [Vector2(470,640),Vector2(1660,800),Vector2(2910,640)]
-const SIZES := [8,12,16]
-const ORDERS := [
-	["walker","runner","walker","walker","runner","walker","walker","runner"],
-	["walker","runner","spitter","walker","brute","runner","regenerator","bloater","runner","walker","spitter","brute"],
-	["walker","shielded","runner","charger","regenerator","spitter","brute","runner","bloater","frostguard","shielded","charger","spitter","walker","runner","warden"]
-]
+const SIZES := [20,32,44]
+
+static func kind_for_slot(sector: int,slot: int) -> String:
+	if sector==2 and slot==SIZES[2]-1:
+		return "warden"
+	return "brute" if slot%(6 if sector==0 else (5 if sector==1 else 4))==(5 if sector==0 else (4 if sector==1 else 3)) else "predator"
 var activated := [false,false,false]
 var secured := [false,false,false]
 var armed := [false,false,false]

@@ -98,8 +98,9 @@ const Graphics = preload("res://systems/graphics.gd")
 var graphics_tier := 3
 const Classes = preload("res://systems/classes.gd")
 const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
-const QUOTAS := [12,18,24]
-const MAX_ENEMIES := 32
+const QUOTAS := [24,36,48]
+const MAX_ENEMIES := Horde.MAX_ACTIVE
+var spawn_sector_cursor := 0
 var level
 var player
 var controls
@@ -353,8 +354,7 @@ func _physics_process(delta: float) -> void:
 		return
 	spawn_timer -= delta
 	if not sector_clear and spawn_timer<=0.0 and sector_spawned<QUOTAS[sector] and enemies.size()<MAX_ENEMIES:
-		spawn_enemy()
-		spawn_timer = maxf(0.36,0.85-sector*0.17)
+		_spawn_horde_pack(sector+1)
 	if not sector_clear and sector_kills>=QUOTAS[sector] and devices.can_clear(sector):
 		sector_clear = true
 		if sector<2:
@@ -389,9 +389,7 @@ func _advance_field_mission(delta: float) -> void:
 	if field_objectives.active>=0:
 		spawn_timer -= delta
 		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
-			var before := sector_spawned
-			spawn_enemy()
-			spawn_timer = 0.25 if sector_spawned==before else 0.65
+			_spawn_horde_pack(field_objectives.completed()+floori(float(campaign_stage)/2.0))
 		if sector_kills>=_quota() and enemies.is_empty():
 			field_objectives.complete()
 			sector_clear = field_objectives.can_extract()
@@ -454,6 +452,58 @@ static func live_monster_kind(requested: String) -> String:
 		return "brute"
 	return "predator"
 
+func _spawn_horde_pack(intensity: int) -> void:
+	var planned := Horde.pack_size(intensity,_quota()-sector_spawned,enemies.size())
+	var before := sector_spawned
+	for i in range(planned):
+		var kind := ""
+		if mission_mode=="operation":
+			kind = Operation.kind_for_slot(sector,sector_spawned)
+		elif mission_mode=="endless" and director.is_boss_wave() and sector_spawned==_quota()-1:
+			kind = "herald"
+		var previous := sector_spawned
+		spawn_enemy(kind)
+		if sector_spawned==previous:
+			break
+	var pressure_value: float = director.pressure if mission_mode=="endless" else 1.0
+	spawn_timer = 0.25 if sector_spawned==before else Horde.pack_interval(intensity,pressure_value,enemies.size())
+ 
+func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE) -> Vector2:
+	# Rank before expensive route queries. Avoid occupied and blocked
+	# cells; choose different octants before reusing a crowded entrance.
+	var scored: Array[Dictionary] = []
+	var origin: Vector2 = player.position
+	for point_value in candidates:
+		var point: Vector2 = point_value
+		var distance := origin.distance_to(point)
+		if distance<minimum or distance>Horde.MAX_SPAWN_DISTANCE or not level.spawn_cell_clear(point):
+			continue
+		var occupied := false
+		var local_density := 0
+		for active in enemies:
+			if not is_instance_valid(active) or active.dead:
+				continue
+			var gap: float = active.position.distance_squared_to(point)
+			if gap<Horde.SPAWN_SPACING*Horde.SPAWN_SPACING:
+				occupied = true
+				break
+			if gap<180.0*180.0:
+				local_density += 1
+		if occupied:
+			continue
+		var octant := Horde.spawn_octant(origin,point)
+		var separation := mini(posmod(octant-spawn_sector_cursor,8),posmod(spawn_sector_cursor-octant,8))
+		var hidden := not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(origin,point,1)).is_empty()
+		var score := -float(separation)*80.0-float(local_density)*48.0+minf(distance,900.0)*0.10+(100.0 if hidden else 0.0)+rng.randf_range(0.0,12.0)
+		scored.append({"point":point,"score":score,"octant":octant})
+	scored.sort_custom(func(left: Dictionary,right: Dictionary) -> bool: return float(left["score"])>float(right["score"]))
+	for entry in scored:
+		var point: Vector2 = entry["point"]
+		if not level.path_between(point,origin).is_empty():
+			spawn_sector_cursor = posmod(int(entry["octant"])+3,8)
+			return point
+	return Vector2.INF
+
 func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
 		return
@@ -471,55 +521,66 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 				if point.y>1440.0:
 					nearby.append(point)
 			candidates = nearby
-	var reachable: Array[Vector2] = []
-	var distant: Array[Vector2] = []
-	for p in candidates:
-		if level.chapter_layout or player.position.y>1440.0:
-			if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0 or player.position.distance_to(p)>1150.0:
-				continue
-			var occupied_chapter := false
-			for active in enemies:
-				if is_instance_valid(active) and not active.dead and active.position.distance_to(p)<48.0:
-					occupied_chapter = true
-					break
-			if occupied_chapter:
-				continue
-		if not level.path_between(p,player.position).is_empty():
-			reachable.append(p)
-			if player.position.distance_to(p)>300.0:
-				distant.append(p)
-	if reachable.is_empty():
-		return
-	var choices: Array[Vector2] = distant if not distant.is_empty() else reachable
-	var chosen: Vector2 = choices[rng.randi_range(0,choices.size()-1)]
-	if mission_mode=="operation":
-		# Prefer distinct approach directions without teleporting into the player.
-		# Use exact clear cells; path_between alone can snap a blocked origin.
-		var safe: Array[Vector2] = []
-		for point in reachable:
-			if player.position.distance_to(point)<240.0 or not level.spawn_cell_clear(point):
-				continue
-			var occupied := false
-			for active in enemies:
-				if is_instance_valid(active) and not active.dead and active.position.distance_to(point)<48.0:
-					occupied = true
-					break
-			if not occupied:
-				safe.append(point)
-		if safe.is_empty():
+	var chosen := Vector2.INF
+	if legacy_test and OS.has_feature("editor"):
+		# Preserve isolated legacy regression fixtures.
+		var reachable: Array[Vector2] = []
+		var distant: Array[Vector2] = []
+		for p in candidates:
+			if level.chapter_layout or player.position.y>1440.0:
+				if not level.spawn_cell_clear(p) or player.position.distance_to(p)<160.0 or player.position.distance_to(p)>1150.0:
+					continue
+				var occupied_chapter := false
+				for active in enemies:
+					if is_instance_valid(active) and not active.dead and active.position.distance_to(p)<48.0:
+						occupied_chapter = true
+						break
+				if occupied_chapter:
+					continue
+			if not level.path_between(p,player.position).is_empty():
+				reachable.append(p)
+				if player.position.distance_to(p)>300.0:
+					distant.append(p)
+		if reachable.is_empty():
 			return
-		var prefer_left := sector_spawned%2==1
-		var best_score := -INF
-		for point in safe:
-			var score: float = player.position.distance_to(point)*0.15
-			if (point.x<player.position.x)==prefer_left:
-				score += 100.0
-			if not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,point,1)).is_empty():
-				score += 60.0
-			score += rng.randf_range(0.0,20.0)
-			if score>best_score:
-				best_score = score
-				chosen = point
+		var choices: Array[Vector2] = distant if not distant.is_empty() else reachable
+		chosen = choices[rng.randi_range(0,choices.size()-1)]
+		if mission_mode=="operation":
+			# Prefer distinct approach directions without teleporting into the player.
+			# Use exact clear cells; path_between alone can snap a blocked origin.
+			var safe: Array[Vector2] = []
+			for point in reachable:
+				if player.position.distance_to(point)<240.0 or not level.spawn_cell_clear(point):
+					continue
+				var occupied := false
+				for active in enemies:
+					if is_instance_valid(active) and not active.dead and active.position.distance_to(point)<48.0:
+						occupied = true
+						break
+				if not occupied:
+					safe.append(point)
+			if safe.is_empty():
+				return
+			var prefer_left := sector_spawned%2==1
+			var best_score := -INF
+			for point in safe:
+				var score: float = player.position.distance_to(point)*0.15
+				if (point.x<player.position.x)==prefer_left:
+					score += 100.0
+				if not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,point,1)).is_empty():
+					score += 60.0
+				score += rng.randf_range(0.0,20.0)
+				if score>best_score:
+					best_score = score
+					chosen = point
+	else:
+		chosen = _pick_horde_entry(candidates)
+		# Small rooms may have no entry at 240 units. A clear reachable
+		# cell at 180 is still preferable to a blocked encounter.
+		if not chosen.is_finite() and mission_mode!="operation":
+			chosen = _pick_horde_entry(candidates,180.0)
+	if not chosen.is_finite():
+		return
 	if kind.is_empty() and mission_mode=="endless":
 		kind = director.choose(rng)
 	var role := ""
@@ -554,7 +615,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
 	next_horde_slot += 1
-	enemy.position = chosen if mission_mode=="operation" or level.chapter_layout or player.position.y>1440.0 else chosen+Vector2(rng.randf_range(-5,5),rng.randf_range(-5,5))
+	enemy.position = chosen
 	enemy.target = player
 	enemy.level = level
 	enemy.z_index = 2
@@ -626,10 +687,7 @@ func _advance_operation(delta: float) -> void:
 	if operation.activated[sector] and not operation.secured[sector]:
 		spawn_timer -= delta
 		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
-			var previous_count := sector_spawned
-			spawn_enemy(Operation.ORDERS[sector][sector_spawned])
-			# A blocked entry is retried rather than consuming an encounter slot.
-			spawn_timer = 0.25 if sector_spawned==previous_count else (0.45 if sector_spawned%4!=0 else 2.5)
+			_spawn_horde_pack(sector+1)
 		if sector_kills>=_quota() and enemies.is_empty():
 			operation.secured[sector] = true
 			operation.queue_redraw()
@@ -646,9 +704,7 @@ func _advance_endless(delta: float) -> void:
 		return
 	spawn_timer -= delta
 	if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
-		var last_slot: bool = director.is_boss_wave() and sector_spawned==_quota()-1
-		spawn_enemy("herald" if last_slot else "")
-		spawn_timer = director.interval()
+		_spawn_horde_pack(mini(4,director.wave-1))
 	if sector_kills>=_quota() and enemies.is_empty():
 		director.next_wave(player.health,elapsed)
 		earned_tokens = director.tokens()
@@ -822,6 +878,10 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			old["node"].queue_free()
 		kills += 1
 		sector_kills += 1
+		# Larger encounters need sustained ammunition even for the
+		# starter pistol. Only replenish a low reserve; never exceed cap.
+		if sector_kills%6==0 and player.reserves[player.weapon]<int(player.weapon_spec()["capacity"])*2:
+			player.resupply(1)
 		if not is_instance_valid(field_objectives) and mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
 			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
 			queue_redraw()

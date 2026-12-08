@@ -7,7 +7,7 @@ const TITLES := [
 	["Central de busca","Registro de pacientes","Abrigo do sobrevivente"],
 	["Controle de descontaminação","Banco de dados","Amostra biológica"]
 ]
-const QUOTAS := [[8,10,12],[10,12,12],[8,10,14],[10,12,14]]
+const QUOTAS := [[24,30,36],[28,34,40],[24,32,44],[28,36,48]]
 const SAMPLE_WINDOW := 180.0
 var stage := 0
 var sites: Array[Vector2] = []

@@ -1,5 +1,6 @@
 extends RefCounted
 const Balance = preload("res://systems/balance.gd")
+const Horde = preload("res://systems/horde.gd")
 var damage_taken := 0.0
 var wave := 1
 var completed := 0
@@ -8,7 +9,7 @@ var pressure := 1.0
 var start_health := 100.0
 var started_at := 0.0
 func quota() -> int:
-	return mini(76,10+wave*4)
+	return mini(Horde.MAX_WAVE,22+wave*6)
 func interval() -> float:
 	return clampf(0.9-float(wave-1)*0.035,0.32,0.9)/pressure
 func is_boss_wave() -> bool:

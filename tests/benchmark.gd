@@ -6,7 +6,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
 	var output: Array = []
-	for count in [8,32]:
+	for count in [8,32,64]:
 		var scene = load("res://scenes/mission.tscn").instantiate()
 		scene.profile_path = "user://benchmark_isolated.cfg"
 		root.add_child(scene)
@@ -65,5 +65,6 @@ func _run() -> void:
 		return
 	file.store_string(JSON.stringify(output,"  "))
 	file.close()
+	print("PASS 0.67 load scenarios including 64 live monsters")
 	print("PASS 0.15 bounded load benchmark")
 	quit(0)

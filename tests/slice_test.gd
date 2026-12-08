@@ -622,7 +622,7 @@ func _run() -> void:
 	var adaptive := Director.new()
 	for i in range(100):
 		adaptive.next_wave(10.0 if i%2==0 else 100.0,100.0+i*10.0)
-	if adaptive.quota()>76 or adaptive.pressure<0.78 or adaptive.pressure>1.3 or adaptive.interval()<=0.0:
+	if adaptive.quota()>180 or adaptive.pressure<0.78 or adaptive.pressure>1.3 or adaptive.interval()<=0.0:
 		fail("endless adaptation bounds")
 		return
 	print("PASS 0.6 animated doors, rescue extraction, endless adaptation and revive tokens")
@@ -744,7 +744,7 @@ func _run() -> void:
 		return
 	op.player.position = op.operation.BEACONS[0]
 	op._advance_operation(0.2)
-	if not op.operation.activated[0] or op.sector_spawned!=1 or op.enemies[0].kind!="predator":
+	if not op.operation.activated[0] or op.sector_spawned<2 or op.sector_spawned>5 or op.enemies[0].kind!="predator":
 		fail("proximity activates authored encounter")
 		return
 	if op.enemies[0].position.distance_to(op.player.position)<240.0 or not op.level.spawn_cell_clear(op.enemies[0].position):
@@ -753,7 +753,8 @@ func _run() -> void:
 	if op.interact() or not op.level.doors.has(0):
 		fail("terminal requires secured encounter")
 		return
-	op._damage(op.enemies[0],1000.0)
+	for live_067 in op.enemies.duplicate():
+		op._damage(live_067,1000.0)
 	op.sector_spawned = op._quota()
 	op.sector_kills = op._quota()
 	op._advance_operation(0.2)
@@ -816,6 +817,44 @@ func _run() -> void:
 	arena.queue_free()
 	await process_frame
 	print("PASS 0.12 horde separation, flank roles and blocked-route recovery")
+	if horde_script.pack_size(4,180,60)!=4 or horde_script.pack_size(4,1,0)!=1 or horde_script.pack_size(0,180,64)!=0:
+		fail("horde pack quota and active cap")
+		return
+	if horde_script.approach_offset("predator",0,Vector2.ZERO,Vector2(300,0))!=Vector2.ZERO or horde_script.approach_offset("predator",1,Vector2.ZERO,Vector2(300,0)).length()<100.0 or horde_script.approach_offset("predator",2,Vector2.ZERO,Vector2(300,0)).length()<100.0 or horde_script.approach_offset("predator",1,Vector2.ZERO,Vector2(300,0)).dot(horde_script.approach_offset("predator",2,Vector2.ZERO,Vector2(300,0)))>=0.0:
+		fail("live predator flank roles")
+		return
+	var horde_scene_067 = load("res://scenes/mission.tscn").instantiate()
+	horde_scene_067.profile_path = PATH
+	root.add_child(horde_scene_067)
+	horde_scene_067.set_physics_process(false)
+	horde_scene_067.player.position = Vector2(470,640)
+	await physics_frame
+	horde_scene_067._spawn_horde_pack(4)
+	if horde_scene_067.enemies.size()<4 or horde_scene_067.enemies.size()>8 or horde_scene_067.sector_spawned!=horde_scene_067.enemies.size():
+		fail("real grouped spawn")
+		return
+	var octants_067 := {}
+	for live_067 in horde_scene_067.enemies:
+		var distance_067: float = live_067.position.distance_to(horde_scene_067.player.position)
+		if distance_067<180.0 or not horde_scene_067.level.spawn_cell_clear(live_067.position) or horde_scene_067.level.path_between(live_067.position,horde_scene_067.player.position).is_empty():
+			fail("real horde entry safety")
+			return
+		octants_067[horde_script.spawn_octant(horde_scene_067.player.position,live_067.position)] = true
+		for other_067 in horde_scene_067.enemies:
+			if live_067!=other_067 and live_067.position.distance_to(other_067.position)<47.9:
+				fail("overlapping horde entry")
+				return
+	if octants_067.size()<2:
+		fail("horde must approach from distinct directions")
+		return
+	horde_scene_067.horde.refresh(0.2,horde_scene_067.enemies)
+	for live_067 in horde_scene_067.enemies:
+		if live_067.crowd_steering.length()>0.851:
+			fail("spatial separation bound")
+			return
+	horde_scene_067.queue_free()
+	await process_frame
+	print("PASS 0.67 grouped spawning, distinct entries, live flank roles and cap")
 	var classes = preload("res://systems/classes.gd")
 	var training_path := "user://training_test.cfg"
 	if FileAccess.file_exists(training_path):
@@ -1933,7 +1972,7 @@ func _run() -> void:
 		if field_scene_036.weather.wind>0.01:
 			fail("wind fades indoors")
 			return
-		if field_scene_036.player.available_weapons.count(true)!=1 or field_scene_036.player.weapon!=0 or field_scene_036.player.reserves[0]!=48:
+		if field_scene_036.player.available_weapons.count(true)!=1 or field_scene_036.player.weapon!=0 or field_scene_036.player.reserves[0]!=96:
 			fail("campaign starts with pistol and finite ammunition")
 			return
 		if stage_036==0:

@@ -232,6 +232,7 @@ jobs:
           grep -F "PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions" /tmp/godot-slice.log
           grep -F "PASS 0.64 real operator carbine atlas, eight aim directions and weapon transitions" /tmp/godot-slice.log
           grep -F "PASS 0.65 operator knockdown and revive lifecycle" /tmp/godot-slice.log
+          grep -F "PASS 0.67 grouped spawning, distinct entries, live flank roles and cap" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log
@@ -263,6 +264,7 @@ jobs:
           mkdir -p build
           timeout 60 godot --headless --path . --script res://tests/benchmark.gd 2>&1 | tee /tmp/godot-benchmark.log
           grep -F "PASS 0.15 bounded load benchmark" /tmp/godot-benchmark.log
+          grep -F "PASS 0.67 load scenarios including 64 live monsters" /tmp/godot-benchmark.log
           test -s build/benchmark.json
           if grep -E "SCRIPT ERROR|Parse Error|BENCHMARK FAILED" /tmp/godot-benchmark.log; then exit 1; fi
       - name: Capture game preview

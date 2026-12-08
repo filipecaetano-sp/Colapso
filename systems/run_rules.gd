@@ -1,6 +1,6 @@
 extends RefCounted
 # Campaign loot is independently rolled on every run; geometry keeps its seed.
-const PISTOL_RESERVE := 48
+const PISTOL_RESERVE := 96
 const PERMANENT_CACHE_CHANCE := 0.0075
 const PERMANENT_MINIBOSS_CHANCE := 0.01
 const PERMANENT_BOSS_CHANCE := 0.035

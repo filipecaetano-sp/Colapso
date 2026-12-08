@@ -225,7 +225,8 @@ func advance(delta: float) -> void:
 		path = level.path_between(global_position,destination)
 		if path.is_empty() and destination!=target.global_position:
 			path = level.path_between(global_position,target.global_position)
-		nav_timer = randf_range(0.35,0.60)
+		# Stable phase offsets spread path queries across frames in hordes.
+		nav_timer = 0.42+float(posmod(horde_slot*37,23))*0.012
 	while path.size()>0 and global_position.distance_to(path[0])<25.0:
 		path.remove_at(0)
 	var direction := Vector2.ZERO
