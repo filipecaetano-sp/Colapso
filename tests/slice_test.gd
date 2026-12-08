@@ -930,6 +930,14 @@ func _run() -> void:
 		fail("ammo shortage moderates spawn cadence")
 		return
 	print("PASS 0.71 stable monster roles, bounded interception and smoothed ammo-aware pacing")
+	var pursuit_072 = preload("res://systems/enemy.gd")
+	if not pursuit_072.should_pursue(20.0,34.0,false) or pursuit_072.should_pursue(20.0,34.0,true) or not pursuit_072.should_pursue(100.0,34.0,true):
+		fail("nearby occluded target still requires pursuit")
+		return
+	if pursuit_072.route_target_moved(Vector2.INF,Vector2.ZERO,1.0) or pursuit_072.route_target_moved(Vector2.ZERO,Vector2(100,0),0.1) or pursuit_072.route_target_moved(Vector2.ZERO,Vector2(90,0),0.5) or not pursuit_072.route_target_moved(Vector2.ZERO,Vector2(100,0),0.25):
+		fail("bounded moving-target route refresh")
+		return
+	print("PASS 0.72 occluded pursuit and bounded moving-target repath")
 	var exploration_068 = horde_script.new()
 	exploration_068.advance_exploration(1.0,180.0)
 	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):

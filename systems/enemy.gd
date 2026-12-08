@@ -59,6 +59,10 @@ var art
 var path := PackedVector2Array()
 var known_nav_revision := -1
 var nav_timer := 0.0
+var last_route_target := Vector2.INF
+const ROUTE_RETARGET_DISTANCE := 96.0
+const ROUTE_RETARGET_MIN_INTERVAL := 0.24
+var route_age := 0.0
 var attack_timer := 0.0
 var dead := false
 var windup := 0.0
@@ -127,6 +131,13 @@ func _start_primordial_attack(heading: Vector2) -> void:
 static func primordial_contact(diff: Vector2,heading: Vector2,variant: int) -> bool:
 	var spec := primordial_attack_profile(variant)
 	return diff.length()<float(spec["range"]) and (diff.length_squared()<0.01 or diff.normalized().dot(heading)>float(spec["arc_dot"]))
+static func should_pursue(distance: float,stop_distance: float,visible: bool) -> bool:
+	# A nearby target on the other side of a wall still needs a route.
+	return not visible or distance>stop_distance
+
+static func route_target_moved(last: Vector2,current: Vector2,age: float) -> bool:
+	return last.is_finite() and age>=ROUTE_RETARGET_MIN_INTERVAL and last.distance_squared_to(current)>=ROUTE_RETARGET_DISTANCE*ROUTE_RETARGET_DISTANCE
+
 func attack_distance() -> float:
 	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else (42.0 if kind=="predator" else 40.0)))
 func _ready() -> void:
@@ -185,6 +196,9 @@ func advance(delta: float) -> void:
 		target = attack_target
 	if previous_target!=target:
 		previous_target = target
+		path.clear()
+		flank_offset = Vector2.ZERO
+		last_route_target = Vector2.INF
 		nav_timer = 0.0
 	var diff: Vector2 = target.global_position-global_position
 	if charge_left>0.0:
@@ -253,12 +267,17 @@ func advance(delta: float) -> void:
 		art.update_art(delta,Vector2.ZERO,attack_aim)
 		return
 	nav_timer -= delta
+	route_age += delta
+	if route_target_moved(last_route_target,target.global_position,route_age):
+		nav_timer = 0.0
 	if known_nav_revision!=level.nav_revision:
 		known_nav_revision = level.nav_revision
 		nav_timer = 0.0
 	var visible := _clear_attack()
 	if nav_timer <= 0.0:
 		var destination: Vector2 = target.global_position
+		last_route_target = destination
+		route_age = 0.0
 		path = PackedVector2Array()
 		if flank_offset.length_squared()>1.0 and diff.length()>150.0:
 			var flank: Vector2 = destination+flank_offset
@@ -292,7 +311,7 @@ func advance(delta: float) -> void:
 			direction = blended
 	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
 	var pace := Horde.pursuit_speed_factor(behavior_role,diff.length())
-	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following*pace if diff.length()>stop_distance else Vector2.ZERO
+	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following*pace if should_pursue(diff.length(),stop_distance,visible) else Vector2.ZERO
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:
@@ -319,6 +338,8 @@ func advance(delta: float) -> void:
 	# Use the displacement after collision sliding/crowd steering.
 	# This is the same physical movement, not the requested path vector.
 	var travel_velocity := (global_position-before_move)/maxf(delta,0.0001)
+	# Re-evaluate the distance and heading after collision-resolved movement.
+	diff = target.global_position-global_position
 	art.update_art(delta,travel_velocity/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))

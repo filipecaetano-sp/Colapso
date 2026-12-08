@@ -474,3 +474,6 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.71.1 — correção do ambiente isolado
 - Android #136 da 0.71.0 aprovado e APK publicado. Preflight #19 falhou porque enemy.gd agora depende de horde.gd, ausente na cópia isolada. Incluída dependência e gatilho para mudanças do diretor. Sem mudanças de gameplay ou assets; nova validação pendente.
+
+## 0.72.0 — perseguição responsiva e rota junto a obstáculos
+- Preflight #20 da 0.71.1 aprovado; Android #137 ainda em execução na inspeção inicial. Corrigida parada por proximidade através de paredes: só interrompe avanço por distância se houver linha de visão. Mantém as rotas válidas e a colisão física; sem atravessar obstáculos. Ao trocar o alvo, descarta rota e flanco antigos. Alvos móveis podem antecipar recálculo quando deslocados 96 unidades, com intervalo mínimo de 0,24 s para esse gatilho; revisões de navegação e bloqueios continuam independentes. A direção e distância para iniciar ataques são atualizadas após o movimento real. Testes de regressão para proximidade ocluída, limites de recálculo e primeiro alvo. Sem mudanças nos assets, cotas, dano, velocidade base, assinatura ou ID do aplicativo. CI e teste manual pendentes.
