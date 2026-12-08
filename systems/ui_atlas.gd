@@ -90,12 +90,16 @@ const REGIONS := {
 	"future_event_horde": Rect2(1032,1865,175,49),
 	"future_season": Rect2(1380,1842,119,96)
 }
+static var _regions: Dictionary = {}
+
 static func available() -> bool:
 	return ResourceLoader.exists(PATH,"Texture2D")
 
 static func art(id: String) -> Texture2D:
 	if not REGIONS.has(id) or not available():
 		return null
+	if _regions.has(id):
+		return _regions[id] as Texture2D
 	var sheet := ResourceLoader.load(PATH,"Texture2D") as Texture2D
 	if sheet==null or Vector2i(sheet.get_size())!=SIZE:
 		return null
@@ -103,6 +107,7 @@ static func art(id: String) -> Texture2D:
 	region.atlas = sheet
 	region.region = REGIONS[id]
 	region.filter_clip = true
+	_regions[id] = region
 	return region
 
 static func picture(parent: Control,id: String,dimensions: Vector2) -> TextureRect:

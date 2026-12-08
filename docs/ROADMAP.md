@@ -585,3 +585,10 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 - Tela expandida e modo imersivo Android, menu nativo e Ultra nativo até 4 milhões de pixels; redução adaptativa em missão sob carga. VSync preservado; FPS depende do aparelho.
 - Painel de campanha compacto, missões expansíveis, briefing real e botões de navegação ajustados. 85 recortes e dez estilos vetoriais acessíveis no Dossiê/Catálogo Visual, incluindo conceitos futuros sem funcionalidades fictícias.
 - Novos contratos de igualdade de registro e manifesto, contagem do catálogo e captura ultrawide 1600×720. Assinatura e salvamentos preservados. CI e teste físico pendentes.
+
+
+## 0.95.0 — revisão inicial de comando, lobby e Ultra estrito
+- Reforça contraste do menu, logotipo próprio, largura de painel, ícones e acesso destacado ao lobby. Mantém seis modos livres e atalhos existentes. Cache de regiões do atlas sem alterar pixels.
+- Lobby ENet direto até quatro participantes, prontidão e roster replicados, falha e desconexão. Ainda não há combate cooperativo, servidores públicos ou autenticação. Internet habilitada para o lobby; offline permanece independente.
+- Ultra não reduz resolução, materiais, luzes ou partículas automaticamente. Reutiliza condição do VIP no loop e registra métricas adicionais de processo/física/memória. CI e medição real em Android pendentes.
+- Preset AAB separado com API 36, pacote e arquitetura preservados; exportação de produção e Play Console pendentes. Ver docs/MULTIPLAYER_PLAY.md.

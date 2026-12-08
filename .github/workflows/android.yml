@@ -181,7 +181,7 @@ jobs:
           export COLAPSO_REQUIRE_SURVIVOR=1
           export COLAPSO_REQUIRE_OPERATOR=1
           # Fail immediately on invalid scripts rather than waiting for a timed-out SceneTree.
-          for script in systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/run_rules.gd tests/slice_test.gd; do
+          for script in systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/run_rules.gd systems/multiplayer_lobby.gd tests/slice_test.gd; do
             godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
           done
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
@@ -423,7 +423,7 @@ jobs:
           unzip -tq build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
-          if grep -F "android.permission.INTERNET" /tmp/godot-permissions.log; then exit 1; fi
+          grep -F "android.permission.INTERNET" /tmp/godot-permissions.log
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
       - name: Preserve verified APK and diagnostics
         uses: actions/upload-artifact@v4

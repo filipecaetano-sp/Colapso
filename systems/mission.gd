@@ -96,13 +96,13 @@ var perf_video_memory := 0.0
 static func should_use_mobile_viewport(native_size: Vector2i,base_size: Vector2i) -> bool:
 	return native_size.x>0 and native_size.y>0 and base_size.x>0 and base_size.y>0 and float(native_size.x)*float(native_size.y)>1.5*float(base_size.x)*float(base_size.y)
 
-func _configure_mobile_viewport(force_reduction: bool=false) -> void:
+func _configure_mobile_viewport(_force_reduction: bool=false) -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var window := get_tree().root
 	var base_size := window.content_scale_size
 	var native_size := DisplayServer.window_get_size()
-	if graphics_tier==3 and not force_reduction and float(native_size.x)*float(native_size.y)<=4000000.0:
+	if graphics_tier==3:
 		return
 	if not should_use_mobile_viewport(native_size,base_size):
 		return
@@ -406,7 +406,10 @@ func _process(delta: float) -> void:
 	performance_clock += 3.0
 	if performance_clock>=12.0:
 		performance_clock = 0.0
-		print("COLAPSO_PERF ",JSON.stringify({"fps":performance_fps,"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}))
+		print("COLAPSO_PERF ",JSON.stringify({"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}))
+	# Ultra is a strict user-selected quality contract: measure, never downgrade.
+	if graphics_tier==3:
+		return
 	if performance_fps<43.0:
 		performance_bad_windows += 1
 		performance_good_windows = 0
@@ -479,12 +482,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_instance_valid(vip):
 		vip.advance(delta)
+	var escort_available: bool = is_instance_valid(vip) and vip.released and vip.health>0.0
 	for enemy in enemies:
 		if is_instance_valid(enemy) and not enemy.dead and enemy.windup<=0.0 and enemy.charge_left<=0.0:
 			# Hysteresis prevents repeated route resets while escort and player
 			# are nearly equidistant. A downed escort is no longer a target.
 			var vip_margin := -15.0 if enemy.target==vip else 45.0
-			enemy.target = vip if is_instance_valid(vip) and vip.released and vip.health>0.0 and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+vip_margin<enemy.position.distance_to(player.position) else player
+			enemy.target = vip if escort_available and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+vip_margin<enemy.position.distance_to(player.position) else player
 	horde.refresh(delta,enemies)
 	var nearby_threats := 0
 	for candidate in enemies:

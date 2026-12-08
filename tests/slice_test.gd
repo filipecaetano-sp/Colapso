@@ -1495,7 +1495,7 @@ func _run() -> void:
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)
 	await process_frame
-	if not is_instance_valid(command.primary_button) or command.mode_buttons.size()!=6 or command.nav_buttons.size()!=3 or not is_instance_valid(command.preview):
+	if not is_instance_valid(command.primary_button) or command.mode_buttons.size()!=6 or not is_instance_valid(command.multiplayer_button) or command.nav_buttons.size()!=3 or not is_instance_valid(command.preview):
 		fail("command dashboard navigation and operator preview")
 		return
 	if command.preview.weapon!=int(command.career["weapon_start"]) or command.preview.weapon_tier!=int(command.career["weapon_tier_"+str(command.preview.weapon)]):

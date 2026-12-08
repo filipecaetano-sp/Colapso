@@ -18,6 +18,7 @@ var preview
 var preview_area: Control
 var career: Dictionary
 var primary_button: Button
+var multiplayer_button: Button
 var mode_buttons: Array[Button] = []
 var nav_buttons: Array[Button] = []
 var header: HBoxContainer
@@ -29,7 +30,7 @@ func _ready() -> void:
 		get_window().mode = Window.MODE_FULLSCREEN
 	theme = UI.build()
 	career = Profile.read(profile_path)
-	Branding.add_backdrop(self,Branding.WALLPAPER,0.44)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.70)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -51,13 +52,13 @@ func _ready() -> void:
 		mark.texture = logo
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mark.custom_minimum_size = Vector2(180,46)
+		mark.custom_minimum_size = Vector2(220,46)
 		mark.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		brand.add_child(mark)
 	else:
 		_label(brand,"COLAPSO",42,UI.TEXT)
-	_label(brand,"COMANDO TÁTICO  /  OPERAÇÕES DE CONTENÇÃO",15,UI.MUTED)
+	_label(brand,"COMANDO TÁTICO  /  OPERAÇÕES",15,UI.MUTED)
 	_metric(header,"CRÉDITOS","$ %d" % career["cash"],"currency_credit")
 	_metric(header,"PEÇAS",str(career["parts"]),"currency_parts")
 	_metric(header,"TOKENS",str(career["tokens"]),"currency_token")
@@ -70,6 +71,7 @@ func _ready() -> void:
 	space.custom_minimum_size.x = 8
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dashboard.add_child(space)
+	space.custom_minimum_size.x = 0
 	_build_operations(dashboard)
 	footer = HBoxContainer.new()
 	footer.add_theme_constant_override("separation",10)
@@ -120,7 +122,7 @@ func _metric(parent: Control,caption: String,value: String,id: String) -> void:
 func _build_operator(parent: Control) -> void:
 	var col := _panel(parent,Color("#657780"))
 	var panel := col.get_parent() as PanelContainer
-	panel.custom_minimum_size.x = 320
+	panel.custom_minimum_size.x = 300
 	var class_id: String = career["class_id"]
 	var spec: Dictionary = Classes.DATA[class_id]
 	var class_label := _label(col,"OPERADOR  /  "+str(spec["name"]).to_upper(),20,spec["color"])
@@ -203,7 +205,7 @@ func _process(delta: float) -> void:
 		preview.update_art(delta,Vector2.ZERO,Vector2.from_angle(-0.65))
 func _build_operations(parent: Control) -> void:
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 716
+	right.custom_minimum_size.x = 680
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation",8)
 	parent.add_child(right)
@@ -239,7 +241,13 @@ func _build_operations(parent: Control) -> void:
 	bar.custom_minimum_size.y = 9
 	hero.add_child(bar)
 	_label(hero,"%d / 15 ESTRELAS" % total,15,UI.GOLD)
-	primary_button = _button(hero,"INICIAR OPERAÇÃO  ›",_start.bind("campaign"),Vector2(0,58))
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation",12)
+	hero.add_child(actions)
+	primary_button = _button(actions,"INICIAR OPERAÇÃO  ›",_start.bind("campaign"),Vector2(0,58))
+	multiplayer_button = _button(actions,"MULTIPLAYER · LAN",_start.bind("multiplayer"),Vector2(220,58))
+	Atlas.icon(multiplayer_button,"radio",24)
+	multiplayer_button.tooltip_text = "Lobby de rede em desenvolvimento; combate cooperativo ainda indisponível."
 	Atlas.icon(primary_button,"icon_play")
 	UI.primary(primary_button)
 	_label(right,"MISSÕES LIVRES",17,UI.MUTED)
@@ -254,7 +262,8 @@ func _build_operations(parent: Control) -> void:
 		var mission_button := _button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,52))
 		mission_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		mission_button.add_theme_font_size_override("font_size",17)
-		Atlas.icon(mission_button,str(mode[2]),96)
+		Atlas.icon(mission_button,str(mode[2]),112)
+		mission_button.add_theme_constant_override("h_separation",12)
 		mode_buttons.append(mission_button)
 	var record := _panel(right)
 	var record_label := _label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],15,UI.MUTED)
