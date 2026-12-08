@@ -18,6 +18,101 @@ var visual_darkness := 0.0
 var street_glow: Node2D
 var decoration_view := Rect2()
 var decoration_view_active := false
+const ROOM_LIGHT_SCALE := 1.85
+const ROOM_EDGE_INSET := 10.0
+const ROOM_EDGE_OUTSET := 18.0
+# Light appearance only: original radial source, native 256x256 pixels.
+# Each rectangular room has a fixed light footprint, independent of observer.
+var room_light_textures: Dictionary = {}
+var room_light_source: Texture2D
+var room_light_build_usec := 0
+var fixture_decoration_layer: Node2D
+var fixture_decoration_rebuilds := 0
+var electrical_rebuilds := 0
+var fixed_decoration_reference := false
+
+static func room_light_edge_gain(at: Vector2,room: Rect2) -> float:
+	var distance := minf(minf(at.x-room.position.x,room.end.x-at.x),minf(at.y-room.position.y,room.end.y-at.y))
+	return smoothstep(-ROOM_EDGE_OUTSET,ROOM_EDGE_INSET,distance)
+
+func prepare_room_light_textures(level,source: Texture2D) -> void:
+	room_light_textures.clear()
+	room_light_source = source
+	var start := Time.get_ticks_usec()
+	var original := source.get_image()
+	if original==null or original.is_empty():
+		return
+	if original.is_compressed() and original.decompress()!=OK:
+		return
+	original.convert(Image.FORMAT_RGBA8)
+	var size := original.get_size()
+	var raw := original.get_data()
+	for item in fixtures:
+		if str(item["kind"])!="room" or not level.interiors.has(item["room"]):
+			continue
+		var room: Rect2 = item["room"]
+		var center: Vector2 = item["at"]
+		var half := Vector2(size)*ROOM_LIGHT_SCALE*0.5
+		var extent := Rect2(center-half,half*2.0)
+		if room.grow(-ROOM_EDGE_INSET).encloses(extent):
+			continue
+		var data := raw.duplicate()
+		# Edge attenuation is separable for rectangular rooms. Compute
+		# each axis only once, and keep every unmasked source byte intact.
+		var x_gain := PackedFloat32Array()
+		var y_gain := PackedFloat32Array()
+		x_gain.resize(size.x)
+		y_gain.resize(size.y)
+		for x in range(size.x):
+			var wx := extent.position.x+(float(x)+0.5)*ROOM_LIGHT_SCALE
+			x_gain[x] = smoothstep(-ROOM_EDGE_OUTSET,ROOM_EDGE_INSET,minf(wx-room.position.x,room.end.x-wx))
+		for y in range(size.y):
+			var wy := extent.position.y+(float(y)+0.5)*ROOM_LIGHT_SCALE
+			y_gain[y] = smoothstep(-ROOM_EDGE_OUTSET,ROOM_EDGE_INSET,minf(wy-room.position.y,room.end.y-wy))
+		for y in range(size.y):
+			if y_gain[y]>=1.0:
+				for x in range(size.x):
+					if x_gain[x]<1.0:
+						var i := (y*size.x+x)*4+3
+						data[i] = roundi(float(raw[i])*x_gain[x])
+			else:
+				for x in range(size.x):
+					var i := (y*size.x+x)*4+3
+					data[i] = roundi(float(raw[i])*minf(x_gain[x],y_gain[y]))
+		var image := Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGBA8,data)
+		room_light_textures[item["id"]] = ImageTexture.create_from_image(image)
+	room_light_build_usec = Time.get_ticks_usec()-start
+
+func fixture_texture(item: Dictionary,reference: bool) -> Texture2D:
+	return room_light_source if reference else room_light_textures.get(item["id"],room_light_source)
+
+func _ready() -> void:
+	fixture_decoration_layer = Node2D.new()
+	fixture_decoration_layer.name = "FixedFixtureCommands"
+	# Electrical indicators were drawn before fixture housings; retain order.
+	fixture_decoration_layer.light_mask = light_mask
+	fixture_decoration_layer.use_parent_material = true
+	fixture_decoration_layer.draw.connect(_draw_fixed_fixtures)
+	add_child(fixture_decoration_layer)
+	# StreetGlow was added before ready; retain original ordering relative to it.
+	if is_instance_valid(street_glow):
+		move_child(fixture_decoration_layer,street_glow.get_index())
+
+func _invalidate_fixed_fixtures() -> void:
+	if is_instance_valid(fixture_decoration_layer):
+		fixture_decoration_layer.queue_redraw()
+
+func set_fixed_decoration_reference(enabled: bool) -> void:
+	fixed_decoration_reference = enabled
+	if is_instance_valid(fixture_decoration_layer):
+		fixture_decoration_layer.visible = not enabled
+		fixture_decoration_layer.queue_redraw()
+	queue_redraw()
+
+func _draw_fixed_fixtures() -> void:
+	fixture_decoration_rebuilds += 1
+	_draw_fixture_housings(fixture_decoration_layer)
+
 
 # The largest decorative footprint is the 96x96 street glow. Keep a
 # 320-unit working margin and rebuild only near its inner edge.
@@ -28,6 +123,7 @@ func set_render_window(view: Rect2) -> bool:
 		return false
 	decoration_view = view.grow(320.0)
 	decoration_view_active = true
+	_invalidate_fixed_fixtures()
 	if is_instance_valid(street_glow):
 		street_glow.render_bounds = decoration_view
 		street_glow.bounds_active = true
@@ -185,6 +281,7 @@ func configure(seed_value: int,base_rain: float) -> void:
 func set_period(value: int) -> void:
 	period = clampi(value,DAY,NIGHT)
 	visual_darkness = [0.12,0.62,1.0][period]
+	_invalidate_fixed_fixtures()
 	if is_instance_valid(street_glow):
 		sync_street_glow()
 	queue_redraw()
@@ -271,6 +368,7 @@ func build_fixtures(level) -> void:
 			if level.spawn_cell_clear(at) and not level.is_inside(at):
 				_add_fixture(at,"street")
 	sync_street_glow()
+	_invalidate_fixed_fixtures()
 	queue_redraw()
 
 
@@ -329,6 +427,7 @@ func fixture_energy(item: Dictionary,clock: float) -> float:
 
 	
 func _draw() -> void:
+	electrical_rebuilds += 1
 	for unit in electrical_units:
 		var at: Vector2 = unit["at"]
 		if not decoration_visible(at,decoration_view,decoration_view_active):
@@ -339,6 +438,10 @@ func _draw() -> void:
 		for j in range(3):
 			var pulse := 0.60+0.25*sin(electrical_clock*3.0+float(unit["phase"])+j) if fault>0.25 else 0.85
 			draw_rect(Rect2(at+Vector2(-9+j*6,-7),Vector2(4,3)),Color(color,pulse))
+	if fixed_decoration_reference or not is_instance_valid(fixture_decoration_layer):
+		_draw_fixture_housings(self)
+
+func _draw_fixture_housings(target: CanvasItem) -> void:
 	for item in fixtures:
 		var at: Vector2 = item["at"]
 		if not decoration_visible(at,decoration_view,decoration_view_active):
@@ -348,10 +451,10 @@ func _draw() -> void:
 		if str(item["kind"])=="emergency":
 			tint = Color("#f18c64")
 		if room:
-			draw_rect(Rect2(at-Vector2(14,6),Vector2(28,12)),Color(0.14,0.17,0.18,0.95))
-			draw_rect(Rect2(at-Vector2(11,3),Vector2(22,6)),tint.lerp(Color(0.33,0.38,0.39),0.32*(1.0-visual_darkness)))
+			target.draw_rect(Rect2(at-Vector2(14,6),Vector2(28,12)),Color(0.14,0.17,0.18,0.95))
+			target.draw_rect(Rect2(at-Vector2(11,3),Vector2(22,6)),tint.lerp(Color(0.33,0.38,0.39),0.32*(1.0-visual_darkness)))
 		else:
-			draw_line(at+Vector2(3,4),at+Vector2(24,18),Color(0.04,0.05,0.06,0.50),5.0,true)
-			draw_circle(at+Vector2(4,5),12.0,Color(0.05,0.06,0.07,0.50))
-			draw_circle(at,8.0,Color("#30383a"))
-			draw_circle(at,5.0,tint.lerp(Color("#827b67"),0.48*(1.0-visual_darkness)))
+			target.draw_line(at+Vector2(3,4),at+Vector2(24,18),Color(0.04,0.05,0.06,0.50),5.0,true)
+			target.draw_circle(at+Vector2(4,5),12.0,Color(0.05,0.06,0.07,0.50))
+			target.draw_circle(at,8.0,Color("#30383a"))
+			target.draw_circle(at,5.0,tint.lerp(Color("#827b67"),0.48*(1.0-visual_darkness)))

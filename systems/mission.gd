@@ -100,11 +100,13 @@ var perf_overlay_layer: CanvasLayer
 var perf_profile_enabled := false
 var perf_reports: Array[Dictionary] = []
 var perf_scenario := "normal"
-const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia","ambiente_global_referencia"]
+const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia","ambiente_global_referencia","luzes_salas_referencia","luminarias_sem_cache_referencia"]
 const PerfActorArt = preload("res://systems/actor_art.gd")
 const SpatialAmbient = preload("res://systems/spatial_ambient.gd")
 var spatial_ambient
 var spatial_ambient_reference := false
+var room_light_reference := false
+var fixture_visibility_rays := 0
 
 func _set_spatial_ambient_reference(enabled: bool) -> void:
 	spatial_ambient_reference = enabled
@@ -142,6 +144,9 @@ func _perf_apply_scenario(index: int) -> void:
 	PerfActorArt.directional_full_reference = perf_scenario=="sprites_integrais_referencia"
 	fx.set_decal_reference(perf_scenario=="decals_sem_cache_referencia")
 	_set_spatial_ambient_reference(perf_scenario=="ambiente_global_referencia")
+	room_light_reference = perf_scenario=="luzes_salas_referencia"
+	environment_system.set_fixed_decoration_reference(perf_scenario=="luminarias_sem_cache_referencia")
+	lighting_refresh_left = 0.0
 	atmosphere_layer.diagnostic_plain_puddles = perf_scenario=="sem_materiais_normais"
 	atmosphere_layer.visible = perf_scenario!="sem_clima_visual"
 	weather.visible = perf_scenario!="sem_clima_visual"
@@ -159,7 +164,7 @@ func _perf_enrich(report: Dictionary) -> void:
 				shadows += 1
 	var pixels := get_viewport().get_texture().get_size()
 	var window_pixels := DisplayServer.window_get_size()
-	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()]})
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
 
 func _perf_export(status: Label) -> void:
 	var report := {"schema":1,"note":"Process frame intervals, not GPU/presentation timestamps; engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
@@ -186,7 +191,7 @@ func _perf_dialog() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(info)
 	var scenarios := OptionButton.new()
-	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)","Ambiente global (referência A/B)"]:
+	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)","Ambiente global (referência A/B)","Luzes de salas originais (A/B)","Luminárias sem cache (A/B)"]:
 		scenarios.add_item(title_text)
 	scenarios.select(maxi(0,PERF_SCENARIOS.find(perf_scenario)))
 	content.add_child(scenarios)
@@ -511,6 +516,7 @@ func _ready() -> void:
 	if environment_period_override>=0:
 		environment_system.set_period(environment_period_override)
 	environment_system.build_fixtures(level)
+	environment_system.prepare_room_light_textures(level,NEUTRAL_LIGHT)
 	environment_system.build_electrical(level)
 	atmosphere_layer = Atmosphere.new()
 	atmosphere_layer.z_index = -1
@@ -1618,9 +1624,12 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			var room: Rect2 = item["room"]
 			var same_room := inside and room.has_point(player.position)
 			var blocked := false
-			# Fixed outdoor lamps illuminate their world anchor, not the
-			# observer. Keep room leak mitigation until spatial occlusion exists.
-			if str(item["kind"])=="room" and not same_room and at.distance_squared_to(player.position)>64.0:
+			# Fixed rectangular-room light textures have spatial edge coverage.
+			# Retain the legacy observer ray only for unsupported footprints
+			# and the diagnostic reference.
+			var spatial_room: bool = not room_light_reference and environment_system.room_light_textures.has(item["id"])
+			if str(item["kind"])=="room" and not spatial_room and not same_room and at.distance_squared_to(player.position)>64.0:
+				fixture_visibility_rays += 1
 				blocked = not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,at,1)).is_empty()
 			fixture_visibility[item["id"]] = 0.24 if blocked else 1.0
 	light_clock = fposmod(light_clock+delta,120.0)
@@ -1663,6 +1672,11 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			fixture.shadow_enabled = cast_shadow
 		if not fixture.visible:
 			continue
+		# Preserve the dynamic shadow caster and original normal/specular
+		# lighting. The baked texture only shapes the fixed light footprint.
+		var wanted_texture: Texture2D = environment_system.fixture_texture(item,room_light_reference)
+		if wanted_texture!=null and fixture.texture!=wanted_texture:
+			fixture.texture = wanted_texture
 		var wanted_color: Color = environment_system.fixture_color(item,tint)
 		if fixture.color!=wanted_color:
 			fixture.color = wanted_color

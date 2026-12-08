@@ -112,6 +112,31 @@ func _run() -> void:
 		return
 	ambient_view_0957.queue_free()
 	print("PASS 0.95.7 rendered spatial ambient mask and smooth transition")
+	var fixture_view_0958 := SubViewport.new()
+	fixture_view_0958.size = Vector2i(320,240)
+	fixture_view_0958.transparent_bg = true
+	fixture_view_0958.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(fixture_view_0958)
+	var env_0958 = preload("res://systems/environment.gd").new()
+	env_0958.fixtures.append({"at":Vector2(120,120),"kind":"street","room":Rect2(),"id":0})
+	env_0958.fixtures.append({"at":Vector2(180,120),"kind":"room","room":Rect2(140,80,80,80),"id":1})
+	env_0958.sync_street_glow()
+	fixture_view_0958.add_child(env_0958)
+	env_0958.set_period(2)
+	env_0958.set_fixed_decoration_reference(true)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var fixture_reference_0958 := fixture_view_0958.get_texture().get_image()
+	env_0958.set_fixed_decoration_reference(false)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var fixture_cached_0958 := fixture_view_0958.get_texture().get_image()
+	if fixture_reference_0958.is_empty() or fixture_cached_0958.is_empty() or fixture_reference_0958.get_data()!=fixture_cached_0958.get_data():
+		push_error("CAPTURE FAILED fixed fixture command parity")
+		quit(1)
+		return
+	fixture_view_0958.queue_free()
+	print("PASS 0.95.8 fixed fixture command pixel parity")
 	if scene.tactical_map.get_global_rect().position.x>30.0 or scene.weapon_panel.get_global_rect().position.y<550.0 or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
 		push_error("CAPTURE FAILED gameplay HUD bounds")
 		quit(1)

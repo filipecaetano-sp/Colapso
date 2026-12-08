@@ -2253,6 +2253,29 @@ func _run() -> void:
 			fail("spatial ambient A/B reference")
 			return
 		material_scene._set_spatial_ambient_reference(false)
+		var fixed_env_0958 = material_scene.environment_system
+		if fixed_env_0958.room_light_textures.is_empty() or not is_instance_valid(fixed_env_0958.fixture_decoration_layer):
+			fail("fixed room light footprints or decoration cache")
+			return
+		for item_0958 in fixed_env_0958.fixtures:
+			var id_0958 = item_0958["id"]
+			if not fixed_env_0958.room_light_textures.has(id_0958):
+				continue
+			var cached_0958: Texture2D = fixed_env_0958.fixture_texture(item_0958,false)
+			var original_0958: Texture2D = fixed_env_0958.fixture_texture(item_0958,true)
+			if cached_0958==original_0958 or cached_0958.get_size()!=original_0958.get_size():
+				fail("fixed room texture resolution or reference")
+				return
+			var image_0958 := cached_0958.get_image()
+			var original_image_0958 := original_0958.get_image()
+			if not is_equal_approx(image_0958.get_pixel(128,128).a,original_image_0958.get_pixel(128,128).a):
+				fail("fixed room light center intensity")
+				return
+		fixed_env_0958.set_fixed_decoration_reference(true)
+		if fixed_env_0958.fixture_decoration_layer.visible:
+			fail("fixed decoration reference toggle")
+			return
+		fixed_env_0958.set_fixed_decoration_reference(false)
 		material_scene.queue_free()
 		await process_frame
 	print("PASS 0.31 raster materials, bounded decals and chapter lighting")
