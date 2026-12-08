@@ -195,7 +195,7 @@ jobs:
           grep -F "PASS 0.11 muzzle traces, weapon recoil and cumulative impacts" /tmp/godot-slice.log
           grep -F "PASS 0.12 horde separation, flank roles and blocked-route recovery" /tmp/godot-slice.log
           grep -F "PASS 0.13 class selection, training persistence and active abilities" /tmp/godot-slice.log
-          grep -F "PASS 0.14 sector lighting and audio mix recovery" /tmp/godot-slice.log
+          grep -F "PASS 0.96.2 sector lighting and fixed audio gain" /tmp/godot-slice.log
           grep -F "PASS 0.15 six weapons, extraction unlocks and save migration" /tmp/godot-slice.log
           grep -F "PASS 0.16 three-phase boss, extraction reward and armor upgrades" /tmp/godot-slice.log
           grep -F "PASS 0.17 workshop modules and recurring survival bosses" /tmp/godot-slice.log
@@ -251,7 +251,7 @@ jobs:
           grep -F "PASS 0.67 grouped spawning, distinct entries, live flank roles and cap" /tmp/godot-slice.log
           grep -F "PASS 0.68 exploration movement, zone cooldown and combat pressure" /tmp/godot-slice.log
           grep -F "PASS 0.68 real exploration ambush persists into objective and counters remain separate" /tmp/godot-slice.log
-          grep -F "PASS 0.69 sound-triggered ambush budget and reinforcement phase sizes" /tmp/godot-slice.log
+          grep -F "PASS 0.96.2 no sound-triggered ambush; reinforcement phase sizes unchanged" /tmp/godot-slice.log
           grep -F "PASS 0.69 real zombie barricade attack and protected mission gates" /tmp/godot-slice.log
           grep -F "PASS 0.69 real boss phase reinforcements and separate counters" /tmp/godot-slice.log
           grep -F "PASS 0.70 lane following, corner heading and live queue release" /tmp/godot-slice.log

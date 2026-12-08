@@ -220,6 +220,13 @@ static func route_target_moved(last: Vector2,current: Vector2,age: float) -> boo
 
 func attack_distance() -> float:
 	return 310.0 if kind=="spitter" else (185.0 if kind=="charger" else (50.0 if kind=="brute" else (42.0 if kind=="predator" else 40.0)))
+# Separate projectile hurtbox from the movement/navigation collider.
+const BULLET_HIT_LAYER := 16
+var bullet_hurtbox: Area2D
+
+static func bullet_radius(kind_id: String) -> float:
+	return 38.0 if kind_id=="brute" else (30.0 if kind_id=="predator" else 18.0)
+
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
 	health = float(spec["hp"])
@@ -234,6 +241,18 @@ func _ready() -> void:
 	circle.radius = 19.0 if kind == "brute" else 15.0
 	collider.shape = circle
 	add_child(collider)
+	bullet_hurtbox = Area2D.new()
+	bullet_hurtbox.name = "BulletHurtbox"
+	bullet_hurtbox.collision_layer = BULLET_HIT_LAYER
+	bullet_hurtbox.collision_mask = 0
+	bullet_hurtbox.monitoring = false
+	bullet_hurtbox.monitorable = false
+	var hurt_shape := CollisionShape2D.new()
+	var hurt_circle := CircleShape2D.new()
+	hurt_circle.radius = bullet_radius(kind)
+	hurt_shape.shape = hurt_circle
+	bullet_hurtbox.add_child(hurt_shape)
+	add_child(bullet_hurtbox)
 	art = Art.new()
 	art.kind = kind
 	configure_actor_art()
@@ -533,5 +552,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		art.begin_death(force,travel)
 		collision_layer = 0
 		collision_mask = 0
+		if is_instance_valid(bullet_hurtbox):
+			bullet_hurtbox.set_deferred("collision_layer",0)
 		return true
 	return false

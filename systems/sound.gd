@@ -94,15 +94,10 @@ static func _make_weather_clip(thunder: bool) -> AudioStreamWAV:
 	clip.data = pcm
 	return clip
 
-func play_thunder(inside: bool) -> void:
-	if is_instance_valid(listener):
-		play_at("thunder",listener.global_position,-30.0 if inside else -20.0,0.93)
-var voices: Array[AudioStreamPlayer2D] = []
+var voices: Array[AudioStreamPlayer] = []
 var combat_cursor := 0
 var effect_cursor := 6
 var ambience: AudioStreamPlayer
-var indoor_ambience: AudioStreamPlayer
-var rain_ambience: AudioStreamPlayer
 var chapter_ambience: AudioStreamPlayer
 var chapter_theme := -1
 
@@ -120,23 +115,13 @@ func set_chapter_theme(stage: int) -> void:
 		chapter_ambience.stream = stream
 		chapter_ambience.play()
 
-func play_step(at: Vector2,inside: bool,index: int,wetness: float=0.0) -> void:
-	var key := "metalstep_%d" % (index%4)
-	if not inside or not streams.has(key):
-		key = "step_%d" % (index%4)
-	play_at(key,at,-18.0)
-	if not inside and wetness>0.45:
-		play_at("wet_step",at,-25.0,1.0)
-var rain_mix := 0.0
-var room_mix := 0.0
+var step_index := 0
+func play_step(at: Vector2) -> void:
+	play_at("step_%d" % step_index,at,-18.0)
+	step_index = (step_index+1)%4
 var last_impact := 0
 var paused := false
-var listener: Node2D
-var duck := 0.0
 var reload_cursor := 4
-
-static func occlusion_gain(blocked: bool,distance: float) -> float:
-	return -9.0 if blocked and distance>65.0 else 0.0
 func _ready() -> void:
 	for key in NAMES:
 		var path: String = ROOT+key+".wav"
@@ -155,9 +140,7 @@ func _ready() -> void:
 			material_clips[key] = make_material_clip(key)
 		streams[key] = material_clips[key]
 	for i in range(16):
-		var voice := AudioStreamPlayer2D.new()
-		voice.max_distance = 1000.0
-		voice.attenuation = 1.15
+		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		voices.append(voice)
 	ambience = AudioStreamPlayer.new()
@@ -171,42 +154,14 @@ func _ready() -> void:
 			loop.loop_end = int(loop.get_length()*loop.mix_rate)
 		ambience.stream = loop
 		ambience.play()
-	indoor_ambience = AudioStreamPlayer.new()
-	indoor_ambience.volume_db = -60.0
-	add_child(indoor_ambience)
-	if streams.has("indoor"):
-		var room_loop = streams["indoor"].duplicate()
-		if room_loop is AudioStreamWAV:
-			room_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			room_loop.loop_begin = 0
-			room_loop.loop_end = int(room_loop.get_length()*room_loop.mix_rate)
-		indoor_ambience.stream = room_loop
-		indoor_ambience.play()
 	chapter_ambience = AudioStreamPlayer.new()
-	chapter_ambience.volume_db = -60.0
+	chapter_ambience.volume_db = -24.0
 	add_child(chapter_ambience)
-	rain_ambience = AudioStreamPlayer.new()
-	rain_ambience.volume_db = -60.0
-	add_child(rain_ambience)
-	if streams.has("rain"):
-		var rain_loop = streams["rain"].duplicate()
-		if rain_loop is AudioStreamWAV:
-			rain_loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			rain_loop.loop_begin = 0
-			rain_loop.loop_end = int(rain_loop.get_length()*rain_loop.mix_rate)
-		rain_ambience.stream = rain_loop
-		rain_ambience.play()
-func mix_environment(inside: bool,delta: float,rain: float=0.0,wind: float=0.0) -> void:
+
+# Only rate-limiting; no location, weather, shooting or wall-dependent mix.
+func advance(delta: float) -> void:
 	impact_cooldown = maxf(0.0,impact_cooldown-delta)
-	room_mix = move_toward(room_mix,1.0 if inside else 0.0,delta*0.9)
-	duck = move_toward(duck,0.0,delta*2.8)
-	var ambience_gain := 1.0-duck*0.38
-	ambience.volume_db = linear_to_db(maxf(0.001,(0.05+clampf(wind,0.0,1.0)*0.09)*(1.0-room_mix)*ambience_gain))
-	indoor_ambience.volume_db = linear_to_db(maxf(0.001,0.07*room_mix*ambience_gain))
-	rain_mix = move_toward(rain_mix,clampf(rain,0.0,1.0)*(1.0-room_mix),delta*1.2)
-	rain_ambience.volume_db = linear_to_db(maxf(0.001,0.10*rain_mix*ambience_gain))
-	chapter_ambience.volume_db = linear_to_db(maxf(0.001,0.085*(0.45+0.55*room_mix)*ambience_gain))
-func play_at(key: String,at: Vector2,volume: float = -7.0,pitch: float=1.0) -> void:
+func play_at(key: String,_at: Vector2,volume: float = -7.0,pitch: float=1.0) -> void:
 	if key=="dry_fire" and not streams.has(key):
 		key = "reload"
 	if key=="smg" and streams.has("rifle_alt"):
@@ -236,33 +191,20 @@ func play_at(key: String,at: Vector2,volume: float = -7.0,pitch: float=1.0) -> v
 		selected = combat_cursor if weapon_sound else (reload_cursor if reload_sound else effect_cursor)
 	if weapon_sound:
 		combat_cursor = (selected+1)%4
-		duck = maxf(duck,0.85)
 	elif reload_sound:
 		reload_cursor = 4+(selected-4+1)%2
 	else:
 		effect_cursor = 6+(selected-6+1)%(voices.size()-6)
-	var voice: AudioStreamPlayer2D = voices[selected]
+	var voice: AudioStreamPlayer = voices[selected]
 	voice.stop()
-	voice.global_position = at
 	voice.stream = streams[key]
-	voice.pitch_scale = (randf_range(0.97,1.03) if weapon_sound else randf_range(0.94,1.06))*clampf(pitch,0.65,1.35)
-	var attenuation_db := 0.0
-	if not combat and is_instance_valid(listener) and listener.global_position.distance_to(at)>65.0:
-		var query := PhysicsRayQueryParameters2D.create(listener.global_position,at,1)
-		var blocked := not get_world_2d().direct_space_state.intersect_ray(query).is_empty()
-		attenuation_db = occlusion_gain(blocked,listener.global_position.distance_to(at))
-	if key=="explosion":
-		duck = 1.0
-	voice.volume_db = volume+attenuation_db
+	voice.pitch_scale = clampf(pitch,0.65,1.35)
+	voice.volume_db = volume
 	voice.play()
 func set_paused(value: bool) -> void:
 	paused = value
 	if is_instance_valid(ambience):
 		ambience.stream_paused = value
-	if is_instance_valid(indoor_ambience):
-		indoor_ambience.stream_paused = value
-	if is_instance_valid(rain_ambience):
-		rain_ambience.stream_paused = value
 	if is_instance_valid(chapter_ambience):
 		chapter_ambience.stream_paused = value
 	if value:
@@ -276,12 +218,6 @@ func _exit_tree() -> void:
 	if is_instance_valid(ambience):
 		ambience.stop()
 		ambience.stream = null
-	if is_instance_valid(indoor_ambience):
-		indoor_ambience.stop()
-		indoor_ambience.stream = null
-	if is_instance_valid(rain_ambience):
-		rain_ambience.stop()
-		rain_ambience.stream = null
 	if is_instance_valid(chapter_ambience):
 		chapter_ambience.stop()
 		chapter_ambience.stream = null

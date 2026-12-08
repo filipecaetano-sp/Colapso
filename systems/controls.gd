@@ -3,9 +3,14 @@ const RADIUS := 66.0
 const VISUAL_RADIUS := 95.0
 const STICK_SKIN = preload("res://assets/art/hud/stick.png")
 const THUMB_SKIN = preload("res://assets/art/hud/thumb.png")
-const DEADZONE := 0.10
-const FIRE_ON := 0.20
-const FIRE_OFF := 0.13
+const DEADZONE := 0.075
+const FIRE_ON := 0.72
+const FIRE_OFF := 0.60
+const CAPTURE_RADIUS := 154.0
+const ORIGIN_SHIFT := 24.0
+
+static func fire_gate(magnitude: float,was_firing: bool) -> bool:
+	return magnitude >= (FIRE_OFF if was_firing else FIRE_ON)
 
 static func response(raw: Vector2) -> Vector2:
 	var magnitude := minf(raw.length(),1.0)
@@ -19,14 +24,15 @@ var right_origin := Vector2.ZERO
 var movement := Vector2.ZERO
 var aim := Vector2.ZERO
 var aiming := false
+var right_displacement := Vector2.ZERO
 var enabled := true
 var display_movement := Vector2.ZERO
 var display_aim := Vector2.ZERO
 func _process(delta: float) -> void:
 	var old_move := display_movement
 	var old_aim := display_aim
-	display_movement = display_movement.move_toward(movement,delta*13.0)
-	display_aim = display_aim.move_toward(aim,delta*13.0)
+	display_movement = display_movement.move_toward(movement,delta*24.0)
+	display_aim = display_aim.move_toward(right_displacement,delta*24.0)
 	if old_move!=display_movement or old_aim!=display_aim:
 		queue_redraw()
 func _ready() -> void:
@@ -41,10 +47,13 @@ func reset() -> void:
 	movement = Vector2.ZERO
 	aim = Vector2.ZERO
 	aiming = false
+	right_displacement = Vector2.ZERO
 	display_movement = Vector2.ZERO
 	display_aim = Vector2.ZERO
 	queue_redraw()
 func _input(event: InputEvent) -> void:
+	if not enabled:
+		return
 	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
 		var owned: bool = event.index==left_id or event.index==right_id
 		if event.index == left_id:
@@ -54,6 +63,7 @@ func _input(event: InputEvent) -> void:
 			right_id = -1
 			aim = Vector2.ZERO
 			aiming = false
+			right_displacement = Vector2.ZERO
 		queue_redraw()
 		if owned:
 			get_viewport().set_input_as_handled()
@@ -64,26 +74,40 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
-		if event.position.y < size.y*0.40:
-			return
-		if event.position.distance_to(stick_center(0))<=VISUAL_RADIUS+38.0 and left_id == -1:
+		var point := get_global_transform_with_canvas().affine_inverse()*event.position
+		# HUD buttons retain priority for new touches; captured fingers
+		# continue to own their stick outside the capture circle.
+		if point.distance_to(stick_center(0))<=CAPTURE_RADIUS and left_id == -1 and event.index!=right_id:
 			left_id = event.index
-			left_origin = stick_center(0)+(event.position-stick_center(0)).limit_length(18.0)
+			left_origin = stick_center(0)+(point-stick_center(0)).limit_length(ORIGIN_SHIFT)
+			_apply_point(0,point)
 			get_viewport().set_input_as_handled()
-		elif event.position.distance_to(stick_center(1))<=VISUAL_RADIUS+38.0 and right_id == -1:
+		elif point.distance_to(stick_center(1))<=CAPTURE_RADIUS and right_id == -1 and event.index!=left_id:
 			right_id = event.index
-			right_origin = stick_center(1)+(event.position-stick_center(1)).limit_length(18.0)
+			right_origin = stick_center(1)+(point-stick_center(1)).limit_length(ORIGIN_SHIFT)
+			_apply_point(1,point)
 			get_viewport().set_input_as_handled()
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		_drag(event)
+
+func _apply_point(side: int,point: Vector2) -> void:
+	if side==0:
+		movement = response((point-left_origin)/RADIUS)
+	else:
+		var raw := ((point-right_origin)/RADIUS).limit_length()
+		right_displacement = raw
+		# Aim at full directional precision even within the inner ring.
+		# Movement remains exclusively on the left stick.
+		aim = raw.normalized() if raw.length()>DEADZONE else Vector2.ZERO
+		aiming = fire_gate(raw.length(),aiming)
+
 func _drag(event: InputEventScreenDrag) -> void:
+	var point := get_global_transform_with_canvas().affine_inverse()*event.position
 	if event.index == left_id:
-		movement = response((event.position-left_origin)/RADIUS)
+		_apply_point(0,point)
 	elif event.index == right_id:
-		var raw := ((event.position-right_origin)/RADIUS).limit_length()
-		aim = response(raw)
-		aiming = raw.length()>(FIRE_OFF if aiming else FIRE_ON)
+		_apply_point(1,point)
 	queue_redraw()
 func stick_center(side: int) -> Vector2:
 	return Vector2(112 if side==0 else size.x-112,size.y-120)
@@ -97,6 +121,7 @@ func _draw() -> void:
 		var thumb := origin+offset
 		draw_texture_rect(THUMB_SKIN,Rect2(thumb-Vector2.ONE*35,Vector2.ONE*70),false,Color(1,1,1,0.98 if active else 0.85))
 		if side==1:
+			draw_arc(origin,RADIUS*FIRE_ON,0,TAU,48,Color(1.0,0.40,0.30,0.85) if aiming else Color(0.78,0.83,0.85,0.44),2.0,true)
 			draw_arc(thumb,15.0,0,TAU,32,Color(0.9,0.92,0.92,0.8),1.5,true)
 			draw_line(thumb-Vector2(24,0),thumb+Vector2(24,0),Color(0.9,0.92,0.92,0.8),1.4,true)
 			draw_line(thumb-Vector2(0,24),thumb+Vector2(0,24),Color(0.9,0.92,0.92,0.8),1.4,true)

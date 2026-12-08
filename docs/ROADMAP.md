@@ -639,3 +639,9 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.1 — correção de compilação
 - Corrigidos tipos GDScript e expectativas antigas do preflight. Regressão de identidade da carabina e continuidade do cadáver reforçadas. Diagnóstico diferencia campo fixo de luzes pontuais; uniformes redundantes evitados. Rebuild necessário antes de prosseguir com arte e mapa.
+
+
+## 0.96.2 — feedback Android: controles, colisões de tiro e som
+- Analógicos: captura 154, origem limitada 24, deadzone 7,5%, mira interna sem tiro, disparo externo 72%, liberação 60%, toque inicial e arrasto tratados independentemente; anel visual. Não copia parâmetros proprietários SAS 4: valores propostos para COLAPSO. Preserva prioridade dos botões e movimentos no analógico esquerdo.
+- Hurtbox de projétil Predator 30, Primordial 38 (raio dobrado); corpos permanecem 15/19. Máscara de tiro dedicada 16, consulta mapeia área para inimigo e exclui ambas as RIDs em perfuração, rejeita alvo coberto por parede; cadáver desativa área. Sem mudança de dano ou navegação.
+- Removidos carga de ruído, gatilho de emboscada por disparo/granada e aviso. Emboscadas por exploração e hordas por objetivo continuam. Áudio fixo sem volume por distância, oclusão, ducking, pitch aleatório ou mistura por clima/interior; efeitos normais e trilha fixa mantidos. Testes ajustados para novas regras. CI e teste Android pendentes.

@@ -509,7 +509,6 @@ func _ready() -> void:
 	camera.make_current()
 	sound = Sound.new()
 	add_child(sound)
-	sound.listener = player
 	sound.set_chapter_theme(campaign_stage)
 	weather = Weather.new()
 	weather.wind_enabled = true
@@ -670,7 +669,7 @@ func _physics_process(delta: float) -> void:
 	if movement.length()>0.2:
 		player.step_timer -= delta
 		if player.step_timer<=0.0:
-			sound.play_step(player.position,level.is_inside(player.position),rng.randi_range(0,3),float(atmosphere_layer.wetness))
+			sound.play_step(player.position)
 			player.step_timer = 0.31
 	if fire:
 		if player.magazines[player.weapon]<=0:
@@ -718,8 +717,8 @@ func _physics_process(delta: float) -> void:
 	weather.target_intensity = environment_system.rain_now
 	weather.advance(delta,inside)
 	if environment_system.consume_thunder():
-		sound.play_thunder(inside)
-	sound.mix_environment(inside,delta,weather.target_intensity,weather.wind)
+		sound.play_at("thunder",player.position,-24.0)
+	sound.advance(delta)
 	groan_timer -= delta
 	if groan_timer<=0.0 and not enemies.is_empty():
 		var nearest_enemy = null
@@ -805,8 +804,7 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 	if field_objectives.active>=0 or field_objectives.can_extract():
 		return
 	var zone: String = level.exploration_zone(player.position)
-	var heard := horde.noise_ready(player.position)
-	if not horde.ambush_ready(zone,travel,enemies.size(),ambient_spawned,campaign_stage,heard):
+	if not horde.ambush_ready(zone,travel,enemies.size(),ambient_spawned,campaign_stage):
 		return
 	var before := ambient_spawned
 	var planned := Horde.ambush_pack_size(campaign_stage,ambient_spawned,enemies.size())
@@ -818,7 +816,7 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 			break
 	if ambient_spawned>before:
 		horde.commit_ambush(zone)
-		gear_notice = "RUÍDO ATRAIU INFECTADOS" if heard else "EMBOSCADA · INFECTADOS EM APROXIMAÇÃO"
+		gear_notice = "EMBOSCADA · INFECTADOS EM APROXIMAÇÃO"
 		gear_notice_left = 2.5
 	else:
 		# Retry after a short delay, without consuming the zone or budget.
@@ -1305,6 +1303,35 @@ func melee() -> bool:
 	queue_redraw()
 	return true
 
+# Walls and physical bodies retain their original ray priority. Enlarged
+# hurtboxes never grant penetration through cover or duplicate pellet hits.
+func _bullet_ray(origin: Vector2,end: Vector2,excluded: Array[RID]) -> Dictionary:
+	var space := get_world_2d().direct_space_state
+	var ignored: Array[RID] = []
+	ignored.assign(excluded)
+	for attempt in range(enemies.size()+1):
+		var query := PhysicsRayQueryParameters2D.create(origin,end,1|4|16,ignored)
+		query.collide_with_areas = true
+		query.hit_from_inside = true
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return hit
+		var collider = hit["collider"]
+		if not collider is Area2D:
+			return hit
+		var owner = collider.get_parent()
+		if not enemies.has(owner) or not is_instance_valid(owner) or owner.dead:
+			ignored.append(collider.get_rid())
+			continue
+		# The larger radius may overlap a wall. Reject an entirely covered
+		# actor rather than allowing a shot to reach around the wall.
+		if not space.intersect_ray(PhysicsRayQueryParameters2D.create(origin,owner.global_position,1)).is_empty():
+			ignored.append(collider.get_rid())
+			continue
+		hit["collider"] = owner
+		return hit
+	return {}
+
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
@@ -1314,7 +1341,6 @@ func shoot() -> bool:
 		premium_rounds[player.weapon] = int(premium_rounds[player.weapon])-1
 	var damage_scale := PREMIUM_MULTIPLIER if premium else 1.0
 	var origin: Vector2 = player.position
-	horde.register_noise(origin,0.75 if int(spec["pellets"])>1 else 0.55)
 	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
 	var hits: Dictionary = {}
 	# Resolve all pellets against the same pre-shot world. Apply one combined
@@ -1326,9 +1352,7 @@ func shoot() -> bool:
 		var strength := 1.0
 		var limit := clampi(int(spec.get("penetration",1)),1,3)
 		for pass_index in range(limit):
-			var query := PhysicsRayQueryParameters2D.create(origin,end,1|4,excluded)
-			query.hit_from_inside = true
-			var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+			var hit: Dictionary = _bullet_ray(origin,end,excluded)
 			if hit.is_empty():
 				break
 			var target = hit["collider"]
@@ -1346,6 +1370,8 @@ func shoot() -> bool:
 				end = point
 				break
 			excluded.append(target.get_rid())
+			if is_instance_valid(target.bullet_hurtbox):
+				excluded.append(target.bullet_hurtbox.get_rid())
 			strength *= clampf(float(spec.get("retention",1.0)),0.0,1.0)
 		# Ray starts at the actor for collision safety; visual trace begins at
 		# muzzle distance along the ray, never beyond a close obstruction.
@@ -1472,7 +1498,6 @@ func _process_blasts() -> void:
 	while not pending_blasts.is_empty() and count<12:
 		count += 1
 		var at: Vector2 = pending_blasts.pop_front()
-		horde.register_noise(at,3.0)
 		fx.blast(at)
 		sound.play_at("explosion",at,-5)
 		# Previously defeated bodies are visual only, with no score or loot.

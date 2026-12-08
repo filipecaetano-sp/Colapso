@@ -66,6 +66,22 @@ func _run() -> void:
 	if scene.controls.movement.x<0.9 or scene.controls.aim.y> -0.9 or not scene.controls.aiming:
 		fail("independent multitouch axes")
 		return
+	var center_right: Vector2 = scene.controls.right_origin
+	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.45
+	scene.controls._input(drag)
+	if scene.controls.aiming or scene.controls.aim!=Vector2.RIGHT:
+		fail("inner aim ring stops firing without losing aim")
+		return
+	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.85
+	scene.controls._input(drag)
+	if not scene.controls.aiming:
+		fail("outer ring fires")
+		return
+	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.65
+	scene.controls._input(drag)
+	if not scene.controls.aiming:
+		fail("fire hysteresis")
+		return
 	touch.pressed = false
 	scene.controls._input(touch)
 	if scene.controls.aiming or scene.controls.movement.x<0.9:
@@ -661,14 +677,14 @@ func _run() -> void:
 		fail("power objective unlocks gate")
 		return
 	energy.weather.advance(1.0,false)
-	energy.sound.mix_environment(false,1.0,0.85)
-	if energy.weather.intensity<0.8 or energy.sound.rain_mix<=0.0:
-		fail("rain ambience activation")
+	var fixed_volume: float = energy.sound.ambience.volume_db
+	if energy.weather.intensity<0.8:
+		fail("rain visual activation")
 		return
 	energy.weather.advance(1.0,true)
-	energy.sound.mix_environment(true,2.0,0.85)
-	if energy.weather.intensity>0.01 or energy.sound.rain_mix>0.01:
-		fail("indoor weather attenuation")
+	energy.sound.advance(2.0)
+	if energy.weather.intensity>0.01 or energy.sound.ambience.volume_db!=fixed_volume:
+		fail("visual weather coverage and constant audio")
 		return
 	energy.queue_free()
 	await process_frame
@@ -1086,25 +1102,15 @@ func _run() -> void:
 		fail("ambush capacity and dynamic pressure")
 		return
 	print("PASS 0.68 exploration movement, zone cooldown and combat pressure")
-	var hearing_069 = horde_script.new()
-	hearing_069.register_noise(Vector2(200,200),0.55)
-	if hearing_069.noise_ready(Vector2(200,200)):
-		fail("single quiet shot must not trigger noise pack")
+	var no_hearing = horde_script.new()
+	if no_hearing.has_method("register_noise") or no_hearing.has_method("noise_ready") or no_hearing.ambush_ready("room:1",0.0,0,0,0):
+		fail("no noise-triggered ambush")
 		return
-	hearing_069.register_noise(Vector2(200,200),2.0)
-	if not hearing_069.noise_ready(Vector2(200,200)) or hearing_069.noise_ready(Vector2(1000,200)) or not hearing_069.ambush_ready("room:1",0.0,0,0,0,true):
-		fail("noise-triggered ambush and local radius")
+	no_hearing.advance_exploration(10.0,0.0)
+	if no_hearing.ambush_ready("room:1",0.0,0,0,0) or horde_script.reinforcement_size(2)!=3 or horde_script.reinforcement_size(3)!=5:
+		fail("stationary no ambush and boss budget")
 		return
-	hearing_069.commit_ambush("room:1")
-	if hearing_069.noise_ready(Vector2(200,200)) or hearing_069.ambush_ready("room:1",0.0,0,0,0,true):
-		fail("noise ambush consumes charge and zone")
-		return
-	hearing_069.register_noise(Vector2.ZERO,3.0)
-	hearing_069.advance_exploration(10.0,0.0)
-	if hearing_069.noise_ready(Vector2.ZERO) or horde_script.reinforcement_size(2)!=3 or horde_script.reinforcement_size(3)!=5:
-		fail("noise decay or boss budget")
-		return
-	print("PASS 0.69 sound-triggered ambush budget and reinforcement phase sizes")
+	print("PASS 0.96.2 no sound-triggered ambush; reinforcement phase sizes unchanged")
 	var classes = preload("res://systems/classes.gd")
 	var training_path := "user://training_test.cfg"
 	if FileAccess.file_exists(training_path):
@@ -1149,10 +1155,6 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(training_path)
 	print("PASS 0.13 class selection, training persistence and active abilities")
-	var sound_script = preload("res://systems/sound.gd")
-	if sound_script.occlusion_gain(true,120.0)!=-9.0 or sound_script.occlusion_gain(false,120.0)!=0.0 or sound_script.occlusion_gain(true,30.0)!=0.0:
-		fail("audio occlusion gain")
-		return
 	var lighting = load("res://scenes/operation.tscn").instantiate()
 	lighting.profile_path = PATH
 	root.add_child(lighting)
@@ -1165,14 +1167,15 @@ func _run() -> void:
 	if lighting.scene_lights.size()!=3 or lighting.scene_lights[0].position.x<2400.0 or lighting.ambient_light.color.b<=lighting.ambient_light.color.r:
 		fail("sector lighting pool")
 		return
-	lighting.sound.duck = 1.0
-	lighting.sound.mix_environment(false,1.0,0.0)
-	if lighting.sound.duck!=0.0:
-		fail("audio duck recovery")
+	var ambient_db: float = lighting.sound.ambience.volume_db
+	lighting.sound.play_at("pistol",lighting.player.position,-5.0)
+	lighting.sound.advance(1.0)
+	if lighting.sound.ambience.volume_db!=ambient_db or not lighting.sound.voices[0] is AudioStreamPlayer:
+		fail("fixed audio gain and nonpositional voice")
 		return
 	lighting.queue_free()
 	await process_frame
-	print("PASS 0.14 sector lighting and audio mix recovery")
+	print("PASS 0.96.2 sector lighting and fixed audio gain")
 	var arsenal_path := "user://expanded_arsenal_test.cfg"
 	if FileAccess.file_exists(arsenal_path):
 		DirAccess.remove_absolute(arsenal_path)
@@ -3080,6 +3083,10 @@ func _run() -> void:
 		for child_062 in live_062.get_children():
 			if child_062 is CollisionShape2D and child_062.shape is CircleShape2D:
 				actual_radius_062 = child_062.shape.radius
+		var hit_shape: CollisionShape2D = live_062.bullet_hurtbox.get_child(0)
+		if not is_equal_approx(hit_shape.shape.radius,30.0 if live_062.kind=="predator" else 38.0) or live_062.bullet_hurtbox.collision_layer!=16 or live_062.bullet_hurtbox.collision_mask!=0:
+			fail("independent enlarged bullet hurtbox")
+			return
 		if not is_equal_approx(actual_radius_062,radius_062) or not live_062.scale.is_equal_approx(Vector2.ONE):
 			fail("physical collision radius changed")
 			return
@@ -4011,7 +4018,6 @@ func _run() -> void:
 	if hd_scene_041.sound.chapter_ambience.stream==null:
 		fail("thematic ambient layer active")
 		return
-	hd_scene_041.sound.mix_environment(true,1.0,0.0)
 	if hd_scene_041.sound.chapter_ambience.volume_db<-35.0:
 		fail("ambient layer audible")
 		return
