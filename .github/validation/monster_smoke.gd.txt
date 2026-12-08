@@ -139,6 +139,39 @@ func _run() -> void:
 	predator.queue_free()
 	victim.queue_free()
 	await process_frame
+	# Regression: opposite aim must never dictate a moving monster's row.
+	for kind_066 in ["brute","predator"]:
+		var actor_066 = art_script.new()
+		actor_066.kind = kind_066
+		root.add_child(actor_066)
+		for row_066 in [0,4,2,6,1,5,3,7]:
+			var travel_066 := Vector2.from_angle(float(row_066-2)*PI/4.0)
+			actor_066.update_art(0.016,travel_066,-travel_066)
+			if not require(actor_066.primordial_direction_index==row_066 and absf(angle_difference(actor_066.facing,travel_066.angle()))<0.001,kind_066+" instant travel heading"):
+				return
+			var source_066: int = actor_066.directional_source_row(row_066,4)
+			var mirror_066: bool = actor_066.directional_source_mirrored(row_066,4)
+			if not require(source_066==(5 if kind_066=="brute" and row_066==3 else row_066) and mirror_066==(kind_066=="brute" and row_066==3),kind_066+" authored direction correction"):
+				return
+			actor_066.hurt = 0.12
+			actor_066.update_art(0.016,-travel_066,travel_066)
+			if not require(actor_066.primordial_direction_index==posmod(row_066+4,8),kind_066+" movement during hit"):
+				return
+		actor_066.hurt = 0.0
+		actor_066.begin_attack(0.20,Vector2.RIGHT,0)
+		actor_066.update_art(0.016,Vector2.LEFT,Vector2.LEFT)
+		if not require(actor_066.primordial_direction_index==2,kind_066+" committed attack"):
+			return
+		actor_066.cancel_attack()
+		actor_066.update_art(0.016,Vector2.LEFT,Vector2.RIGHT)
+		if not require(actor_066.primordial_direction_index==6,kind_066+" immediate turn after cancel"):
+			return
+		actor_066.update_art(0.016,Vector2.ZERO,Vector2.DOWN)
+		if not require(not actor_066.moving_visual and actor_066.primordial_direction_index==4,kind_066+" stationary idle instead of sliding gait"):
+			return
+		actor_066.queue_free()
+	await process_frame
+	print("PASS 0.66 two-monster travel direction, sharp turns and authored SE correction")
 	var operator_064 = art_script.new()
 	operator_064.operator_enabled = true
 	operator_064.weapon = 3

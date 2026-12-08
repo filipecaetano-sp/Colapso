@@ -377,6 +377,44 @@ func _run() -> void:
 	monster_board_061.queue_free()
 	await process_frame
 	print("PASS 0.61 predator eight directions and action render")
+	# Real draw path, opposite target bearing, each locomotion direction.
+	var board_066 := Node2D.new()
+	root.add_child(board_066)
+	var bg_066 := ColorRect.new()
+	bg_066.color = Color("#233033")
+	bg_066.size = Vector2(1280,720)
+	board_066.add_child(bg_066)
+	for family_066 in range(2):
+		for gait_066 in range(2):
+			for row_066 in range(8):
+				var actor_066 = actor_script.new()
+				actor_066.kind = "brute" if family_066==0 else "predator"
+				actor_066.position = Vector2(85+row_066*158,95+(family_066*2+gait_066)*175)
+				actor_066.scale = Vector2.ONE*0.82
+				board_066.add_child(actor_066)
+				var heading_066 := Vector2.from_angle(float(row_066-2)*PI/4.0)
+				actor_066.update_art(0.25,heading_066*(0.5 if gait_066==0 else 1.0),-heading_066)
+				if actor_066.primordial_direction_index!=row_066:
+					push_error("CAPTURE FAILED travel direction")
+					quit(1)
+					return
+				var arrow_066 := Line2D.new()
+				arrow_066.width = 2.0
+				arrow_066.default_color = Color("#e6bf79")
+				var start_066: Vector2 = actor_066.position+Vector2(0,62)
+				var end_066 := start_066+heading_066*20.0
+				arrow_066.points = PackedVector2Array([start_066,end_066,end_066-heading_066.rotated(0.55)*7.0,end_066,end_066-heading_066.rotated(-0.55)*7.0])
+				board_066.add_child(arrow_066)
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var capture_066 := root.get_texture().get_image()
+	if capture_066.is_empty() or capture_066.save_png(out.path_join("monster_travel_directions.png"))!=OK:
+		push_error("CAPTURE FAILED monster travel directions")
+		quit(1)
+		return
+	board_066.queue_free()
+	await process_frame
+	print("PASS 0.66 walk and run all eight directions capture")
 	for stage_030 in range(4):
 		var chapter_view = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
 		root.add_child(chapter_view)

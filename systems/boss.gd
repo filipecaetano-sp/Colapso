@@ -78,7 +78,7 @@ func advance(delta: float) -> void:
 	if recovery_left>0.0:
 		recovery_left = maxf(0.0,recovery_left-delta)
 		velocity = Vector2.ZERO
-		art.update_art(delta,Vector2.ZERO,target.global_position-global_position)
+		art.update_art(delta,Vector2.ZERO,locked_aim)
 		return
 	special_timer = maxf(0.0,special_timer-delta)
 	if special_timer<=0.0 and windup<=0.0 and stagger<=0.0 and _clear_attack():

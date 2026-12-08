@@ -72,4 +72,5 @@ jobs:
           grep -F "PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death" /tmp/monster-smoke.log
           grep -F "PASS 0.62 enlarged sprite and centered shadow scale" /tmp/monster-smoke.log
           grep -F "PASS 0.64 operator atlas and clean directional states" /tmp/monster-smoke.log
+          grep -F "PASS 0.66 two-monster travel direction, sharp turns and authored SE correction" /tmp/monster-smoke.log
           if grep -E "SCRIPT ERROR|Parse Error|MONSTER PREFLIGHT FAILED" /tmp/monster-smoke.log; then exit 1; fi

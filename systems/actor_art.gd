@@ -177,6 +177,29 @@ func directional_draw_rect() -> Rect2:
 func directional_shadow_scale(base_scale: Vector2) -> Vector2:
 	return base_scale*directional_visual_scale()
 
+# Source poses are not guaranteed to match the printed direction labels.
+# Primordial's SE row faces left; use the mirrored SW view instead.
+func directional_source_row(row: int,frame: int) -> int:
+	return 5 if uses_primordial_atlas() and row==3 and frame<21 else row
+
+func directional_source_mirrored(row: int,frame: int) -> bool:
+	return uses_primordial_atlas() and row==3 and frame<21
+
+func directional_pose_angle(row: int,frame: int,heading: float) -> float:
+	if dead:
+		return primordial_death_heading if frame==21 else 0.0
+	var canonical := float(row-2)*PI/4.0
+	# The diagonal poses are closer to lateral views than their labels.
+	# A small projection correction is preferable to rotating the entire
+	# standing sprite by 90 degrees. Preserve the authored upright pose.
+	var correction := 0.0
+	match row:
+		1,5:
+			correction = -deg_to_rad(12.0)
+		3,7:
+			correction = deg_to_rad(12.0)
+	return correction+clampf(angle_difference(canonical,heading),-PI/8.0,PI/8.0)
+
 func _draw_primordial(tint: Color) -> void:
 	var frame := primordial_frame()
 	# Lock the death row to avoid a perspective flip halfway through the fall.
@@ -184,15 +207,14 @@ func _draw_primordial(tint: Color) -> void:
 	var direction_index := primordial_direction(heading) if primordial_direction_index<0 else primordial_direction_index
 	if dead and primordial_death_row>=0:
 		direction_index = primordial_death_row
-	var region := primordial_region(direction_index,frame)
+	var region := primordial_region(directional_source_row(direction_index,frame),frame)
 	var center := civilian_body_offset()
-	# The final prone sprites are authored sideways. Keep the final
-	# orientation frozen, rather than following a moving target.
-	var angle := primordial_death_heading if dead and frame==21 else 0.0
+	var angle := directional_pose_angle(direction_index,frame,heading)
+	var flip := directional_source_mirrored(direction_index,frame)
 	var modulation := tint
 	if dead:
 		modulation.a *= primordial_corpse_opacity(corpse_age)
-	draw_set_transform(center,angle,Vector2.ONE)
+	draw_set_transform(center,angle,Vector2(-1.0,1.0) if flip else Vector2.ONE)
 	var rect := directional_draw_rect()
 	draw_texture_rect_region(directional_texture(),rect,region,modulation,false,true)
 	draw_set_transform(Vector2.ZERO)
@@ -622,10 +644,25 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		if direction.length_squared()>0.025:
 			operator_move_row = primordial_stable_direction(direction.angle(),operator_move_row)
 	var visual_heading := civilian_visual_heading(direction,aim)
-	if visual_heading.length_squared()>0.01 and not (uses_directional_atlas() and primordial_attack_active):
-		facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
-	if uses_directional_atlas() and not primordial_attack_active and hurt<=0.0 and primordial_stagger_left<=0.0:
-		primordial_direction_index = primordial_stable_direction(facing,primordial_direction_index)
+	if uses_directional_atlas():
+		# Resolve commitment after timers have advanced; do not retain an
+		# obsolete attack row for another frame after recovery.
+		primordial_attack_active = attack>0.0 or strike_left>0.0
+		if not primordial_attack_active:
+			if direction.length_squared()>0.025:
+				# Actual translation, not target bearing or a slowly lerped
+				# angle. A sharp turn must change the row on this tick.
+				facing = direction.angle()
+				primordial_direction_index = primordial_direction(facing)
+			else:
+				moving_visual = false
+				move_blend = 0.0
+				if hurt<=0.0 and primordial_stagger_left<=0.0 and aim.length_squared()>0.01:
+					facing = aim.angle()
+					primordial_direction_index = primordial_direction(facing)
+	else:
+		if visual_heading.length_squared()>0.01:
+			facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
 	if direction.length_squared()>0.025:
 		gait_angle = lerp_angle(gait_angle,direction.angle(),minf(1.0,delta*18.0))
 	if not moving_visual:

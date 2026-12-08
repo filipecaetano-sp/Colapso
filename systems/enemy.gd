@@ -265,7 +265,10 @@ func advance(delta: float) -> void:
 		if primordial_step_progress>=step_distance:
 			primordial_step_progress = fposmod(primordial_step_progress,step_distance)
 			primordial_cue.emit(global_position,"step",posmod(int(art.animation_clock*4.0),4),direction)
-	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),diff)
+	# Use the displacement after collision sliding/crowd steering.
+	# This is the same physical movement, not the requested path vector.
+	var travel_velocity := (global_position-before_move)/maxf(delta,0.0001)
+	art.update_art(delta,travel_velocity/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
