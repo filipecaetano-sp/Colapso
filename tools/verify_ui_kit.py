@@ -12,14 +12,12 @@ for i,(x,y,a,b) in enumerate(rects):
     for X,Y,A,B in rects[:i]:
         assert x+a<=X or X+A<=x or y+b<=Y or Y+B<=y
 atlas=root/manifest["atlas"]
-if atlas.exists():
-    assert sha256(atlas.read_bytes()).hexdigest()==manifest["sha256"], "UI atlas differs from approved crops"
-    with Image.open(atlas) as im:
-        assert im.size==(w,h) and im.mode=="RGBA"
-        for x,y,a,b in rects:
-            assert im.crop((x,y,x+a,y+b)).getbbox()
-    print("PASS 0.93 approved UI atlas 85 nonoverlapping regions")
-else:
-    print("UI atlas pending upload; scalable SVG skin and fallback active")
+assert atlas.is_file(), "Approved UI atlas missing"
+assert sha256(atlas.read_bytes()).hexdigest()==manifest["sha256"], "UI atlas differs from approved crops"
+with Image.open(atlas) as im:
+    assert im.size==(w,h) and im.mode=="RGBA"
+    for x,y,a,b in rects:
+        assert im.crop((x,y,x+a,y+b)).getbbox()
+print("PASS 0.93 approved UI atlas 85 nonoverlapping regions")
 assert len(list(root.glob("*.svg")))==10
 print("PASS 0.93 UI manifest and vector skins")

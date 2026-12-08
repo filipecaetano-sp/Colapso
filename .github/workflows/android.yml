@@ -167,6 +167,7 @@ jobs:
           sha256sum assets/art/operator_runtime/operator.png > /tmp/operator-atlas.sha256
           /usr/bin/python3 -u tools/verify_ui_kit.py | tee /tmp/godot-ui-kit.log
           grep -F "PASS 0.93 UI manifest and vector skins" /tmp/godot-ui-kit.log
+          grep -F "PASS 0.93 approved UI atlas 85 nonoverlapping regions" /tmp/godot-ui-kit.log
           /usr/bin/python3 -u tools/prepare_branding.py | tee /tmp/godot-branding.log
           grep -F "PASS 0.89 four exact branding originals, boot splash and Android launcher" /tmp/godot-branding.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
