@@ -651,3 +651,6 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.2 — correção da regressão de hitbox
 - Run 48179349226 passou pela compilação dos scripts e pelo teste twin-stick, mas falhou em `enlarged hurtbox actual grazing projectile hit`. O teste cria explicitamente walker legado (raio de tiro anterior 18), não Predator (30); regra inconsistente corrigida para `bullet_radius = 2 * body_radius` em todas as variantes. Colisão física permanece 15/19. Teste aguarda sincronização física, exige raio 30 e registra diagnóstico de raycast se falhar. Preflight cobre a regra para todos os tipos. Nenhum recurso solicitado removido. Validação CI pendente.
+
+## 0.96.2 — reparo do script de diagnóstico
+- Run 48187773142 falhou na análise sintática do próprio teste, não no código da hitbox: `raw_hit` usava inferência sobre uma referência de cena dinâmica. Tipado explicitamente como Dictionary. Monster preflight 48187773256 aprovado. Os 92 marcadores de sucesso exigidos no workflow continuam presentes no teste. Nenhum teste removido ou ignorado; novo build necessário.

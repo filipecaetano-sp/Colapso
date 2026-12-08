@@ -130,7 +130,7 @@ func _run() -> void:
 		var raw_query := PhysicsRayQueryParameters2D.create(Vector2(115,640),Vector2(300,640),16,exclusions)
 		raw_query.collide_with_areas = true
 		raw_query.collide_with_bodies = false
-		var raw_hit := scene.get_world_2d().direct_space_state.intersect_ray(raw_query)
+		var raw_hit: Dictionary = scene.get_world_2d().direct_space_state.intersect_ray(raw_query)
 		print("HURTBOX_DIAGNOSTIC kind=",enemy.kind," center=",enemy.global_position," area=",enemy.bullet_hurtbox.global_position," radius=",hurtbox_shape.shape.radius," raw_hit=",raw_hit," resolved=",grazing_hit)
 		fail("enlarged hurtbox actual grazing projectile hit")
 		return
