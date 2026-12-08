@@ -3,6 +3,8 @@ const Profile = preload("res://systems/profile.gd")
 const Items = preload("res://systems/items.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const ARMOR_ART = {"helmet":preload("res://assets/art/helmet_armor.svg"),"vest":preload("res://assets/art/vest_armor.svg"),"boots":preload("res://assets/art/boot_armor.svg"),"gloves":preload("res://assets/art/gloves_armor.svg"),"pants":preload("res://assets/art/pants_armor.svg")}
 var profile_path := Profile.PATH
 var grid: GridContainer

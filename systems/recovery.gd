@@ -4,6 +4,8 @@ const Items = preload("res://systems/items.gd")
 const Profile = preload("res://systems/profile.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const BOX = preload("res://assets/art/recovery_box.svg")
 var profile_path := Profile.PATH
 var grid: GridContainer
@@ -13,10 +15,7 @@ var reveal: TextureRect
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
-	var bg := ColorRect.new()
-	bg.color = UI.INK
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.82)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

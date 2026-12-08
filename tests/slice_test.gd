@@ -1513,6 +1513,29 @@ func _run() -> void:
 		screen.queue_free()
 		await process_frame
 	print("PASS 0.20 command dashboard and themed navigation")
+	var ui_093 = preload("res://systems/ui_theme.gd")
+	var atlas_093 = preload("res://systems/ui_atlas.gd")
+	if atlas_093.REGIONS.size()!=85 or not ui_093.build().get_stylebox("normal","Button") is StyleBoxTexture:
+		fail("UI kit manifest and vector skin")
+		return
+	if atlas_093.available():
+		for key_093 in atlas_093.REGIONS:
+			var texture_093: Texture2D = atlas_093.art(key_093)
+			if texture_093==null or texture_093.get_size().x<=8 or texture_093.get_size().y<=8:
+				fail("invalid UI crop "+str(key_093))
+				return
+	var dossier_093 = load("res://scenes/dossier.tscn").instantiate()
+	dossier_093.profile_path = PATH
+	root.add_child(dossier_093)
+	await process_frame
+	for tab_093 in range(3):
+		dossier_093.show_section(tab_093)
+		if dossier_093.section!=tab_093 or dossier_093.list.get_child_count()<4:
+			fail("dossier navigation")
+			return
+	dossier_093.queue_free()
+	await process_frame
+	print("PASS 0.93 shared UI skins, atlas regions and offline dossier")
 	var visual = load("res://scenes/operation.tscn").instantiate()
 	visual.profile_path = PATH
 	root.add_child(visual)

@@ -1,6 +1,8 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Items = preload("res://systems/items.gd")
 var profile_path := Profile.PATH
@@ -13,10 +15,7 @@ var picker: OptionButton
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
-	var bg := ColorRect.new()
-	bg.color = Color("#11171d")
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.82)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -28,6 +27,8 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	page.add_child(top)
 	_button(top,"‹ MENU",func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	if Atlas.available():
+		Atlas.picture(top,"icon_workshop",Vector2(36,36))
 	var title := _label(top,"OFICINA TÁTICA",28,Color.WHITE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",21,Color("#e5c28a"))

@@ -9,6 +9,7 @@ const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Art = preload("res://systems/actor_art.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Branding = preload("res://systems/branding.gd")
 const Loader = preload("res://systems/scene_loader.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
@@ -26,7 +27,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
 	career = Profile.read(profile_path)
-	Branding.add_backdrop(self,Branding.WALLPAPER,0.36)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.22)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -48,32 +49,38 @@ func _ready() -> void:
 		mark.texture = logo
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mark.custom_minimum_size = Vector2(190,62)
+		mark.custom_minimum_size = Vector2(240,68)
 		mark.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		brand.add_child(mark)
 	else:
 		_label(brand,"COLAPSO",42,UI.TEXT)
 	_label(brand,"COMANDO TÁTICO  /  OPERAÇÕES DE CONTENÇÃO",15,UI.MUTED)
-	_metric(header,"CRÉDITOS","$ %d" % career["cash"])
-	_metric(header,"PEÇAS",str(career["parts"]))
-	_metric(header,"TOKENS",str(career["tokens"]))
+	_metric(header,"CRÉDITOS","$ %d" % career["cash"],"currency_credit")
+	_metric(header,"PEÇAS",str(career["parts"]),"currency_parts")
+	_metric(header,"TOKENS",str(career["tokens"]),"currency_token")
 	dashboard = HBoxContainer.new()
 	dashboard.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dashboard.add_theme_constant_override("separation",14)
 	page.add_child(dashboard)
 	_build_operator(dashboard)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dashboard.add_child(space)
 	_build_operations(dashboard)
 	footer = HBoxContainer.new()
 	footer.add_theme_constant_override("separation",10)
 	page.add_child(footer)
 	var status := _label(footer,"OFFLINE · "+str(ProjectSettings.get_setting("application/config/version")),15,UI.MUTED)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var recovery := _button(footer,"CAIXAS · %d" % Loot.count(career),_start.bind("recovery"),Vector2(155,42))
+	var recovery := _button(footer,"ESTOQUE · %d" % Loot.count(career),_start.bind("recovery"),Vector2(155,42))
+	Atlas.icon(recovery,"crate_basic",36)
 	if Loot.count(career)>0:
 		UI.primary(recovery)
 	graphics_button = _button(footer,"GRÁFICOS: "+Graphics.NAMES[Graphics.read(profile_path)].to_upper(),_graphics,Vector2(180,42))
-	_button(footer,"CONTROLES",_controls,Vector2(150,42))
+	Atlas.icon(graphics_button,"icon_settings")
+	Atlas.icon(_button(footer,"CONTROLES",_controls,Vector2(150,42)),"icon_controls")
 	_button(footer,"CRÉDITOS",_credits,Vector2(150,42))
 func _label(parent: Control,value: String,font_size: int=18,tint: Color=UI.TEXT) -> Label:
 	var label := Label.new()
@@ -92,21 +99,26 @@ func _button(parent: Control,value: String,callback: Callable,minimum: Vector2=V
 	return button
 func _panel(parent: Control,edge: Color=UI.EDGE) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",UI.frame(Color(0.075,0.098,0.12,0.88),edge,13.0))
+	panel.add_theme_stylebox_override("panel",UI.skin("panel",13.0))
 	parent.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation",8)
 	panel.add_child(content)
 	return content
-func _metric(parent: Control,caption: String,value: String) -> void:
+func _metric(parent: Control,caption: String,value: String,id: String) -> void:
 	var block := _panel(parent)
-	block.custom_minimum_size.x = 110
+	block.custom_minimum_size.x = 116
 	_label(block,caption,13,UI.MUTED)
-	_label(block,value,23,UI.GOLD)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",5)
+	block.add_child(row)
+	if Atlas.available():
+		Atlas.picture(row,id,Vector2(25,25))
+	_label(row,value,23,UI.GOLD)
 func _build_operator(parent: Control) -> void:
 	var col := _panel(parent,Color("#657780"))
 	var panel := col.get_parent() as PanelContainer
-	panel.custom_minimum_size.x = 350
+	panel.custom_minimum_size.x = 300
 	var class_id: String = career["class_id"]
 	var spec: Dictionary = Classes.DATA[class_id]
 	_label(col,"OPERADOR  /  "+str(spec["name"]).to_upper(),23,spec["color"])
@@ -121,7 +133,7 @@ func _build_operator(parent: Control) -> void:
 	var preview_panel := PanelContainer.new()
 	preview_panel.add_theme_stylebox_override("panel",UI.frame(Color("#101920"),Color("#3f545e"),0.0))
 	preview_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	preview_panel.custom_minimum_size.y = 132
+	preview_panel.custom_minimum_size.y = 112
 	col.add_child(preview_panel)
 	preview_area = Control.new()
 	preview_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,6 +153,16 @@ func _build_operator(parent: Control) -> void:
 	preview.facing = -0.65
 	preview.gait_angle = -0.65
 	preview_area.add_child(preview)
+	var portrait := Atlas.art("operator_portrait")
+	if portrait!=null:
+		preview.hide()
+		var portrait_rect := TextureRect.new()
+		portrait_rect.texture = portrait
+		portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		preview_area.add_child(portrait_rect)
+		portrait_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	preview_area.resized.connect(_center_preview)
 	_center_preview.call_deferred()
 	var weapon: int = career["weapon_start"]
@@ -157,25 +179,37 @@ func _build_operator(parent: Control) -> void:
 	weapon_row.add_child(w)
 	_label(w,str(Weapons.DATA[weapon]["name"]),18,Weapons.COLORS[preview.weapon_tier])
 	_label(w,"ARMA INICIAL · +%d" % career["weapon_rank_"+str(weapon)],13,UI.MUTED)
-	nav_buttons.append(_button(col,"TREINAMENTO · %d PONTOS" % Classes.available(career),_start.bind("training")))
-	nav_buttons.append(_button(col,"ARSENAL E ARMADURAS",_start.bind("inventory")))
-	nav_buttons.append(_button(col,"OFICINA DE MODIFICAÇÕES",_start.bind("workshop")))
+	nav_buttons.append(_button(col,"TREINAMENTO · %d P" % Classes.available(career),_start.bind("training"),Vector2(0,44)))
+	nav_buttons.append(_button(col,"ARSENAL / EQUIPAMENTOS",_start.bind("inventory"),Vector2(0,44)))
+	nav_buttons.append(_button(col,"OFICINA TÁTICA",_start.bind("workshop"),Vector2(0,44)))
+	for i in range(nav_buttons.size()):
+		Atlas.icon(nav_buttons[i],["icon_training","icon_arsenal","icon_workshop"][i])
+	Atlas.icon(_button(col,"DOSSIÊ DO OPERADOR",_start.bind("dossier"),Vector2(0,42)),"icon_achievement")
 func _center_preview() -> void:
 	if is_instance_valid(preview_area) and is_instance_valid(preview):
 		preview.position = preview_area.size*0.5
 func _process(delta: float) -> void:
-	if is_instance_valid(preview):
+	if is_instance_valid(preview) and preview.visible:
 		preview.update_art(delta,Vector2.ZERO,Vector2.from_angle(-0.65))
 func _build_operations(parent: Control) -> void:
 	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.custom_minimum_size.x = 730
+	right.size_flags_horizontal = Control.SIZE_FILL
 	right.add_theme_constant_override("separation",12)
 	parent.add_child(right)
 	var hero := _panel(right,Color("#a25950"))
 	var hero_panel := hero.get_parent() as PanelContainer
 	hero_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_label(hero,"CAMPANHA  /  REGIÃO 01",16,Color("#e4a399"))
-	_label(hero,"COLAPSO URBANO",32,UI.TEXT)
+	var headline := HBoxContainer.new()
+	headline.add_theme_constant_override("separation",12)
+	hero.add_child(headline)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	headline.add_child(title_box)
+	_label(title_box,"CAMPANHA  /  REGIÃO 01",15,Color("#ffab74"))
+	_label(title_box,"COLAPSO URBANO",30,UI.TEXT)
+	if Atlas.available():
+		Atlas.picture(headline,"campaign_city",Vector2(180,62))
 	var total := 0
 	var next_index := 0
 	for i in range(Campaign.STAGES.size()):
@@ -192,7 +226,8 @@ func _build_operations(parent: Control) -> void:
 	bar.custom_minimum_size.y = 9
 	hero.add_child(bar)
 	_label(hero,"%d / 15 ESTRELAS" % total,15,UI.GOLD)
-	primary_button = _button(hero,"ABRIR MAPA DA CAMPANHA",_start.bind("campaign"),Vector2(0,55))
+	primary_button = _button(hero,"INICIAR OPERAÇÃO  ›",_start.bind("campaign"),Vector2(0,58))
+	Atlas.icon(primary_button,"icon_play")
 	UI.primary(primary_button)
 	_label(right,"MISSÕES LIVRES",17,UI.MUTED)
 	var grid := GridContainer.new()
@@ -201,8 +236,11 @@ func _build_operations(parent: Control) -> void:
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",9)
 	right.add_child(grid)
-	for mode in [["CONTENÇÃO","operation"],["EXTRAÇÃO","mission"],["RESGATE VIP","rescue"],["REDE ELÉTRICA","power"],["RECUPERAR VACINA","vaccine"],["SOBREVIVÊNCIA","endless"]]:
-		mode_buttons.append(_button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,53)))
+	for mode in [["CONTENÇÃO","operation","containment"],["EXTRAÇÃO","mission","extraction"],["RESGATE VIP","rescue","vip"],["REDE ELÉTRICA","power","power"],["RECUPERAR VACINA","vaccine","vaccine"],["SOBREVIVÊNCIA","endless","survival"]]:
+		var mission_button := _button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,62))
+		mission_button.add_theme_font_size_override("font_size",17)
+		Atlas.icon(mission_button,str(mode[2]),100)
+		mode_buttons.append(mission_button)
 	var record := _panel(right)
 	_label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],17,UI.MUTED)
 func _start(mode: String) -> void:

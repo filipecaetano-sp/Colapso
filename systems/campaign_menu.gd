@@ -2,14 +2,13 @@ extends Control
 const Campaign = preload("res://systems/campaign.gd")
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Loader = preload("res://systems/scene_loader.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
-	var bg := ColorRect.new()
-	bg.color = Color("#11161c")
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.82)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +65,8 @@ func _ready() -> void:
 		row.add_theme_constant_override("separation",20)
 		panel.add_child(row)
 		_label(row,"%02d" % (i+1),38,spec["tint"])
+		if Atlas.available():
+			Atlas.picture(row,["campaign_city","power","vaccine","region_port","extraction"][i],Vector2(140,76))
 		var content := VBoxContainer.new()
 		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(content)

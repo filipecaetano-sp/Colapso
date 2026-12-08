@@ -1,6 +1,8 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Classes = preload("res://systems/classes.gd")
 var profile_path := Profile.PATH
 var cards: HBoxContainer
@@ -9,10 +11,7 @@ var feedback: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
-	var bg := ColorRect.new()
-	bg.color = Color("#11151b")
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.82)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -24,6 +23,8 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	page.add_child(top)
 	_button(top,"‹ MENU",func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	if Atlas.available():
+		Atlas.picture(top,"icon_training",Vector2(36,36))
 	var heading := _label(top,"TREINAMENTO / CLASSES",28,Color.WHITE)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",20,Color("#e5c78e"))

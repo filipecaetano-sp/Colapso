@@ -1,6 +1,8 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Branding = preload("res://systems/branding.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Items = preload("res://systems/items.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
@@ -13,10 +15,7 @@ var selected := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
-	var bg := ColorRect.new()
-	bg.color = UI.INK
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.82)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -31,6 +30,8 @@ func _ready() -> void:
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	var variants := _button(top,"COLEÇÃO",Vector2(125,48))
 	variants.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/collection.tscn"))
+	if Atlas.available():
+		Atlas.picture(top,"icon_arsenal",Vector2(40,32))
 	var title := _label(top,"ARSENAL / EQUIPAMENTOS",27,Color("#d7ddcd"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",20,Color("#d6be82"))
