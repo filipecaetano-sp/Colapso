@@ -92,8 +92,12 @@ static func body_mass(monster_kind: String) -> float:
 static func corpse_impulse(monster_kind: String,force: Vector2) -> Vector2:
 	return (force*0.40/body_mass(monster_kind)).limit_length(90.0)
 
-func advance_corpse(delta: float) -> void:
-	if not dead:
+static func corpse_drag(monster_kind: String,wet: bool) -> float:
+	var dry := 205.0 if monster_kind=="brute" else 145.0
+	return dry*(0.72 if wet else 1.0)
+
+func advance_corpse(delta: float,wet: bool=false) -> void:
+	if not dead or delta<=0.0:
 		return
 	art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
 	if art.fall<1.0:
@@ -136,7 +140,7 @@ func advance_corpse(delta: float) -> void:
 		var normal: Vector2 = contact.get("normal",Vector2.ZERO)
 		corpse_velocity = corpse_contact_response(corpse_velocity,normal)
 		corpse_spin = clampf(corpse_spin+corpse_velocity.cross(normal)*0.01,-2.0,2.0)
-	corpse_velocity = corpse_velocity.move_toward(Vector2.ZERO,step*(205.0 if kind=="brute" else 145.0))
+	corpse_velocity = corpse_velocity.move_toward(Vector2.ZERO,step*corpse_drag(kind,wet))
 var windup := 0.0
 var stagger := 0.0
 var push := Vector2.ZERO
@@ -337,8 +341,13 @@ func advance(delta: float) -> void:
 		return
 	if stagger>0.0:
 		velocity = push
-		push = push.move_toward(Vector2.ZERO,delta*480.0)
+		push = push.move_toward(Vector2.ZERO,delta*(560.0 if kind=="brute" else 400.0))
 		move_and_slide()
+		for contact_index in range(get_slide_collision_count()):
+			var contact := get_slide_collision(contact_index)
+			var normal := contact.get_normal()
+			if push.dot(normal)<0.0:
+				push = push.slide(normal)*0.70
 		art.update_art(delta,Vector2.ZERO,diff)
 		return
 	if breach_left>0.0:
@@ -486,7 +495,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		impact_meter = 0.0
 		stagger = 0.12 if kind in ["brute","bloater"] else 0.19
 		art.begin_primordial_stagger(stagger+0.12)
-		push = (force/body_mass(kind)).limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
+		push = (push*0.35+force/body_mass(kind)).limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0
 		breach_left = 0.0

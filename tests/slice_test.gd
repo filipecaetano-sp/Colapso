@@ -105,13 +105,18 @@ func _run() -> void:
 	if scene.player.weapon!=1 or scene.player.magazines[1]!=30:
 		fail("independent magazines")
 		return
+	for seed_092 in range(100):
+		scene.cash_rng.seed = seed_092
+		if scene.cash_rng.randf()<0.22:
+			scene.cash_rng.seed = seed_092
+			break
 	scene._damage(enemy,1000)
 	if scene.kills!=1 or scene.enemies.size()!=0 or scene.drops.size()!=1:
 		fail("death and reward")
 		return
 	scene.player.position = scene.drops[0]["at"]
 	scene._collect()
-	if scene.cash!=4:
+	if scene.cash!=6:
 		fail("physical pickup")
 		return
 	scene.toggle_pause()
@@ -3668,6 +3673,50 @@ func _run() -> void:
 	audit_091.queue_free()
 	await process_frame
 	print("PASS 0.90.1 real knife input arbitration and anchored light fade")
+	var rules_092 = preload("res://systems/run_rules.gd")
+	var art_092 = preload("res://systems/actor_art.gd")
+	var enemy_092 = preload("res://systems/enemy.gd")
+	var random_092 := RandomNumberGenerator.new()
+	random_092.seed = 9200
+	var cash_count_092 := 0
+	for sample_092 in range(10000):
+		if rules_092.cash_drop_amount("predator",random_092.randf())>0:
+			cash_count_092 += 1
+	if cash_count_092<2000 or cash_count_092>2400 or rules_092.cash_drop_amount("crate",0.16)!=0 or rules_092.cash_drop_amount("boss",1.0)!=24:
+		fail("rarer independent cash drop distribution")
+		return
+	if not art_092.gait_is_running(0.99,false) or not art_092.gait_is_running(0.88,true) or art_092.gait_is_running(0.80,true) or art_092.gait_is_running(0.88,false):
+		fail("zombie gait hysteresis")
+		return
+	if enemy_092.corpse_drag("predator",true)>=enemy_092.corpse_drag("predator",false) or enemy_092.corpse_drag("brute",false)<=enemy_092.corpse_drag("predator",false):
+		fail("mass and wet surface friction")
+		return
+	var street_092 = load("res://scenes/campaign_2.tscn").instantiate()
+	street_092.profile_path = PATH
+	root.add_child(street_092)
+	street_092.set_physics_process(false)
+	await physics_frame
+	var env_092 = street_092.environment_system
+	var found_092 := false
+	for item_092 in env_092.fixtures:
+		if str(item_092["kind"])!="room":
+			street_092.player.position = item_092["at"]
+			found_092 = true
+			break
+	if not found_092 or not is_instance_valid(env_092.street_glow):
+		fail("street fixtures with static glow")
+		return
+	street_092.set_environment_period(2)
+	street_092._update_environment_lighting(1.0,false)
+	if street_092.selected_fixtures.is_empty() or str(street_092.selected_fixtures[0]["kind"])=="room" or street_092.scene_lights[0].energy<0.8:
+		fail("night street lamp priority and energy")
+		return
+	if not street_092.sound.streams.has("cash_pickup") or street_092.sound.streams["cash_pickup"].get_length()<0.3:
+		fail("dedicated money pickup sound")
+		return
+	street_092.queue_free()
+	await process_frame
+	print("PASS 0.92 street lighting, rare cash, gait stability and wet corpse friction")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

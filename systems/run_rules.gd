@@ -4,6 +4,20 @@ const PISTOL_RESERVE := 96
 const PERMANENT_CACHE_CHANCE := 0.0075
 const PERMANENT_MINIBOSS_CHANCE := 0.01
 const PERMANENT_BOSS_CHANCE := 0.035
+# Independent ground cash: not mission rewards or weapon/box loot.
+const CASH_PREDATOR_CHANCE := 0.22
+const CASH_HEAVY_CHANCE := 0.35
+const CASH_PROP_CHANCE := 0.15
+const CASH_MAX_GROUND := 24
+static func cash_drop_amount(kind: String,roll: float) -> int:
+	if kind=="boss":
+		return 24
+	if kind=="crate" or kind=="furniture":
+		return 8 if roll<CASH_PROP_CHANCE else 0
+	if kind in ["brute","charger","bloater"]:
+		return 12 if roll<CASH_HEAVY_CHANCE else 0
+	return 6 if roll<CASH_PREDATOR_CHANCE else 0
+
 const KNIFE_DAMAGE := 34.0
 const KNIFE_REACH := 64.0
 const KNIFE_COOLDOWN := 0.46

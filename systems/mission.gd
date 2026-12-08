@@ -14,6 +14,16 @@ var knife_button: Button
 var encounter_boss_role := ""
 const BOX_ART = preload("res://assets/art/recovery_box.svg")
 var loot_rng := RandomNumberGenerator.new()
+var cash_rng := RandomNumberGenerator.new()
+const CASH_BUNDLE_ART = preload("res://assets/art/cash_bundle.svg")
+
+func _roll_cash_drop(at: Vector2,kind: String) -> void:
+	if drops.size()>=RunRules.CASH_MAX_GROUND:
+		return
+	var amount: int = RunRules.cash_drop_amount(kind,cash_rng.randf())
+	if amount>0:
+		drops.append({"at":at,"amount":amount})
+		queue_redraw()
 var box_drops: Array[Dictionary] = []
 var collected_boxes: Array[int] = []
 var operator_level := 1
@@ -254,6 +264,7 @@ var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
+	cash_rng.randomize()
 	_configure_mobile_viewport()
 	graphics_tier = Graphics.read(profile_path)
 	runtime_visual_tier = graphics_tier
@@ -1152,7 +1163,8 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 		if not is_instance_valid(field_objectives) and mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
 			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
 			queue_redraw()
-		if enemy==active_boss:
+		var defeated_boss := enemy==active_boss
+		if defeated_boss:
 			active_boss = null
 			tactical_map.boss = null
 			if is_instance_valid(field_objectives):
@@ -1186,9 +1198,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			sound.play_at("explosion",pos,-11)
 			if player.position.distance_to(pos)<105.0 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(pos,player.position,1)).is_empty():
 				player.take_damage(18.0)
-		if drops.size()<64:
-			drops.append({"at":pos,"amount":10 if enemy.kind in ["brute","charger"] else (7 if enemy.kind=="spitter" else 4)})
-			queue_redraw()
+		_roll_cash_drop(pos,"boss" if defeated_boss else enemy.kind)
 func grenade() -> bool:
 	if state!="active" or player.grenades<=0:
 		return false
@@ -1219,9 +1229,7 @@ func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	elif destroyed["kind"] in ["door","barrier","barricade"]:
 		sound.play_at("collision",at,-9)
 	elif destroyed["kind"] in ["crate","furniture"]:
-		if drops.size()<64:
-			drops.append({"at":at,"amount":8})
-		queue_redraw()
+		_roll_cash_drop(at,str(destroyed["kind"]))
 func _process_blasts() -> void:
 	# Bounded queue, so chained barrels cannot recurse indefinitely.
 	var count := 0
@@ -1266,7 +1274,9 @@ func _advance_corpses(delta: float) -> void:
 			entry["node"].queue_free()
 			corpses.remove_at(i)
 		else:
-			entry["node"].advance_corpse(delta)
+			var body = entry["node"]
+			var wet := atmosphere_layer.wetness>0.45 and not level.is_inside(body.position) if body.corpse_velocity.length_squared()>4.0 else false
+			body.advance_corpse(delta,wet)
 func set_environment_period(value: int) -> void:
 	environment_system.set_period(value)
 	lighting_refresh_left = 0.0
@@ -1404,7 +1414,10 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			var blocked := false
 			if not same_room and at.distance_squared_to(player.position)>64.0:
 				blocked = not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,at,1)).is_empty()
-			fixture_visibility[item["id"]] = 0.24 if blocked else 1.0
+			# A wall between the observer and an outdoor lamp must not
+			# switch off the street surface beside the lamp.
+			var street_outside := not inside and str(item["kind"])!="room"
+			fixture_visibility[item["id"]] = (0.72 if street_outside else 0.24) if blocked else 1.0
 	light_clock = fposmod(light_clock+delta,120.0)
 	var pool: Array = scene_lights+extra_scene_lights
 	local_shadow_index = -1
@@ -1489,7 +1502,7 @@ func _collect() -> void:
 	for i in range(drops.size()-1,-1,-1):
 		if player.position.distance_to(drops[i]["at"])<42.0:
 			cash += int(drops[i]["amount"])
-			sound.play_at("cash",player.position,-12)
+			sound.play_at("cash_pickup",player.position,-10)
 			drops.remove_at(i)
 			queue_redraw()
 func _collect_cache() -> void:
@@ -1541,8 +1554,10 @@ func _draw() -> void:
 		draw_texture_rect(BOX_ART,Rect2(at-Vector2(19,11),Vector2(38,22)),false,tint)
 		draw_arc(at,23.0,0.0,TAU,24,Color(tint,0.8),1.5,true)
 	for item in drops:
-		draw_circle(item["at"],8,Color(0.20,0.36,0.19))
-		draw_rect(Rect2(item["at"]-Vector2(7,4),Vector2(14,8)),Color(0.57,0.68,0.36))
+		var at: Vector2 = item["at"]
+		draw_circle(at+Vector2(2,3),13.0,Color(0.02,0.04,0.02,0.55))
+		draw_texture_rect(CASH_BUNDLE_ART,Rect2(at-Vector2(17,11),Vector2(34,22)),false)
+		draw_arc(at,15.0,0.0,TAU,20,Color(0.59,0.78,0.42,0.55),1.2,true)
 func _ability() -> void:
 	if state!="active" or not player.activate_ability():
 		return

@@ -258,6 +258,7 @@ jobs:
           grep -F "PASS 0.89 loading progress UI and fallback" /tmp/godot-slice.log
           grep -F "PASS 0.90 knife animation lifecycle, movement speed and enlarged monsters" /tmp/godot-slice.log
           grep -F "PASS 0.90.1 real knife input arbitration and anchored light fade" /tmp/godot-slice.log
+          grep -F "PASS 0.92 street lighting, rare cash, gait stability and wet corpse friction" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

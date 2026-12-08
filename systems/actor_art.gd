@@ -160,7 +160,7 @@ func primordial_frame() -> int:
 	if impact_offset.length_squared()>4.0 and not moving_visual:
 		return 17 if impact_offset.length_squared()>16.0 else 18
 	if moving_visual:
-		return (6 if move_blend>=0.92 else 3)+cycle_index(stride_phase,3)
+		return (6 if (directional_running if directional_gait_initialized else move_blend>=0.92) else 3)+cycle_index(stride_phase,3)
 	return posmod(floori(animation_clock*3.0),3)
 
 func directional_visual_scale() -> float:
@@ -214,8 +214,8 @@ func _draw_primordial(tint: Color) -> void:
 	if not dead and moving_visual and frame>=3 and frame<=8:
 		var phase := stride_phase*TAU
 		var strength := minf(move_blend,1.0)
-		center += Vector2.from_angle(heading).orthogonal()*sin(phase)*1.8*strength
-		center.y -= (0.5-0.5*cos(phase*2.0))*2.2*strength
+		center += Vector2.from_angle(heading).orthogonal()*sin(phase)*1.25*strength
+		center.y -= (0.5-0.5*cos(phase*2.0))*1.65*strength
 		angle += sin(phase)*0.025*strength
 		gait_scale = Vector2(1.0+sin(phase*2.0)*0.012*strength,1.0-sin(phase*2.0)*0.012*strength)
 	var flip := directional_source_mirrored(direction_index,frame)
@@ -434,6 +434,14 @@ static var survivor_frames: Dictionary = {}
 static var raster_users := 0
 var animation_clock := 0.0
 var stride_phase := 0.0
+var directional_running := false
+var directional_gait_initialized := false
+
+static func gait_is_running(blend: float,was_running: bool) -> bool:
+	return blend>=0.83 if was_running else blend>=0.97
+
+static func gait_cycle_rate(base_rate: float,strength: float) -> float:
+	return base_rate*clampf(strength,0.0,1.4)*1.24
 var move_blend := 0.0
 var moving_visual := false
 var foot_pose := "idle"
@@ -711,7 +719,12 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	move_blend = move_toward(move_blend,strength,delta*8.0)
 	moving_visual = move_blend>0.18 if not moving_visual else move_blend>0.10
 	time += delta*move_blend*(15.0 if kind=="runner" else (8.5 if kind=="brute" else 12.0))
-	stride_phase = fposmod(stride_phase+delta*move_blend*float(visual_profile[0]),1.0)
+	var cycle_rate := move_blend*float(visual_profile[0])
+	if uses_directional_atlas():
+		directional_running = gait_is_running(move_blend,directional_running)
+		directional_gait_initialized = true
+		cycle_rate = gait_cycle_rate(float(visual_profile[0]),move_blend)
+	stride_phase = fposmod(stride_phase+delta*cycle_rate,1.0)
 	if uses_directional_atlas():
 		primordial_stagger_left = maxf(0.0,primordial_stagger_left-delta)
 		var attacking_now := attack>0.0 or strike_left>0.0

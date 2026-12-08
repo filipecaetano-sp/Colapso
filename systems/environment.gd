@@ -15,6 +15,35 @@ var weather_left := 0.0
 var lightning_left := 0.0
 var lightning := 0.0
 var visual_darkness := 0.0
+var street_glow: Node2D
+
+class StreetGlow extends Node2D:
+	const SOFT = preload("res://assets/art/neutral_light.svg")
+	var sources: Array[Dictionary] = []
+	var darkness := 0.0
+	func _ready() -> void:
+		var additive := CanvasItemMaterial.new()
+		additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		additive.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = additive
+	func _draw() -> void:
+		for item in sources:
+			if str(item["kind"])=="room":
+				continue
+			var at: Vector2 = item["at"]
+			var tint := Color("#ffc37e") if str(item["kind"])=="street" else Color("#ff875f")
+			tint.a = 0.10+darkness*0.18
+			draw_texture_rect(SOFT,Rect2(at-Vector2.ONE*48.0,Vector2.ONE*96.0),false,tint)
+			tint.a = 0.48+darkness*0.42
+			draw_circle(at,4.0,tint)
+
+func sync_street_glow() -> void:
+	if not is_instance_valid(street_glow):
+		street_glow = StreetGlow.new()
+		add_child(street_glow)
+	street_glow.sources = fixtures
+	street_glow.darkness = visual_darkness
+	street_glow.queue_redraw()
 var thunder_delay := -1.0
 var thunder_pending := false
 var cloud_cover := 0.0
@@ -129,6 +158,8 @@ func configure(seed_value: int,base_rain: float) -> void:
 func set_period(value: int) -> void:
 	period = clampi(value,DAY,NIGHT)
 	visual_darkness = [0.12,0.62,1.0][period]
+	if is_instance_valid(street_glow):
+		sync_street_glow()
 	queue_redraw()
 
 func advance_weather(delta: float,_indoors: bool) -> void:
@@ -207,11 +238,12 @@ func build_fixtures(level) -> void:
 			var at: Vector2 = Vector2(origin,0)+offset
 			if level.spawn_cell_clear(at) and not level.is_inside(at):
 				_add_fixture(at,"emergency" if sector==2 and fixtures.size()%3==0 else "street")
-	for yy in range(240,level.HEIGHT-100,380):
-		for xx in range(200,level.WIDTH-100,420):
+	for yy in range(240,level.HEIGHT-100,300):
+		for xx in range(200,level.WIDTH-100,320):
 			var at := Vector2(xx,yy)
 			if level.spawn_cell_clear(at) and not level.is_inside(at):
 				_add_fixture(at,"street")
+	sync_street_glow()
 	queue_redraw()
 
 
@@ -230,7 +262,7 @@ func nearest_fixtures(at: Vector2,inside: bool,limit: int,previous: Array[Dictio
 		var hysteresis := 42000.0 if previous_ids.has(item["id"]) else 0.0
 		if not previous.is_empty() and item["id"]==previous[0]["id"]:
 			hysteresis += 18000.0
-		var room_penalty := 18000.0 if inside and not occupied else 0.0
+		var room_penalty := 18000.0 if inside and not occupied else (260000.0 if not inside and str(item["kind"])=="room" else 0.0)
 		ranked.append({"item":item,"score":distance-(1000000.0 if occupied else 0.0)-hysteresis+room_penalty})
 	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])<float(b["score"]))
 	var result: Array[Dictionary] = []
@@ -264,7 +296,7 @@ func fixture_color(item: Dictionary,theme: Color) -> Color:
 
 func fixture_energy(item: Dictionary,clock: float) -> float:
 	var kind := str(item["kind"])
-	var base := (0.57 if kind=="room" else 0.16) if period==DAY else ((0.72 if kind=="room" else 0.62) if period==DUSK else (0.87 if kind=="room" else 0.96))
+	var base := (0.57 if kind=="room" else 0.45) if period==DAY else ((0.72 if kind=="room" else 1.05) if period==DUSK else (0.87 if kind=="room" else 1.50))
 	var phase := float(item["id"])*1.73
 	return maxf(0.05,base+(sin(clock*2.5+phase)*0.065 if kind=="emergency" else 0.0))*circuit_gain(item,clock)
 

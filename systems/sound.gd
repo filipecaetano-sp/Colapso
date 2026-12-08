@@ -18,7 +18,7 @@ static func make_material_clip(kind: String) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate = 22050
-	var duration := 0.44 if kind=="glass_break" else (0.22 if kind=="electrical" else 0.15)
+	var duration := 0.38 if kind=="cash_pickup" else (0.44 if kind=="glass_break" else (0.22 if kind=="electrical" else 0.15))
 	var samples := ceili(duration*float(clip.mix_rate))
 	var pcm := PackedByteArray()
 	pcm.resize(samples*2)
@@ -46,6 +46,15 @@ static func make_material_clip(kind: String) -> AudioStreamWAV:
 			"glass_break":
 				value = high*0.65+sin(time*TAU*3100.0)*0.12
 				env = exp(-time*8.5)*(0.5+0.5*absf(sin(time*79.0)))
+			"cash_pickup":
+				# Short paper shuffle, then two damped coin-like taps.
+				var tap1 := maxf(0.0,time-0.08)
+				var tap2 := maxf(0.0,time-0.16)
+				var rustle := high*0.36*exp(-time*24.0)*(0.4+0.6*absf(sin(time*82.0)))
+				var ring1 := (sin(tap1*TAU*1830.0)*0.22+sin(tap1*TAU*2710.0)*0.11)*exp(-tap1*25.0) if time>=0.08 else 0.0
+				var ring2 := (sin(tap2*TAU*2120.0)*0.18+sin(tap2*TAU*3240.0)*0.08)*exp(-tap2*27.0) if time>=0.16 else 0.0
+				value = rustle+ring1+ring2
+				env = 1.0
 			"electrical":
 				value = (noise-last)*0.38+sin(time*TAU*115.0)*0.09
 				env = exp(-time*10.0)*(0.4+0.6*absf(sin(time*129.0)))
@@ -141,7 +150,7 @@ func _ready() -> void:
 		procedural_wet_step = _make_weather_clip(false)
 	streams["thunder"] = procedural_thunder
 	streams["wet_step"] = procedural_wet_step
-	for key in ["metal_impact","wood_impact","glass_impact","glass_break","electrical"]:
+	for key in ["metal_impact","wood_impact","glass_impact","glass_break","electrical","cash_pickup"]:
 		if not material_clips.has(key):
 			material_clips[key] = make_material_clip(key)
 		streams[key] = material_clips[key]
