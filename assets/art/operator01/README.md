@@ -8,3 +8,6 @@ Run `python3 .github/validation/prepare_operator.py` after the source is present
 
 ## Runtime preparation (0.63.0)
 The actor now exposes separate `operator_aim_row` and `operator_move_row` plus upper/lower animation selectors. Current licensed frames remain active. Weapon timing and transient animation cleanup are tested across all eight weapons. The concept source is still required for inspection; do not certify or activate a fused rifle atlas as a universal player skin.
+
+## Layer diagnostics
+After extracting the original preview, run `python3 .github/validation/inspect_operator_layers.py build/operator_preview.png build/operator-review/layers`. Produces 72 lower and 40 upper review cells plus a 64-combination contact sheet and anchors. The split is approximate, rifle remains baked into the upper layer, and cross-direction seams are not production quality. Do not activate these files in gameplay. Source absence now fails the concept workflow explicitly.
