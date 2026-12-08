@@ -1165,7 +1165,8 @@ func weapon_cache_at(at: Vector2) -> Dictionary:
 	return {}
 func is_inside(at: Vector2) -> bool:
 	for facility in polygon_facilities:
-		if Geometry2D.is_point_in_polygon(at,facility["polygon"]):
+		var bounds: Rect2 = facility["bounds"]
+		if bounds.grow(0.01).has_point(at) and Geometry2D.is_point_in_polygon(at,facility["polygon"]):
 			return true
 	for rect in interiors:
 		if rect.has_point(at):

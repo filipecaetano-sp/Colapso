@@ -92,6 +92,35 @@ var previous_scale_size := Vector2i.ZERO
 var perf_draw_calls := 0
 var perf_objects := 0
 var perf_video_memory := 0.0
+const PerfStats = preload("res://systems/performance_stats.gd")
+var perf_frame_samples := PackedFloat64Array()
+var perf_last_usec: int = 0
+var perf_overlay: Label
+var perf_overlay_layer: CanvasLayer
+var perf_profile_enabled := false
+
+func _toggle_perf_overlay() -> void:
+	perf_profile_enabled = not perf_profile_enabled
+	perf_last_usec = 0
+	perf_frame_samples.clear()
+	if not perf_profile_enabled:
+		if is_instance_valid(perf_overlay_layer):
+			perf_overlay_layer.queue_free()
+		perf_overlay = null
+		perf_overlay_layer = null
+		return
+	perf_overlay_layer = CanvasLayer.new()
+	perf_overlay_layer.layer = 100
+	add_child(perf_overlay_layer)
+	perf_overlay = Label.new()
+	perf_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	perf_overlay.position = Vector2(240,60)
+	perf_overlay.add_theme_font_size_override("font_size",15)
+	perf_overlay.add_theme_color_override("font_shadow_color",Color.BLACK)
+	perf_overlay.add_theme_constant_override("shadow_offset_x",2)
+	perf_overlay.add_theme_constant_override("shadow_offset_y",2)
+	perf_overlay.text = "PERF: coletando amostras"
+	perf_overlay_layer.add_child(perf_overlay)
 
 static func should_use_mobile_viewport(native_size: Vector2i,base_size: Vector2i) -> bool:
 	return native_size.x>0 and native_size.y>0 and base_size.x>0 and base_size.y>0 and float(native_size.x)*float(native_size.y)>1.5*float(base_size.x)*float(base_size.y)
@@ -379,20 +408,28 @@ func _ready() -> void:
 	_build_lighting()
 	_build_hud()
 	_update_hud()
+	if OS.get_cmdline_user_args().has("--perf-overlay"):
+		_toggle_perf_overlay()
 # Only optional effects are adapted; textures, gameplay, lighting period,
 # save settings and player input stay unchanged. Desktop/headless tests
 # retain their explicit quality selection.
 func _process(delta: float) -> void:
 	if state!="active":
+		perf_last_usec = 0
 		return
-	# Desktop visual tests retain their uncropped reference; Android uses
-	# a padded render-only working set with no change in world state.
-	if not OS.has_feature("mobile"):
+	var mobile := OS.has_feature("mobile")
+	if not mobile and not perf_profile_enabled:
 		return
-	render_refresh_left -= delta
-	if render_refresh_left<=0.0:
-		render_refresh_left = 0.08
-		_refresh_render_window()
+	var now := Time.get_ticks_usec()
+	if perf_last_usec>0:
+		perf_frame_samples.append(float(now-perf_last_usec)/1000.0)
+	perf_last_usec = now
+	# Desktop visual tests retain their uncropped reference.
+	if mobile:
+		render_refresh_left -= delta
+		if render_refresh_left<=0.0:
+			render_refresh_left = 0.08
+			_refresh_render_window()
 	performance_seconds += maxf(delta,0.0)
 	performance_frames += 1
 	if performance_seconds<3.0:
@@ -406,7 +443,14 @@ func _process(delta: float) -> void:
 	performance_clock += 3.0
 	if performance_clock>=12.0:
 		performance_clock = 0.0
-		print("COLAPSO_PERF ",JSON.stringify({"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}))
+		var stats := PerfStats.summarize(perf_frame_samples)
+		perf_frame_samples.clear()
+		var report := {"frames":stats,"gpu_ms":null,"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),"physics_objects":Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS),"physics_pairs":Performance.get_monitor(Performance.PHYSICS_2D_COLLISION_PAIRS),"route_cache_hits":level.route_cache_hits,"route_cache_misses":level.route_cache_misses,"render_window_updates":level.render_window_updates,"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}
+		print("COLAPSO_PERF ",JSON.stringify(report))
+		if is_instance_valid(perf_overlay):
+			perf_overlay.text = "FPS %.1f | 1%% low %.1f | P99 %.2f ms\nCPU process %.2f ms | Physics %.2f ms\nDraw calls %d | Nodes %d | Enemies %d\nGPU: external profiler" % [float(stats.get("fps_mean",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],perf_draw_calls,int(report["nodes"]),enemies.size()]
+	if not mobile:
+		return
 	# Ultra is a strict user-selected quality contract: measure, never downgrade.
 	if graphics_tier==3:
 		return
@@ -674,6 +718,10 @@ func _tick_hud(delta: float) -> void:
 		_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F3:
+		_toggle_perf_overlay()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
 		desktop_aim = true
 	if event is InputEventKey and event.pressed and not event.echo:

@@ -1,19 +1,41 @@
 extends SceneTree
 const Enemy = preload("res://systems/enemy.gd")
+const PerfStats = preload("res://systems/performance_stats.gd")
 const SAMPLES := 180
 const WARMUP := 30
 func _initialize() -> void:
 	call_deferred("_run")
 func _run() -> void:
 	var output: Array = []
-	for count in [8,32,64]:
+	var check := PerfStats.summarize(PackedFloat64Array([1.0,2.0,3.0,10.0]))
+	if check["samples"]!=4 or check["mean_ms"]!=4.0 or check["p99_ms"]!=10.0 or check["fps_1pct_low"]!=100.0:
+		push_error("BENCHMARK FAILED percentile calculations")
+		quit(1)
+		return
+	var stress := OS.get_cmdline_user_args().has("--stress")
+	var counts: Array[int] = [10,25,50,100,150,200,300] if stress else [8,32,64]
+	for count in counts:
 		var scene = load("res://scenes/mission.tscn").instantiate()
 		scene.profile_path = "user://benchmark_isolated.cfg"
+		if stress:
+			scene.environment_seed_override = 9501
 		root.add_child(scene)
 		scene.set_physics_process(false)
 		scene.player.position = Vector2(570,640)
 		scene.spawn_timer = INF
 		scene.sound.set_paused(true)
+		var positions: Array[Vector2] = []
+		if stress:
+			for y in range(100,scene.level.HEIGHT-80,52):
+				for x in range(100,scene.level.WIDTH-80,52):
+					var at := Vector2(x,y)
+					if at.distance_squared_to(scene.player.position)>90.0*90.0 and scene.level.spawn_cell_clear(at):
+						positions.append(at)
+			positions.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.distance_squared_to(scene.player.position)<b.distance_squared_to(scene.player.position))
+			if positions.size()<count:
+				push_error("BENCHMARK FAILED insufficient stress spawn positions")
+				quit(1)
+				return
 		for i in range(count):
 			var enemy := Enemy.new()
 			enemy.kind = "brute" if i%4==0 else "predator"
@@ -21,7 +43,7 @@ func _run() -> void:
 			enemy.level = scene.level
 			enemy.horde_slot = i
 			enemy.horde_coordinator = scene.horde
-			enemy.position = Vector2(160.0+float(i%8)*120.0,530.0+float(i/8)*70.0)
+			enemy.position = positions[i] if stress else Vector2(160.0+float(i%8)*120.0,530.0+float(i/8)*70.0)
 			scene.add_child(enemy)
 			enemy.spit.connect(scene.projectiles.launch)
 			enemy.primordial_cue.connect(scene._primordial_cue.bind(enemy.kind=="predator"))
@@ -112,20 +134,24 @@ func _run() -> void:
 		var sum := 0.0
 		for value in times:
 			sum += value
-		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"route_cache_hits":scene.level.route_cache_hits,"route_cache_misses":scene.level.route_cache_misses,"roster":"75% Predator / 25% Primordial","render_window_updates":scene.level.render_window_updates,"note":"Headless Linux CPU simulation with render-window updates, not Android FPS"}
+		var stats := PerfStats.summarize(PackedFloat64Array(times))
+		var row := {"cpu_tick_p99_ms":stats["p99_ms"],"scenario":"stress" if stress else "baseline_legacy","enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"route_cache_hits":scene.level.route_cache_hits,"route_cache_misses":scene.level.route_cache_misses,"roster":"75% Predator / 25% Primordial","render_window_updates":scene.level.render_window_updates,"note":"Headless Linux CPU simulation with render-window updates, not Android FPS"}
 		output.append(row)
 		print("BENCHMARK ",JSON.stringify(row))
 		scene.queue_free()
 		await process_frame
 		await physics_frame
-	var file := FileAccess.open("res://build/benchmark.json",FileAccess.WRITE)
+	var file := FileAccess.open("res://build/benchmark_stress.json" if stress else "res://build/benchmark.json",FileAccess.WRITE)
 	if file==null:
 		push_error("BENCHMARK FAILED cannot save output")
 		quit(1)
 		return
 	file.store_string(JSON.stringify(output,"  "))
 	file.close()
-	print("PASS 0.67 load scenarios including 64 live monsters")
+	if stress:
+		print("PASS extended CPU stress scenarios including 300 live monsters")
+	else:
+		print("PASS 0.67 load scenarios including 64 live monsters")
 	print("PASS 0.15 bounded load benchmark")
 	preload("res://systems/sound.gd").release_shared_clips()
 	await process_frame

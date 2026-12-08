@@ -55,13 +55,22 @@ func _draw() -> void:
 	draw_circle(c,r-5,Color(0.09,0.015,0.023,0.78),true,-1,true)
 	for fraction in [0.33,0.66,1.0]:
 		draw_arc(c,r*fraction,0,TAU,64,Color(0.9,0.22,0.25,0.24),1,true)
+	# Broad phase only: the exact circle clipping below remains authoritative.
+	var radar_bounds := Rect2(player.position-Vector2.ONE*WORLD_RADIUS,Vector2.ONE*WORLD_RADIUS*2.0)
 	for wall in level.walls:
 		var rect: Rect2 = wall
+		if not radar_bounds.intersects(rect,true):
+			continue
 		var corners := [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
 		for i in range(4):
 			_line(_project(corners[i],r),_project(corners[(i+1)%4],r),r-3,Color("#85373c"))
 	for wall in level.angled_walls:
-		_line(_project(wall["a"],r),_project(wall["b"],r),r-3,Color("#85373c"))
+		var a: Vector2 = wall["a"]
+		var b: Vector2 = wall["b"]
+		var bounds := Rect2(a.min(b),(b-a).abs())
+		if not radar_bounds.intersects(bounds,true):
+			continue
+		_line(_project(a,r),_project(b,r),r-3,Color("#85373c"))
 	if is_instance_valid(mission):
 		for enemy in mission.enemies:
 			if is_instance_valid(enemy) and not enemy.dead:

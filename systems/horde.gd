@@ -256,25 +256,33 @@ func refresh(delta: float,enemies: Array) -> void:
 		if not buckets.has(key):
 			buckets[key] = []
 		buckets[key].append(enemy)
+	var neighbors: Array[Vector2] = []
 	for enemy in active:
-		var neighbors: Array[Vector2] = []
-		var center := spatial_cell(enemy.global_position)
+		neighbors.clear()
+		var enemy_at: Vector2 = enemy.global_position
+		var center := spatial_cell(enemy_at)
 		for dy in range(-1,2):
 			for dx in range(-1,2):
-				for other in buckets.get(center+Vector2i(dx,dy),[]):
-					if other!=enemy and enemy.global_position.distance_squared_to(other.global_position)<PERSONAL_SPACE*PERSONAL_SPACE:
-						neighbors.append(other.global_position)
-		enemy.crowd_steering = separation(enemy.global_position,neighbors,enemy.horde_slot)
+				var key := center+Vector2i(dx,dy)
+				if not buckets.has(key):
+					continue
+				for other in buckets[key]:
+					if other==enemy:
+						continue
+					var other_at: Vector2 = other.global_position
+					if enemy_at.distance_squared_to(other_at)<PERSONAL_SPACE*PERSONAL_SPACE:
+						neighbors.append(other_at)
+		enemy.crowd_steering = separation(enemy_at,neighbors,enemy.horde_slot)
 		enemy.crowd_follow_factor = 1.0
 		enemy.crowd_lane_heading = Vector2.ZERO
 		enemy.crowd_support = Vector2.ZERO
 		if is_instance_valid(enemy.target):
 			var destination: Vector2 = enemy.target.global_position
-			var heading := lane_heading(enemy.global_position,enemy.path,destination)
+			var heading := lane_heading(enemy_at,enemy.path,destination)
 			enemy.crowd_lane_heading = heading
-			enemy.crowd_follow_factor = following_factor(enemy.global_position,heading,neighbors)
+			enemy.crowd_follow_factor = following_factor(enemy_at,heading,neighbors)
 			if enemy.kind=="predator" and enemy.behavior_role!="standard":
-				enemy.crowd_support = close_support_direction(enemy.global_position,destination,neighbors,enemy.horde_slot)
+				enemy.crowd_support = close_support_direction(enemy_at,destination,neighbors,enemy.horde_slot)
 			# Packed followers use their leader's route direction rather
 			# than repeatedly selecting competing lateral goals.
 			var target_velocity := Vector2.ZERO

@@ -480,8 +480,12 @@ func advance(delta: float) -> void:
 			_start_primordial_attack(attack_aim)
 		else:
 			art.begin_attack(windup,attack_aim)
+# Reuse query parameters, never cache the actual collision result.
+var attack_ray_query := PhysicsRayQueryParameters2D.create(Vector2.ZERO,Vector2.ZERO,1)
 func _clear_attack() -> bool:
-	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,target.global_position,1)).is_empty()
+	attack_ray_query.from = global_position
+	attack_ray_query.to = target.global_position
+	return get_world_2d().direct_space_state.intersect_ray(attack_ray_query).is_empty()
 func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if dead:
 		return false
