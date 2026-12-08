@@ -1026,6 +1026,8 @@ func grenade() -> bool:
 	pending_blasts.append(target)
 	return true
 func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
+	if not is_instance_valid(body):
+		return
 	var destroyed: Dictionary = level.damage_prop(body,amount)
 	if destroyed.is_empty():
 		return

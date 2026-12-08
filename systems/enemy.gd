@@ -76,6 +76,8 @@ var breach_left := 0.0
 var breach_heading := Vector2.ZERO
 signal breach_hit(body: Object,amount: float,force: Vector2)
 var crowd_steering := Vector2.ZERO
+var crowd_follow_factor := 1.0
+var crowd_lane_heading := Vector2.ZERO
 var flank_offset := Vector2.ZERO
 var attack_target: Node2D
 var previous_target: Node2D
@@ -254,15 +256,13 @@ func advance(delta: float) -> void:
 	var visible := _clear_attack()
 	if nav_timer <= 0.0:
 		var destination: Vector2 = target.global_position
+		path = PackedVector2Array()
 		if flank_offset.length_squared()>1.0 and diff.length()>150.0:
 			var flank: Vector2 = destination+flank_offset
 			if level.spawn_cell_clear(flank):
-				var alternate: PackedVector2Array = level.path_between(global_position,flank)
-				if not alternate.is_empty():
-					destination = flank
-		path = level.path_between(global_position,destination)
-		if path.is_empty() and destination!=target.global_position:
-			path = level.path_between(global_position,target.global_position)
+				path = level.path_between(global_position,flank)
+		if path.is_empty():
+			path = level.path_between(global_position,destination)
 		# Stable phase offsets spread path queries across frames in hordes.
 		nav_timer = 0.42+float(posmod(horde_slot*37,23))*0.012
 	while path.size()>0 and global_position.distance_to(path[0])<25.0:
@@ -276,13 +276,17 @@ func advance(delta: float) -> void:
 		direction = diff.normalized()
 	if not visible and (path.is_empty() or stuck>0.20) and _try_breach(diff):
 		return
+	var following := 1.0
+	if direction.dot(crowd_lane_heading)>0.7 and diff.length()>90.0:
+		following = crowd_follow_factor
 	if direction.length_squared()>0.01 and crowd_steering.length_squared()>0.01:
-		# Separation is mild near the target and cannot reverse pursuit.
-		var blended := (direction+crowd_steering*(0.30 if diff.length()<90.0 else 0.65)).normalized()
-		if blended.dot(direction)>0.25:
+		# Reduce lateral jostling in queues; never steer into a solid cell.
+		var lateral_weight := 0.30 if diff.length()<90.0 or following<0.72 else 0.65
+		var blended := (direction+crowd_steering*lateral_weight).normalized()
+		if blended.dot(direction)>0.25 and level.spawn_cell_clear(global_position+blended*36.0):
 			direction = blended
 	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
-	var desired: Vector2 = direction*speed*(1.0-frost_slow) if diff.length()>stop_distance else Vector2.ZERO
+	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following if diff.length()>stop_distance else Vector2.ZERO
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:
@@ -292,7 +296,7 @@ func advance(delta: float) -> void:
 		velocity = velocity.move_toward(desired,delta*speed*acceleration)
 	var before_move := global_position
 	move_and_slide()
-	if desired.length()>10.0 and global_position.distance_to(before_move)<delta*speed*0.12:
+	if desired.length()>10.0 and global_position.distance_to(before_move)<delta*desired.length()*0.12:
 		stuck += delta
 		if stuck>0.35:
 			nav_timer = 0.0

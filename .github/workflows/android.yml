@@ -238,6 +238,7 @@ jobs:
           grep -F "PASS 0.69 sound-triggered ambush budget and reinforcement phase sizes" /tmp/godot-slice.log
           grep -F "PASS 0.69 real zombie barricade attack and protected mission gates" /tmp/godot-slice.log
           grep -F "PASS 0.69 real boss phase reinforcements and separate counters" /tmp/godot-slice.log
+          grep -F "PASS 0.70 lane following, corner heading and live queue release" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

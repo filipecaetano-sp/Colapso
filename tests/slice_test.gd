@@ -855,6 +855,46 @@ func _run() -> void:
 	horde_scene_067.queue_free()
 	await process_frame
 	print("PASS 0.67 grouped spawning, distinct entries, live flank roles and cap")
+	var lane_a_070: Array[Vector2] = [Vector2(30,0)]
+	var lane_b_070: Array[Vector2] = [Vector2(30,40),Vector2(-30,0)]
+	var lane_c_070: Array[Vector2] = [Vector2(52,0)]
+	var queue_factor_070: float = horde_script.following_factor(Vector2.ZERO,Vector2.RIGHT,lane_a_070)
+	if queue_factor_070<0.32 or queue_factor_070>=0.60 or horde_script.following_factor(Vector2.ZERO,Vector2.RIGHT,lane_b_070)!=1.0 or horde_script.following_factor(Vector2.ZERO,Vector2.RIGHT,lane_c_070)<=queue_factor_070:
+		fail("horde queue slowdown and lateral lane freedom")
+		return
+	var turn_route_070 := PackedVector2Array([Vector2(5,0),Vector2(0,-80),Vector2(100,-80)])
+	if not horde_script.lane_heading(Vector2.ZERO,turn_route_070,Vector2(100,0)).is_equal_approx(Vector2.UP):
+		fail("horde follows actual route around corner")
+		return
+	var queue_scene_070 = load("res://scenes/mission.tscn").instantiate()
+	queue_scene_070.profile_path = PATH
+	root.add_child(queue_scene_070)
+	queue_scene_070.set_physics_process(false)
+	queue_scene_070.player.position = Vector2(850,640)
+	await physics_frame
+	queue_scene_070.spawn_enemy("predator")
+	queue_scene_070.spawn_enemy("predator")
+	if queue_scene_070.enemies.size()!=2:
+		fail("horde lane fixture")
+		return
+	var follower_070 = queue_scene_070.enemies[0]
+	var leader_070 = queue_scene_070.enemies[1]
+	follower_070.position = Vector2(470,640)
+	leader_070.position = Vector2(500,640)
+	follower_070.path = PackedVector2Array([Vector2(650,640)])
+	leader_070.path = PackedVector2Array([Vector2(650,640)])
+	queue_scene_070.horde.refresh(0.2,queue_scene_070.enemies)
+	if follower_070.crowd_follow_factor>=0.60 or leader_070.crowd_follow_factor!=1.0 or follower_070.flank_offset!=Vector2.ZERO:
+		fail("real enemies queue instead of crowding leader")
+		return
+	leader_070.position = Vector2(500,690)
+	queue_scene_070.horde.refresh(0.2,queue_scene_070.enemies)
+	if follower_070.crowd_follow_factor!=1.0:
+		fail("queue releases when lane clears")
+		return
+	queue_scene_070.queue_free()
+	await process_frame
+	print("PASS 0.70 lane following, corner heading and live queue release")
 	var exploration_068 = horde_script.new()
 	exploration_068.advance_exploration(1.0,180.0)
 	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):
@@ -1549,6 +1589,11 @@ func _run() -> void:
 	if demolition.level.damageables.has(wood) or not demolition.level.spawn_cell_clear(center) or demolition.level.nav_revision<=revision or demolition.fx.fragments.is_empty():
 		fail("destruction opens route and emits debris")
 		return
+	var count_before: int = demolition.level.rubble.size()
+	demolition._hit_prop(wood,1000.0)
+	if demolition.level.rubble.size()!=count_before:
+		fail("destruction cannot duplicate")
+		return
 	# Real zombie hit against a fresh barricade, using the existing
 	# collision ray, animation, signal and destruction pipeline.
 	demolition.level._prop(fixture,"barricade")
@@ -1587,11 +1632,6 @@ func _run() -> void:
 	breacher_069.queue_free()
 	await process_frame
 	print("PASS 0.69 real zombie barricade attack and protected mission gates")
-	var count_before: int = demolition.level.rubble.size()
-	demolition._hit_prop(wood,1000.0)
-	if demolition.level.rubble.size()!=count_before:
-		fail("destruction cannot duplicate")
-		return
 	demolition.level._prop(Rect2(690,585,80,30),"barrier")
 	var concrete: Object = demolition.level.props.back()["body"]
 	await physics_frame

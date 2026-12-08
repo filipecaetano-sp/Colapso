@@ -70,6 +70,29 @@ static func spatial_cell(at: Vector2) -> Vector2i:
 	return Vector2i(floori(at.x/CELL_SIZE),floori(at.y/CELL_SIZE))
 const PERSONAL_SPACE := 64.0
 const MAX_SEPARATION := 0.85
+const FOLLOW_MIN := 0.32
+const FOLLOW_GAP := 58.0
+
+# Only actors directly ahead in the same travel lane reduce forward speed.
+# Side-by-side actors keep their speed; the physics collider remains authoritative.
+static func following_factor(at: Vector2,heading: Vector2,nearby: Array[Vector2]) -> float:
+	if heading.length_squared()<0.01:
+		return 1.0
+	var forward := heading.normalized()
+	var factor := 1.0
+	for other in nearby:
+		var diff := other-at
+		var ahead := diff.dot(forward)
+		if ahead<=0.0 or ahead>=FOLLOW_GAP or absf(diff.dot(forward.orthogonal()))>=25.0:
+			continue
+		factor = minf(factor,lerpf(FOLLOW_MIN,1.0,clampf((ahead-24.0)/(FOLLOW_GAP-24.0),0.0,1.0)))
+	return factor
+
+static func lane_heading(at: Vector2,route: PackedVector2Array,destination: Vector2) -> Vector2:
+	for point in route:
+		if at.distance_squared_to(point)>25.0*25.0:
+			return at.direction_to(point)
+	return at.direction_to(destination)
 var remaining := 0.0
 var last_count := -1
 
@@ -124,7 +147,15 @@ func refresh(delta: float,enemies: Array) -> void:
 					if other!=enemy and enemy.global_position.distance_squared_to(other.global_position)<PERSONAL_SPACE*PERSONAL_SPACE:
 						neighbors.append(other.global_position)
 		enemy.crowd_steering = separation(enemy.global_position,neighbors,enemy.horde_slot)
+		enemy.crowd_follow_factor = 1.0
+		enemy.crowd_lane_heading = Vector2.ZERO
 		if is_instance_valid(enemy.target):
-			enemy.flank_offset = approach_offset(enemy.kind,enemy.horde_slot,enemy.global_position,enemy.target.global_position)
+			var destination: Vector2 = enemy.target.global_position
+			var heading := lane_heading(enemy.global_position,enemy.path,destination)
+			enemy.crowd_lane_heading = heading
+			enemy.crowd_follow_factor = following_factor(enemy.global_position,heading,neighbors)
+			# Packed followers use their leader's route direction rather
+			# than repeatedly selecting competing lateral goals.
+			enemy.flank_offset = approach_offset(enemy.kind,enemy.horde_slot,enemy.global_position,destination) if enemy.crowd_follow_factor>0.72 else Vector2.ZERO
 		else:
 			enemy.flank_offset = Vector2.ZERO

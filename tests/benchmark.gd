@@ -44,6 +44,11 @@ func _run() -> void:
 			var cost := float(Time.get_ticks_usec()-start)/1000.0
 			if i>=WARMUP:
 				times.append(cost)
+			for enemy in scene.enemies:
+				if not is_finite(enemy.crowd_follow_factor) or enemy.crowd_follow_factor<0.319 or enemy.crowd_follow_factor>1.001:
+					push_error("BENCHMARK FAILED queue factor bound")
+					quit(1)
+					return
 			if scene.enemies.size()!=count or scene.fx.particles.size()>scene.fx.MAX_PARTICLES:
 				push_error("BENCHMARK FAILED actor or effect budget")
 				quit(1)
