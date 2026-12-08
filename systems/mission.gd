@@ -1839,7 +1839,7 @@ func _build_hud() -> void:
 		elif state=="revive_offer":
 			_revive()
 		else:
-			get_tree().reload_current_scene())
+			preload("res://systems/scene_loader.gd").go(get_tree(),scene_file_path))
 	decline_revive = _button(list,"ENCERRAR PARTIDA",func(): finish(false))
 	decline_revive.hide()
 	_button(list,"MAPA DA CAMPANHA" if Campaign.valid(campaign_stage) else "MENU",func():

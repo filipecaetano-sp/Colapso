@@ -9,7 +9,8 @@ const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Art = preload("res://systems/actor_art.gd")
-const BACKDROP = preload("res://assets/art/command_backdrop.svg")
+const Branding = preload("res://systems/branding.gd")
+const Loader = preload("res://systems/scene_loader.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 var profile_path := Profile.PATH
 var preview
@@ -25,13 +26,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
 	career = Profile.read(profile_path)
-	var bg := TextureRect.new()
-	bg.texture = BACKDROP
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.36)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -47,7 +42,18 @@ func _ready() -> void:
 	brand.add_theme_constant_override("separation",0)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(brand)
-	_label(brand,"COLAPSO",42,UI.TEXT)
+	var logo := Branding.texture(Branding.LOGO)
+	if logo!=null:
+		var mark := TextureRect.new()
+		mark.texture = logo
+		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.custom_minimum_size = Vector2(190,62)
+		mark.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		brand.add_child(mark)
+	else:
+		_label(brand,"COLAPSO",42,UI.TEXT)
 	_label(brand,"COMANDO TÁTICO  /  OPERAÇÕES DE CONTENÇÃO",15,UI.MUTED)
 	_metric(header,"CRÉDITOS","$ %d" % career["cash"])
 	_metric(header,"PEÇAS",str(career["parts"]))
@@ -86,7 +92,7 @@ func _button(parent: Control,value: String,callback: Callable,minimum: Vector2=V
 	return button
 func _panel(parent: Control,edge: Color=UI.EDGE) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",UI.frame(Color("#1c242d"),edge,13.0))
+	panel.add_theme_stylebox_override("panel",UI.frame(Color(0.075,0.098,0.12,0.88),edge,13.0))
 	parent.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation",8)
@@ -199,7 +205,7 @@ func _build_operations(parent: Control) -> void:
 	var record := _panel(right)
 	_label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],17,UI.MUTED)
 func _start(mode: String) -> void:
-	get_tree().change_scene_to_file("res://scenes/"+mode+".tscn")
+	Loader.go(get_tree(),"res://scenes/"+mode+".tscn")
 func _graphics() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Qualidade gráfica"

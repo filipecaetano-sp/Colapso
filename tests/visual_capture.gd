@@ -871,6 +871,20 @@ func _run() -> void:
 	fire_view_082.queue_free()
 	await process_frame
 	print("PASS 0.82 fire environment capture")
+	var loading_089 = preload("res://systems/scene_loader.gd").new()
+	root.add_child(loading_089)
+	loading_089.progress.value = 43.0
+	loading_089.status.text = "CARREGANDO... 43%"
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	var loading_frame_089 := root.get_texture().get_image()
+	if loading_frame_089.is_empty() or loading_frame_089.save_png(out.path_join("branding_loading.png"))!=OK:
+		push_error("CAPTURE FAILED loading interface")
+		quit(1)
+		return
+	loading_089.queue_free()
+	await process_frame
+	print("PASS 0.89 loading interface capture")
 	preload("res://systems/sound.gd").release_shared_clips()
 	await create_timer(0.15).timeout
 	quit(0)

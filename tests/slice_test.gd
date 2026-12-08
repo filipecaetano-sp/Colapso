@@ -3565,6 +3565,28 @@ func _run() -> void:
 	perf_088.queue_free()
 	await process_frame
 	print("PASS 0.88 render-only culling, cached map window and mobile pixel budget")
+	var Branding_089 = preload("res://systems/branding.gd")
+	var loader_089 = preload("res://systems/scene_loader.gd").new()
+	root.add_child(loader_089)
+	await process_frame
+	await process_frame
+	if not is_instance_valid(loader_089.progress) or loader_089.progress.value!=0.0 or loader_089.progress.max_value!=100.0 or loader_089.background.texture==null:
+		fail("loading screen with real progress control and fallback")
+		return
+	loader_089._fail()
+	if not loader_089.retry_button.visible or loader_089.progress.visible:
+		fail("loading error recovery")
+		return
+	loader_089.queue_free()
+	await process_frame
+	var has_brand_089 := ResourceLoader.exists(Branding_089.WALLPAPER,"Texture2D")
+	if has_brand_089:
+		for path_089 in [Branding_089.WALLPAPER,Branding_089.LOADING,Branding_089.LOGO,Branding_089.ICON]:
+			if Branding_089.texture(path_089)==null:
+				fail("complete brand texture set")
+				return
+		print("PASS 0.89 original branding runtime textures")
+	print("PASS 0.89 loading progress UI and fallback")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

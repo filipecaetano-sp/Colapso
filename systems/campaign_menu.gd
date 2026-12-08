@@ -2,6 +2,7 @@ extends Control
 const Campaign = preload("res://systems/campaign.gd")
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
+const Loader = preload("res://systems/scene_loader.gd")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
@@ -89,4 +90,4 @@ func _label(parent: Control,value: String,font_size: int,tint: Color) -> Label:
 	return label
 func _launch(index: int) -> void:
 	if Campaign.unlocked(Profile.read(),index):
-		get_tree().change_scene_to_file(Campaign.scene_path(index))
+		Loader.go(get_tree(),Campaign.scene_path(index))
