@@ -100,8 +100,27 @@ var perf_overlay_layer: CanvasLayer
 var perf_profile_enabled := false
 var perf_reports: Array[Dictionary] = []
 var perf_scenario := "normal"
-const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia"]
+const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia","ambiente_global_referencia"]
 const PerfActorArt = preload("res://systems/actor_art.gd")
+const SpatialAmbient = preload("res://systems/spatial_ambient.gd")
+var spatial_ambient
+var spatial_ambient_reference := false
+
+func _set_spatial_ambient_reference(enabled: bool) -> void:
+	spatial_ambient_reference = enabled
+	if not is_instance_valid(spatial_ambient):
+		return
+	var shared: ShaderMaterial = null if enabled else spatial_ambient.material
+	for item in [level,level.ground_layer,fx,player.art,projectiles,atmosphere_layer,environment_system,devices,field_objectives,operation,vip]:
+		if is_instance_valid(item) and item is CanvasItem:
+			item.material = shared
+	for enemy in enemies:
+		if is_instance_valid(enemy) and is_instance_valid(enemy.art):
+			enemy.art.material = shared
+	for entry in corpses:
+		var body = entry["node"]
+		if is_instance_valid(body) and is_instance_valid(body.art):
+			body.art.material = shared
 
 func _perf_reset_window() -> void:
 	perf_last_usec = 0
@@ -122,6 +141,7 @@ func _perf_apply_scenario(index: int) -> void:
 	level.set_room_art_reference(perf_scenario=="atlas_integral_referencia")
 	PerfActorArt.directional_full_reference = perf_scenario=="sprites_integrais_referencia"
 	fx.set_decal_reference(perf_scenario=="decals_sem_cache_referencia")
+	_set_spatial_ambient_reference(perf_scenario=="ambiente_global_referencia")
 	atmosphere_layer.diagnostic_plain_puddles = perf_scenario=="sem_materiais_normais"
 	atmosphere_layer.visible = perf_scenario!="sem_clima_visual"
 	weather.visible = perf_scenario!="sem_clima_visual"
@@ -139,7 +159,7 @@ func _perf_enrich(report: Dictionary) -> void:
 				shadows += 1
 	var pixels := get_viewport().get_texture().get_size()
 	var window_pixels := DisplayServer.window_get_size()
-	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference})
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()]})
 
 func _perf_export(status: Label) -> void:
 	var report := {"schema":1,"note":"Process frame intervals, not GPU/presentation timestamps; engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
@@ -166,7 +186,7 @@ func _perf_dialog() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(info)
 	var scenarios := OptionButton.new()
-	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)"]:
+	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)","Ambiente global (referência A/B)"]:
 		scenarios.add_item(title_text)
 	scenarios.select(maxi(0,PERF_SCENARIOS.find(perf_scenario)))
 	content.add_child(scenarios)
@@ -497,6 +517,9 @@ func _ready() -> void:
 	atmosphere_layer.configure(level,visual_seed,weather.target_intensity)
 	add_child(atmosphere_layer)
 	add_child(environment_system)
+	spatial_ambient = SpatialAmbient.new()
+	spatial_ambient.configure(level)
+	_set_spatial_ambient_reference(false)
 	_build_lighting()
 	_build_hud()
 	_update_hud()
@@ -1056,6 +1079,8 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 	enemy.level = level
 	enemy.z_index = 2
 	add_child(enemy)
+	if not spatial_ambient_reference and is_instance_valid(spatial_ambient):
+		enemy.art.material = spatial_ambient.material
 	enemy.spit.connect(projectiles.launch)
 	if not is_boss and kind in LIVE_MONSTERS:
 		enemy.primordial_cue.connect(_primordial_cue.bind(kind=="predator"))
@@ -1549,11 +1574,13 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
-	# CanvasModulate is global: limit observer-dependent contrast until
-	# spatial indoor ambient lighting can be validated.
+	# Exterior canvas tint no longer changes with the observer's room.
+	# Local roof coverage shades each world fragment independently.
 	var exterior_ambient: Color = environment_system.ambient_for(outside,interior_tint,false,weather.target_intensity)
 	var interior_ambient: Color = environment_system.ambient_for(outside,interior_tint,true,weather.target_intensity)
-	var target_ambient := exterior_ambient.lerp(interior_ambient,0.38) if inside else exterior_ambient
+	if is_instance_valid(spatial_ambient):
+		spatial_ambient.set_ambient(exterior_ambient,interior_ambient)
+	var target_ambient := exterior_ambient.lerp(interior_ambient,0.38) if spatial_ambient_reference and inside else exterior_ambient
 	var ambient_next := ambient_light.color.lerp(target_ambient,1.0-exp(-maxf(delta,0.0)*2.0))
 	if delta>=1.0 or ambient_next.is_equal_approx(target_ambient):
 		ambient_next = target_ambient

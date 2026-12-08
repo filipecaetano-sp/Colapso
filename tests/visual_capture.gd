@@ -81,6 +81,37 @@ func _run() -> void:
 		return
 	fx_view_0956.queue_free()
 	print("PASS 0.95.6 pixel-identical persistent decal cache and redraw isolation")
+	var ambient_view_0957 := SubViewport.new()
+	ambient_view_0957.size = Vector2i(256,128)
+	ambient_view_0957.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(ambient_view_0957)
+	var ambient_rect_0957 := ColorRect.new()
+	ambient_rect_0957.size = Vector2(256,128)
+	ambient_rect_0957.color = Color(0.8,0.8,0.8,1)
+	var ambient_mask_0957 := Image.create_empty(16,8,false,Image.FORMAT_R8)
+	ambient_mask_0957.fill(Color.BLACK)
+	ambient_mask_0957.fill_rect(Rect2i(8,0,8,8),Color.WHITE)
+	var ambient_material_0957 := ShaderMaterial.new()
+	ambient_material_0957.shader = preload("res://shaders/spatial_ambient.gdshader")
+	ambient_material_0957.set_shader_parameter("indoor_mask",ImageTexture.create_from_image(ambient_mask_0957))
+	ambient_material_0957.set_shader_parameter("world_extent",Vector2(256,128))
+	ambient_material_0957.set_shader_parameter("indoor_gain",Vector3(0.7,0.7,0.7))
+	ambient_rect_0957.material = ambient_material_0957
+	ambient_view_0957.add_child(ambient_rect_0957)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var ambient_image_0957 := ambient_view_0957.get_texture().get_image()
+	if ambient_image_0957.is_empty() or ambient_image_0957.get_pixel(32,64).r-ambient_image_0957.get_pixel(224,64).r<0.12:
+		push_error("CAPTURE FAILED spatial ambient shader coverage")
+		quit(1)
+		return
+	var midpoint_0957 := ambient_image_0957.get_pixel(127,64).r
+	if midpoint_0957>=ambient_image_0957.get_pixel(32,64).r or midpoint_0957<=ambient_image_0957.get_pixel(224,64).r:
+		push_error("CAPTURE FAILED spatial ambient transition")
+		quit(1)
+		return
+	ambient_view_0957.queue_free()
+	print("PASS 0.95.7 rendered spatial ambient mask and smooth transition")
 	if scene.tactical_map.get_global_rect().position.x>30.0 or scene.weapon_panel.get_global_rect().position.y<550.0 or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
 		push_error("CAPTURE FAILED gameplay HUD bounds")
 		quit(1)

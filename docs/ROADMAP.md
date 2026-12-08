@@ -611,3 +611,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.95.6 — retenção de comandos FX persistentes
 - Cache de manchas e marcas de explosão sem modificar quantidade, duração ou pixels; referência A/B, contadores e testes de paridade. Reuso de consulta de fumaça e simplificação de cartuchos em repouso. Cadáveres mantêm física e fade existentes; cache raster, iluminação híbrida e GPU móvel ainda pendentes.
+
+
+## 0.95.7 — fundação da iluminação híbrida espacial
+- Máscara de cobertura por mapa, shader compartilhado, contraste local e luz ambiental exterior independente do observador. Mantidas luzes/sombras dinâmicas e mapas de materiais. A/B e testes adicionados; custo gráfico e fidelidade Android ainda não medidos. Cache de iluminação direta estática e oclusão de postes/salas continuam pendentes.

@@ -2227,9 +2227,32 @@ func _run() -> void:
 			return
 		previous_tints_031.append(exterior_031)
 		material_scene._update_environment_lighting(1.0,true)
-		if material_scene.ambient_light.color.get_luminance()>=exterior_031.get_luminance() or material_scene.level.nav_revision!=revision_031:
-			fail("interior lighting without geometry changes")
+		if not material_scene.ambient_light.color.is_equal_approx(exterior_031) or material_scene.level.nav_revision!=revision_031:
+			fail("observer changed global ambient or geometry")
 			return
+		var field_0957 = material_scene.spatial_ambient
+		var room_0957: Rect2 = material_scene.level.annex_rooms[0]
+		if field_0957.coverage_at(room_0957.get_center())<0.95 or field_0957.gain==Vector3.ONE:
+			fail("spatial indoor ambient coverage or gain")
+			return
+		var exterior_found_0957 := false
+		for y_0957 in range(100,material_scene.level.HEIGHT-100,80):
+			for x_0957 in range(100,material_scene.level.WIDTH-100,80):
+				var sample_0957 := Vector2(x_0957,y_0957)
+				if not material_scene.level.is_inside(sample_0957) and field_0957.coverage_at(sample_0957)<0.01:
+					exterior_found_0957 = true
+					break
+			if exterior_found_0957:
+				break
+		if not exterior_found_0957 or material_scene.level.material!=field_0957.material or material_scene.level.ground_layer.material!=field_0957.material:
+			fail("spatial ambient exterior or shader binding")
+			return
+		material_scene._set_spatial_ambient_reference(true)
+		material_scene._update_environment_lighting(1.0,true)
+		if material_scene.ambient_light.color.get_luminance()>=exterior_031.get_luminance() or material_scene.level.material!=null:
+			fail("spatial ambient A/B reference")
+			return
+		material_scene._set_spatial_ambient_reference(false)
 		material_scene.queue_free()
 		await process_frame
 	print("PASS 0.31 raster materials, bounded decals and chapter lighting")
