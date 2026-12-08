@@ -3615,6 +3615,59 @@ func _run() -> void:
 	knife_actor_090.queue_free()
 	await process_frame
 	print("PASS 0.90 knife animation lifecycle, movement speed and enlarged monsters")
+	var audit_091 = load("res://scenes/campaign_2.tscn").instantiate()
+	audit_091.profile_path = PATH
+	root.add_child(audit_091)
+	audit_091.set_physics_process(false)
+	await physics_frame
+	var operator_091 = audit_091.player
+	operator_091.cooldown = 0.0
+	var ammo_091: int = operator_091.magazines[operator_091.weapon]
+	if not audit_091.melee() or not operator_091.art.knife_pose_active():
+		fail("actual mission knife triggers visual")
+		return
+	if audit_091.shoot() or operator_091.magazines[operator_091.weapon]!=ammo_091 or not operator_091.art.knife_pose_active():
+		fail("held fire cannot cancel knife or consume ammo")
+		return
+	operator_091.art.update_art(0.33,Vector2.ZERO,Vector2.RIGHT)
+	if operator_091.art.knife_pose_active() or not audit_091.shoot():
+		fail("fire resumes after knife recovery")
+		return
+	operator_091.health = 0.0
+	audit_091.knife_left = 0.0
+	if audit_091.melee():
+		fail("downed operator cannot attack with knife")
+		return
+	operator_091.health = 100.0
+	audit_091._update_environment_lighting(1.0,false)
+	var fixture_091: PointLight2D = audit_091.scene_lights[0]
+	var old_anchor_091 := Vector2(500,500)
+	fixture_091.position = old_anchor_091
+	fixture_091.energy = 0.9
+	fixture_091.visible = true
+	var next_091: Dictionary = audit_091.selected_fixtures[0].duplicate()
+	next_091["at"] = Vector2(3300,2200)
+	audit_091.selected_fixtures[0] = next_091
+	audit_091.render_bounds_enabled = true
+	audit_091.render_view = Rect2(350,350,300,300)
+	audit_091.lighting_refresh_left = 10.0
+	audit_091._update_environment_lighting(0.016,false)
+	if not fixture_091.visible or fixture_091.position!=old_anchor_091 or fixture_091.energy>=0.9 or fixture_091.energy<=0.0:
+		fail("light fades at actual anchor instead of target visibility")
+		return
+	for tick_091 in range(20):
+		audit_091._update_environment_lighting(0.016,false)
+	if fixture_091.visible or fixture_091.position!=next_091["at"]:
+		fail("pooled light relocates only after fade")
+		return
+	audit_091.render_view = Rect2(3150,2050,300,300)
+	audit_091._update_environment_lighting(0.016,false)
+	if not fixture_091.visible or fixture_091.energy<=0.0:
+		fail("pooled source restored when camera returns")
+		return
+	audit_091.queue_free()
+	await process_frame
+	print("PASS 0.90.1 real knife input arbitration and anchored light fade")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

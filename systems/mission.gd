@@ -1036,7 +1036,7 @@ func _update_camera(delta: float,movement: Vector2,aim: Vector2) -> void:
 	camera_lead = camera_lead.lerp(desired.limit_length(86.0),minf(1.0,delta*5.0))
 	camera.position = camera_lead
 func melee() -> bool:
-	if state!="active" or not is_instance_valid(field_objectives) or knife_left>0.0:
+	if state!="active" or player.health<=0.0 or not is_instance_valid(field_objectives) or knife_left>0.0:
 		return false
 	knife_left = RunRules.KNIFE_COOLDOWN
 	knife_flash = 0.16
@@ -1061,7 +1061,6 @@ func melee() -> bool:
 func shoot() -> bool:
 	if state!="active" or not player.consume_shot():
 		return false
-	player.art.knife_pose_left = 0.0
 	var spec: Dictionary = player.weapon_spec()
 	var premium := int(premium_rounds.get(player.weapon,0))>0
 	if premium:
@@ -1411,32 +1410,41 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	local_shadow_index = -1
 	for i in range(pool.size()):
 		var fixture: PointLight2D = pool[i]
-		var visible_now := i<selected_fixtures.size()
-		if visible_now:
-			var candidate: Dictionary = selected_fixtures[i]
-			var reach := 1.85 if str(candidate["kind"])=="room" else 2.35
-			visible_now = light_intersects_view(candidate["at"],NEUTRAL_LIGHT,reach)
-		if fixture.visible!=visible_now:
-			fixture.visible = visible_now
-		var cast_shadow := fixture.visible and i==0 and shadow_quality_enabled and runtime_visual_tier==3
-		if fixture.shadow_enabled!=cast_shadow:
-			fixture.shadow_enabled = cast_shadow
-		if not fixture.visible:
-			if i>=selected_fixtures.size() and fixture.energy!=0.0:
-				fixture.energy = 0.0
+		var has_target := i<selected_fixtures.size()
+		var cast_shadow := i==0 and shadow_quality_enabled and runtime_visual_tier==3
+		if not has_target:
+			# On tier reduction or leaving a source's range, fade the actual
+			# anchor before hiding it. No target position is available.
+			fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
+			var fading_visible := fixture.energy>0.005 and light_intersects_view(fixture.position,NEUTRAL_LIGHT,fixture.texture_scale)
+			fixture.visible = fading_visible
+			fixture.shadow_enabled = fading_visible and cast_shadow
+			if fixture.shadow_enabled:
+				local_shadow_index = 0
 			continue
 		var item: Dictionary = selected_fixtures[i]
 		var new_position: Vector2 = item["at"]
 		if fixture.position!=new_position:
-			# Fade out the old anchored source before reusing its pooled node.
-			# Never teleport a live light across the map while walking.
+			# Evaluate visibility against the OLD anchor until its energy
+			# reaches zero; the next candidate may be outside the viewport.
 			if fixture.energy>0.005 and delta<0.25:
 				fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
-				if cast_shadow:
+				fixture.visible = fixture.energy>0.005 and light_intersects_view(fixture.position,NEUTRAL_LIGHT,fixture.texture_scale)
+				fixture.shadow_enabled = fixture.visible and cast_shadow
+				if fixture.shadow_enabled:
 					local_shadow_index = 0
 				continue
 			fixture.position = new_position
 			fixture.energy = 0.0
+		var reach := 1.85 if str(item["kind"])=="room" else 2.35
+		var visible_now := light_intersects_view(fixture.position,NEUTRAL_LIGHT,reach)
+		if fixture.visible!=visible_now:
+			fixture.visible = visible_now
+		cast_shadow = fixture.visible and cast_shadow
+		if fixture.shadow_enabled!=cast_shadow:
+			fixture.shadow_enabled = cast_shadow
+		if not fixture.visible:
+			continue
 		var wanted_color: Color = environment_system.fixture_color(item,tint)
 		if fixture.color!=wanted_color:
 			fixture.color = wanted_color

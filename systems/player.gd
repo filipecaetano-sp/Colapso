@@ -362,7 +362,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 		art.ability_glow = maxf(art.ability_glow,0.50)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
 func consume_shot() -> bool:
-	if health<=0.0 or not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
+	if health<=0.0 or art.knife_pose_active() or not available_weapons[weapon] or cooldown>0.0 or reload_left>0.0 or magazines[weapon]<=0:
 		return false
 	magazines[weapon] -= 1
 	cooldown = float(weapon_spec()["interval"])

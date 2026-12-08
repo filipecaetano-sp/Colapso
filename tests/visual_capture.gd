@@ -116,6 +116,25 @@ func _run() -> void:
 		quit(1)
 		return
 	scene.player.art.reset_operator_knockdown()
+	for slot_091 in ["helmet","vest","boots"]:
+		scene.player.set_equipment(slot_091,false)
+	scene.player.art.update_art(0.25,Vector2.DOWN,Vector2.RIGHT)
+	scene.player.art.begin_knife(0.0)
+	var previous_phase_091 := 0.0
+	for phase_091 in [0.20,0.44,0.70]:
+		scene.player.art.update_art((phase_091-previous_phase_091)*scene.player.art.KNIFE_POSE_DURATION,Vector2.DOWN,Vector2.RIGHT)
+		previous_phase_091 = phase_091
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var knife_frame_091 := root.get_texture().get_image()
+		if knife_frame_091.is_empty() or knife_frame_091.save_png(out.path_join("operator_knife_%d.png" % int(round(phase_091*100.0))))!=OK:
+			push_error("CAPTURE FAILED knife animation phase")
+			quit(1)
+			return
+	scene.player.art.clear_weapon_animation()
+	for slot_091 in ["helmet","vest","boots"]:
+		scene.player.set_equipment(slot_091,true)
+	print("PASS 0.90.1 three knife animation captures without armor")
 	print("PASS 0.65 operator downed gameplay capture")
 	print("PASS 0.87 operator independent strafe and pistol downed capture")
 	scene.player.select_weapon(previous_weapon_064)
