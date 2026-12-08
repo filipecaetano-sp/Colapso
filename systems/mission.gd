@@ -304,7 +304,10 @@ func _physics_process(delta: float) -> void:
 		vip.advance(delta)
 	for enemy in enemies:
 		if is_instance_valid(enemy) and not enemy.dead and enemy.windup<=0.0 and enemy.charge_left<=0.0:
-			enemy.target = vip if is_instance_valid(vip) and vip.released and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+45.0<enemy.position.distance_to(player.position) else player
+			# Hysteresis prevents repeated route resets while escort and player
+			# are nearly equidistant. A downed escort is no longer a target.
+			var vip_margin := -15.0 if enemy.target==vip else 45.0
+			enemy.target = vip if is_instance_valid(vip) and vip.released and vip.health>0.0 and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+vip_margin<enemy.position.distance_to(player.position) else player
 	horde.refresh(delta,enemies)
 	var nearby_threats := 0
 	for candidate in enemies:
@@ -520,7 +523,8 @@ func _advance_boss_reinforcements(delta: float) -> void:
 	boss_reinforcement_timer = 1.0 if boss_reinforcement_pending>0 else 3.0
 
 func _spawn_horde_pack(intensity: int) -> void:
-	var planned := Horde.pack_size(intensity,_quota()-sector_spawned,enemies.size())
+	var pressure_value: float = horde.effective_pressure(director.pressure if mission_mode=="endless" else 1.0)
+	var planned := Horde.surge_pack_size(intensity,_quota()-sector_spawned,enemies.size(),pressure_value)
 	var before := sector_spawned
 	for i in range(planned):
 		var kind := ""
@@ -532,7 +536,6 @@ func _spawn_horde_pack(intensity: int) -> void:
 		spawn_enemy(kind)
 		if sector_spawned==previous:
 			break
-	var pressure_value: float = horde.effective_pressure(director.pressure if mission_mode=="endless" else 1.0)
 	spawn_timer = 0.25 if sector_spawned==before else Horde.pack_interval(intensity,pressure_value,enemies.size())
  
 func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE,concealed_only: bool=false) -> Vector2:
@@ -542,6 +545,10 @@ func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE
 	var origin: Vector2 = player.position
 	# Camera coverage is in world coordinates. Prefer concealed/offscreen
 	# entries rather than visibly materializing a pack beside the player.
+	var octant_counts: Array[int] = [0,0,0,0,0,0,0,0]
+	for active in enemies:
+		if is_instance_valid(active) and not active.dead and active.position.distance_squared_to(origin)<Horde.MAX_SPAWN_DISTANCE*Horde.MAX_SPAWN_DISTANCE:
+			octant_counts[Horde.spawn_octant(origin,active.position)] += 1
 	var camera_size: Vector2 = get_viewport_rect().size/camera.zoom
 	var camera_rect := Rect2(camera.get_screen_center_position()-camera_size*0.5,camera_size).grow(60.0)
 	for point_value in candidates:
@@ -568,7 +575,8 @@ func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE
 		var offscreen := not camera_rect.has_point(point)
 		if concealed_only and not hidden and not offscreen:
 			continue
-		var score := -float(separation)*80.0-float(local_density)*48.0+minf(distance,900.0)*0.10+(100.0 if hidden else 0.0)+(65.0 if offscreen else 0.0)+rng.randf_range(0.0,12.0)
+		var crowd_cost := Horde.entry_crowd_cost(octant_counts[octant],octant_counts[posmod(octant-1,8)]+octant_counts[posmod(octant+1,8)])
+		var score := -float(separation)*80.0-float(local_density)*48.0-crowd_cost+minf(distance,900.0)*0.10+(100.0 if hidden else 0.0)+(65.0 if offscreen else 0.0)+rng.randf_range(0.0,12.0)
 		scored.append({"point":point,"score":score,"octant":octant})
 	scored.sort_custom(func(left: Dictionary,right: Dictionary) -> bool: return float(left["score"])>float(right["score"]))
 	for entry in scored:
@@ -696,6 +704,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 		enemy.variant = kind
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
+	enemy.horde_coordinator = horde
 	enemy.ambient_encounter = ambient
 	enemy.reinforcement_encounter = reinforcement
 	next_horde_slot += 1

@@ -21,6 +21,10 @@ const MAX_RUBBLE := 64
 const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
 const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood","server":"metal","machine":"metal","sofa":"wood","pallet":"wood"}
 var nav_revision := 0
+const ROUTE_CACHE_LIMIT := 384
+var route_cache := {}
+var route_cache_hits := 0
+var route_cache_misses := 0
 # Real 2D occluders follow the physical body transform, including movable cover.
 const SHADOW_RADIUS := 1100.0
 const MAX_ACTIVE_OCCLUDERS := 96
@@ -529,6 +533,7 @@ func _ready() -> void:
 	nav.offset = Vector2(CELL/2.0,CELL/2.0)
 	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	nav.update()
+	route_cache.clear()
 	_wall(Rect2(0,0,WIDTH,40))
 	_wall(Rect2(0,HEIGHT-40,WIDTH,40))
 	_wall(Rect2(0,0,40,HEIGHT))
@@ -883,6 +888,7 @@ func _body(rect: Rect2) -> StaticBody2D:
 	_add_shadow_occluder(body,rect.size)
 	return body
 func _mark(rect: Rect2,solid: bool) -> void:
+	route_cache.clear()
 	var expanded := rect.grow(22.0)
 	for y in range(maxi(0,floori(expanded.position.y/CELL)),mini(HEIGHT/CELL,ceili(expanded.end.y/CELL))):
 		for x in range(maxi(0,floori(expanded.position.x/CELL)),mini(WIDTH/CELL,ceili(expanded.end.x/CELL))):
@@ -1033,6 +1039,7 @@ func open_door(sector: int) -> void:
 	queue_redraw()
 func _rebuild_obstacles() -> void:
 	nav_revision += 1
+	route_cache.clear()
 	for wall in angled_walls:
 		_mark_angled_wall(wall["a"],wall["b"])
 	for rect in walls:
@@ -1097,7 +1104,19 @@ func path_between(from: Vector2,to: Vector2) -> PackedVector2Array:
 	var b := _nearest_free(Vector2i(floori(to.x/CELL),floori(to.y/CELL)))
 	if not nav.is_in_boundsv(a) or not nav.is_in_boundsv(b):
 		return PackedVector2Array()
-	return nav.get_point_path(a,b)
+	# Exact snapped cell pair; cached failures are invalidated on geometry
+	# changes too. Copy before handing out a mutable waypoint sequence.
+	var key := Vector4i(a.x,a.y,b.x,b.y)
+	if route_cache.has(key):
+		route_cache_hits += 1
+		var cached: PackedVector2Array = route_cache[key]
+		return cached.duplicate()
+	route_cache_misses += 1
+	var result := nav.get_point_path(a,b)
+	if route_cache.size()>=ROUTE_CACHE_LIMIT:
+		route_cache.clear()
+	route_cache[key] = result.duplicate()
+	return result
 func _draw() -> void:
 	_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT))
 	if not world_plan.is_empty():

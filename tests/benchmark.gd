@@ -20,6 +20,7 @@ func _run() -> void:
 			enemy.target = scene.player
 			enemy.level = scene.level
 			enemy.horde_slot = i
+			enemy.horde_coordinator = scene.horde
 			enemy.position = Vector2(160.0+float(i%8)*120.0,530.0+float(i/8)*70.0)
 			scene.add_child(enemy)
 			enemy.spit.connect(scene.projectiles.launch)
@@ -48,7 +49,15 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.level.route_cache.size()>scene.level.ROUTE_CACHE_LIMIT:
+				push_error("BENCHMARK FAILED route cache capacity")
+				quit(1)
+				return
 			for enemy in scene.enemies:
+				if not enemy.recovery_heading.is_finite() or enemy.recovery_heading.length()>1.001 or enemy.recovery_time<0.0 or enemy.recovery_time>0.301:
+					push_error("BENCHMARK FAILED recovery state")
+					quit(1)
+					return
 				if enemy.behavior_role=="standard":
 					push_error("BENCHMARK FAILED missing live personality")
 					quit(1)
@@ -69,7 +78,7 @@ func _run() -> void:
 		var sum := 0.0
 		for value in times:
 			sum += value
-		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"roster":"75% Predator / 25% Primordial","note":"Headless Linux CPU simulation, not Android FPS"}
+		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"route_cache_hits":scene.level.route_cache_hits,"route_cache_misses":scene.level.route_cache_misses,"roster":"75% Predator / 25% Primordial","note":"Headless Linux CPU simulation, not Android FPS"}
 		output.append(row)
 		print("BENCHMARK ",JSON.stringify(row))
 		scene.queue_free()

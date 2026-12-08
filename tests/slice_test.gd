@@ -981,6 +981,87 @@ func _run() -> void:
 	support_scene_073.queue_free()
 	await process_frame
 	print("PASS 0.73 close crowd support, side choice and live release")
+	var test_horde_074 = horde_script.new()
+	if horde_script.surge_pack_size(4,180,0,1.25)!=10 or horde_script.surge_pack_size(4,180,0,1.0)!=8 or horde_script.surge_pack_size(4,1,0,1.25)!=1 or horde_script.surge_pack_size(4,180,64,1.25)!=0:
+		fail("surge pack bounded by pressure and quotas")
+		return
+	if horde_script.entry_crowd_cost(3,2)<=horde_script.entry_crowd_cost(1,2) or horde_script.entry_crowd_cost(1,3)<=horde_script.entry_crowd_cost(1,0):
+		fail("spawn direction saturation penalty")
+		return
+	var headings_074: Array[Vector2] = horde_script.recovery_headings(Vector2.RIGHT,0)
+	if headings_074.size()!=6 or not horde_script.recovery_headings(Vector2.ZERO,0).is_empty():
+		fail("bounded local recovery candidates")
+		return
+	for heading_074 in headings_074:
+		if not is_equal_approx(heading_074.length(),1.0) or heading_074.dot(Vector2.RIGHT)<=0.0:
+			fail("recovery must maintain forward progress")
+			return
+	var scene_074 = load("res://scenes/mission.tscn").instantiate()
+	scene_074.profile_path = PATH
+	root.add_child(scene_074)
+	scene_074.set_physics_process(false)
+	scene_074.player.position = Vector2(850,640)
+	await physics_frame
+	for i_074 in range(4):
+		scene_074.spawn_enemy("predator")
+	if scene_074.enemies.size()!=4:
+		fail("coordination fixture")
+		return
+	var victim_074: Node2D = scene_074.player
+	for i_074 in range(4):
+		var actor_074 = scene_074.enemies[i_074]
+		actor_074.position = victim_074.position+Vector2(-80.0-float(i_074)*10.0,0)
+		actor_074.attack_target = victim_074
+	test_horde_074.refresh(0.2,scene_074.enemies)
+	var first_074 = scene_074.enemies[0]
+	var second_074 = scene_074.enemies[1]
+	var third_074 = scene_074.enemies[2]
+	first_074.windup = 0.5
+	second_074.windup = 0.5
+	if test_horde_074.can_commit_attack(third_074,victim_074):
+		fail("same-direction attack saturation")
+		return
+	third_074.position = victim_074.position+Vector2(80,0)
+	if not test_horde_074.can_commit_attack(third_074,victim_074):
+		fail("other direction can attack")
+		return
+	third_074.position = victim_074.position+Vector2(-100,0)
+	first_074.windup = 0.0
+	if not test_horde_074.can_commit_attack(third_074,victim_074):
+		fail("attack reservation releases immediately")
+		return
+	var cover_074 := Node2D.new()
+	scene_074.add_child(cover_074)
+	first_074.breach_target = cover_074
+	second_074.breach_target = cover_074
+	first_074.breach_left = 0.4
+	second_074.breach_left = 0.4
+	if test_horde_074.can_commit_breach(third_074,cover_074):
+		fail("breach reservation cap")
+		return
+	first_074.breach_left = 0.0
+	if not test_horde_074.can_commit_breach(third_074,cover_074):
+		fail("breach reservation release")
+		return
+	var cache_start_074 := Vector2(470,640)
+	var cache_end_074 := Vector2(650,640)
+	var initial_route_074: PackedVector2Array = scene_074.level.path_between(cache_start_074,cache_end_074)
+	var hits_074: int = scene_074.level.route_cache_hits
+	var cached_route_074: PackedVector2Array = scene_074.level.path_between(cache_start_074,cache_end_074)
+	if initial_route_074.is_empty() or cached_route_074!=initial_route_074 or scene_074.level.route_cache_hits!=hits_074+1:
+		fail("exact route cache reuse")
+		return
+	cached_route_074.clear()
+	if scene_074.level.path_between(cache_start_074,cache_end_074)!=initial_route_074:
+		fail("route cache mutation isolation")
+		return
+	scene_074.level._rebuild_obstacles()
+	if not scene_074.level.route_cache.is_empty():
+		fail("geometry invalidates shared routes")
+		return
+	scene_074.queue_free()
+	await process_frame
+	print("PASS 0.74 coordinated attacks, breaches, recovery, surge and route cache")
 	var exploration_068 = horde_script.new()
 	exploration_068.advance_exploration(1.0,180.0)
 	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):

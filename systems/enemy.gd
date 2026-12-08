@@ -85,6 +85,9 @@ var crowd_steering := Vector2.ZERO
 var crowd_follow_factor := 1.0
 var crowd_lane_heading := Vector2.ZERO
 var crowd_support := Vector2.ZERO
+var horde_coordinator: RefCounted
+var recovery_heading := Vector2.ZERO
+var recovery_time := 0.0
 var flank_offset := Vector2.ZERO
 var attack_target: Node2D
 var previous_target: Node2D
@@ -174,6 +177,8 @@ func _try_breach(diff: Vector2) -> bool:
 	var hit := _breach_ray(heading)
 	if hit.is_empty() or not level.can_enemy_breach(hit.get("collider")):
 		return false
+	if is_instance_valid(horde_coordinator) and not horde_coordinator.can_commit_breach(self,hit["collider"]):
+		return false
 	breach_target = hit["collider"]
 	breach_heading = heading
 	breach_left = 0.65 if kind=="brute" else 0.36
@@ -181,6 +186,20 @@ func _try_breach(diff: Vector2) -> bool:
 	art.begin_attack(breach_left,breach_heading,1)
 	primordial_cue.emit(global_position,"windup",1,breach_heading)
 	return true
+
+# Local recovery never replaces an unreachable navigation route, crosses
+# a wall, or teleports an actor. test_move also respects crowd colliders.
+func _recovery_clear(heading: Vector2) -> bool:
+	if heading.length_squared()<0.01:
+		return false
+	var endpoint := global_position+heading*28.0
+	return level.spawn_cell_clear(endpoint) and not test_move(global_transform,heading*18.0) and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,endpoint,1)).is_empty()
+
+func _select_recovery(forward: Vector2) -> Vector2:
+	for heading in Horde.recovery_headings(forward,horde_slot):
+		if _recovery_clear(heading):
+			return heading
+	return Vector2.ZERO
 
 func advance(delta: float) -> void:
 	if dead or not is_instance_valid(target):
@@ -200,6 +219,8 @@ func advance(delta: float) -> void:
 		path.clear()
 		flank_offset = Vector2.ZERO
 		crowd_support = Vector2.ZERO
+		recovery_time = 0.0
+		recovery_heading = Vector2.ZERO
 		last_route_target = Vector2.INF
 		nav_timer = 0.0
 	var diff: Vector2 = target.global_position-global_position
@@ -275,6 +296,8 @@ func advance(delta: float) -> void:
 	if known_nav_revision!=level.nav_revision:
 		known_nav_revision = level.nav_revision
 		nav_timer = 0.0
+		recovery_time = 0.0
+		recovery_heading = Vector2.ZERO
 	var visible := _clear_attack()
 	if nav_timer <= 0.0:
 		var destination: Vector2 = target.global_position
@@ -306,7 +329,14 @@ func advance(delta: float) -> void:
 	if direction.dot(crowd_lane_heading)>0.7 and diff.length()>90.0:
 		following = crowd_follow_factor
 	var supporting := false
-	if visible and diff.length()>=72.0 and diff.length()<=150.0 and crowd_support.length_squared()>0.5 and crowd_support.dot(diff.normalized())>0.15:
+	recovery_time = maxf(0.0,recovery_time-delta)
+	if recovery_time>0.0 and direction.length_squared()>0.01 and diff.length()>65.0 and recovery_heading.dot(direction)>0.05 and _recovery_clear(recovery_heading):
+		direction = recovery_heading
+		following = 0.78
+		supporting = true
+	else:
+		recovery_time = 0.0
+	if not supporting and visible and diff.length()>=72.0 and diff.length()<=150.0 and crowd_support.length_squared()>0.5 and crowd_support.dot(diff.normalized())>0.15:
 		# A wall or blocked grid cell cancels the maneuver, leaving normal
 		# collision-resolved pursuit intact. Do not override attack range.
 		var side_point := global_position+crowd_support*48.0
@@ -332,10 +362,15 @@ func advance(delta: float) -> void:
 		velocity = velocity.move_toward(desired,delta*speed*acceleration)
 	var before_move := global_position
 	move_and_slide()
-	if desired.length()>10.0 and global_position.distance_to(before_move)<delta*desired.length()*0.12:
+	var actual_motion := global_position-before_move
+	if desired.length()>10.0 and actual_motion.dot(desired.normalized())<delta*desired.length()*0.12:
 		stuck += delta
-		if stuck>0.35:
+		var retry_after := 0.70 if following<0.72 else 0.35
+		if stuck>retry_after:
 			nav_timer = 0.0
+			if diff.length()>65.0 and (visible or not path.is_empty()) and behavior_role!="standard":
+				recovery_heading = _select_recovery(direction)
+				recovery_time = 0.30 if recovery_heading.length_squared()>0.01 else 0.0
 			stuck = 0.0
 	else:
 		stuck = 0.0
@@ -353,6 +388,8 @@ func advance(delta: float) -> void:
 	diff = target.global_position-global_position
 	art.update_art(delta,travel_velocity/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
+		if is_directional_fighter() and is_instance_valid(horde_coordinator) and not horde_coordinator.can_commit_attack(self,target):
+			return
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
 		attack_target = target

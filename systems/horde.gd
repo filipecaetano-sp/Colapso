@@ -12,6 +12,55 @@ const AMBUSH_ZONE_SIZE := 420.0
 const AMBUSH_WALK_DISTANCE := 180.0
 const AMBUSH_COOLDOWN := 7.0
 const AMBUSH_MAX_ACTIVE := 10
+const MAX_COMMITTED_ATTACKS := 6
+const MAX_ATTACKS_PER_SECTOR := 2
+const MAX_BREACHERS := 2
+const SURGE_MAX_PACK := 10
+var combat_roster: Array = []
+
+# Reservations are read from live windups, not persistent tokens. Death,
+# interruption and retargeting cannot leak a reservation.
+func can_commit_attack(actor, victim: Node2D) -> bool:
+	if not is_instance_valid(victim):
+		return false
+	var sector := spawn_octant(victim.global_position,actor.global_position)
+	var total := 0
+	var same_sector := 0
+	for other in combat_roster:
+		if other==actor or not is_instance_valid(other) or other.dead or other.behavior_role=="standard" or other.windup<=0.0 or other.attack_target!=victim:
+			continue
+		total += 1
+		if spawn_octant(victim.global_position,other.global_position)==sector:
+			same_sector += 1
+	return total<MAX_COMMITTED_ATTACKS and same_sector<MAX_ATTACKS_PER_SECTOR
+
+func can_commit_breach(actor,body: Object) -> bool:
+	if not is_instance_valid(body):
+		return false
+	var total := 0
+	for other in combat_roster:
+		if other!=actor and is_instance_valid(other) and not other.dead and other.breach_left>0.0 and other.breach_target==body:
+			total += 1
+	return total<MAX_BREACHERS
+
+static func recovery_headings(forward: Vector2,slot: int) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	if forward.length_squared()<0.01:
+		return result
+	var side := -1.0 if posmod(slot,2)==0 else 1.0
+	for angle in [0.65,1.15,1.45]:
+		result.append(forward.normalized().rotated(float(angle)*side))
+		result.append(forward.normalized().rotated(-float(angle)*side))
+	return result
+
+static func surge_pack_size(intensity: int,remaining_count: int,active_count: int,pressure: float) -> int:
+	var base := pack_size(intensity,remaining_count,active_count)
+	if intensity>=3 and pressure>=1.12 and active_count<32:
+		return maxi(0,mini(SURGE_MAX_PACK,mini(base+2,mini(remaining_count,MAX_ACTIVE-active_count))))
+	return base
+
+static func entry_crowd_cost(count: int,adjacent: int) -> float:
+	return float(maxi(0,count))*24.0+float(maxi(0,adjacent))*8.0
 var exploration_distance := 0.0
 var exploration_cooldown := 0.0
 var visited_ambush_zones := {}
@@ -191,6 +240,7 @@ static func approach_offset(kind: String,slot: int,from: Vector2,to: Vector2) ->
 	return forward.orthogonal()*side*radius
 
 func refresh(delta: float,enemies: Array) -> void:
+	combat_roster = enemies
 	remaining -= delta
 	if remaining>0.0 and last_count==enemies.size():
 		return
