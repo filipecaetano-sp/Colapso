@@ -879,6 +879,9 @@ func _run() -> void:
 		return
 	var follower_070 = queue_scene_070.enemies[0]
 	var leader_070 = queue_scene_070.enemies[1]
+	if follower_070.behavior_role!="pursuer" or leader_070.behavior_role!="flank_left":
+		fail("live spawned monster personalities")
+		return
 	follower_070.position = Vector2(470,640)
 	leader_070.position = Vector2(500,640)
 	follower_070.path = PackedVector2Array([Vector2(650,640)])
@@ -895,6 +898,38 @@ func _run() -> void:
 	queue_scene_070.queue_free()
 	await process_frame
 	print("PASS 0.70 lane following, corner heading and live queue release")
+	var roles_071 := {}
+	for slot_071 in range(8):
+		roles_071[horde_script.behavior_role("predator",slot_071)] = true
+	if roles_071.size()!=5 or horde_script.behavior_role("brute",0)!="breaker" or horde_script.behavior_role("brute",1)!="juggernaut":
+		fail("stable monster personality distribution")
+		return
+	var intercept_071: Vector2 = horde_script.behavior_offset("interceptor","predator",3,Vector2.ZERO,Vector2(350,0),Vector2(0,300))
+	if not intercept_071.is_equal_approx(Vector2(0,110)) or horde_script.behavior_offset("interceptor","predator",3,Vector2.ZERO,Vector2(100,0),Vector2(0,300))!=Vector2.ZERO:
+		fail("bounded interception and close convergence")
+		return
+	if horde_script.pursuit_speed_factor("stalker",300.0)!=0.84 or horde_script.pursuit_speed_factor("stalker",100.0)!=1.0:
+		fail("stalker distant pace and close aggression")
+		return
+	var pacing_071 = horde_script.new()
+	pacing_071.advance_pacing(0.1,0.1,20,0.0)
+	if pacing_071.live_pressure<0.989:
+		fail("pacing cannot change abruptly")
+		return
+	pacing_071.advance_pacing(10.0,0.1,20,0.0)
+	if not is_equal_approx(pacing_071.live_pressure,0.78) or pacing_071.pacing_phase!="recovery" or pacing_071.effective_pressure(0.78)<0.78:
+		fail("bounded recovery pacing")
+		return
+	pacing_071.advance_pacing(10.0,1.0,0,1.0)
+	if not is_equal_approx(pacing_071.live_pressure,1.25) or pacing_071.pacing_phase!="assault" or pacing_071.effective_pressure(1.30)>1.30:
+		fail("bounded assault pacing")
+		return
+	var ammo_071 = horde_script.new()
+	ammo_071.advance_pacing(10.0,1.0,0,0.05)
+	if ammo_071.live_pressure>=pacing_071.live_pressure:
+		fail("ammo shortage moderates spawn cadence")
+		return
+	print("PASS 0.71 stable monster roles, bounded interception and smoothed ammo-aware pacing")
 	var exploration_068 = horde_script.new()
 	exploration_068.advance_exploration(1.0,180.0)
 	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):

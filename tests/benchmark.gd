@@ -44,7 +44,15 @@ func _run() -> void:
 			var cost := float(Time.get_ticks_usec()-start)/1000.0
 			if i>=WARMUP:
 				times.append(cost)
+			if not is_finite(scene.horde.live_pressure) or scene.horde.live_pressure<0.779 or scene.horde.live_pressure>1.251:
+				push_error("BENCHMARK FAILED live pacing bound")
+				quit(1)
+				return
 			for enemy in scene.enemies:
+				if enemy.behavior_role=="standard":
+					push_error("BENCHMARK FAILED missing live personality")
+					quit(1)
+					return
 				if not is_finite(enemy.crowd_follow_factor) or enemy.crowd_follow_factor<0.319 or enemy.crowd_follow_factor>1.001:
 					push_error("BENCHMARK FAILED queue factor bound")
 					quit(1)

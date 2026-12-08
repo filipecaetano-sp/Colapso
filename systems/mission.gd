@@ -306,6 +306,12 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(enemy) and not enemy.dead and enemy.windup<=0.0 and enemy.charge_left<=0.0:
 			enemy.target = vip if is_instance_valid(vip) and vip.released and enemy.kind!="spitter" and enemy.position.distance_to(vip.position)+45.0<enemy.position.distance_to(player.position) else player
 	horde.refresh(delta,enemies)
+	var nearby_threats := 0
+	for candidate in enemies:
+		if is_instance_valid(candidate) and not candidate.dead and candidate.position.distance_squared_to(player.position)<220.0*220.0:
+			nearby_threats += 1
+	var ammo_fraction := float(player.magazines[player.weapon]+player.reserves[player.weapon])/maxf(1.0,float(player.weapon_spec()["capacity"])*3.0)
+	horde.advance_pacing(delta,player.health/100.0,nearby_threats,ammo_fraction)
 	for enemy in enemies.duplicate():
 		if is_instance_valid(enemy) and not enemy.dead:
 			var burn: float = enemy.advance_status(delta)
@@ -526,11 +532,7 @@ func _spawn_horde_pack(intensity: int) -> void:
 		spawn_enemy(kind)
 		if sector_spawned==previous:
 			break
-	var nearby := 0
-	for enemy in enemies:
-		if is_instance_valid(enemy) and not enemy.dead and enemy.position.distance_squared_to(player.position)<220.0*220.0:
-			nearby += 1
-	var pressure_value: float = director.pressure if mission_mode=="endless" else Horde.combat_pressure(player.health/100.0,nearby)
+	var pressure_value: float = horde.effective_pressure(director.pressure if mission_mode=="endless" else 1.0)
 	spawn_timer = 0.25 if sector_spawned==before else Horde.pack_interval(intensity,pressure_value,enemies.size())
  
 func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE,concealed_only: bool=false) -> Vector2:

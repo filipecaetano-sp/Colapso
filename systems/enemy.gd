@@ -1,5 +1,6 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
+const Horde = preload("res://systems/horde.gd")
 const TYPES = {"predator":{"hp":54.0,"speed":125.0,"damage":8.0},"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
 var kind := "walker"
 var health := 54.0
@@ -69,6 +70,7 @@ var stuck := 0.0
 var charge_left := 0.0
 var impact_meter := 0.0
 var horde_slot := 0
+var behavior_role := "standard"
 var ambient_encounter := false
 var reinforcement_encounter := false
 var breach_target: Object
@@ -145,6 +147,7 @@ func _ready() -> void:
 	art.kind = kind
 	configure_actor_art()
 	add_child(art)
+	behavior_role = "standard" if art.boss_skin else Horde.behavior_role(kind,horde_slot)
 
 func configure_actor_art() -> void:
 	pass
@@ -274,7 +277,9 @@ func advance(delta: float) -> void:
 		direction = global_position.direction_to(path[0])
 	elif visible:
 		direction = diff.normalized()
-	if not visible and (path.is_empty() or stuck>0.20) and _try_breach(diff):
+	# Breakers prioritize nearby destructible cover instead of taking
+	# a long detour. Other roles retain the blocked-route breach rule.
+	if not visible and (path.is_empty() or stuck>0.20 or behavior_role=="breaker") and _try_breach(diff):
 		return
 	var following := 1.0
 	if direction.dot(crowd_lane_heading)>0.7 and diff.length()>90.0:
@@ -286,7 +291,8 @@ func advance(delta: float) -> void:
 		if blended.dot(direction)>0.25 and level.spawn_cell_clear(global_position+blended*36.0):
 			direction = blended
 	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
-	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following if diff.length()>stop_distance else Vector2.ZERO
+	var pace := Horde.pursuit_speed_factor(behavior_role,diff.length())
+	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following*pace if diff.length()>stop_distance else Vector2.ZERO
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:

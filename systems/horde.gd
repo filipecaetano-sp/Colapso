@@ -17,6 +17,46 @@ var exploration_cooldown := 0.0
 var visited_ambush_zones := {}
 var noise_charge := 0.0
 var noise_origin := Vector2.ZERO
+var live_pressure := 1.0
+var pacing_phase := "sustained"
+
+# Cadence only: no hidden damage, health or quota changes. Smooth changes
+# so one hit or reload cannot instantly accelerate/decelerate the horde.
+func advance_pacing(delta: float,health: float,nearby: int,ammo_fraction: float) -> void:
+	var desired := combat_pressure(health,nearby)
+	if ammo_fraction<0.20:
+		desired -= 0.14
+	desired = clampf(desired,0.78,1.25)
+	live_pressure = move_toward(live_pressure,desired,maxf(delta,0.0)*0.10)
+	pacing_phase = "recovery" if live_pressure<0.91 else ("assault" if live_pressure>1.12 else "sustained")
+
+func effective_pressure(wave_pressure: float=1.0) -> float:
+	return clampf(live_pressure*wave_pressure,0.78,1.30)
+
+static func behavior_role(kind: String,slot: int) -> String:
+	if kind=="predator":
+		match posmod(slot,8):
+			0,4: return "pursuer"
+			1,5: return "flank_left"
+			2,6: return "flank_right"
+			3: return "interceptor"
+			7: return "stalker"
+	if kind=="brute":
+		return "breaker" if posmod(slot,2)==0 else "juggernaut"
+	return "standard"
+
+static func behavior_offset(role: String,kind: String,slot: int,at: Vector2,destination: Vector2,target_velocity: Vector2) -> Vector2:
+	if at.distance_to(destination)<150.0:
+		return Vector2.ZERO
+	if role=="interceptor":
+		return (target_velocity*0.55).limit_length(110.0)
+	if role=="stalker":
+		return approach_offset(kind,slot,at,destination)*0.60
+	return approach_offset(kind,slot,at,destination)
+
+static func pursuit_speed_factor(role: String,distance: float) -> float:
+	# Stalkers approach more cautiously before joining close combat.
+	return 0.84 if role=="stalker" and distance>180.0 else 1.0
 
 func register_noise(at: Vector2,strength: float) -> void:
 	noise_origin = at
@@ -156,6 +196,9 @@ func refresh(delta: float,enemies: Array) -> void:
 			enemy.crowd_follow_factor = following_factor(enemy.global_position,heading,neighbors)
 			# Packed followers use their leader's route direction rather
 			# than repeatedly selecting competing lateral goals.
-			enemy.flank_offset = approach_offset(enemy.kind,enemy.horde_slot,enemy.global_position,destination) if enemy.crowd_follow_factor>0.72 else Vector2.ZERO
+			var target_velocity := Vector2.ZERO
+			if enemy.target is CharacterBody2D:
+				target_velocity = enemy.target.velocity
+			enemy.flank_offset = behavior_offset(enemy.behavior_role,enemy.kind,enemy.horde_slot,enemy.global_position,destination,target_velocity) if enemy.crowd_follow_factor>0.72 else Vector2.ZERO
 		else:
 			enemy.flank_offset = Vector2.ZERO
