@@ -183,12 +183,14 @@ jobs:
           export COLAPSO_REQUIRE_SURVIVOR=1
           export COLAPSO_REQUIRE_OPERATOR=1
           # Fail immediately on invalid scripts rather than waiting for a timed-out SceneTree.
-          for script in systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/run_rules.gd systems/multiplayer_lobby.gd tests/slice_test.gd; do
+          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd tests/slice_test.gd tests/renderer_benchmark.gd; do
             godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
           done
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
           timeout 150 godot --headless --path . --script res://tests/slice_test.gd 2>&1 | tee /tmp/godot-slice.log
           grep -F "PASS 2D slice movement, multitouch, combat, reload, navigation, sectors and persistence" /tmp/godot-slice.log
+          grep -F "PASS 0.96.2 twin-stick inner aim, outer fire, hysteresis and touch reacquisition" /tmp/godot-slice.log
+          grep -F "PASS 0.96.2 grazing projectile hit and independent RID exclusion" /tmp/godot-slice.log
           grep -F "PASS 0.9 licensed survivor: 17 sequences, 135 textures" /tmp/godot-slice.log
           grep -F "PASS 0.9 directional movement and safe operation spawn" /tmp/godot-slice.log
           grep -F "PASS 0.10 distinct operation environments and routes" /tmp/godot-slice.log

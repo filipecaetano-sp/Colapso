@@ -51,33 +51,36 @@ func _run() -> void:
 	var touch := InputEventScreenTouch.new()
 	touch.index = 1
 	touch.pressed = true
-	touch.position = Vector2(110,600)
+	var stick_transform: Transform2D = scene.controls.get_global_transform_with_canvas()
+	var left_center: Vector2 = scene.controls.stick_center(0)
+	var right_center: Vector2 = scene.controls.stick_center(1)
+	touch.position = stick_transform*left_center
 	scene.controls._unhandled_input(touch)
 	touch.index = 2
-	touch.position = Vector2(1160,600)
+	touch.position = stick_transform*right_center
 	scene.controls._unhandled_input(touch)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 1
-	drag.position = Vector2(176,600)
+	drag.position = stick_transform*(left_center+Vector2.RIGHT*scene.controls.RADIUS)
 	scene.controls._unhandled_input(drag)
 	drag.index = 2
-	drag.position = Vector2(1160,534)
+	drag.position = stick_transform*(right_center+Vector2.UP*scene.controls.RADIUS)
 	scene.controls._unhandled_input(drag)
 	if scene.controls.movement.x<0.9 or scene.controls.aim.y> -0.9 or not scene.controls.aiming:
 		fail("independent multitouch axes")
 		return
 	var center_right: Vector2 = scene.controls.right_origin
-	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.45
+	drag.position = stick_transform*(center_right+Vector2.RIGHT*scene.controls.RADIUS*0.45)
 	scene.controls._input(drag)
-	if scene.controls.aiming or scene.controls.aim!=Vector2.RIGHT:
+	if scene.controls.aiming or not scene.controls.aim.is_equal_approx(Vector2.RIGHT):
 		fail("inner aim ring stops firing without losing aim")
 		return
-	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.85
+	drag.position = stick_transform*(center_right+Vector2.RIGHT*scene.controls.RADIUS*0.85)
 	scene.controls._input(drag)
 	if not scene.controls.aiming:
 		fail("outer ring fires")
 		return
-	drag.position = center_right+Vector2.RIGHT*scene.controls.RADIUS*0.65
+	drag.position = stick_transform*(center_right+Vector2.RIGHT*scene.controls.RADIUS*0.65)
 	scene.controls._input(drag)
 	if not scene.controls.aiming:
 		fail("fire hysteresis")
@@ -87,7 +90,21 @@ func _run() -> void:
 	if scene.controls.aiming or scene.controls.movement.x<0.9:
 		fail("independent touch release")
 		return
+	# A new finger can acquire the right stick again without moving the left.
+	touch.pressed = true
+	touch.index = 3
+	touch.position = stick_transform*right_center
+	scene.controls._unhandled_input(touch)
+	if scene.controls.right_id!=3 or scene.controls.aiming or scene.controls.left_id!=1:
+		fail("right stick reacquisition")
+		return
+	touch.canceled = true
+	scene.controls._input(touch)
+	if scene.controls.right_id!=-1 or scene.controls.aiming:
+		fail("cancelled touch clears aim and fire")
+		return
 	scene.controls.reset()
+	print("PASS 0.96.2 twin-stick inner aim, outer fire, hysteresis and touch reacquisition")
 	var before: Vector2 = scene.player.position
 	scene.player.advance(0.016,Vector2.RIGHT,Vector2.UP)
 	if scene.player.position.x<=before.x or scene.player.facing!=Vector2.UP:
@@ -96,6 +113,22 @@ func _run() -> void:
 	scene.player.position = Vector2(115,640)
 	scene.spawn_enemy("walker",true)
 	var enemy = scene.enemies[0]
+	# A ray 24 units off-center misses the physical radius 15, but must
+	# intersect the enlarged 30-unit projectile area in actual physics.
+	enemy.position = Vector2(250,664)
+	await physics_frame
+	var exclusions: Array[RID] = [scene.player.get_rid()]
+	var grazing_hit: Dictionary = scene._bullet_ray(Vector2(115,640),Vector2(300,640),exclusions)
+	if grazing_hit.get("collider")!=enemy:
+		fail("enlarged hurtbox actual grazing projectile hit")
+		return
+	exclusions.append(enemy.get_rid())
+	exclusions.append(enemy.bullet_hurtbox.get_rid())
+	var excluded_hit: Dictionary = scene._bullet_ray(Vector2(115,640),Vector2(300,640),exclusions)
+	if excluded_hit.get("collider")==enemy:
+		fail("penetration must exclude both body and enlarged area")
+		return
+	print("PASS 0.96.2 grazing projectile hit and independent RID exclusion")
 	enemy.position = Vector2(250,640)
 	await physics_frame
 	scene.player.facing = Vector2.RIGHT

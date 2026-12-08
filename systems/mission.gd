@@ -1317,10 +1317,12 @@ func _bullet_ray(origin: Vector2,end: Vector2,excluded: Array[RID]) -> Dictionar
 		if hit.is_empty():
 			return hit
 		var collider = hit["collider"]
+		if not is_instance_valid(collider):
+			return {}
 		if not collider is Area2D:
 			return hit
 		var owner = collider.get_parent()
-		if not enemies.has(owner) or not is_instance_valid(owner) or owner.dead:
+		if not is_instance_valid(owner) or not enemies.has(owner) or owner.dead:
 			ignored.append(collider.get_rid())
 			continue
 		# The larger radius may overlap a wall. Reject an entirely covered

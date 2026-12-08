@@ -52,8 +52,7 @@ func reset() -> void:
 	display_aim = Vector2.ZERO
 	queue_redraw()
 func _input(event: InputEvent) -> void:
-	if not enabled:
-		return
+	# Release captured touches even if input was disabled mid-gesture.
 	if event is InputEventScreenTouch and (not event.pressed or event.canceled):
 		var owned: bool = event.index==left_id or event.index==right_id
 		if event.index == left_id:
@@ -67,14 +66,14 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 		if owned:
 			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag and (event.index == left_id or event.index == right_id):
+	elif enabled and event is InputEventScreenDrag and (event.index == left_id or event.index == right_id):
 		_drag(event)
 		get_viewport().set_input_as_handled()
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
-		var point := get_global_transform_with_canvas().affine_inverse()*event.position
+		var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*Vector2(event.position)
 		# HUD buttons retain priority for new touches; captured fingers
 		# continue to own their stick outside the capture circle.
 		if point.distance_to(stick_center(0))<=CAPTURE_RADIUS and left_id == -1 and event.index!=right_id:
@@ -103,7 +102,7 @@ func _apply_point(side: int,point: Vector2) -> void:
 		aiming = fire_gate(raw.length(),aiming)
 
 func _drag(event: InputEventScreenDrag) -> void:
-	var point := get_global_transform_with_canvas().affine_inverse()*event.position
+	var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*Vector2(event.position)
 	if event.index == left_id:
 		_apply_point(0,point)
 	elif event.index == right_id:
