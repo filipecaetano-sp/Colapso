@@ -1,0 +1,46 @@
+name: Operator concept validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/art/operator01/**'
+      - '.github/validation/prepare_operator.py'
+      - '.github/workflows/operator-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check source availability
+        id: source
+        run: |
+          if test -f assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Operator source not uploaded. No operator asset certified."
+          fi
+      - name: Validate native poses and build preview
+        if: steps.source.outputs.present == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! /usr/bin/python3 -c 'from PIL import Image'; then
+            sudo apt-get update -q
+            sudo apt-get install -y python3-pil
+          fi
+          mkdir -p build/operator-review
+          /usr/bin/python3 .github/validation/prepare_operator.py assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png build/operator-review/operator_preview.png | tee build/operator-review/report.json
+      - name: Store concept atlas and inspection report
+        if: steps.source.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: operator-concept-review
+          path: build/operator-review/
+          if-no-files-found: error
