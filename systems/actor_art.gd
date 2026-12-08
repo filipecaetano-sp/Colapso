@@ -83,8 +83,8 @@ const PRIMORDIAL_DRAW_SIZE := 144.0
 const PREDATOR_DRAW_SIZE := 120.0
 # Presentation-only scale. Atlas pixels, actor transform, collision and
 # attack geometry deliberately remain independent of sprite size.
-const PRIMORDIAL_VISUAL_SCALE := 1.68
-const PREDATOR_VISUAL_SCALE := 1.50
+const PRIMORDIAL_VISUAL_SCALE := 2.35
+const PREDATOR_VISUAL_SCALE := 2.10
 var primordial_atlas: Texture2D
 var primordial_attack_variant := 0
 var primordial_death_row := -1
@@ -234,15 +234,15 @@ func directional_shadow_scale(base_scale: Vector2) -> Vector2:
 
 # Source poses are not guaranteed to match the printed direction labels.
 # Primordial's SE row faces left; use the mirrored SW view instead.
-func directional_source_row(row: int,frame: int) -> int:
-	return 5 if uses_primordial_atlas() and row==3 and frame<21 else row
+func directional_source_row(row: int,_frame: int) -> int:
+	return 5 if uses_primordial_atlas() and row==3 else row
 
-func directional_source_mirrored(row: int,frame: int) -> bool:
-	return uses_primordial_atlas() and row==3 and frame<21
+func directional_source_mirrored(row: int,_frame: int) -> bool:
+	return uses_primordial_atlas() and row==3
 
-func directional_pose_angle(row: int,frame: int,heading: float) -> float:
+func directional_pose_angle(row: int,_frame: int,heading: float) -> float:
 	if dead:
-		return primordial_death_heading+death_rotation*0.35+corpse_turn if frame==21 else 0.0
+		return (death_rotation*0.35+corpse_turn)*death_progress(fall)
 	var canonical := float(row-2)*PI/4.0
 	# The diagonal poses are closer to lateral views than their labels.
 	# A small projection correction is preferable to rotating the entire
@@ -955,20 +955,16 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 func uses_operator_atlas() -> bool:
 	return kind=="soldier" and operator_enabled and operator_atlas!=null and (dead or weapon==OPERATOR_CARBINE)
 
-# The approved atlas fuses rifle, arms, torso and legs. Keep that artwork
-# for compatible carbine poses and terminal falls, but use the existing
-# separate weapon/gait rig for combinations it cannot represent faithfully.
+# The approved carbine atlas is a single coherent rig. Do not change
+# body identity when strafing, shooting or reloading. Non-carbine weapons
+# still require their own authored weapon/gait rig until replaced.
 static func operator_needs_independent_gait(direction: Vector2,aim: float) -> bool:
 	if direction.length_squared()<=0.025:
 		return false
 	return absf(direction.normalized().cross(Vector2.from_angle(aim)))>=0.65
 
-func operator_draws_full_body(moving: bool) -> bool:
-	if not uses_operator_atlas():
-		return false
-	if dead or not moving or survivor_frames.size()!=17:
-		return true
-	return not (operator_needs_independent_gait(motion,aim_angle) or reload_active or reload_pose>0.0 or shot_pose_left>0.0 or flash>0.0 or operator_layered_hold>0.0)
+func operator_draws_full_body(_moving: bool) -> bool:
+	return uses_operator_atlas()
 
 # The source diagonal firing poses for SE/SW point horizontally or
 # toward the wrong side. Substitute the clean side pose and rotate its

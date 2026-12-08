@@ -244,7 +244,10 @@ func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE,target: Ca
 
 func _draw_global_ground(target: CanvasItem) -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
-	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),Color.WHITE,target)
+	if campaign_stage==0:
+		# Distinguish urban lots from asphalt streets; preserve other maps.
+		floor_art = pavement_texture
+	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),Color(0.78,0.80,0.77) if campaign_stage==0 else Color.WHITE,target)
 	# Irregular islands of photographic grass and broken concrete, away from doors,
 	# goals and road strips. Ground-only detail does not imply collision.
 	for entry in WorldPlans.landscape(campaign_stage):
@@ -252,6 +255,9 @@ func _draw_global_ground(target: CanvasItem) -> void:
 		if not render_contains(patch_rect):
 			continue
 		var patch_kind := str(entry[1])
+		if campaign_stage==0 and patch_kind=="rubble":
+			target.draw_texture_rect(preload("res://assets/art/commercial_rubble.svg"),patch_rect.grow(8.0),false)
+			continue
 		var patch_texture: Texture2D = rubble_texture if patch_kind=="rubble" and is_instance_valid(rubble_texture) else environment_materials["grass" if patch_kind=="grass" else "industrial"]
 		var p := patch_rect.position
 		var sz := patch_rect.size
@@ -264,7 +270,11 @@ func _draw_global_ground(target: CanvasItem) -> void:
 	# length and width of each segment rather than stretching a single image.
 	for raw in world_plan["roads"]:
 		var points := PackedVector2Array(raw)
-		target.draw_polyline(points,Color("#39443e"),158.0,true)
+		if campaign_stage==0:
+			target.draw_polyline(points,Color("#777c72"),184.0,true)
+			target.draw_polyline(points,Color("#303b38"),162.0,true)
+		else:
+			target.draw_polyline(points,Color("#39443e"),158.0,true)
 		for i in range(points.size()-1):
 			var a := points[i]
 			var b := points[i+1]
@@ -274,7 +284,17 @@ func _draw_global_ground(target: CanvasItem) -> void:
 			for point in face:
 				uv.append(point/_surface_repeat_size(road_texture))
 			target.draw_polygon(face,PackedColorArray([Color("#b6bcb0")]),uv,road_texture)
-		target.draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
+		if campaign_stage==0:
+			for i in range(points.size()-1):
+				var a := points[i]
+				var b := points[i+1]
+				var heading := a.direction_to(b)
+				var distance := a.distance_to(b)
+				for offset in range(34, floori(distance)-28,72):
+					var start := a+heading*float(offset)
+					target.draw_line(start,start+heading*30.0,Color(0.81,0.74,0.48,0.75),3.2,true)
+		else:
+			target.draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
 	for raw in world_plan["zones"]:
 		var rect: Rect2 = raw
 		target.draw_rect(rect,Color(0.27,0.35,0.30,0.24))

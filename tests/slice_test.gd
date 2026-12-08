@@ -1721,17 +1721,16 @@ func _run() -> void:
 				var travel_087 := Vector2.from_angle(float(move_row_087-2)*PI/4.0)
 				operator_art.clear_weapon_animation()
 				operator_art.update_art(0.25,travel_087,aim_087)
-				var lateral_087 := absf(travel_087.cross(aim_087))>=0.65
-				if operator_art.operator_draws_full_body(true)==lateral_087:
-					fail("operator correct rig for independent movement and aim")
+				if not operator_art.operator_draws_full_body(true):
+					fail("operator carbine identity during independent movement and aim")
 					return
 				operator_art.begin_shot(0.12)
-				if operator_art.operator_draws_full_body(true):
-					fail("moving operator fires with independent gait")
+				if not operator_art.operator_draws_full_body(true):
+					fail("moving operator fires with same body atlas")
 					return
 				operator_art.begin_reload()
 				operator_art.reload_pose = 0.5
-				if operator_art.operator_draws_full_body(true) or operator_art.operator_lower_key(true)=="idle":
+				if not operator_art.operator_draws_full_body(true) or operator_art.operator_lower_key(true)=="idle":
 					fail("moving operator reload preserves foot motion")
 					return
 		operator_art.clear_weapon_animation()
@@ -2253,6 +2252,18 @@ func _run() -> void:
 			fail("spatial ambient A/B reference")
 			return
 		material_scene._set_spatial_ambient_reference(false)
+		if material_scene.campaign_stage==0:
+			material_scene._update_environment_lighting(1.0,false)
+			if not field_0957.fixed_active or field_0957.fixed_ids.is_empty() or field_0957.fixed_field_image==null:
+				fail("commercial map fixed irradiance field")
+				return
+			var cached_period_0961: int = field_0957.fixed_period
+			var fixed_tex_0961: Texture2D = field_0957.fixed_textures[cached_period_0961]
+			material_scene.player.position += Vector2(100,0)
+			material_scene._update_environment_lighting(1.0,false)
+			if field_0957.fixed_textures[cached_period_0961]!=fixed_tex_0961:
+				fail("fixed irradiance changed when observer moved")
+				return
 		var fixed_env_0958 = material_scene.environment_system
 		if fixed_env_0958.room_light_textures.is_empty() or not is_instance_valid(fixed_env_0958.fixture_decoration_layer):
 			fail("fixed room light footprints or decoration cache")
@@ -3052,8 +3063,8 @@ func _run() -> void:
 		return
 	# Validate scale in actual spawned enemies, not merely an isolated preview.
 	for live_062 in mission_061.enemies:
-		var expected_062 := 180.0 if live_062.kind=="predator" else 241.92
-		var factor_062 := 1.50 if live_062.kind=="predator" else 1.68
+		var expected_062 := 252.0 if live_062.kind=="predator" else 338.4
+		var factor_062 := 2.10 if live_062.kind=="predator" else 2.35
 		var radius_062 := 15.0 if live_062.kind=="predator" else 19.0
 		var rect_062: Rect2 = live_062.art.directional_draw_rect()
 		if not is_equal_approx(rect_062.size.x,expected_062) or not is_equal_approx(rect_062.size.y,expected_062) or not rect_062.get_center().is_zero_approx():

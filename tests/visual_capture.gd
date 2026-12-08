@@ -215,8 +215,8 @@ func _run() -> void:
 	scene.player.art.update_art(0.25,Vector2.DOWN,Vector2.RIGHT)
 	scene.player.art.begin_reload()
 	scene.player.art.reload_pose = 0.5
-	if scene.player.art.operator_draws_full_body(true):
-		push_error("CAPTURE FAILED operator independent gait")
+	if not scene.player.art.operator_draws_full_body(true):
+		push_error("CAPTURE FAILED operator identity during strafe reload")
 		quit(1)
 		return
 	await create_timer(0.20).timeout

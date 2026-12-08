@@ -7,6 +7,12 @@ var world_extent := Vector2.ZERO
 var material: ShaderMaterial
 var gain := Vector3.ONE
 var uniform_updates := 0
+var fixed_textures: Dictionary = {}
+var fixed_ids: Dictionary = {}
+var fixed_period := -1
+var fixed_active := false
+var fixed_build_usec := 0
+var fixed_field_image: Image
 
 # Build the union of fixed rectangular and polygonal roof footprints.
 # A separable 3-tap tent filter softens only ambient boundaries; no
@@ -66,3 +72,83 @@ func set_ambient(exterior: Color,interior: Color) -> void:
 		gain = next
 		material.set_shader_parameter("indoor_gain",gain)
 		uniform_updates += 1
+
+# Low-frequency irradiance only; all artwork retains native texels.
+# Stable sources are baked, damaged circuits and emergency strobes stay live.
+# Rectangular/roof masking approximates occlusion, not ray-traced lightmaps.
+static func radial_strength(t: float) -> float:
+	if t>=1.0:
+		return 0.0
+	if t<0.22:
+		return lerpf(0.94,0.83,t/0.22)
+	if t<0.49:
+		return lerpf(0.83,0.49,(t-0.22)/0.27)
+	if t<0.76:
+		return lerpf(0.49,0.14,(t-0.49)/0.27)
+	return lerpf(0.14,0.0,(t-0.76)/0.24)
+
+func prepare_fixed_lighting(environment,theme: Color) -> void:
+	fixed_ids.clear()
+	for item in environment.fixtures:
+		if str(item["kind"])!="emergency" and not environment.fixture_circuits.has(item["id"]):
+			fixed_ids[item["id"]] = true
+	fixed_textures.clear()
+	fixed_period = -1
+	_update_fixed_field(environment,theme)
+
+func _update_fixed_field(environment,theme: Color) -> void:
+	if fixed_period==environment.period:
+		return
+	fixed_period = environment.period
+	if fixed_textures.has(fixed_period):
+		material.set_shader_parameter("fixed_lighting",fixed_textures[fixed_period])
+		return
+	var start := Time.get_ticks_usec()
+	var size := mask_image.get_size()
+	var buffer := PackedFloat32Array()
+	buffer.resize(size.x*size.y*3)
+	for item in environment.fixtures:
+		if not fixed_ids.has(item["id"]):
+			continue
+		var center: Vector2 = item["at"]
+		var is_room := str(item["kind"])=="room"
+		var room: Rect2 = item["room"]
+		var radius := 128.0*(1.85 if is_room else 2.35)
+		var tint: Color = environment.fixture_color(item,theme)
+		var energy: float = environment.fixture_energy(item,0.0)*0.72
+		var low := Vector2i((center-Vector2.ONE*radius)/CELL).clamp(Vector2i.ZERO,size-Vector2i.ONE)
+		var high := Vector2i((center+Vector2.ONE*radius)/CELL).clamp(Vector2i.ZERO,size-Vector2i.ONE)
+		for y in range(low.y,high.y+1):
+			for x in range(low.x,high.x+1):
+				var at := Vector2((float(x)+0.5)*CELL,(float(y)+0.5)*CELL)
+				var strength := radial_strength(at.distance_to(center)/radius)
+				if strength<=0.0:
+					continue
+				var coverage := mask_image.get_pixel(x,y).r
+				if is_room:
+					var edge := minf(minf(at.x-room.position.x,room.end.x-at.x),minf(at.y-room.position.y,room.end.y-at.y))
+					strength *= smoothstep(-18.0,10.0,edge)*coverage
+				else:
+					strength *= 1.0-coverage
+				var amount := strength*energy
+				var index := (y*size.x+x)*3
+				buffer[index] += amount*tint.r
+				buffer[index+1] += amount*tint.g
+				buffer[index+2] += amount*tint.b
+	var pixels := PackedByteArray()
+	pixels.resize(buffer.size())
+	for i in range(buffer.size()):
+		pixels[i] = roundi(clampf(buffer[i]/2.0,0.0,1.0)*255.0)
+	fixed_field_image = Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGB8,pixels)
+	var field := ImageTexture.create_from_image(fixed_field_image)
+	fixed_textures[fixed_period] = field
+	material.set_shader_parameter("fixed_lighting",field)
+	fixed_build_usec += Time.get_ticks_usec()-start
+
+func update_fixed_lighting(environment,theme: Color,exterior: Color,enabled: bool) -> void:
+	if enabled:
+		_update_fixed_field(environment,theme)
+		material.set_shader_parameter("fixed_gain",Vector3(2.0/maxf(exterior.r,0.05),2.0/maxf(exterior.g,0.05),2.0/maxf(exterior.b,0.05)))
+	if fixed_active!=enabled:
+		fixed_active = enabled
+		material.set_shader_parameter("fixed_enabled",enabled)

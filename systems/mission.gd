@@ -103,13 +103,15 @@ var perf_overlay_layer: CanvasLayer
 var perf_profile_enabled := false
 var perf_reports: Array[Dictionary] = []
 var perf_scenario := "normal"
-const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia","ambiente_global_referencia","luzes_salas_referencia","luminarias_sem_cache_referencia"]
+const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual","atlas_integral_referencia","sprites_integrais_referencia","decals_sem_cache_referencia","ambiente_global_referencia","luzes_salas_referencia","luminarias_sem_cache_referencia","luzes_fixas_referencia"]
 const PerfActorArt = preload("res://systems/actor_art.gd")
 const SpatialAmbient = preload("res://systems/spatial_ambient.gd")
 var spatial_ambient
 var spatial_ambient_reference := false
 var room_light_reference := false
 var fixture_visibility_rays := 0
+var fixed_lighting_reference := false
+var fixed_lighting_map := false
 
 func _set_spatial_ambient_reference(enabled: bool) -> void:
 	spatial_ambient_reference = enabled
@@ -150,6 +152,7 @@ func _perf_apply_scenario(index: int) -> void:
 	fx.set_decal_reference(perf_scenario=="decals_sem_cache_referencia")
 	_set_spatial_ambient_reference(perf_scenario=="ambiente_global_referencia")
 	room_light_reference = perf_scenario=="luzes_salas_referencia"
+	fixed_lighting_reference = perf_scenario=="luzes_fixas_referencia"
 	environment_system.set_fixed_decoration_reference(perf_scenario=="luminarias_sem_cache_referencia")
 	lighting_refresh_left = 0.0
 	atmosphere_layer.diagnostic_plain_puddles = perf_scenario=="sem_materiais_normais"
@@ -169,7 +172,7 @@ func _perf_enrich(report: Dictionary) -> void:
 				shadows += 1
 	var pixels := get_viewport().get_texture().get_size()
 	var window_pixels := DisplayServer.window_get_size()
-	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"ambient_uniform_updates":spatial_ambient.uniform_updates,"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"ambient_uniform_updates":spatial_ambient.uniform_updates,"fixed_lighting":spatial_ambient.fixed_active,"fixed_light_sources":spatial_ambient.fixed_ids.size(),"fixed_light_build_usec":spatial_ambient.fixed_build_usec,"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
 
 func _perf_export(status: Label) -> void:
 	var report := {"schema":2,"note":"Frame intervals are process timestamps. Optional viewport GPU/CPU timers are distinct engine render measurements; unavailable is null, never zero. Engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
@@ -196,7 +199,7 @@ func _perf_dialog() -> void:
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(info)
 	var scenarios := OptionButton.new()
-	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)","Ambiente global (referência A/B)","Luzes de salas originais (A/B)","Luminárias sem cache (A/B)"]:
+	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual","Atlas integral (referência A/B)","Sprites integrais (referência A/B)","Marcas sem cache (referência A/B)","Ambiente global (referência A/B)","Luzes de salas originais (A/B)","Luminárias sem cache (A/B)","Luzes fixas originais (A/B)"]:
 		scenarios.add_item(title_text)
 	scenarios.select(maxi(0,PERF_SCENARIOS.find(perf_scenario)))
 	content.add_child(scenarios)
@@ -535,6 +538,9 @@ func _ready() -> void:
 	add_child(environment_system)
 	spatial_ambient = SpatialAmbient.new()
 	spatial_ambient.configure(level)
+	fixed_lighting_map = level.open_campaign and campaign_stage==0
+	if fixed_lighting_map:
+		spatial_ambient.prepare_fixed_lighting(environment_system,Color("#e0bd86"))
 	_set_spatial_ambient_reference(false)
 	_build_lighting()
 	_build_hud()
@@ -1615,6 +1621,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var interior_ambient: Color = environment_system.ambient_for(outside,interior_tint,true,weather.target_intensity)
 	if is_instance_valid(spatial_ambient):
 		spatial_ambient.set_ambient(exterior_ambient,interior_ambient)
+		spatial_ambient.update_fixed_lighting(environment_system,tint,exterior_ambient,fixed_lighting_map and not fixed_lighting_reference and not spatial_ambient_reference)
 	var target_ambient := exterior_ambient.lerp(interior_ambient,0.38) if spatial_ambient_reference and inside else exterior_ambient
 	var ambient_next := ambient_light.color.lerp(target_ambient,1.0-exp(-maxf(delta,0.0)*2.0))
 	if delta>=1.0 or ambient_next.is_equal_approx(target_ambient):
@@ -1674,7 +1681,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
 			var fading_visible := fixture.energy>0.005 and light_intersects_view(fixture.position,NEUTRAL_LIGHT,fixture.texture_scale)
 			fixture.visible = fading_visible
-			fixture.shadow_enabled = fading_visible and cast_shadow
+			fixture.shadow_enabled = fading_visible and cast_shadow and fixture.enabled
 			if fixture.shadow_enabled:
 				local_shadow_index = 0
 			continue
@@ -1686,12 +1693,15 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			if fixture.energy>0.005 and delta<0.25:
 				fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
 				fixture.visible = fixture.energy>0.005 and light_intersects_view(fixture.position,NEUTRAL_LIGHT,fixture.texture_scale)
-				fixture.shadow_enabled = fixture.visible and cast_shadow
+				fixture.shadow_enabled = fixture.visible and cast_shadow and fixture.enabled
 				if fixture.shadow_enabled:
 					local_shadow_index = 0
 				continue
 			fixture.position = new_position
 			fixture.energy = 0.0
+		var baked: bool = spatial_ambient.fixed_active and spatial_ambient.fixed_ids.has(item["id"])
+		fixture.enabled = not baked and perf_scenario!="sem_luzes_dinamicas"
+		cast_shadow = cast_shadow and fixture.enabled
 		var reach := 1.85 if str(item["kind"])=="room" else 2.35
 		var visible_now := light_intersects_view(fixture.position,NEUTRAL_LIGHT,reach)
 		if fixture.visible!=visible_now:
@@ -2322,7 +2332,8 @@ func _update_hud() -> void:
 	hud_cash.text = "$ %d" % cash
 	hud_boxes.text = "CAIXAS %d · RARAS %d" % [run_cache_count+collected_boxes.size()+boss_cache_count,run_rare_count] if is_instance_valid(field_objectives) else "CAIXAS %d" % [run_cache_count+collected_boxes.size()]
 	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
-	stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
+	if not is_instance_valid(field_objectives):
+		stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:

@@ -7,6 +7,7 @@ const TITLES := [
 	["Central de busca","Registro de pacientes","Abrigo do sobrevivente"],
 	["Controle de descontaminação","Banco de dados","Amostra biológica"]
 ]
+const ACTIONS := ["Ative o rádio","Proteja os mantimentos","Ative o sinal de evacuação"]
 const QUOTAS := [[24,30,36],[28,34,40],[24,32,44],[28,36,48]]
 const SAMPLE_WINDOW := 180.0
 var stage := 0
@@ -97,11 +98,15 @@ func goal(at: Vector2) -> Vector2:
 
 func instruction(at: Vector2,kills: int) -> String:
 	if active>=0:
-		return "%s · ELIMINE %d/%d" % [TITLES[stage][active].to_upper(),kills,quota()]
+		return "DEFENDA: %s\nElimine %d/%d infectados" % [TITLES[stage][active],kills,quota()]
 	if can_extract():
 		return "AMOSTRA RECUPERADA · EXTRAIA EM %ds" % ceili(sample_left) if stage==3 else "OBJETIVOS CONCLUÍDOS · EXTRAIA"
 	var index := nearest_available(at)
-	return "%s · %d/3 OBJETIVOS" % [TITLES[stage][index].to_upper(),completed()] if index>=0 else "LOCALIZE O OBJETIVO"
+	if index<0:
+		return "LOCALIZE O OBJETIVO"
+	var distance := ceili(at.distance_to(sites[index]))
+	var action := ACTIONS[index] if stage==0 else TITLES[stage][index]
+	return ("%s · INTERAJA" % action) if distance<=80 else ("%s · SIGA O MARCADOR" % action)
 
 func _draw() -> void:
 	for i in range(sites.size()):
@@ -109,10 +114,19 @@ func _draw() -> void:
 		var tint := Color("#91ca99") if done[i] else (Color("#e7b36d") if active==i else (Color("#86c9d5") if available(i) else Color("#6b7d7d")))
 		draw_circle(p,32.0,Color(tint,0.12))
 		draw_arc(p,31.0,0.0,TAU,36,tint,2.0,true)
-		draw_rect(Rect2(p-Vector2(18,15),Vector2(36,30)),Color("#263b3e"))
-		draw_rect(Rect2(p-Vector2(14,11),Vector2(28,14)),Color(tint,0.82))
-		draw_line(p+Vector2(-12,9),p+Vector2(12,9),Color("#8b9e96"),3.0)
-		draw_string(ThemeDB.fallback_font,p+Vector2(-9,5),str(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#172628"))
+		if stage==0:
+			# Distinct original objective art; labels describe the actual action.
+			var texture: Texture2D = preload("res://assets/art/objective_radio.svg") if i==0 else (preload("res://assets/art/objective_supplies.svg") if i==1 else preload("res://assets/art/objective_beacon.svg"))
+			draw_texture_rect(texture,Rect2(p-Vector2(34,34),Vector2(68,68)),false)
+		else:
+			draw_rect(Rect2(p-Vector2(18,15),Vector2(36,30)),Color("#263b3e"))
+			draw_rect(Rect2(p-Vector2(14,11),Vector2(28,14)),Color(tint,0.82))
+			draw_line(p+Vector2(-12,9),p+Vector2(12,9),Color("#8b9e96"),3.0)
+		var label := str(i+1)+" · "+TITLES[stage][i]+(" ✓" if done[i] else "")
+		var font := ThemeDB.fallback_font
+		var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+		draw_rect(Rect2(p+Vector2(-width*0.5-8,-59),Vector2(width+16,23)),Color(0.025,0.04,0.045,0.88))
+		draw_string(font,p+Vector2(-width*0.5,-42),label,HORIZONTAL_ALIGNMENT_LEFT,-1,16,tint)
 	var tint := Color("#91ca99") if can_extract() else Color("#7b8885")
 	draw_arc(extraction,56.0,0.0,TAU,48,tint,3.0,true)
 	draw_circle(extraction,54.0,Color(tint,0.09))
