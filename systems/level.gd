@@ -1043,6 +1043,11 @@ func _rebuild_obstacles() -> void:
 		_mark(door_rects[id],true)
 	for id in secondary_gates:
 		_mark(secondary_gate_rects[id],true)
+func can_enemy_breach(body: Object) -> bool:
+	# Authored mission gates are not in damageables and must never be
+	# bypassed by AI. Limit breaches to ordinary cover, not loot objects.
+	return is_instance_valid(body) and damageables.has(body) and str(damageables[body]["kind"]) in ["door","barricade","barrier"]
+
 func damage_prop(body: Object,amount: float) -> Dictionary:
 	if not damageables.has(body) or amount<=0.0:
 		return {}

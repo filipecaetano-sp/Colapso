@@ -15,13 +15,27 @@ const AMBUSH_MAX_ACTIVE := 10
 var exploration_distance := 0.0
 var exploration_cooldown := 0.0
 var visited_ambush_zones := {}
+var noise_charge := 0.0
+var noise_origin := Vector2.ZERO
+
+func register_noise(at: Vector2,strength: float) -> void:
+	noise_origin = at
+	noise_charge = minf(4.0,noise_charge+maxf(0.0,strength))
+
+func noise_ready(at: Vector2) -> bool:
+	return noise_charge>=2.0 and at.distance_squared_to(noise_origin)<=480.0*480.0
+
+static func reinforcement_size(phase: int) -> int:
+	return 3 if phase==2 else (5 if phase==3 else 0)
 
 func advance_exploration(delta: float,travel: float) -> void:
 	exploration_cooldown = maxf(0.0,exploration_cooldown-delta)
+	noise_charge = maxf(0.0,noise_charge-delta*0.45)
 	exploration_distance = minf(AMBUSH_WALK_DISTANCE,exploration_distance+maxf(0.0,travel))
 
-func ambush_ready(zone: String,travel: float,active_count: int,spawned: int,stage: int) -> bool:
-	return travel>0.25 and exploration_cooldown<=0.0 and exploration_distance>=AMBUSH_WALK_DISTANCE and not visited_ambush_zones.has(zone) and active_count<AMBUSH_MAX_ACTIVE and spawned<ambush_budget(stage)
+func ambush_ready(zone: String,travel: float,active_count: int,spawned: int,stage: int,heard: bool=false) -> bool:
+	var triggered := heard or (travel>0.25 and exploration_distance>=AMBUSH_WALK_DISTANCE)
+	return triggered and exploration_cooldown<=0.0 and not visited_ambush_zones.has(zone) and active_count<AMBUSH_MAX_ACTIVE and spawned<ambush_budget(stage)
 
 static func ambush_budget(stage: int) -> int:
 	return 24+clampi(stage,0,3)*4
@@ -33,6 +47,7 @@ func commit_ambush(zone: String) -> void:
 	visited_ambush_zones[zone] = true
 	exploration_cooldown = AMBUSH_COOLDOWN
 	exploration_distance = 0.0
+	noise_charge = 0.0
 
 static func combat_pressure(health_fraction: float,nearby_count: int) -> float:
 	# Adjust cadence only. Encounter quota, attack damage and rewards are

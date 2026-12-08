@@ -70,6 +70,11 @@ var charge_left := 0.0
 var impact_meter := 0.0
 var horde_slot := 0
 var ambient_encounter := false
+var reinforcement_encounter := false
+var breach_target: Object
+var breach_left := 0.0
+var breach_heading := Vector2.ZERO
+signal breach_hit(body: Object,amount: float,force: Vector2)
 var crowd_steering := Vector2.ZERO
 var flank_offset := Vector2.ZERO
 var attack_target: Node2D
@@ -141,6 +146,25 @@ func _ready() -> void:
 
 func configure_actor_art() -> void:
 	pass
+func _breach_ray(heading: Vector2) -> Dictionary:
+	var reach := 60.0 if kind=="brute" else 48.0
+	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(global_position,global_position+heading*reach,1))
+
+func _try_breach(diff: Vector2) -> bool:
+	if not is_directional_fighter() or attack_timer>0.0 or diff.length_squared()<1.0:
+		return false
+	var heading := diff.normalized()
+	var hit := _breach_ray(heading)
+	if hit.is_empty() or not level.can_enemy_breach(hit.get("collider")):
+		return false
+	breach_target = hit["collider"]
+	breach_heading = heading
+	breach_left = 0.65 if kind=="brute" else 0.36
+	velocity = Vector2.ZERO
+	art.begin_attack(breach_left,breach_heading,1)
+	primordial_cue.emit(global_position,"windup",1,breach_heading)
+	return true
+
 func advance(delta: float) -> void:
 	if dead or not is_instance_valid(target):
 		return
@@ -203,6 +227,19 @@ func advance(delta: float) -> void:
 		move_and_slide()
 		art.update_art(delta,Vector2.ZERO,diff)
 		return
+	if breach_left>0.0:
+		breach_left = maxf(0.0,breach_left-delta)
+		velocity = Vector2.ZERO
+		art.update_art(delta,Vector2.ZERO,breach_heading)
+		if breach_left<=0.0:
+			var contact := _breach_ray(breach_heading)
+			if is_instance_valid(breach_target) and contact.get("collider")==breach_target and level.can_enemy_breach(breach_target):
+				breach_hit.emit(breach_target,34.0 if kind=="brute" else 12.0,breach_heading*80.0)
+			breach_target = null
+			art.finish_attack(0.20)
+			attack_timer = 0.85 if kind=="brute" else 0.65
+			nav_timer = 0.0
+		return
 	# Recovery is part of the committed strike, not a sliding walk pose.
 	# Cooldown is already decremented above, so this adds no extra delay
 	# to the configured attack cycle.
@@ -237,6 +274,8 @@ func advance(delta: float) -> void:
 		direction = global_position.direction_to(path[0])
 	elif visible:
 		direction = diff.normalized()
+	if not visible and (path.is_empty() or stuck>0.20) and _try_breach(diff):
+		return
 	if direction.length_squared()>0.01 and crowd_steering.length_squared()>0.01:
 		# Separation is mild near the target and cannot reverse pursuit.
 		var blended := (direction+crowd_steering*(0.30 if diff.length()<90.0 else 0.65)).normalized()
@@ -299,6 +338,8 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		push = force.limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0
+		breach_left = 0.0
+		breach_target = null
 		art.cancel_attack()
 		attack_timer = maxf(attack_timer,0.25)
 	if health<=0.0:

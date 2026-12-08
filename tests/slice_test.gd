@@ -869,6 +869,25 @@ func _run() -> void:
 		fail("ambush capacity and dynamic pressure")
 		return
 	print("PASS 0.68 exploration movement, zone cooldown and combat pressure")
+	var hearing_069 = horde_script.new()
+	hearing_069.register_noise(Vector2(200,200),0.55)
+	if hearing_069.noise_ready(Vector2(200,200)):
+		fail("single quiet shot must not trigger noise pack")
+		return
+	hearing_069.register_noise(Vector2(200,200),2.0)
+	if not hearing_069.noise_ready(Vector2(200,200)) or hearing_069.noise_ready(Vector2(1000,200)) or not hearing_069.ambush_ready("room:1",0.0,0,0,0,true):
+		fail("noise-triggered ambush and local radius")
+		return
+	hearing_069.commit_ambush("room:1")
+	if hearing_069.noise_ready(Vector2(200,200)) or hearing_069.ambush_ready("room:1",0.0,0,0,0,true):
+		fail("noise ambush consumes charge and zone")
+		return
+	hearing_069.register_noise(Vector2.ZERO,3.0)
+	hearing_069.advance_exploration(10.0,0.0)
+	if hearing_069.noise_ready(Vector2.ZERO) or horde_script.reinforcement_size(2)!=3 or horde_script.reinforcement_size(3)!=5:
+		fail("noise decay or boss budget")
+		return
+	print("PASS 0.69 sound-triggered ambush budget and reinforcement phase sizes")
 	var classes = preload("res://systems/classes.gd")
 	var training_path := "user://training_test.cfg"
 	if FileAccess.file_exists(training_path):
@@ -1028,6 +1047,25 @@ func _run() -> void:
 	if warden.phase!=2:
 		fail("boss phase two")
 		return
+	finale._advance_boss_reinforcements(0.016)
+	if finale.boss_reinforcement_spawned<1 or finale.boss_reinforcement_spawned>3 or finale.sector_spawned!=finale._quota() or finale.sector_kills!=finale._quota()-1:
+		fail("boss reinforces without increasing objective quota")
+		return
+	var spawned_069: int = finale.boss_reinforcement_spawned
+	for add_069 in finale.enemies.duplicate():
+		if add_069!=warden:
+			if not add_069.reinforcement_encounter:
+				fail("boss reinforcement identity")
+				return
+			finale._damage(add_069,9999.0)
+	if finale.sector_kills!=finale._quota()-1:
+		fail("reinforcement deaths cannot complete quota")
+		return
+	# Existing reward fixture checks a single boss kill; clear pending
+	# reinforcements in this isolated test before proceeding.
+	finale.boss_reinforcement_pending = 0
+	finale.boss_reinforcement_phase = 3
+	print("PASS 0.69 real boss phase reinforcements and separate counters")
 	warden.hit(320.0,Vector2.RIGHT*100.0)
 	if warden.phase!=3:
 		fail("boss phase three")
@@ -1511,6 +1549,44 @@ func _run() -> void:
 	if demolition.level.damageables.has(wood) or not demolition.level.spawn_cell_clear(center) or demolition.level.nav_revision<=revision or demolition.fx.fragments.is_empty():
 		fail("destruction opens route and emits debris")
 		return
+	# Real zombie hit against a fresh barricade, using the existing
+	# collision ray, animation, signal and destruction pipeline.
+	demolition.level._prop(fixture,"barricade")
+	var breach_069: Object = demolition.level.props.back()["body"]
+	var breacher_069 = preload("res://systems/enemy.gd").new()
+	breacher_069.kind = "brute"
+	breacher_069.level = demolition.level
+	breacher_069.target = demolition.player
+	breacher_069.position = Vector2(455,600)
+	demolition.player.position = Vector2(600,600)
+	demolition.add_child(breacher_069)
+	breacher_069.breach_hit.connect(demolition._hit_prop)
+	await physics_frame
+	if not demolition.level.can_enemy_breach(breach_069) or not breacher_069._try_breach(Vector2.RIGHT*145.0):
+		fail("zombie commits barricade attack")
+		return
+	var health_069: float = demolition.player.health
+	breacher_069.advance(0.70)
+	if not demolition.level.damageables.has(breach_069) or demolition.level.damageables[breach_069]["hp"]!=61.0 or demolition.player.health!=health_069:
+		fail("barricade contact damages cover only")
+		return
+	for strike_069 in range(2):
+		breacher_069.attack_timer = 0.0
+		breacher_069.art.cancel_attack()
+		if not breacher_069._try_breach(Vector2.RIGHT*145.0):
+			fail("repeat barricade attack")
+			return
+		breacher_069.advance(0.70)
+	if demolition.level.damageables.has(breach_069) or not demolition.level.spawn_cell_clear(center):
+		fail("zombie opens destroyed barricade route")
+		return
+	for gate_069 in demolition.level.doors.values():
+		if demolition.level.can_enemy_breach(gate_069):
+			fail("mission gate must not be breached")
+			return
+	breacher_069.queue_free()
+	await process_frame
+	print("PASS 0.69 real zombie barricade attack and protected mission gates")
 	var count_before: int = demolition.level.rubble.size()
 	demolition._hit_prop(wood,1000.0)
 	if demolition.level.rubble.size()!=count_before:

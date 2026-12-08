@@ -39,6 +39,10 @@ const Horde = preload("res://systems/horde.gd")
 var horde := Horde.new()
 var next_horde_slot := 0
 var ambient_spawned := 0
+var boss_reinforcement_phase := 1
+var boss_reinforcement_pending := 0
+var boss_reinforcement_spawned := 0
+var boss_reinforcement_timer := 0.0
 var operation
 var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
@@ -334,6 +338,7 @@ func _physics_process(delta: float) -> void:
 	_update_environment_lighting(delta,inside)
 	_advance_corpses(delta)
 	_process_blasts()
+	_advance_boss_reinforcements(delta)
 	flash_left = maxf(0.0,flash_left-delta)
 	glow.energy = flash_left*9.0
 	fx.advance(delta)
@@ -388,7 +393,8 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 	if field_objectives.active>=0 or field_objectives.can_extract():
 		return
 	var zone: String = level.exploration_zone(player.position)
-	if not horde.ambush_ready(zone,travel,enemies.size(),ambient_spawned,campaign_stage):
+	var heard := horde.noise_ready(player.position)
+	if not horde.ambush_ready(zone,travel,enemies.size(),ambient_spawned,campaign_stage,heard):
 		return
 	var before := ambient_spawned
 	var planned := Horde.ambush_pack_size(campaign_stage,ambient_spawned,enemies.size())
@@ -400,7 +406,7 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 			break
 	if ambient_spawned>before:
 		horde.commit_ambush(zone)
-		gear_notice = "EMBOSCADA · INFECTADOS EM APROXIMAÇÃO"
+		gear_notice = "RUÍDO ATRAIU INFECTADOS" if heard else "EMBOSCADA · INFECTADOS EM APROXIMAÇÃO"
 		gear_notice_left = 2.5
 	else:
 		# Retry after a short delay, without consuming the zone or budget.
@@ -482,6 +488,31 @@ static func live_monster_kind(requested: String) -> String:
 		return "brute"
 	return "predator"
 
+func _advance_boss_reinforcements(delta: float) -> void:
+	if state!="active" or not is_instance_valid(active_boss) or active_boss.dead or player.health<=0.0:
+		return
+	boss_reinforcement_timer = maxf(0.0,boss_reinforcement_timer-delta)
+	if boss_reinforcement_timer>0.0:
+		return
+	var phase_now: int = active_boss.phase_for_health()
+	if boss_reinforcement_pending<=0 and boss_reinforcement_phase<phase_now:
+		boss_reinforcement_phase += 1
+		boss_reinforcement_pending = Horde.reinforcement_size(boss_reinforcement_phase)
+	if boss_reinforcement_pending<=0:
+		return
+	var before := boss_reinforcement_spawned
+	for i in range(boss_reinforcement_pending):
+		var previous := boss_reinforcement_spawned
+		var kind := "brute" if boss_reinforcement_phase==3 and boss_reinforcement_pending==1 else "predator"
+		spawn_enemy(kind,false,false,true)
+		if boss_reinforcement_spawned==previous:
+			break
+		boss_reinforcement_pending -= 1
+	if boss_reinforcement_spawned>before:
+		gear_notice = "REFORÇOS DO CHEFE · MANTENHA DISTÂNCIA"
+		gear_notice_left = 2.5
+	boss_reinforcement_timer = 1.0 if boss_reinforcement_pending>0 else 3.0
+
 func _spawn_horde_pack(intensity: int) -> void:
 	var planned := Horde.pack_size(intensity,_quota()-sector_spawned,enemies.size())
 	var before := sector_spawned
@@ -545,10 +576,13 @@ func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE
 			return point
 	return Vector2.INF
 
-func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false) -> void:
+func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,reinforcement: bool=false) -> void:
 	if enemies.size()>=MAX_ENEMIES:
 		return
-	if ambient:
+	if reinforcement:
+		if not is_instance_valid(active_boss) or active_boss.dead or kind not in LIVE_MONSTERS or boss_reinforcement_spawned>=8:
+			return
+	elif ambient:
 		if not is_instance_valid(field_objectives) or field_objectives.active>=0 or field_objectives.can_extract() or kind not in LIVE_MONSTERS or ambient_spawned>=Horde.ambush_budget(campaign_stage) or enemies.size()>=Horde.AMBUSH_MAX_ACTIVE:
 			return
 	elif sector_spawned>=_quota():
@@ -661,6 +695,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false) 
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
 	enemy.ambient_encounter = ambient
+	enemy.reinforcement_encounter = reinforcement
 	next_horde_slot += 1
 	enemy.position = chosen
 	enemy.target = player
@@ -670,8 +705,13 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false) 
 	enemy.spit.connect(projectiles.launch)
 	if not is_boss and kind in LIVE_MONSTERS:
 		enemy.primordial_cue.connect(_primordial_cue.bind(kind=="predator"))
+		enemy.breach_hit.connect(_hit_prop)
 	if is_boss:
 		active_boss = enemy
+		boss_reinforcement_phase = 1
+		boss_reinforcement_pending = 0
+		boss_reinforcement_spawned = 0
+		boss_reinforcement_timer = 0.0
 		encounter_boss_role = role
 		if not role.is_empty():
 			enemy.max_health = (270.0+campaign_stage*45.0) if role=="subchief" else (550.0+campaign_stage*85.0)
@@ -691,7 +731,9 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false) 
 			enemy.max_health = enemy.health
 			enemy.special_damage_scale = director.damage_multiplier()
 	enemies.append(enemy)
-	if ambient:
+	if reinforcement:
+		boss_reinforcement_spawned += 1
+	elif ambient:
 		ambient_spawned += 1
 	else:
 		sector_spawned += 1
@@ -851,6 +893,7 @@ func shoot() -> bool:
 		premium_rounds[player.weapon] = int(premium_rounds[player.weapon])-1
 	var damage_scale := PREMIUM_MULTIPLIER if premium else 1.0
 	var origin: Vector2 = player.position
+	horde.register_noise(origin,0.75 if int(spec["pellets"])>1 else 0.55)
 	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
 	var hits: Dictionary = {}
 	# Resolve all pellets against the same pre-shot world. Apply one combined
@@ -927,7 +970,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			var old: Dictionary = corpses.pop_front()
 			old["node"].queue_free()
 		kills += 1
-		if not enemy.ambient_encounter:
+		if not enemy.ambient_encounter and not enemy.reinforcement_encounter:
 			sector_kills += 1
 			# Only objective/wave kills count for scheduled resupply.
 			if sector_kills%6==0 and player.reserves[player.weapon]<int(player.weapon_spec()["capacity"])*2:
@@ -1005,6 +1048,7 @@ func _process_blasts() -> void:
 	while not pending_blasts.is_empty() and count<12:
 		count += 1
 		var at: Vector2 = pending_blasts.pop_front()
+		horde.register_noise(at,3.0)
 		fx.blast(at)
 		sound.play_at("explosion",at,-5)
 		for enemy in enemies.duplicate():
