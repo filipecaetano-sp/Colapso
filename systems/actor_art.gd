@@ -407,6 +407,11 @@ var move_blend := 0.0
 var moving_visual := false
 var foot_pose := "idle"
 var shot_pose_left := 0.0
+var shot_pose_duration := SHOOT_DURATION
+# Separate direction channels for future directional player art. The
+# production raster rig retains its continuous, aim-relative foot poses.
+var operator_aim_row := 2
+var operator_move_row := 2
 var strike_left := 0.0
 var strike_duration := 0.12
 var reload_active := false
@@ -421,13 +426,22 @@ static func cycle_index(phase: float,count: int,backward: bool=false) -> int:
 static func death_progress(progress: float) -> float:
 	return 1.0-pow(1.0-clampf(progress,0.0,1.0),3.0)
 
-func begin_shot() -> void:
-	shot_pose_left = SHOOT_DURATION
+func begin_shot(interval: float=SHOOT_DURATION) -> void:
+	shot_pose_duration = clampf(interval,0.03,SHOOT_DURATION)
+	shot_pose_left = shot_pose_duration
 	queue_redraw()
+
+func clear_weapon_animation() -> void:
+	shot_pose_left = 0.0
+	flash = 0.0
+	recoil = 0.0
+	end_reload()
 func begin_reload() -> void:
 	reload_active = true
 	reload_pose = 0.0
 	shot_pose_left = 0.0
+	flash = 0.0
+	recoil = 0.0
 	queue_redraw()
 func end_reload() -> void:
 	reload_active = false
@@ -550,6 +564,10 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 	motion = direction
 	if aim.length_squared()>0.01:
 		aim_angle = aim.angle()
+	if kind=="soldier":
+		operator_aim_row = primordial_direction(aim_angle)
+		if direction.length_squared()>0.025:
+			operator_move_row = primordial_stable_direction(direction.angle(),operator_move_row)
 	var visual_heading := civilian_visual_heading(direction,aim)
 	if visual_heading.length_squared()>0.01 and not (uses_directional_atlas() and primordial_attack_active):
 		facing = lerp_angle(facing,visual_heading.angle(),minf(1.0,delta*float(visual_profile[3])))
@@ -668,11 +686,34 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 		return "strafe_right" if relative.y>0.0 else "strafe_left"
 	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
 
-func _draw_survivor(moving: bool,tint: Color) -> void:
-	var foot_key := foot_pose if moving else "idle"
-	var feet: Array = survivor_frames["survivor_feet_"+foot_key]
+func operator_upper_state(moving: bool) -> String:
+	if reload_active or reload_pose>0.0:
+		return "reload"
+	if shot_pose_left>0.0 or flash>0.0:
+		return "shoot"
+	return "move" if moving else "idle"
+
+func operator_upper_frame(state: String,count: int) -> int:
+	if state=="reload":
+		return clampi(floori(clampf(reload_pose,0.0,1.0)*count),0,maxi(0,count-1))
+	if state=="shoot":
+		var progress := 1.0-clampf(shot_pose_left/maxf(0.01,shot_pose_duration),0.0,1.0)
+		return clampi(floori(progress*count),0,maxi(0,count-1))
+	if state=="move":
+		return cycle_index(stride_phase,count)
+	return posmod(floori(animation_clock*5.0),maxi(1,count))
+
+func operator_lower_key(moving: bool) -> String:
+	return foot_pose if moving else "idle"
+
+func operator_lower_frame(moving: bool,count: int) -> int:
 	var backwards := moving and motion.normalized().dot(Vector2.from_angle(aim_angle)) < -0.707
-	var index_foot := cycle_index(stride_phase,feet.size(),backwards)
+	return cycle_index(stride_phase,count,backwards)
+
+func _draw_survivor(moving: bool,tint: Color) -> void:
+	var foot_key := operator_lower_key(moving)
+	var feet: Array = survivor_frames["survivor_feet_"+foot_key]
+	var index_foot := operator_lower_frame(moving,feet.size())
 	var foot: Texture2D = feet[index_foot]
 	draw_set_transform(Vector2.ZERO,aim_angle,Vector2.ONE)
 	draw_texture_rect(foot,Rect2(-23,-23,46,46),false,tint*Color(0.80,0.86,0.76) if equipment.get("boots",false) else tint)
@@ -681,13 +722,9 @@ func _draw_survivor(moving: bool,tint: Color) -> void:
 		for side in [-1,1]:
 			draw_texture_rect(gear_texture("boots",BOOT_ARMOR),Rect2(-19+step*float(side),float(side)*6.0-3.0,15,6),false,tint)
 	var gun: String = Weapons.DATA[weapon]["pose"]
-	var state := "reload" if reload_active or reload_pose>0.0 else ("shoot" if shot_pose_left>0.0 or flash>0.0 else ("move" if moving else "idle"))
+	var state := operator_upper_state(moving)
 	var frames: Array = survivor_frames["survivor_"+gun+"_"+state]
-	var index := cycle_index(stride_phase,frames.size()) if state=="move" else posmod(floori(animation_clock*5.0),frames.size())
-	if state=="reload":
-		index = clampi(floori(reload_pose*frames.size()),0,frames.size()-1)
-	elif state=="shoot":
-		index = clampi(floori((1.0-shot_pose_left/SHOOT_DURATION)*frames.size()),0,frames.size()-1)
+	var index := operator_upper_frame(state,frames.size())
 	var torso: Texture2D = frames[index]
 	draw_set_transform(impact_offset,aim_angle,Vector2.ONE)
 	draw_texture_rect(torso,Rect2(-38-recoil*0.45,-38,76,76),false,tint)

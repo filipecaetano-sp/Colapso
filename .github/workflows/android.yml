@@ -225,6 +225,7 @@ jobs:
           sha256sum -c /tmp/predator-atlas.sha256
           grep -F "PASS 0.61 two-family live roster and predator 176 native atlas cells" /tmp/godot-slice.log
           grep -F "PASS 0.62 enlarged monster sprites and shadows without physical scaling" /tmp/godot-slice.log
+          grep -F "PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

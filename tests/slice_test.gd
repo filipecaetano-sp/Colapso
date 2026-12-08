@@ -1250,6 +1250,41 @@ func _run() -> void:
 	if operator_art.reload_active or operator_art.reload_pose!=0.0:
 		fail("cancelled reload animation")
 		return
+	# Separate locomotion and aim, including walking while reloading.
+	for direction_063 in range(8):
+		var heading_063 := Vector2.from_angle(float(direction_063-2)*PI/4.0)
+		operator_art.update_art(0.25,heading_063,Vector2.RIGHT)
+		if operator_art.operator_aim_row!=2 or operator_art.operator_move_row!=direction_063:
+			fail("operator independent movement and aim rows")
+			return
+		for weapon_063 in range(Weapons.DATA.size()):
+			var family_063: String = Weapons.DATA[weapon_063]["pose"]
+			var interval_063: float = float(Weapons.DATA[weapon_063]["interval"])
+			operator_art.clear_weapon_animation()
+			operator_art.begin_shot(interval_063)
+			if operator_art.operator_upper_state(true)!="shoot" or operator_art.operator_upper_frame("shoot",3)!=0:
+				fail("operator shot start")
+				return
+			operator_art.shot_pose_left = operator_art.shot_pose_duration*0.12
+			if operator_art.operator_upper_frame("shoot",3)!=2:
+				fail("operator rapid shot final pose")
+				return
+			operator_art.flash = 0.06
+			operator_art.begin_reload()
+			operator_art.reload_pose = 0.5
+			if operator_art.flash!=0.0 or operator_art.shot_pose_left!=0.0 or operator_art.operator_upper_state(true)!="reload" or operator_art.operator_upper_frame("reload",15)!=7 or operator_art.operator_lower_key(true)=="idle":
+				fail("operator reload and independent gait")
+				return
+			if OS.get_environment("COLAPSO_REQUIRE_SURVIVOR")=="1" and not operator_art.survivor_frames.has("survivor_"+family_063+"_reload"):
+				fail("operator weapon family unavailable")
+				return
+	operator_art.flash = 0.06
+	operator_art.recoil = 4.0
+	animation.player.switch_weapon()
+	if operator_art.flash!=0.0 or operator_art.recoil!=0.0 or operator_art.reload_active or animation.player.reload_duration!=0.0:
+		fail("operator weapon switch visual cleanup")
+		return
+	print("PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions")
 	animation.spawn_enemy("walker",true)
 	var animated_enemy = animation.enemies.back()
 	animated_enemy.art.finish_attack()

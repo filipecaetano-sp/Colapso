@@ -37,6 +37,7 @@ var weapon_loadouts: Array[Dictionary] = []
 var armor_tiers: Dictionary = {}
 var cooldown := 0.0
 var reload_left := 0.0
+var reload_duration := 0.0
 var hit_guard := 0.0
 var kick := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -107,6 +108,9 @@ func damage_reduction() -> float:
 	return clampf(armor,0.0,0.85)
 
 func configure_weaponry(data: Dictionary) -> void:
+	reload_left = 0.0
+	reload_duration = 0.0
+	art.clear_weapon_animation()
 	weapon_tiers.clear()
 	weapon_ranks.clear()
 	magazines.clear()
@@ -141,6 +145,9 @@ func configure_weaponry(data: Dictionary) -> void:
 # One deliberately equipped permanent gun may join the starter pistol.
 # Other owned weapons stay in the collection, not in the temporary inventory.
 func begin_campaign_run(data: Dictionary) -> void:
+	reload_left = 0.0
+	reload_duration = 0.0
+	art.clear_weapon_animation()
 	var chosen := clampi(int(data.get("weapon_start",0)),0,Weapons.DATA.size()-1)
 	var permanent := chosen>0 and Items.weapon_tier(data,chosen)>0
 	for i in range(Weapons.DATA.size()):
@@ -277,7 +284,8 @@ func reload() -> bool:
 	var spec := weapon_spec()
 	if reload_left>0.0 or magazines[weapon]>=int(spec["capacity"]) or reserves[weapon]<=0:
 		return false
-	reload_left = float(spec["reload"])
+	reload_duration = float(spec["reload"])
+	reload_left = reload_duration
 	art.begin_reload()
 	return true
 func switch_weapon() -> void:
@@ -287,8 +295,8 @@ func switch_weapon() -> void:
 			weapon = candidate
 			break
 	reload_left = 0.0
-	art.end_reload()
-	art.shot_pose_left = 0.0
+	reload_duration = 0.0
+	art.clear_weapon_animation()
 	cooldown = maxf(cooldown,0.15)
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
@@ -309,8 +317,9 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			magazines[weapon] += count
 			reserves[weapon] -= count
 			reload_left = 0.0
+			reload_duration = 0.0
 			art.end_reload()
-	art.reload_pose = clampf(1.0-reload_left/float(weapon_spec()["reload"]),0.0,1.0) if reload_left>0.0 else 0.0
+	art.reload_pose = clampf(1.0-reload_left/maxf(0.01,reload_duration),0.0,1.0) if reload_left>0.0 else 0.0
 	if ability_left>0.0:
 		art.ability_glow = maxf(art.ability_glow,0.50)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
@@ -322,6 +331,6 @@ func consume_shot() -> bool:
 	var spec := weapon_spec()
 	art.recoil = float(spec["recoil"])
 	art.flash = 0.06
-	art.begin_shot()
+	art.begin_shot(float(spec["interval"]))
 	kick = -facing*float(spec["kick"])
 	return true

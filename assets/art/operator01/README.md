@@ -5,3 +5,6 @@ Source expected: `a_wide_high_resolution_game_asset_sprite_sheet_on.png`, 2079×
 The extraction uses 22 columns × 8 rows, 176 nonempty RGBA cells of 128×128, output 2816×1024. No source pixels are resampled. Background separation is approximate, with three source-edge contacts. The image bakes the rifle, muzzle flash and body together; some directional poses disagree with their row. Do not activate it as a universal player atlas. Existing separate legs, aim, weapon, equipment and reload sequences remain in place. A production player asset needs independent locomotion and upper-body aim plus weapon-specific layers and timed reload/discharge, matching the eight directional views and monster perspective.
 
 Run `python3 .github/validation/prepare_operator.py` after the source is present. The separate workflow archives the preview and report. It does not certify gameplay integration or publish an APK.
+
+## Runtime preparation (0.63.0)
+The actor now exposes separate `operator_aim_row` and `operator_move_row` plus upper/lower animation selectors. Current licensed frames remain active. Weapon timing and transient animation cleanup are tested across all eight weapons. The concept source is still required for inspection; do not certify or activate a fused rifle atlas as a universal player skin.
