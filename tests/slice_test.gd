@@ -939,12 +939,15 @@ func _run() -> void:
 		return
 	print("PASS 0.72 occluded pursuit and bounded moving-target repath")
 	var support_front_073: Array[Vector2] = [Vector2(30,0)]
-	var support_busy_073: Array[Vector2] = [Vector2(30,0),Vector2(20,30)]
+	var support_side_073 := Vector2.RIGHT.orthogonal()
+	var support_busy_073: Array[Vector2] = [Vector2(30,0),Vector2(20,0)+support_side_073*30.0]
+	var support_busy_other_073: Array[Vector2] = [Vector2(30,0),Vector2(20,0)-support_side_073*30.0]
 	var support_empty_073: Array[Vector2] = []
 	var support_a_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_front_073,0)
 	var support_b_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_front_073,1)
 	var support_c_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_busy_073,1)
-	if support_a_073.y*support_b_073.y>=0.0 or support_a_073.x<=0.0 or support_c_073.y*support_b_073.y>=0.0:
+	var support_d_073: Vector2 = horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_busy_other_073,0)
+	if support_a_073.dot(support_side_073)>=0.0 or support_b_073.dot(support_side_073)<=0.0 or support_a_073.x<=0.0 or support_b_073.x<=0.0 or support_c_073.dot(support_side_073)>=0.0 or support_d_073.dot(support_side_073)<=0.0:
 		fail("close support uses opposite and less occupied sides")
 		return
 	if horde_script.close_support_direction(Vector2.ZERO,Vector2(110,0),support_empty_073,0)!=Vector2.ZERO or horde_script.close_support_direction(Vector2.ZERO,Vector2(60,0),support_front_073,0)!=Vector2.ZERO or horde_script.close_support_direction(Vector2.ZERO,Vector2(170,0),support_front_073,0)!=Vector2.ZERO:
@@ -954,13 +957,14 @@ func _run() -> void:
 	support_scene_073.profile_path = PATH
 	root.add_child(support_scene_073)
 	support_scene_073.set_physics_process(false)
-	support_scene_073.player.position = Vector2(580,640)
+	support_scene_073.player.position = Vector2(850,640)
 	await physics_frame
 	support_scene_073.spawn_enemy("predator")
 	support_scene_073.spawn_enemy("predator")
 	if support_scene_073.enemies.size()!=2:
 		fail("close support fixture")
 		return
+	support_scene_073.player.position = Vector2(580,640)
 	var support_follower_073 = support_scene_073.enemies[0]
 	var support_leader_073 = support_scene_073.enemies[1]
 	support_follower_073.position = Vector2(470,640)
