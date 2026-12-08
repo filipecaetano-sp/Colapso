@@ -3579,13 +3579,11 @@ func _run() -> void:
 		return
 	loader_089.queue_free()
 	await process_frame
-	var has_brand_089 := ResourceLoader.exists(Branding_089.WALLPAPER,"Texture2D")
-	if has_brand_089:
-		for path_089 in [Branding_089.WALLPAPER,Branding_089.LOADING,Branding_089.LOGO,Branding_089.ICON]:
-			if Branding_089.texture(path_089)==null:
-				fail("complete brand texture set")
-				return
-		print("PASS 0.89 original branding runtime textures")
+	for path_089 in [Branding_089.WALLPAPER,Branding_089.LOADING,Branding_089.LOGO,Branding_089.ICON]:
+		if Branding_089.texture(path_089)==null:
+			fail("complete brand texture set")
+			return
+	print("PASS 0.89 original branding runtime textures")
 	print("PASS 0.89 loading progress UI and fallback")
 	var global_signatures_040 := {}
 	var entries_040 := {}

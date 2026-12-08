@@ -1,10 +1,12 @@
-# COLAPSO — identidade visual oficial (0.89)
+# COLAPSO — identidade visual oficial
 
-Imagens fornecidas pelo autor do projeto. Aguardando upload dos quatro arquivos originais WebP, sem reencodificação:
+Quatro PNGs originais enviados pelo autor em 08/12/2026. Renomeados em Git sem alterar os blobs, dimensões ou transparência. O manifesto em tools/prepare_branding.py valida SHA-256, formato, tamanho e canais em cada build.
 
-- wallpaper.webp — 1672×941
-- loading.webp — 1672×941
-- logo.webp — 1672×941, RGBA
-- icon.webp — 1254×1254
+| Arquivo | Uso | Dimensões |
+|---|---|---|
+| wallpaper.png | Menu e splash de inicialização | 1672×941 RGB |
+| loading.png | Fundo de carregamento | 1672×941 RGB |
+| logo.png | Cabeçalho, transparência original | 1672×941 RGBA |
+| icon.png | Ícone de projeto e launcher Android | 1254×1254 RGB |
 
-A preparação de build verifica SHA-256 e dimensões e deriva PNGs de boot/launcher. O menu e a tela de loading consomem WebP originais, sem rede. O rodapé opaco da tela de loading cobre a barra pintada na referência; uma barra real lê ResourceLoader. O layout de menu anterior permanece funcional. Na ausência dos arquivos, o fallback usa command_backdrop.svg e o ícone existente; não há alegação de que as imagens já estejam no repositório. A 0.88 Android #152 foi aprovada. Os assets estão aguardando transferência binária via upload autorizado pelo autor.
+O Godot adapta o ícone ao tamanho do launcher no export. O carregador cobre a barra pintada da arte com uma barra real de ResourceLoader, com estado de erro e retorno à tela anterior. Sem rede, sem alteração de gameplay. Nenhuma cópia redundante dos PNGs.

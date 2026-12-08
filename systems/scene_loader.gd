@@ -39,6 +39,7 @@ func _ready() -> void:
 	# The supplied loading concept already has a painted progress bar.
 	# Cover it with an opaque responsive footer containing real progress.
 	var footer := ColorRect.new()
+	footer.mouse_filter = Control.MOUSE_FILTER_STOP
 	footer.color = Color("#0c1117")
 	screen.add_child(footer)
 	footer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -97,7 +98,7 @@ func _process(_delta: float) -> void:
 	var load_state := ResourceLoader.load_threaded_get_status(destination,values)
 	if load_state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		if not values.is_empty():
-			progress.value = clampf(float(values[0])*100.0,0.0,99.0)
+			progress.value = maxf(progress.value,clampf(float(values[0])*100.0,0.0,99.0))
 		status.text = "CARREGANDO... %d%%" % int(progress.value)
 	elif load_state==ResourceLoader.THREAD_LOAD_LOADED:
 		finishing = true

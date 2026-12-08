@@ -1,10 +1,10 @@
 extends RefCounted
 const ROOT := "res://assets/art/branding/"
 const FALLBACK = preload("res://assets/art/command_backdrop.svg")
-const WALLPAPER := ROOT+"wallpaper.webp"
-const LOADING := ROOT+"loading.webp"
-const LOGO := ROOT+"logo.webp"
-const ICON := ROOT+"icon.webp"
+const WALLPAPER := ROOT+"wallpaper.png"
+const LOADING := ROOT+"loading.png"
+const LOGO := ROOT+"logo.png"
+const ICON := ROOT+"icon.png"
 
 static func texture(path: String,fallback: Texture2D=null) -> Texture2D:
 	if ResourceLoader.exists(path,"Texture2D"):

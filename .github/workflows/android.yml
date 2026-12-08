@@ -166,6 +166,7 @@ jobs:
           /usr/bin/python3 .github/validation/prepare_operator.py assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png assets/art/operator_runtime/operator.png | tee /tmp/operator-runtime.log
           sha256sum assets/art/operator_runtime/operator.png > /tmp/operator-atlas.sha256
           /usr/bin/python3 -u tools/prepare_branding.py | tee /tmp/godot-branding.log
+          grep -F "PASS 0.89 four exact branding originals, boot splash and Android launcher" /tmp/godot-branding.log
           godot --headless --editor --import --path . 2>&1 | tee /tmp/godot-import.log
           godot --headless --path . --script res://systems/items.gd --check-only 2>&1 | tee /tmp/godot-items-check.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-import.log /tmp/godot-items-check.log; then exit 1; fi
@@ -271,6 +272,9 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-slice.log; then exit 1; fi
           godot --headless --path . --quit-after 10 2>&1 | tee /tmp/godot-startup.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-startup.log; then exit 1; fi
+          timeout 45 godot --headless --path . --script res://tests/branding_test.gd 2>&1 | tee /tmp/godot-brand-transition.log
+          grep -F "PASS 0.89.1 original artwork and actual threaded scene transition" /tmp/godot-brand-transition.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-brand-transition.log; then exit 1; fi
       - name: Validate weapon balance and survival economy
         shell: bash
         run: |

@@ -1,8 +1,11 @@
 config_version=5
 [application]
 config/name="COLAPSO"
-config/version="0.89.0"
-config/icon="res://assets/art/icon.svg"
+config/version="0.89.1"
+config/icon="res://assets/art/branding/icon.png"
+boot_splash/image="res://assets/art/branding/wallpaper.png"
+boot_splash/use_filter=true
+boot_splash/bg_color=Color(0.03,0.04,0.05,1)
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 [display]
