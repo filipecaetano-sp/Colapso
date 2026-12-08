@@ -1581,6 +1581,25 @@ func _run() -> void:
 	if visual.fx.scorch.size()!=visual.fx.MAX_SCORCH or visual.fx.particles.size()>visual.fx.MAX_PARTICLES:
 		fail("bounded explosion effects")
 		return
+	# Cache preserves the existing capacity and ordering, and never needs
+	# recreation for an unrelated dynamic effect update.
+	if not is_instance_valid(visual.fx.ground_decals) or not visual.fx.ground_decals.show_behind_parent:
+		fail("persistent decal canvas order")
+		return
+	for hit_0956 in range(40):
+		visual.fx.blood(Vector2(500+hit_0956,600),true)
+	if visual.fx.stains.size()!=visual.fx.MAX_STAINS:
+		fail("persistent decal blood capacity")
+		return
+	var decal_count_0956: int = visual.fx.stains.size()
+	visual.fx.set_decal_reference(true)
+	if visual.fx.ground_decals.visible or visual.fx.stains.size()!=decal_count_0956:
+		fail("persistent decal A/B reference")
+		return
+	visual.fx.set_decal_reference(false)
+	if not visual.fx.ground_decals.visible or visual.fx.stains.size()!=decal_count_0956:
+		fail("persistent decal cache restore")
+		return
 	visual.toggle_pause()
 	if visual.controls.enabled or visual.feedback_layer.active:
 		fail("pause blocks feedback and controls")

@@ -607,3 +607,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.95.5 — overdraw dos infectados
 - Metadados de recorte dos 352 quadros de Predator e Primordial, guarda de filtragem e preservação de escala, pivô e animações. Testes de cobertura e A/B Android. CI e GPU móvel pendentes. Sem redução de resolução ou quantidade de inimigos.
+
+
+## 0.95.6 — retenção de comandos FX persistentes
+- Cache de manchas e marcas de explosão sem modificar quantidade, duração ou pixels; referência A/B, contadores e testes de paridade. Reuso de consulta de fumaça e simplificação de cartuchos em repouso. Cadáveres mantêm física e fade existentes; cache raster, iluminação híbrida e GPU móvel ainda pendentes.

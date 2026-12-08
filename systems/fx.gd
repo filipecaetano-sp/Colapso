@@ -22,12 +22,58 @@ var outdoor_rain := 0.0
 var cover: Node2D
 var render_bounds := Rect2()
 var render_bounds_active := false
+# Retain stable ground decals as canvas commands. The child is behind the
+# original dynamic draw list, at the same effective z and lighting mask.
+var ground_decals: Node2D
+var decal_draw_rebuilds := 0
+var dynamic_draw_rebuilds := 0
+var decal_reference := false
+var smoke_ray := PhysicsRayQueryParameters2D.new()
+
+func _ready() -> void:
+	ground_decals = Node2D.new()
+	ground_decals.name = "PersistentGroundDecals"
+	ground_decals.show_behind_parent = true
+	ground_decals.light_mask = light_mask
+	ground_decals.texture_filter = texture_filter
+	ground_decals.use_parent_material = true
+	ground_decals.draw.connect(_draw_cached_decals)
+	add_child(ground_decals)
+	smoke_ray.collision_mask = 1
+
+func _invalidate_decals() -> void:
+	if is_instance_valid(ground_decals):
+		ground_decals.queue_redraw()
+
+func set_decal_reference(enabled: bool) -> void:
+	if decal_reference==enabled:
+		return
+	decal_reference = enabled
+	if is_instance_valid(ground_decals):
+		ground_decals.visible = not enabled
+		ground_decals.queue_redraw()
+	queue_redraw()
+
+func _draw_cached_decals() -> void:
+	decal_draw_rebuilds += 1
+	_draw_ground_decals(ground_decals)
+
+func _draw_ground_decals(target: CanvasItem) -> void:
+	for at in scorch:
+		if not effect_visible(at,65.0):
+			continue
+		target.draw_texture_rect(SCORCH,Rect2(at-Vector2(65,65),Vector2(130,130)),false)
+	for s in stains:
+		if not effect_visible(s["at"],float(s["radius"])):
+			continue
+		target.draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
 func set_render_window(view: Rect2) -> void:
 	if view.size.x<=0.0 or view.size.y<=0.0:
 		return
 	if not render_bounds_active or not render_bounds.grow(-70.0).encloses(view):
 		render_bounds = view.grow(220.0)
 		render_bounds_active = true
+		_invalidate_decals()
 		queue_redraw()
 
 func effect_visible(at: Vector2,radius: float=0.0) -> bool:
@@ -170,6 +216,7 @@ func blood(at: Vector2,lethal: bool,force: Vector2=Vector2.ZERO) -> void:
 		if stains.size()>=MAX_STAINS:
 			stains.pop_front()
 		stains.append({"at":at+direction*randf_range(0,18)+Vector2.from_angle(randf()*TAU)*randf_range(3,22),"radius":randf_range(3,12 if lethal else 6)})
+	_invalidate_decals()
 	queue_redraw()
 func blast(at: Vector2) -> void:
 	if blasts.size()>=12:
@@ -178,6 +225,7 @@ func blast(at: Vector2) -> void:
 	if scorch.size()>=MAX_SCORCH:
 		scorch.pop_front()
 	scorch.append(at)
+	_invalidate_decals()
 	emit(at,Vector2.ZERO,24,Color(0.92,0.46,0.16),260.0,0.40)
 	emit(at,Vector2.ZERO,16,Color(0.30,0.32,0.29,0.7),90.0,0.8)
 	smoke(at,Vector2.ZERO,2.6,56.0)
@@ -229,8 +277,11 @@ func advance(delta: float) -> void:
 		else:
 			var at: Vector2 = cloud["at"]
 			var movement: Vector2 = (cloud["velocity"]+air_at(at))*delta
-			if movement.length_squared()>0.01 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,at+movement,1)).is_empty():
-				cloud["at"] = at+movement
+			if movement.length_squared()>0.01:
+				smoke_ray.from = at
+				smoke_ray.to = at+movement
+				if get_world_2d().direct_space_state.intersect_ray(smoke_ray).is_empty():
+					cloud["at"] = at+movement
 	for i in range(particles.size()-1,-1,-1):
 		var p: Dictionary = particles[i]
 		p["time"] -= delta
@@ -246,14 +297,9 @@ func advance(delta: float) -> void:
 				array.remove_at(i)
 	queue_redraw()
 func _draw() -> void:
-	for at in scorch:
-		if not effect_visible(at,65.0):
-			continue
-		draw_texture_rect(SCORCH,Rect2(at-Vector2(65,65),Vector2(130,130)),false)
-	for s in stains:
-		if not effect_visible(s["at"],float(s["radius"])):
-			continue
-		draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
+	dynamic_draw_rebuilds += 1
+	if decal_reference or not is_instance_valid(ground_decals):
+		_draw_ground_decals(self)
 	for t in traces:
 		if not trace_visible(t["a"],t["b"]):
 			continue
@@ -302,10 +348,10 @@ func _draw() -> void:
 	for casing_item in casings:
 		var age := float(casing_item["age"])
 		var progress := clampf(age/0.34,0.0,1.0)
-		var at: Vector2 = casing_item["start"].lerp(casing_item["end"],progress*(2.0-progress))
+		var at: Vector2 = casing_item["end"] if progress>=1.0 else casing_item["start"].lerp(casing_item["end"],progress*(2.0-progress))
 		if not effect_visible(at,15.0):
 			continue
-		var rise := fragment_height(progress,6.0,0.25)
+		var rise := 0.0 if progress>=1.0 else fragment_height(progress,6.0,0.25)
 		var fade := clampf((12.0-age)/2.0,0.0,1.0)
 		draw_set_transform(at-Vector2(0,rise),float(casing_item["spin"])+progress*2.0)
 		draw_rect(Rect2(-2.5,-1.0,5.0,2.0),Color(0.66,0.48,0.22,fade))

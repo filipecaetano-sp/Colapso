@@ -46,6 +46,41 @@ func _run() -> void:
 		quit(1)
 		return
 	print("PASS real 2D render ",image.get_size())
+	# Freeze identical effect data and compare original command list with
+	# cached decals in a real isolated viewport, including overlapping alpha.
+	var fx_view_0956 := SubViewport.new()
+	fx_view_0956.size = Vector2i(320,240)
+	fx_view_0956.transparent_bg = true
+	fx_view_0956.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(fx_view_0956)
+	var fx_0956 = preload("res://systems/fx.gd").new()
+	fx_view_0956.add_child(fx_0956)
+	fx_0956.blast(Vector2(140,120))
+	fx_0956.blood(Vector2(145,125),true)
+	fx_0956.trace(Vector2(80,120),Vector2(240,125))
+	fx_0956.set_decal_reference(true)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var fx_reference_0956 := fx_view_0956.get_texture().get_image()
+	fx_0956.set_decal_reference(false)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var fx_cached_0956 := fx_view_0956.get_texture().get_image()
+	if fx_reference_0956.is_empty() or fx_cached_0956.is_empty() or fx_reference_0956.get_data()!=fx_cached_0956.get_data():
+		push_error("CAPTURE FAILED persistent decal draw parity")
+		quit(1)
+		return
+	var rebuilds_0956: int = fx_0956.decal_draw_rebuilds
+	for tick_0956 in range(3):
+		fx_0956.advance(0.016)
+		await process_frame
+		await RenderingServer.frame_post_draw
+	if fx_0956.decal_draw_rebuilds!=rebuilds_0956:
+		push_error("CAPTURE FAILED persistent decal cache invalidated by dynamic FX")
+		quit(1)
+		return
+	fx_view_0956.queue_free()
+	print("PASS 0.95.6 pixel-identical persistent decal cache and redraw isolation")
 	if scene.tactical_map.get_global_rect().position.x>30.0 or scene.weapon_panel.get_global_rect().position.y<550.0 or scene.action_bar.get_global_rect().end.x>1080.0 or scene.action_bar.get_global_rect().position.x<200.0:
 		push_error("CAPTURE FAILED gameplay HUD bounds")
 		quit(1)
