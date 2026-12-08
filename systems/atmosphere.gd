@@ -8,6 +8,7 @@ var wet_material: CanvasTexture
 var rain_amount := 0.0
 var wind_vector := Vector2.ZERO
 var detail_draw_left := 0.0
+var diagnostic_plain_puddles := false
 const MAX_PUDDLES := 96
 const MAX_BANKS := 36
 const MAX_DETAILS := 80
@@ -141,7 +142,7 @@ func _draw() -> void:
 		for item in nearby_puddles:
 			var at: Vector2 = item["at"]
 			var dims: Vector2 = item["dims"]
-			var surface: Texture2D = wet_material if quality>=2 and is_instance_valid(wet_material) else PUDDLE
+			var surface: Texture2D = wet_material if quality>=2 and not diagnostic_plain_puddles and is_instance_valid(wet_material) else PUDDLE
 			draw_texture_rect(surface,Rect2(at-dims*0.5,dims),false,Color(0.82,0.94,1.0,wetness*0.80))
 			# Approximate specular reflections from nearby fixed sources.
 			var strongest := float(reflection_strengths.get(at,0.0))

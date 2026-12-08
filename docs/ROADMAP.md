@@ -592,3 +592,9 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 - Lobby ENet direto até quatro participantes, prontidão e roster replicados, falha e desconexão. Ainda não há combate cooperativo, servidores públicos ou autenticação. Internet habilitada para o lobby; offline permanece independente.
 - Ultra não reduz resolução, materiais, luzes ou partículas automaticamente. Reutiliza condição do VIP no loop e registra métricas adicionais de processo/física/memória. CI e medição real em Android pendentes.
 - Preset AAB separado com API 36, pacote e arquitetura preservados; exportação de produção e Play Console pendentes. Ver docs/MULTIPLAYER_PLAY.md.
+
+
+## 0.95.3 — bloqueio de expansão / diagnóstico gráfico
+- Prioridade exclusiva: iluminação, renderização, estabilidade e desempenho. Sem novas funcionalidades de gameplay.
+- Primeira iteração: atenuação de postes independente do observador, transição ambiental moderada, sombras menos opacas e diagnóstico Android opt-in com relatório e isolamento manual.
+- Pendências: comparação em GPU Android, iluminação espacial híbrida, matriz completa de isolamento, comparação de renderizadores, sessões prolongadas e meta 60/90/120 FPS. Nenhum ganho de FPS é afirmado sem medições. Consulte PERFORMANCE_LAB.md.

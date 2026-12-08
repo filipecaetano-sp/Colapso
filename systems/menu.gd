@@ -288,8 +288,15 @@ func _graphics() -> void:
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.text = Graphics.DESCRIPTION[choices.selected]+" Aplique antes de iniciar a próxima missão."
 	content.add_child(description)
+	var diagnostics := CheckButton.new()
+	diagnostics.text = "Diagnóstico de desempenho"
+	diagnostics.button_pressed = Graphics.diagnostic_enabled(profile_path)
+	diagnostics.custom_minimum_size.y = 48
+	content.add_child(diagnostics)
 	choices.item_selected.connect(func(index: int): description.text = Graphics.DESCRIPTION[index]+" Aplique antes de iniciar a próxima missão.")
 	dialog.confirmed.connect(func():
+		if Graphics.save_diagnostic(profile_path,diagnostics.button_pressed)!=OK:
+			push_warning("Não foi possível salvar o diagnóstico.")
 		if Graphics.save(profile_path,choices.selected)==OK:
 			graphics_button.text = "GRÁFICOS: "+Graphics.NAMES[choices.selected].to_upper()
 		else:
@@ -297,7 +304,7 @@ func _graphics() -> void:
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(640,240))
+	dialog.popup_centered(Vector2i(640,320))
 func _controls() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Controles"

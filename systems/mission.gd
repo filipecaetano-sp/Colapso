@@ -98,11 +98,94 @@ var perf_last_usec: int = 0
 var perf_overlay: Label
 var perf_overlay_layer: CanvasLayer
 var perf_profile_enabled := false
+var perf_reports: Array[Dictionary] = []
+var perf_scenario := "normal"
+const PERF_SCENARIOS := ["normal","sem_luzes_dinamicas","sem_sombras","sem_materiais_normais","sem_clima_visual"]
 
-func _toggle_perf_overlay() -> void:
-	perf_profile_enabled = not perf_profile_enabled
+func _perf_reset_window() -> void:
 	perf_last_usec = 0
 	perf_frame_samples.clear()
+	performance_clock = 0.0
+	performance_seconds = 0.0
+	performance_frames = 0
+
+func _perf_apply_scenario(index: int) -> void:
+	if not perf_profile_enabled or state!="paused":
+		return
+	perf_scenario = str(PERF_SCENARIOS[clampi(index,0,PERF_SCENARIOS.size()-1)])
+	var lights_on := perf_scenario!="sem_luzes_dinamicas"
+	for light in fixture_light_pool+blast_lights+[lamp,glow]:
+		light.enabled = lights_on
+	set_dynamic_shadows(runtime_visual_tier>=2 and perf_scenario!="sem_sombras" and lights_on)
+	level.set_runtime_materials(runtime_visual_tier>=2 and perf_scenario!="sem_materiais_normais")
+	atmosphere_layer.diagnostic_plain_puddles = perf_scenario=="sem_materiais_normais"
+	atmosphere_layer.visible = perf_scenario!="sem_clima_visual"
+	weather.visible = perf_scenario!="sem_clima_visual"
+	_perf_reset_window()
+	if is_instance_valid(perf_overlay):
+		perf_overlay.text = "PERF: "+perf_scenario+" | coletando amostras"
+
+func _perf_enrich(report: Dictionary) -> void:
+	var lights := 0
+	var shadows := 0
+	for light in fixture_light_pool+blast_lights+[lamp,glow]:
+		if is_instance_valid(light) and light.enabled and light.visible:
+			lights += 1
+			if light.shadow_enabled:
+				shadows += 1
+	var pixels := get_viewport().get_texture().get_size()
+	var window_pixels := DisplayServer.window_get_size()
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size()})
+
+func _perf_export(status: Label) -> void:
+	var report := {"schema":1,"note":"Process frame intervals, not GPU/presentation timestamps; engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
+	var payload := JSON.stringify(report,"  ")
+	var file := FileAccess.open("user://colapso_performance.json",FileAccess.WRITE)
+	var saved := file!=null
+	if saved:
+		file.store_string(payload)
+		file.close()
+	DisplayServer.clipboard_set(payload)
+	status.text = ("JSON salvo e enviado à área de transferência. " if saved else "Falha ao salvar; enviado à área de transferência. ")+str(perf_reports.size())+" janelas. Cole em uma mensagem."
+
+func _perf_dialog() -> void:
+	if not perf_profile_enabled or state!="paused":
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = "Diagnóstico de desempenho"
+	var content := VBoxContainer.new()
+	content.custom_minimum_size = Vector2(540,220)
+	content.add_theme_constant_override("separation",10)
+	dialog.add_child(content)
+	var info := Label.new()
+	info.text = "Isolamento apenas para diagnóstico. Selecione e continue a partida por pelo menos 12 s. Volte a Normal após o teste."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(info)
+	var scenarios := OptionButton.new()
+	for title_text in ["Normal (qualidade selecionada)","Sem luzes dinâmicas","Sem sombras dinâmicas","Sem materiais normal/especular","Sem clima visual"]:
+		scenarios.add_item(title_text)
+	scenarios.select(maxi(0,PERF_SCENARIOS.find(perf_scenario)))
+	content.add_child(scenarios)
+	scenarios.item_selected.connect(_perf_apply_scenario)
+	var export_button := Button.new()
+	export_button.text = "EXPORTAR / COPIAR JSON"
+	export_button.custom_minimum_size.y = 48
+	content.add_child(export_button)
+	var status := Label.new()
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = "%d janelas completas nesta missão." % perf_reports.size()
+	content.add_child(status)
+	export_button.pressed.connect(_perf_export.bind(status))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(620,320))
+
+func _toggle_perf_overlay() -> void:
+	if perf_profile_enabled and perf_scenario!="normal":
+		return
+	perf_profile_enabled = not perf_profile_enabled
+	_perf_reset_window()
 	if not perf_profile_enabled:
 		if is_instance_valid(perf_overlay_layer):
 			perf_overlay_layer.queue_free()
@@ -298,7 +381,7 @@ var fixture_visibility: Dictionary = {}
 func _configure_soft_shadows(light: PointLight2D) -> void:
 	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5 if graphics_tier==3 else Light2D.SHADOW_FILTER_NONE
 	light.shadow_filter_smooth = 1.2
-	light.shadow_color = Color(0.035,0.055,0.05,0.62)
+	light.shadow_color = Color(0.10,0.13,0.15,0.40)
 	light.shadow_item_cull_mask = 1
 
 func set_dynamic_shadows(enabled: bool) -> void:
@@ -411,7 +494,7 @@ func _ready() -> void:
 	_build_lighting()
 	_build_hud()
 	_update_hud()
-	if OS.get_cmdline_user_args().has("--perf-overlay"):
+	if Graphics.diagnostic_enabled(profile_path) or OS.get_cmdline_user_args().has("--perf-overlay"):
 		_toggle_perf_overlay()
 # Only optional effects are adapted; textures, gameplay, lighting period,
 # save settings and player input stay unchanged. Desktop/headless tests
@@ -449,13 +532,18 @@ func _process(delta: float) -> void:
 		var stats := PerfStats.summarize(perf_frame_samples)
 		perf_frame_samples.clear()
 		var report := {"frames":stats,"gpu_ms":null,"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),"physics_objects":Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS),"physics_pairs":Performance.get_monitor(Performance.PHYSICS_2D_COLLISION_PAIRS),"route_cache_hits":level.route_cache_hits,"route_cache_misses":level.route_cache_misses,"render_window_updates":level.render_window_updates,"ground_draw_rebuilds":level.ground_draw_rebuilds,"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}
+		_perf_enrich(report)
 		print("COLAPSO_PERF ",JSON.stringify(report))
+		if perf_profile_enabled:
+			perf_reports.append(report)
+			if perf_reports.size()>150:
+				perf_reports.pop_front()
 		if is_instance_valid(perf_overlay):
-			perf_overlay.text = "FPS %.1f | 1%% low %.1f | P99 %.2f ms\nCPU process %.2f ms | Physics %.2f ms\nDraw calls %d | Nodes %d | Enemies %d\nGPU: external profiler" % [float(stats.get("fps_mean",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],perf_draw_calls,int(report["nodes"]),enemies.size()]
+			perf_overlay.text = "%s | FPS %.1f / média %.1f | frame %.2f ms\n1%% low %.1f | 0.1%% low %.1f | P95/P99 %.2f/%.2f ms\nCPU %.2f ms | Física %.2f ms | GPU n/d\nDraw %d | Nós %d | Zumbis %d | Luzes %d/%d sombras\nPartículas FX %d | RAM motor %.1f MB | VRAM motor %.1f MB\n%s | %s | %dx%d" % [perf_scenario,float(report["fps_current"]),float(stats.get("fps_mean",0)),float(stats.get("mean_ms",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("fps_0_1pct_low",0)),float(stats.get("p95_ms",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],perf_draw_calls,int(report["nodes"]),enemies.size(),report["lights"],report["shadow_lights"],report["fx_particles"],float(report["static_ram"])/1048576.0,float(report["video_memory"])/1048576.0,str(report["renderer"]),str(report["gpu"]),report["viewport_texture_size"][0],report["viewport_texture_size"][1]]
 	if not mobile:
 		return
 	# Ultra is a strict user-selected quality contract: measure, never downgrade.
-	if graphics_tier==3:
+	if graphics_tier==3 or perf_profile_enabled:
 		return
 	if performance_fps<43.0:
 		performance_bad_windows += 1
@@ -1455,8 +1543,14 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
-	var target_ambient: Color = environment_system.ambient_for(outside,interior_tint,inside,weather.target_intensity)
-	var ambient_next := ambient_light.color.lerp(target_ambient,minf(1.0,delta*2.0))
+	# CanvasModulate is global: limit observer-dependent contrast until
+	# spatial indoor ambient lighting can be validated.
+	var exterior_ambient: Color = environment_system.ambient_for(outside,interior_tint,false,weather.target_intensity)
+	var interior_ambient: Color = environment_system.ambient_for(outside,interior_tint,true,weather.target_intensity)
+	var target_ambient := exterior_ambient.lerp(interior_ambient,0.38) if inside else exterior_ambient
+	var ambient_next := ambient_light.color.lerp(target_ambient,1.0-exp(-maxf(delta,0.0)*2.0))
+	if delta>=1.0 or ambient_next.is_equal_approx(target_ambient):
+		ambient_next = target_ambient
 	if ambient_next!=ambient_light.color:
 		ambient_light.color = ambient_next
 	var target_energy: float = environment_system.lamp_energy(inside)
@@ -1491,12 +1585,11 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			var room: Rect2 = item["room"]
 			var same_room := inside and room.has_point(player.position)
 			var blocked := false
-			if not same_room and at.distance_squared_to(player.position)>64.0:
+			# Fixed outdoor lamps illuminate their world anchor, not the
+			# observer. Keep room leak mitigation until spatial occlusion exists.
+			if str(item["kind"])=="room" and not same_room and at.distance_squared_to(player.position)>64.0:
 				blocked = not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,at,1)).is_empty()
-			# A wall between the observer and an outdoor lamp must not
-			# switch off the street surface beside the lamp.
-			var street_outside := not inside and str(item["kind"])!="room"
-			fixture_visibility[item["id"]] = (0.72 if street_outside else 0.24) if blocked else 1.0
+			fixture_visibility[item["id"]] = 0.24 if blocked else 1.0
 	light_clock = fposmod(light_clock+delta,120.0)
 	var pool: Array[PointLight2D] = fixture_light_pool
 	local_shadow_index = -1
@@ -1953,6 +2046,8 @@ func _build_hud() -> void:
 			_revive()
 		else:
 			preload("res://systems/scene_loader.gd").go(get_tree(),scene_file_path))
+	if Graphics.diagnostic_enabled(profile_path) or OS.get_cmdline_user_args().has("--perf-overlay"):
+		_button(list,"DIAGNÓSTICO DE DESEMPENHO",_perf_dialog)
 	decline_revive = _button(list,"ENCERRAR PARTIDA",func(): finish(false))
 	decline_revive.hide()
 	_button(list,"MAPA DA CAMPANHA" if Campaign.valid(campaign_stage) else "MENU",func():

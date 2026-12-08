@@ -24,3 +24,12 @@ static func save(profile_path: String,tier: int) -> Error:
 	return cfg.save(profile_path+".graphics")
 static func asset_path(stem: String,tier: int) -> String:
 	return "res://assets/art/generated/"+stem+str(SUFFIXES[valid(tier)])+".png"
+
+static func diagnostic_enabled(profile_path: String) -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(profile_path+".diagnostics")==OK and bool(cfg.get_value("performance","enabled",false))
+
+static func save_diagnostic(profile_path: String,enabled: bool) -> Error:
+	var cfg := ConfigFile.new()
+	cfg.set_value("performance","enabled",enabled)
+	return cfg.save(profile_path+".diagnostics")
