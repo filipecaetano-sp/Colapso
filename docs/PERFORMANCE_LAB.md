@@ -17,3 +17,5 @@ Sources: https://docs.godotengine.org/en/4.6/tutorials/rendering/renderers.html 
 - Reuse fixture light pool; cache puddle reflection strength at existing selection refresh cadence, retaining per-draw shimmer and ripples. No quality settings or resolution changed.
 - Automated checks for cache construction and conservative fixture culling; screenshot capture and APK verification remain in CI. Pixel-level equivalence and Android GPU gains are still unverified.
 - Research: https://docs.godotengine.org/en/4.6/tutorials/2d/custom_drawing_in_2d.html ; https://docs.godotengine.org/en/4.6/classes/class_canvasitem.html ; https://docs.godotengine.org/en/4.6/tutorials/rendering/renderers.html ; https://docs.godotengine.org/en/4.6/tutorials/scripting/debug/debugger_panel.html ; https://godotengine.org/article/godot-mobile-update-apr-2026/ .
+
+CI correction: 0.95.1 failed in the benchmark at runtime because a conditional array literal was untyped (Array -> Array[int]); explicitly initialize the typed array and use assign for stress scenarios. The previous build did not produce a new APK. No benchmark gain claimed.

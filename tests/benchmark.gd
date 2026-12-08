@@ -13,7 +13,9 @@ func _run() -> void:
 		quit(1)
 		return
 	var stress := OS.get_cmdline_user_args().has("--stress")
-	var counts: Array[int] = [10,25,50,100,150,200,300] if stress else [8,32,64]
+	var counts: Array[int] = [8,32,64]
+	if stress:
+		counts.assign([10,25,50,100,150,200,300])
 	for count in counts:
 		var scene = load("res://scenes/mission.tscn").instantiate()
 		scene.profile_path = "user://benchmark_isolated.cfg"
