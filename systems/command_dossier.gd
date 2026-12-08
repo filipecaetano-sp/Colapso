@@ -10,6 +10,9 @@ var data: Dictionary
 var list: VBoxContainer
 var tabs: Array[Button] = []
 var section := 0
+var catalog_grid: GridContainer
+var skin_grid: GridContainer
+const SKINS := ["button_normal","button_hover","button_pressed","button_disabled","panel","primary_normal","primary_hover","primary_pressed","progress_bg","progress_fill"]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
@@ -35,9 +38,9 @@ func _ready() -> void:
 	label(top,"DADOS LOCAIS · OFFLINE",16,UI.MUTED)
 	var strip := HBoxContainer.new()
 	page.add_child(strip)
-	for i in range(3):
+	for i in range(4):
 		var tab := Button.new()
-		tab.text = ["CARREIRA","MARCOS","EM DESENVOLVIMENTO"][i]
+		tab.text = ["CARREIRA","MARCOS","EM DESENVOLVIMENTO","CATÁLOGO VISUAL"][i]
 		tab.custom_minimum_size = Vector2(0,48)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		strip.add_child(tab)
@@ -79,7 +82,9 @@ func card(title: String,description: String,art_id: String,value: String) -> voi
 	label(row,value,21)
 
 func show_section(index: int) -> void:
-	section = clampi(index,0,2)
+	section = clampi(index,0,3)
+	catalog_grid = null
+	skin_grid = null
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
@@ -103,9 +108,49 @@ func show_section(index: int) -> void:
 		card("VETERANO","Registre 100 abates.","medal_hunter","%d / 100" % mini(int(data["kills"]),100))
 		card("CONQUISTA DA REGIÃO","Complete as 15 estrelas da campanha.","medal_containment","%d / 15" % stars)
 		card("RESISTÊNCIA","Chegue à onda 10 na sobrevivência.","medal_survival","%d / 10" % mini(int(data["best_wave"]),10))
-	else:
+	elif section==2:
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("EQUIPAMENTOS AVANÇADOS","Arte de referência para expansões de inventário; sem itens compráveis fictícios.","mod_chip","PLANEJADO")
 		card("RECONHECIMENTOS","Emblemas e recompensas de carreira em planejamento.","rank_emblem","PLANEJADO")
 		card("TEMPORADAS","Referência visual para conteúdo futuro exclusivamente local, sem serviço online.","future_season","PLANEJADO")
+
+	else:
+		_build_catalog()
+
+func _catalog_grid() -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	list.add_child(grid)
+	return grid
+
+func _catalog_tile(grid: GridContainer,id: String,texture: Texture2D) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(panel)
+	var body := VBoxContainer.new()
+	panel.add_child(body)
+	var art := TextureRect.new()
+	art.texture = texture
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(0,72)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(art)
+	var name_label := label(body,id.replace("_"," ").to_upper(),13,UI.MUTED)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _build_catalog() -> void:
+	label(list,"BIBLIOTECA DE ARTE · %d RECORTES" % Atlas.REGIONS.size(),24,UI.GOLD)
+	var explanation := label(list,"Acervo de interface atual e conceitos reservados. A arte não representa desbloqueio, item comprável ou recurso jogável.",16,UI.MUTED)
+	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	catalog_grid = _catalog_grid()
+	for id in Atlas.REGIONS:
+		_catalog_tile(catalog_grid,str(id),Atlas.art(str(id)))
+	label(list,"ESTILOS VETORIAIS · %d" % SKINS.size(),24,UI.GOLD)
+	skin_grid = _catalog_grid()
+	for id in SKINS:
+		_catalog_tile(skin_grid,id,load(UI.KIT+id+".svg") as Texture2D)

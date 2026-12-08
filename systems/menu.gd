@@ -25,9 +25,11 @@ var dashboard: HBoxContainer
 var footer: HBoxContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if OS.has_feature("android"):
+		get_window().mode = Window.MODE_FULLSCREEN
 	theme = UI.build()
 	career = Profile.read(profile_path)
-	Branding.add_backdrop(self,Branding.WALLPAPER,0.22)
+	Branding.add_backdrop(self,Branding.WALLPAPER,0.44)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -49,7 +51,7 @@ func _ready() -> void:
 		mark.texture = logo
 		mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mark.custom_minimum_size = Vector2(220,52)
+		mark.custom_minimum_size = Vector2(180,46)
 		mark.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		brand.add_child(mark)
@@ -65,7 +67,7 @@ func _ready() -> void:
 	page.add_child(dashboard)
 	_build_operator(dashboard)
 	var space := Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.custom_minimum_size.x = 8
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dashboard.add_child(space)
 	_build_operations(dashboard)
@@ -118,7 +120,7 @@ func _metric(parent: Control,caption: String,value: String,id: String) -> void:
 func _build_operator(parent: Control) -> void:
 	var col := _panel(parent,Color("#657780"))
 	var panel := col.get_parent() as PanelContainer
-	panel.custom_minimum_size.x = 300
+	panel.custom_minimum_size.x = 320
 	var class_id: String = career["class_id"]
 	var spec: Dictionary = Classes.DATA[class_id]
 	var class_label := _label(col,"OPERADOR  /  "+str(spec["name"]).to_upper(),20,spec["color"])
@@ -188,8 +190,11 @@ func _build_operator(parent: Control) -> void:
 	nav_buttons.append(_button(col,"ARSENAL / EQUIPAMENTOS",_start.bind("inventory"),Vector2(0,44)))
 	nav_buttons.append(_button(col,"OFICINA TÁTICA",_start.bind("workshop"),Vector2(0,44)))
 	for i in range(nav_buttons.size()):
-		Atlas.icon(nav_buttons[i],["icon_training","icon_arsenal","icon_workshop"][i])
-	Atlas.icon(_button(col,"DOSSIÊ DO OPERADOR",_start.bind("dossier"),Vector2(0,42)),"icon_achievement")
+		nav_buttons[i].add_theme_font_size_override("font_size",16)
+		Atlas.icon(nav_buttons[i],["icon_training","icon_arsenal","icon_workshop"][i],22)
+	var dossier_button := _button(col,"DOSSIÊ / CATÁLOGO",_start.bind("dossier"),Vector2(0,44))
+	dossier_button.add_theme_font_size_override("font_size",16)
+	Atlas.icon(dossier_button,"icon_achievement",22)
 func _center_preview() -> void:
 	if is_instance_valid(preview_area) and is_instance_valid(preview):
 		preview.position = preview_area.size*0.5
@@ -199,12 +204,12 @@ func _process(delta: float) -> void:
 func _build_operations(parent: Control) -> void:
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 716
-	right.size_flags_horizontal = Control.SIZE_FILL
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation",8)
 	parent.add_child(right)
 	var hero := _panel(right,Color("#a25950"))
 	var hero_panel := hero.get_parent() as PanelContainer
-	hero_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero_panel.size_flags_vertical = Control.SIZE_FILL
 	var headline := HBoxContainer.new()
 	headline.add_theme_constant_override("separation",12)
 	hero.add_child(headline)
@@ -214,7 +219,7 @@ func _build_operations(parent: Control) -> void:
 	_label(title_box,"CAMPANHA  /  REGIÃO 01",15,Color("#ffab74"))
 	_label(title_box,"COLAPSO URBANO",30,UI.TEXT)
 	if Atlas.available():
-		Atlas.picture(headline,"campaign_city",Vector2(144,48))
+		Atlas.picture(headline,"campaign_city",Vector2(154,60))
 	var total := 0
 	var next_index := 0
 	for i in range(Campaign.STAGES.size()):
@@ -225,6 +230,8 @@ func _build_operations(parent: Control) -> void:
 	var next_stage: Dictionary = Campaign.STAGES[next_index]
 	var next_label := _label(hero,"PRÓXIMO CAPÍTULO · "+str(next_stage["name"]).to_upper() if total<15 else "CAMPANHA CONCLUÍDA · REJOGUE",16,UI.MUTED)
 	next_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var brief := _label(hero,str(next_stage["brief"]),15,UI.MUTED)
+	brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var bar := ProgressBar.new()
 	bar.max_value = 15
 	bar.value = total
@@ -239,13 +246,15 @@ func _build_operations(parent: Control) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",6)
 	right.add_child(grid)
 	for mode in [["CONTENÇÃO","operation","containment"],["EXTRAÇÃO","mission","extraction"],["RESGATE VIP","rescue","vip"],["REDE ELÉTRICA","power","power"],["RECUPERAR VACINA","vaccine","vaccine"],["SOBREVIVÊNCIA","endless","survival"]]:
 		var mission_button := _button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,52))
+		mission_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		mission_button.add_theme_font_size_override("font_size",17)
-		Atlas.icon(mission_button,str(mode[2]),80)
+		Atlas.icon(mission_button,str(mode[2]),96)
 		mode_buttons.append(mission_button)
 	var record := _panel(right)
 	var record_label := _label(record,"CARREIRA · %d EXTRAÇÕES · ONDA %d · %d CHEFES" % [career["wins"],career["best_wave"],career["boss_kills"]+career["survival_bosses"]],15,UI.MUTED)

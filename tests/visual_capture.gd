@@ -238,6 +238,22 @@ func _run() -> void:
 		screen.queue_free()
 		await process_frame
 	print("PASS 0.20 five interface captures and dashboard bounds")
+	root.size = Vector2i(1600,720)
+	var wide_menu = load("res://scenes/menu.tscn").instantiate()
+	root.add_child(wide_menu)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var wide_view: Rect2 = wide_menu.get_viewport_rect()
+	var wide_image := root.get_texture().get_image()
+	if wide_view.size.x<1500.0 or wide_menu.dashboard.get_global_rect().end.x>wide_view.size.x+1.0 or wide_menu.footer.get_global_rect().end.y>wide_view.size.y+1.0 or wide_image.is_empty() or wide_image.save_png(out.path_join("ui_menu_wide.png"))!=OK:
+		push_error("CAPTURE FAILED 0.94 ultrawide menu")
+		quit(1)
+		return
+	wide_menu.queue_free()
+	await process_frame
+	root.size = Vector2i(1280,720)
+	await process_frame
+	print("PASS 0.94 ultrawide menu layout")
 	var showcase := Node2D.new()
 	root.add_child(showcase)
 	var background := ColorRect.new()

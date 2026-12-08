@@ -21,3 +21,9 @@ with Image.open(atlas) as im:
 print("PASS 0.93 approved UI atlas 85 nonoverlapping regions")
 assert len(list(root.glob("*.svg")))==10
 print("PASS 0.93 UI manifest and vector skins")
+
+import re
+runtime=Path("systems/ui_atlas.gd").read_text()
+registered={name: [int(x),int(y),int(w),int(h)] for name,x,y,w,h in re.findall(r'"([^"]+)": Rect2\((\d+),(\d+),(\d+),(\d+)\)', runtime)}
+assert registered==manifest["regions"], "Runtime atlas registry differs from source manifest"
+print("PASS 0.94 runtime registry matches every approved atlas crop")

@@ -1540,6 +1540,14 @@ func _run() -> void:
 		if dossier_093.section!=tab_093 or dossier_093.list.get_child_count()<4:
 			fail("dossier navigation")
 			return
+	dossier_093.show_section(3)
+	if dossier_093.catalog_grid==null or dossier_093.catalog_grid.get_child_count()!=85 or dossier_093.skin_grid==null or dossier_093.skin_grid.get_child_count()!=10:
+		fail("complete visual catalog")
+		return
+	if root.content_scale_aspect!=Window.CONTENT_SCALE_ASPECT_EXPAND:
+		fail("fullscreen aspect must expand")
+		return
+	print("PASS 0.94 complete asset catalog and expanded display")
 	dossier_093.queue_free()
 	await process_frame
 	print("PASS 0.93 shared UI skins, atlas regions and offline dossier")

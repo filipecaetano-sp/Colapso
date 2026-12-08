@@ -43,8 +43,8 @@ static func build() -> Theme:
 	focus.set_border_width_all(2)
 	theme.set_stylebox("focus","Button",focus)
 	theme.set_stylebox("panel","PanelContainer",skin("panel",12.0))
-	theme.set_stylebox("background","ProgressBar",frame(Color("#090e13"),Color("#596b75"),0.0))
-	theme.set_stylebox("fill","ProgressBar",frame(Color("#ed622b"),Color("#ffb36d"),0.0))
+	theme.set_stylebox("background","ProgressBar",skin("progress_bg",0.0))
+	theme.set_stylebox("fill","ProgressBar",skin("progress_fill",0.0))
 	return theme
 static func primary(button: Button) -> void:
 	button.add_theme_stylebox_override("normal",skin("primary_normal"))

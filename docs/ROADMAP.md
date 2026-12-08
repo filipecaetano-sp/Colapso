@@ -579,3 +579,9 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.93.2 — atlas oficial integrado
 - Android #162 aprovado antes da inclusão do PNG. Autor enviou o atlas com sufixo (1); Git blob 2b2727e0bbfae2b677dba1f9ac186bd906abbfc2 idêntico ao PNG original local de 1.085.025 bytes (2560×1980 RGBA), SHA256 9fa5e60fab363a5a8e3f1c24870abb7696618e1f45888a151bbd5a908baf4b50. Renomeado atomicamente para o caminho esperado sem reencodificação. CI exige atlas íntegro e valida 85 regiões, estados vetoriais e navegação. Novo build com imagens e capturas pendente; nenhuma mudança de gameplay.
+
+
+## 0.94.0 — tela expandida e acervo visual
+- Tela expandida e modo imersivo Android, menu nativo e Ultra nativo até 4 milhões de pixels; redução adaptativa em missão sob carga. VSync preservado; FPS depende do aparelho.
+- Painel de campanha compacto, missões expansíveis, briefing real e botões de navegação ajustados. 85 recortes e dez estilos vetoriais acessíveis no Dossiê/Catálogo Visual, incluindo conceitos futuros sem funcionalidades fictícias.
+- Novos contratos de igualdade de registro e manifesto, contagem do catálogo e captura ultrawide 1600×720. Assinatura e salvamentos preservados. CI e teste físico pendentes.

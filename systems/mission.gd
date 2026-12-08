@@ -96,12 +96,15 @@ var perf_video_memory := 0.0
 static func should_use_mobile_viewport(native_size: Vector2i,base_size: Vector2i) -> bool:
 	return native_size.x>0 and native_size.y>0 and base_size.x>0 and base_size.y>0 and float(native_size.x)*float(native_size.y)>1.5*float(base_size.x)*float(base_size.y)
 
-func _configure_mobile_viewport() -> void:
+func _configure_mobile_viewport(force_reduction: bool=false) -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var window := get_tree().root
 	var base_size := window.content_scale_size
-	if not should_use_mobile_viewport(DisplayServer.window_get_size(),base_size):
+	var native_size := DisplayServer.window_get_size()
+	if graphics_tier==3 and not force_reduction and float(native_size.x)*float(native_size.y)<=4000000.0:
+		return
+	if not should_use_mobile_viewport(native_size,base_size):
 		return
 	if window.content_scale_mode!=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:
 		return
@@ -281,8 +284,8 @@ func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
 	cash_rng.randomize()
-	_configure_mobile_viewport()
 	graphics_tier = Graphics.read(profile_path)
+	_configure_mobile_viewport()
 	runtime_visual_tier = graphics_tier
 	shadow_quality_enabled = graphics_tier>=2
 	level = Level.new()
@@ -422,6 +425,8 @@ func _process(delta: float) -> void:
 		performance_good_windows = 0
 	if next!=runtime_visual_tier:
 		runtime_visual_tier = next
+		if next<graphics_tier and not mobile_viewport_active:
+			_configure_mobile_viewport(true)
 		lighting_refresh_left = 0.0
 		weather.particle_limit = int(Graphics.RAIN_COUNT[next])
 		level.set_runtime_materials(next>=2)
