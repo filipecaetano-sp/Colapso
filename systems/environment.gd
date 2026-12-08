@@ -19,6 +19,91 @@ var thunder_delay := -1.0
 var thunder_pending := false
 var cloud_cover := 0.0
 var sun_heading := Vector2(0.62,0.78)
+const MAX_ELECTRICAL := 18
+var electrical_units: Array[Dictionary] = []
+var electrical_events: Array[Vector2] = []
+var fixture_circuits := {}
+var electrical_clock := 0.0
+var electrical_redraw := 0.0
+
+func build_electrical(level) -> void:
+	electrical_units.clear()
+	electrical_events.clear()
+	fixture_circuits.clear()
+	for prop in level.props:
+		if str(prop["kind"]) not in ["transformer","server","machine"]:
+			continue
+		if electrical_units.size()>=MAX_ELECTRICAL:
+			break
+		var rect: Rect2 = prop["rect"]
+		electrical_units.append({"at":rect.get_center(),"body":prop["body"],"kind":prop["kind"],"fault":0.0,"cooldown":0.0,"phase":float(electrical_units.size())*2.39})
+	for item in fixtures:
+		var at: Vector2 = item["at"]
+		var best := -1
+		var best_distance := 320.0*320.0
+		for i in range(electrical_units.size()):
+			var unit: Dictionary = electrical_units[i]
+			var point: Vector2 = unit["at"]
+			var room: Rect2 = item["room"]
+			if str(item["kind"])=="room" and not room.has_point(point):
+				continue
+			if str(item["kind"])!="room" and level.is_inside(point):
+				continue
+			var distance := at.distance_squared_to(point)
+			if distance<best_distance:
+				best_distance = distance
+				best = i
+		if best>=0:
+			fixture_circuits[item["id"]] = best
+	queue_redraw()
+
+func damage_electrical(body: Object,amount: float) -> bool:
+	if amount<=0.0 or not is_instance_valid(body):
+		return false
+	for unit in electrical_units:
+		if unit["body"]!=body:
+			continue
+		unit["fault"] = clampf(float(unit["fault"])+amount/75.0,0.0,1.0)
+		if float(unit["cooldown"])<=0.0:
+			unit["cooldown"] = 0.75
+			if electrical_events.size()<MAX_ELECTRICAL:
+				electrical_events.append(unit["at"])
+		queue_redraw()
+		return true
+	return false
+
+func advance_electrical(delta: float,viewer: Vector2) -> void:
+	electrical_clock = fposmod(electrical_clock+delta,240.0)
+	electrical_redraw -= delta
+	var changed := false
+	for unit in electrical_units:
+		unit["cooldown"] = maxf(0.0,float(unit["cooldown"])-delta)
+		if float(unit["fault"])<=0.0:
+			continue
+		changed = true
+		unit["fault"] = move_toward(float(unit["fault"]),0.0,delta*0.035)
+		var at: Vector2 = unit["at"]
+		if float(unit["fault"])>0.25 and float(unit["cooldown"])<=0.0 and at.distance_squared_to(viewer)<750.0*750.0:
+			unit["cooldown"] = 1.4+fposmod(float(unit["phase"])+electrical_clock,1.6)
+			if electrical_events.size()<MAX_ELECTRICAL:
+				electrical_events.append(at)
+	if changed and electrical_redraw<=0.0:
+		electrical_redraw = 0.1
+		queue_redraw()
+
+func drain_electrical_events() -> Array[Vector2]:
+	var events: Array[Vector2] = electrical_events.duplicate()
+	electrical_events.clear()
+	return events
+
+func circuit_gain(item: Dictionary,clock: float) -> float:
+	var index := int(fixture_circuits.get(item["id"],-1))
+	if index<0 or index>=electrical_units.size():
+		return 1.0
+	var unit: Dictionary = electrical_units[index]
+	var fault := float(unit["fault"])
+	var wave := 0.5+0.5*sin(clock*5.1+float(unit["phase"]))
+	return clampf(1.0-fault*(0.30+0.28*wave),0.42,1.0)
 
 static func period_for_roll(roll: float) -> int:
 	return DAY if roll<0.45 else (DUSK if roll<0.65 else NIGHT)
@@ -124,6 +209,7 @@ func build_fixtures(level) -> void:
 				_add_fixture(at,"street")
 	queue_redraw()
 
+
 func nearest_fixtures(at: Vector2,inside: bool,limit: int,previous: Array[Dictionary]=[]) -> Array[Dictionary]:
 	var previous_ids := {}
 	for item in previous:
@@ -173,9 +259,18 @@ func fixture_energy(item: Dictionary,clock: float) -> float:
 	var kind := str(item["kind"])
 	var base := (0.57 if kind=="room" else 0.16) if period==DAY else ((0.72 if kind=="room" else 0.62) if period==DUSK else (0.87 if kind=="room" else 0.96))
 	var phase := float(item["id"])*1.73
-	return maxf(0.05,base+(sin(clock*2.5+phase)*0.065 if kind=="emergency" else 0.0))
+	return maxf(0.05,base+(sin(clock*2.5+phase)*0.065 if kind=="emergency" else 0.0))*circuit_gain(item,clock)
 
+	
 func _draw() -> void:
+	for unit in electrical_units:
+		var at: Vector2 = unit["at"]
+		var fault := float(unit["fault"])
+		var color := Color("#8ebda2") if fault<0.25 else Color("#e8ad6e")
+		draw_rect(Rect2(at+Vector2(-11,-8),Vector2(22,5)),Color(0.07,0.10,0.10,0.86))
+		for j in range(3):
+			var pulse := 0.60+0.25*sin(electrical_clock*3.0+float(unit["phase"])+j) if fault>0.25 else 0.85
+			draw_rect(Rect2(at+Vector2(-9+j*6,-7),Vector2(4,3)),Color(color,pulse))
 	for item in fixtures:
 		var at: Vector2 = item["at"]
 		var room := str(item["kind"])=="room"

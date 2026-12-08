@@ -3314,6 +3314,49 @@ func _run() -> void:
 	scene_083.queue_free()
 	await process_frame
 	print("PASS 0.83 lit surfaces, dissipative corpse contact and repeated impulse")
+	var scene_084 = load("res://scenes/campaign_2.tscn").instantiate()
+	scene_084.profile_path = PATH
+	root.add_child(scene_084)
+	scene_084.set_physics_process(false)
+	await physics_frame
+	var grid_084 = scene_084.environment_system
+	if grid_084.electrical_units.is_empty() or grid_084.electrical_units.size()>18:
+		fail("electrical unit budget and authored anchors")
+		return
+	var unit_084: Dictionary = grid_084.electrical_units[0]
+	if not grid_084.damage_electrical(unit_084["body"],100.0) or float(unit_084["fault"])!=1.0:
+		fail("electrical impact fault")
+		return
+	if grid_084.drain_electrical_events().size()!=1 or not grid_084.drain_electrical_events().is_empty():
+		fail("electrical event drain")
+		return
+	grid_084.advance_electrical(30.0,unit_084["at"])
+	if float(unit_084["fault"])!=0.0:
+		fail("temporary electrical fault recovery")
+		return
+	for key_084 in ["metal_impact","wood_impact","glass_impact","glass_break","electrical"]:
+		if not scene_084.sound.streams.has(key_084) or scene_084.sound.streams[key_084].get_length()<=0.0:
+			fail("offline material Foley")
+			return
+	scene_084.fx.cover = scene_084.weather
+	scene_084.fx.airflow = Vector2.RIGHT*25.0
+	var room_084: Rect2 = scene_084.level.annex_rooms[0]
+	if scene_084.fx.air_at(room_084.get_center())!=Vector2.ZERO:
+		fail("smoke uses its own roof coverage")
+		return
+	for j_084 in range(120):
+		scene_084.fx.material_impact(scene_084.level.world_entry,Vector2.RIGHT,"metal")
+		scene_084.fx.electrical_arc(scene_084.level.world_entry)
+	if scene_084.fx.impact_marks.size()!=96 or scene_084.fx.arcs.size()!=12:
+		fail("impact and arc budgets")
+		return
+	scene_084.fx.advance(0.3)
+	if not scene_084.fx.arcs.is_empty():
+		fail("electrical arc lifetime")
+		return
+	scene_084.queue_free()
+	await process_frame
+	print("PASS 0.84 electrical faults, material audio, roof-aware smoke and bounded impacts")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.fx.arcs.size()>12 or scene.fx.impact_marks.size()>96 or scene.environment_system.electrical_units.size()>18:
+				push_error("BENCHMARK FAILED electrical and impact budgets")
+				quit(1)
+				return
 			if scene.level.lit_surfaces.size()>4:
 				push_error("BENCHMARK FAILED lit surface budget")
 				quit(1)

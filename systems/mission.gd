@@ -279,6 +279,7 @@ func _ready() -> void:
 	if environment_period_override>=0:
 		environment_system.set_period(environment_period_override)
 	environment_system.build_fixtures(level)
+	environment_system.build_electrical(level)
 	atmosphere_layer = Atmosphere.new()
 	atmosphere_layer.z_index = -1
 	atmosphere_layer.configure(level,visual_seed,weather.target_intensity)
@@ -416,7 +417,12 @@ func _physics_process(delta: float) -> void:
 		groan_timer = rng.randf_range(1.8,3.4)
 	_update_environment_lighting(delta,inside)
 	atmosphere_layer.advance(delta,player.position,inside,environment_system.rain_now,weather.wind_direction*weather.wind,environment_system.period,runtime_visual_tier,selected_fixtures)
-	fx.airflow = weather.wind_direction*weather.wind*28.0 if not inside else Vector2.ZERO
+	fx.airflow = weather.wind_direction*weather.wind*28.0
+	fx.cover = weather
+	environment_system.advance_electrical(delta,player.position)
+	for at in environment_system.drain_electrical_events():
+		fx.electrical_arc(at)
+		sound.play_at("electrical",at,-24.0)
 	_advance_corpses(delta)
 	_process_blasts()
 	_advance_boss_reinforcements(delta)
@@ -1029,11 +1035,8 @@ func shoot() -> bool:
 		else:
 			var material: String = level.material_of(target)
 			_hit_prop(target,float(entry["damage"]),entry["force"])
-			if material=="metal":
-				fx.sparks(entry["at"],-entry["direction"])
-			else:
-				fx.emit(entry["at"],-entry["direction"],5,level.material_tint(material),105.0,0.28)
-			sound.play_at("impact",entry["at"],-23)
+			fx.material_impact(entry["at"],-entry["direction"],material)
+			sound.play_material_impact(material,entry["at"])
 	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
 	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
 	var muzzle_wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(origin,visual_muzzle,1))
@@ -1115,6 +1118,7 @@ func grenade() -> bool:
 func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	if not is_instance_valid(body):
 		return
+	environment_system.damage_electrical(body,amount)
 	var destroyed: Dictionary = level.damage_prop(body,amount)
 	if destroyed.is_empty():
 		return
@@ -1127,7 +1131,7 @@ func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 		pending_blasts.append(at)
 		fx.ignite(at,level.is_inside(at))
 	elif destroyed["kind"]=="glass":
-		sound.play_at("collision",at,-15,1.23)
+		sound.play_at("glass_break",at,-15.0)
 	elif destroyed["kind"] in ["door","barrier","barricade"]:
 		sound.play_at("collision",at,-9)
 	elif destroyed["kind"] in ["crate","furniture"]:

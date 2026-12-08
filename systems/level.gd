@@ -95,6 +95,8 @@ static func material_tint(material: String) -> Color:
 		_: return Color("#909d9d")
 
 func material_of(body: Object) -> String:
+	if damageables.has(body):
+		return str(MATERIALS.get(damageables[body]["kind"],"concrete"))
 	for item in props:
 		if item["body"]==body:
 			return str(MATERIALS.get(item["kind"],"concrete"))

@@ -19,6 +19,35 @@ const MAX_FIRES := 8
 const FIRE_ART = preload("res://assets/art/environment_fire.svg")
 var fires: Array[Dictionary] = []
 var outdoor_rain := 0.0
+var cover: Node2D
+const MAX_ARCS := 12
+const MAX_IMPACT_MARKS := 96
+var arcs: Array[Dictionary] = []
+var impact_marks: Array[Dictionary] = []
+
+func air_at(at: Vector2) -> Vector2:
+	return Vector2.ZERO if is_instance_valid(cover) and cover.covered(at) else airflow
+
+func electrical_arc(at: Vector2) -> void:
+	if arcs.size()>=MAX_ARCS:
+		arcs.pop_front()
+	arcs.append({"at":at,"time":0.20,"phase":float(arcs.size())*1.73})
+	emit(at,Vector2.ZERO,8,Color(0.67,0.86,1.0),135.0,0.22)
+	queue_redraw()
+
+func material_impact(at: Vector2,direction: Vector2,material: String) -> void:
+	var tint := Color("#b8a07b") if material=="wood" else (Color("#b4d4df") if material=="glass" else Color("#a6a7a0"))
+	if material=="metal":
+		sparks(at,direction)
+	elif material=="glass":
+		emit(at,direction,8,tint,115.0,0.23)
+	else:
+		emit(at,direction,5,tint,105.0,0.28)
+		smoke(at,direction,0.38,10.0)
+	if impact_marks.size()>=MAX_IMPACT_MARKS:
+		impact_marks.pop_front()
+	impact_marks.append({"at":at,"direction":direction.normalized(),"material":material})
+	queue_redraw()
 
 func ignite(at: Vector2,indoors: bool) -> void:
 	for fire in fires:
@@ -128,8 +157,12 @@ func blast(at: Vector2) -> void:
 	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty() and arcs.is_empty():
 		return
+	for i in range(arcs.size()-1,-1,-1):
+		arcs[i]["time"] -= delta
+		if float(arcs[i]["time"])<=0.0:
+			arcs.remove_at(i)
 	for i in range(fires.size()-1,-1,-1):
 		var fire: Dictionary = fires[i]
 		fire["age"] += delta
@@ -162,8 +195,8 @@ func advance(delta: float) -> void:
 		if float(cloud["time"])<=0.0:
 			smoke_clouds.remove_at(i)
 		else:
-			var movement: Vector2 = (cloud["velocity"]+airflow)*delta
 			var at: Vector2 = cloud["at"]
+			var movement: Vector2 = (cloud["velocity"]+air_at(at))*delta
 			if movement.length_squared()>0.01 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,at+movement,1)).is_empty():
 				cloud["at"] = at+movement
 	for i in range(particles.size()-1,-1,-1):
@@ -197,6 +230,22 @@ func _draw() -> void:
 		var core := 26.0+phase*65.0
 		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
 		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
+	for mark in impact_marks:
+		var at: Vector2 = mark["at"]
+		var side: Vector2 = mark["direction"]
+		var material := str(mark["material"])
+		if material=="glass":
+			continue
+		draw_circle(at,2.1,Color(0.06,0.07,0.07,0.60))
+		var tint := Color(0.65,0.67,0.65,0.50) if material=="metal" else Color(0.58,0.52,0.41,0.42)
+		draw_line(at+side.orthogonal()*2.4,at-side.orthogonal()*2.4,tint,0.8,true)
+	for arc in arcs:
+		var at: Vector2 = arc["at"]
+		var phase := float(arc["phase"])+float(arc["time"])*30.0
+		var points := PackedVector2Array([at-Vector2(13,4),at+Vector2(-5,sin(phase)*8.0),at+Vector2(3,cos(phase)*6.0),at+Vector2(15,-3)])
+		var alpha := clampf(float(arc["time"])/0.20,0.0,1.0)
+		draw_polyline(points,Color(0.35,0.65,1.0,alpha*0.35),4.0,true)
+		draw_polyline(points,Color(0.84,0.94,1.0,alpha),1.2,true)
 	for fire in fires:
 		var at: Vector2 = fire["at"]
 		var alpha := clampf(fire_energy(float(fire["time"]),float(fire["age"])),0.0,1.0)

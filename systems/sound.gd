@@ -4,6 +4,53 @@ const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","
 var streams: Dictionary = {}
 static var procedural_thunder: AudioStreamWAV
 static var procedural_wet_step: AudioStreamWAV
+static var material_clips: Dictionary = {}
+var impact_cooldown := 0.0
+
+# Deterministic, short original Foley layers; cached once, no downloads.
+static func make_material_clip(kind: String) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 22050
+	var duration := 0.44 if kind=="glass_break" else (0.22 if kind=="electrical" else 0.15)
+	var samples := ceili(duration*float(clip.mix_rate))
+	var pcm := PackedByteArray()
+	pcm.resize(samples*2)
+	var random := RandomNumberGenerator.new()
+	random.seed = 8400+kind.hash()
+	var low := 0.0
+	var last := 0.0
+	for i in range(samples):
+		var time := float(i)/float(clip.mix_rate)
+		var noise := random.randf_range(-1.0,1.0)
+		low = lerpf(low,noise,0.11)
+		var high := noise-low
+		var env := exp(-time*24.0)
+		var value := low*0.75+high*0.10
+		match kind:
+			"metal_impact":
+				value = high*0.38+sin(time*TAU*1390.0)*0.19+sin(time*TAU*2137.0)*0.11
+				env = exp(-time*26.0)
+			"wood_impact":
+				value = low*1.5+high*0.13+sin(time*TAU*185.0)*0.14
+				env = exp(-time*31.0)
+			"glass_break":
+				value = high*0.65+sin(time*TAU*3100.0)*0.12
+				env = exp(-time*8.5)*(0.5+0.5*absf(sin(time*79.0)))
+			"electrical":
+				value = (noise-last)*0.38+sin(time*TAU*115.0)*0.09
+				env = exp(-time*10.0)*(0.4+0.6*absf(sin(time*129.0)))
+		last = noise
+		pcm.encode_s16(i*2,roundi(clampf(value*env*minf(1.0,time*1000.0),-0.85,0.85)*32767.0))
+	clip.data = pcm
+	return clip
+
+func play_material_impact(material: String,at: Vector2) -> void:
+	if impact_cooldown>0.0:
+		return
+	impact_cooldown = 0.045
+	var key: String = {"metal":"metal_impact","wood":"wood_impact","glass":"glass_impact"}.get(material,"impact")
+	play_at(key,at,-23.0)
 
 # Original filtered-noise Foley, generated once per process. No external
 # recording is represented as licensed or authentic thunder.
@@ -85,6 +132,10 @@ func _ready() -> void:
 		procedural_wet_step = _make_weather_clip(false)
 	streams["thunder"] = procedural_thunder
 	streams["wet_step"] = procedural_wet_step
+	for key in ["metal_impact","wood_impact","glass_impact","glass_break","electrical"]:
+		if not material_clips.has(key):
+			material_clips[key] = make_material_clip(key)
+		streams[key] = material_clips[key]
 	for i in range(16):
 		var voice := AudioStreamPlayer2D.new()
 		voice.max_distance = 1000.0
@@ -128,6 +179,7 @@ func _ready() -> void:
 		rain_ambience.stream = rain_loop
 		rain_ambience.play()
 func mix_environment(inside: bool,delta: float,rain: float=0.0,wind: float=0.0) -> void:
+	impact_cooldown = maxf(0.0,impact_cooldown-delta)
 	room_mix = move_toward(room_mix,1.0 if inside else 0.0,delta*0.9)
 	duck = move_toward(duck,0.0,delta*2.8)
 	var ambience_gain := 1.0-duck*0.38
@@ -161,7 +213,7 @@ func play_at(key: String,at: Vector2,volume: float = -7.0,pitch: float=1.0) -> v
 			selected = i
 			break
 	if selected<0:
-		if not combat and (key.begins_with("zombie_") or key.begins_with("step_") or key.begins_with("metalstep_") or key=="impact"):
+		if not combat and (key.begins_with("zombie_") or key.begins_with("step_") or key.begins_with("metalstep_") or key=="impact" or key.ends_with("_impact") or key=="electrical" or key=="wet_step"):
 			return
 		selected = combat_cursor if weapon_sound else (reload_cursor if reload_sound else effect_cursor)
 	if weapon_sound:
