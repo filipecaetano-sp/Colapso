@@ -38,6 +38,7 @@ var boss_health: ProgressBar
 const Horde = preload("res://systems/horde.gd")
 var horde := Horde.new()
 var next_horde_slot := 0
+var ambient_spawned := 0
 var operation
 var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
@@ -268,6 +269,7 @@ func _physics_process(delta: float) -> void:
 	if controls.right_id < 0 and desktop_aim and not OS.has_feature("mobile"):
 		aim = player.global_position.direction_to(get_global_mouse_position())
 		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control()==null
+	var before_exploration_move: Vector2 = player.position
 	player.advance(delta,movement,aim)
 	for collision_index in range(player.get_slide_collision_count()):
 		var contact: KinematicCollision2D = player.get_slide_collision(collision_index)
@@ -337,6 +339,7 @@ func _physics_process(delta: float) -> void:
 	fx.advance(delta)
 	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
 	if is_instance_valid(field_objectives):
+		_advance_exploration_ambush(delta,player.position.distance_to(before_exploration_move))
 		_advance_field_mission(delta)
 		_tick_hud(delta)
 		return
@@ -376,6 +379,33 @@ func _physics_process(delta: float) -> void:
 		if devices.can_extract() and (not is_instance_valid(vip) or (vip.released and vip.position.x>3310 and vip.position.distance_to(player.position)<150.0)):
 			finish(true)
 	_tick_hud(delta)
+func _advance_exploration_ambush(delta: float,travel: float) -> void:
+	# Exploration packs are separate from authored objectives. Existing
+	# actors remain in the world and continue pursuit after activation.
+	if state!="active" or not is_instance_valid(field_objectives) or player.health<=0.0:
+		return
+	horde.advance_exploration(delta,travel if field_objectives.active<0 else 0.0)
+	if field_objectives.active>=0 or field_objectives.can_extract():
+		return
+	var zone: String = level.exploration_zone(player.position)
+	if not horde.ambush_ready(zone,travel,enemies.size(),ambient_spawned,campaign_stage):
+		return
+	var before := ambient_spawned
+	var planned := Horde.ambush_pack_size(campaign_stage,ambient_spawned,enemies.size())
+	for i in range(planned):
+		var previous := ambient_spawned
+		var kind := "brute" if campaign_stage>=1 and (ambient_spawned+1)%6==0 else "predator"
+		spawn_enemy(kind,false,true)
+		if ambient_spawned==previous:
+			break
+	if ambient_spawned>before:
+		horde.commit_ambush(zone)
+		gear_notice = "EMBOSCADA · INFECTADOS EM APROXIMAÇÃO"
+		gear_notice_left = 2.5
+	else:
+		# Retry after a short delay, without consuming the zone or budget.
+		horde.exploration_cooldown = 0.8
+
 func _advance_field_mission(delta: float) -> void:
 	# Sector is now a geographic lighting/spawn hint, not a progression lock.
 	sector = clampi(floori(player.position.x/1200.0),0,2)
@@ -465,14 +495,22 @@ func _spawn_horde_pack(intensity: int) -> void:
 		spawn_enemy(kind)
 		if sector_spawned==previous:
 			break
-	var pressure_value: float = director.pressure if mission_mode=="endless" else 1.0
+	var nearby := 0
+	for enemy in enemies:
+		if is_instance_valid(enemy) and not enemy.dead and enemy.position.distance_squared_to(player.position)<220.0*220.0:
+			nearby += 1
+	var pressure_value: float = director.pressure if mission_mode=="endless" else Horde.combat_pressure(player.health/100.0,nearby)
 	spawn_timer = 0.25 if sector_spawned==before else Horde.pack_interval(intensity,pressure_value,enemies.size())
  
-func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE) -> Vector2:
+func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE,concealed_only: bool=false) -> Vector2:
 	# Rank before expensive route queries. Avoid occupied and blocked
 	# cells; choose different octants before reusing a crowded entrance.
 	var scored: Array[Dictionary] = []
 	var origin: Vector2 = player.position
+	# Camera coverage is in world coordinates. Prefer concealed/offscreen
+	# entries rather than visibly materializing a pack beside the player.
+	var camera_size: Vector2 = get_viewport_rect().size/camera.zoom
+	var camera_rect := Rect2(camera.get_screen_center_position()-camera_size*0.5,camera_size).grow(60.0)
 	for point_value in candidates:
 		var point: Vector2 = point_value
 		var distance := origin.distance_to(point)
@@ -494,7 +532,10 @@ func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE
 		var octant := Horde.spawn_octant(origin,point)
 		var separation := mini(posmod(octant-spawn_sector_cursor,8),posmod(spawn_sector_cursor-octant,8))
 		var hidden := not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(origin,point,1)).is_empty()
-		var score := -float(separation)*80.0-float(local_density)*48.0+minf(distance,900.0)*0.10+(100.0 if hidden else 0.0)+rng.randf_range(0.0,12.0)
+		var offscreen := not camera_rect.has_point(point)
+		if concealed_only and not hidden and not offscreen:
+			continue
+		var score := -float(separation)*80.0-float(local_density)*48.0+minf(distance,900.0)*0.10+(100.0 if hidden else 0.0)+(65.0 if offscreen else 0.0)+rng.randf_range(0.0,12.0)
 		scored.append({"point":point,"score":score,"octant":octant})
 	scored.sort_custom(func(left: Dictionary,right: Dictionary) -> bool: return float(left["score"])>float(right["score"]))
 	for entry in scored:
@@ -504,8 +545,13 @@ func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE
 			return point
 	return Vector2.INF
 
-func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
-	if enemies.size()>=MAX_ENEMIES or sector_spawned>=_quota():
+func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false) -> void:
+	if enemies.size()>=MAX_ENEMIES:
+		return
+	if ambient:
+		if not is_instance_valid(field_objectives) or field_objectives.active>=0 or field_objectives.can_extract() or kind not in LIVE_MONSTERS or ambient_spawned>=Horde.ambush_budget(campaign_stage) or enemies.size()>=Horde.AMBUSH_MAX_ACTIVE:
+			return
+	elif sector_spawned>=_quota():
 		return
 	var x: float = (clampi(floori(player.position.x/1200.0),0,2) if mission_mode=="endless" else sector)*1200.0
 	var candidates := [Vector2(x+1080,550),Vector2(x+1080,720),Vector2(x+100,465),Vector2(x+590,800),Vector2(x+610,410),Vector2(x+300,820),Vector2(x+260,440)]
@@ -574,10 +620,10 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 					best_score = score
 					chosen = point
 	else:
-		chosen = _pick_horde_entry(candidates)
-		# Small rooms may have no entry at 240 units. A clear reachable
-		# cell at 180 is still preferable to a blocked encounter.
-		if not chosen.is_finite() and mission_mode!="operation":
+		chosen = _pick_horde_entry(candidates,Horde.MIN_SPAWN_DISTANCE,ambient)
+		# Ambient threats always enter at a safe distance from concealment.
+		# Authored objectives may use closer clear points to avoid a stall.
+		if not chosen.is_finite() and mission_mode!="operation" and not ambient:
 			chosen = _pick_horde_entry(candidates,180.0)
 	if not chosen.is_finite():
 		return
@@ -614,6 +660,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 		enemy.variant = kind
 	enemy.kind = "brute" if is_boss else kind
 	enemy.horde_slot = next_horde_slot
+	enemy.ambient_encounter = ambient
 	next_horde_slot += 1
 	enemy.position = chosen
 	enemy.target = player
@@ -644,7 +691,10 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false) -> void:
 			enemy.max_health = enemy.health
 			enemy.special_damage_scale = director.damage_multiplier()
 	enemies.append(enemy)
-	sector_spawned += 1
+	if ambient:
+		ambient_spawned += 1
+	else:
+		sector_spawned += 1
 	sound.play_at("zombie_%d"%rng.randi_range(0,3),enemy.position,-18)
 func _primordial_cue(at: Vector2,event: String,variant: int,heading: Vector2,predator: bool=false) -> void:
 	# Existing licensed clips, tuned per action. Distance gate and the
@@ -877,11 +927,11 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			var old: Dictionary = corpses.pop_front()
 			old["node"].queue_free()
 		kills += 1
-		sector_kills += 1
-		# Larger encounters need sustained ammunition even for the
-		# starter pistol. Only replenish a low reserve; never exceed cap.
-		if sector_kills%6==0 and player.reserves[player.weapon]<int(player.weapon_spec()["capacity"])*2:
-			player.resupply(1)
+		if not enemy.ambient_encounter:
+			sector_kills += 1
+			# Only objective/wave kills count for scheduled resupply.
+			if sector_kills%6==0 and player.reserves[player.weapon]<int(player.weapon_spec()["capacity"])*2:
+				player.resupply(1)
 		if not is_instance_valid(field_objectives) and mission_mode!="endless" and kills%8==0 and box_drops.size()<Loot.MAX_DROPS and collected_boxes.size()<Loot.MAX_SESSION:
 			box_drops.append({"at":pos,"grade":Loot.drop_grade(loot_rng,sector,operator_level)})
 			queue_redraw()

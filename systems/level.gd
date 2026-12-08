@@ -163,6 +163,14 @@ func _build_global_world() -> void:
 		if spawn_cell_clear(room.get_center()):
 			world_spawn_points.append(room.get_center())
 
+func exploration_zone(at: Vector2) -> String:
+	# Room identities stay stable across door destruction and repeated
+	# crossings. Outside, use coarse cells for corridor/yard encounters.
+	for i in range(annex_rooms.size()):
+		if annex_rooms[i].has_point(at):
+			return "room:%d" % i
+	return "area:%d:%d" % [floori(at.x/420.0),floori(at.y/420.0)]
+
 func global_spawn_candidates(at: Vector2) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	for point in world_spawn_points:

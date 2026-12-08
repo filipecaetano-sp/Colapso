@@ -8,6 +8,36 @@ const SPAWN_SPACING := 48.0
 const MIN_SPAWN_DISTANCE := 240.0
 const MAX_SPAWN_DISTANCE := 1150.0
 const CELL_SIZE := 64.0
+const AMBUSH_ZONE_SIZE := 420.0
+const AMBUSH_WALK_DISTANCE := 180.0
+const AMBUSH_COOLDOWN := 7.0
+const AMBUSH_MAX_ACTIVE := 10
+var exploration_distance := 0.0
+var exploration_cooldown := 0.0
+var visited_ambush_zones := {}
+
+func advance_exploration(delta: float,travel: float) -> void:
+	exploration_cooldown = maxf(0.0,exploration_cooldown-delta)
+	exploration_distance = minf(AMBUSH_WALK_DISTANCE,exploration_distance+maxf(0.0,travel))
+
+func ambush_ready(zone: String,travel: float,active_count: int,spawned: int,stage: int) -> bool:
+	return travel>0.25 and exploration_cooldown<=0.0 and exploration_distance>=AMBUSH_WALK_DISTANCE and not visited_ambush_zones.has(zone) and active_count<AMBUSH_MAX_ACTIVE and spawned<ambush_budget(stage)
+
+static func ambush_budget(stage: int) -> int:
+	return 24+clampi(stage,0,3)*4
+
+static func ambush_pack_size(stage: int,spawned: int,active_count: int) -> int:
+	return maxi(0,mini(3+clampi(stage,0,2),mini(ambush_budget(stage)-spawned,AMBUSH_MAX_ACTIVE-active_count)))
+
+func commit_ambush(zone: String) -> void:
+	visited_ambush_zones[zone] = true
+	exploration_cooldown = AMBUSH_COOLDOWN
+	exploration_distance = 0.0
+
+static func combat_pressure(health_fraction: float,nearby_count: int) -> float:
+	# Adjust cadence only. Encounter quota, attack damage and rewards are
+	# unchanged. Avoid sudden punishment for already being surrounded.
+	return clampf(1.08+clampf(health_fraction,0.0,1.0)*0.17-float(maxi(0,nearby_count-4))*0.025-(0.18 if health_fraction<0.35 else 0.0),0.78,1.25)
 
 # Original tuning, independent from the reference game's implementation.
 static func pack_size(intensity: int,remaining_count: int,active_count: int) -> int:

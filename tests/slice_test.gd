@@ -855,6 +855,20 @@ func _run() -> void:
 	horde_scene_067.queue_free()
 	await process_frame
 	print("PASS 0.67 grouped spawning, distinct entries, live flank roles and cap")
+	var exploration_068 = horde_script.new()
+	exploration_068.advance_exploration(1.0,180.0)
+	if exploration_068.ambush_ready("room:1",0.0,0,0,0) or not exploration_068.ambush_ready("room:1",1.0,0,0,0):
+		fail("exploration requires actual movement")
+		return
+	exploration_068.commit_ambush("room:1")
+	exploration_068.advance_exploration(8.0,180.0)
+	if exploration_068.ambush_ready("room:1",1.0,0,3,0) or not exploration_068.ambush_ready("room:2",1.0,0,3,0) or exploration_068.ambush_ready("room:2",1.0,10,3,0) or exploration_068.ambush_ready("room:2",1.0,0,24,0):
+		fail("ambush one-time zones and bounded budget")
+		return
+	if horde_script.ambush_pack_size(3,35,9)!=1 or horde_script.combat_pressure(0.2,20)>=horde_script.combat_pressure(1.0,0):
+		fail("ambush capacity and dynamic pressure")
+		return
+	print("PASS 0.68 exploration movement, zone cooldown and combat pressure")
 	var classes = preload("res://systems/classes.gd")
 	var training_path := "user://training_test.cfg"
 	if FileAccess.file_exists(training_path):
@@ -2005,6 +2019,37 @@ func _run() -> void:
 			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(field_scene_036.level.world_entry,site_036).is_empty():
 				fail("distributed objective accessible")
 				return
+		if stage_036==0:
+			# Trigger a bounded real exploration pack in a fresh campaign.
+			field_scene_036.player.position = goals_036.sites[0]
+			await physics_frame
+			field_scene_036.camera.force_update_scroll()
+			field_scene_036._advance_exploration_ambush(1.0,180.0)
+			if field_scene_036.ambient_spawned<1 or field_scene_036.ambient_spawned>3 or field_scene_036.sector_spawned!=0 or field_scene_036.sector_kills!=0 or goals_036.active>=0:
+				fail("campaign ambient pack without objective activation")
+				return
+			var spawned_068: int = field_scene_036.ambient_spawned
+			var pack_068: Array = field_scene_036.enemies.duplicate()
+			for live_068 in pack_068:
+				if not live_068.ambient_encounter or live_068.position.distance_to(field_scene_036.player.position)<240.0 or not field_scene_036.level.spawn_cell_clear(live_068.position):
+					fail("ambient encounter entry safety")
+					return
+			field_scene_036._advance_exploration_ambush(8.0,180.0)
+			if field_scene_036.ambient_spawned!=spawned_068:
+				fail("same room cannot repeatedly spawn ambushes")
+				return
+			# Activate a mission with the pack still present. Its deaths
+			# must not grant free progress toward the objective.
+			if not field_scene_036.interact():
+				fail("ambient actors must not block objective activation")
+				return
+			for live_068 in pack_068:
+				field_scene_036._damage(live_068,9999.0)
+			if field_scene_036.sector_spawned!=0 or field_scene_036.sector_kills!=0 or field_scene_036.kills!=spawned_068:
+				fail("ambient kills isolated from objective")
+				return
+			goals_036.active = -1
+			print("PASS 0.68 real exploration ambush persists into objective and counters remain separate")
 		field_scene_036.player.position = goals_036.extraction
 		field_scene_036._advance_field_mission(0.0)
 		if field_scene_036.state!="active" or goals_036.can_extract():

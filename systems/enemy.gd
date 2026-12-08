@@ -69,6 +69,7 @@ var stuck := 0.0
 var charge_left := 0.0
 var impact_meter := 0.0
 var horde_slot := 0
+var ambient_encounter := false
 var crowd_steering := Vector2.ZERO
 var flank_offset := Vector2.ZERO
 var attack_target: Node2D
