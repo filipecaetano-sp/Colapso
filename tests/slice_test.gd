@@ -3221,6 +3221,54 @@ func _run() -> void:
 	scene_081.queue_free()
 	await process_frame
 	print("PASS 0.81 roof masking, stable lighting, surface materials and casing lifecycle")
+	var scene_082 = load("res://scenes/campaign_2.tscn").instantiate()
+	scene_082.profile_path = PATH
+	scene_082.environment_seed_override = 8200
+	root.add_child(scene_082)
+	scene_082.set_physics_process(false)
+	await physics_frame
+	var pane_082: Object = null
+	for item_082 in scene_082.level.props:
+		if item_082["kind"]=="glass":
+			pane_082 = item_082["body"]
+			break
+	if not is_instance_valid(pane_082) or scene_082.level.glass_panel_count>14:
+		fail("authored exterior glass coverage")
+		return
+	var pane_rect_082: Rect2 = scene_082.level.damageables[pane_082]["rect"]
+	var revision_082: int = scene_082.level.nav_revision
+	if not scene_082.level.can_enemy_breach(pane_082) or scene_082.level.material_of(pane_082)!="glass":
+		fail("glass material and breach rules")
+		return
+	scene_082._hit_prop(pane_082,100.0,Vector2.RIGHT*50.0)
+	if scene_082.level.damageables.has(pane_082) or pane_082.collision_layer!=0 or scene_082.level.nav_revision<=revision_082 or scene_082.level.rubble_materials.back()!="glass":
+		fail("glass destruction collision and nav")
+		return
+	if scene_082.fx.fragments.is_empty() or scene_082.fx.fragments.back()["material"]!="glass":
+		fail("glass shard material")
+		return
+	var spot_082: Vector2 = scene_082.level.world_entry
+	scene_082.player.position = spot_082
+	scene_082.fx.ignite(spot_082,false)
+	scene_082._update_blast_lighting()
+	if not scene_082.blast_lights[0].visible or scene_082.blast_lights[0].energy<=0.0:
+		fail("fire uses bounded transient light")
+		return
+	scene_082.fx.outdoor_rain = 1.0
+	scene_082.fx.advance(4.0)
+	scene_082._update_blast_lighting()
+	if not scene_082.fx.fires.is_empty() or scene_082.blast_lights[0].visible:
+		fail("rain extinguishes temporary fire and releases light")
+		return
+	scene_082.set_environment_period(0)
+	var day_offset_082: Vector2 = scene_082.level.ambient_shadow_offset
+	scene_082.set_environment_period(1)
+	if scene_082.level.ambient_shadow_offset.length()<=day_offset_082.length():
+		fail("dusk has longer projected shadows")
+		return
+	scene_082.queue_free()
+	await process_frame
+	print("PASS 0.82 glass destruction, temporary fire, rain extinction and directional shadows")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

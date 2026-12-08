@@ -18,6 +18,7 @@ var visual_darkness := 0.0
 var thunder_delay := -1.0
 var thunder_pending := false
 var cloud_cover := 0.0
+var sun_heading := Vector2(0.62,0.78)
 
 static func period_for_roll(roll: float) -> int:
 	return DAY if roll<0.45 else (DUSK if roll<0.65 else NIGHT)
@@ -25,6 +26,8 @@ static func period_for_roll(roll: float) -> int:
 func configure(seed_value: int,base_rain: float) -> void:
 	rng.seed = seed_value
 	set_period(period_for_roll(rng.randf()))
+	# Independent visual variation without consuming the established weather sequence.
+	sun_heading = Vector2.from_angle(0.55+float(posmod(seed_value,101))*0.014)
 	rain_base = clampf(base_rain,0.0,1.0)
 	rain_goal = rain_base
 	rain_now = rain_base
@@ -75,6 +78,12 @@ func ambient_for(outside: Color,interior: Color,indoors: bool,rain: float) -> Co
 		result = result.lerp(result*Color(0.79,0.87,0.96),clampf(maxf(rain,cloud_cover),0.0,1.0)*0.42)
 		result = result.lerp(Color(0.76,0.83,0.94),lightning)
 	return result
+
+func projected_shadow() -> Vector2:
+	return sun_heading*(18.0 if period==DAY else (33.0 if period==DUSK else 7.0))
+
+func projected_shadow_alpha() -> float:
+	return (0.36 if period==DAY else (0.48 if period==DUSK else 0.20))*(1.0-cloud_cover*0.55)
 
 func lamp_energy(indoors: bool) -> float:
 	return (0.76 if indoors else 0.24) if period==DAY else ((0.90 if indoors else 0.70) if period==DUSK else (1.02 if indoors else 1.12))

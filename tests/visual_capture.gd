@@ -832,5 +832,27 @@ func _run() -> void:
 	polished_081.queue_free()
 	await process_frame
 	print("PASS 0.81 wet surface lighting capture")
+	var fire_view_082 = load("res://scenes/campaign_2.tscn").instantiate()
+	fire_view_082.environment_seed_override = 8200
+	fire_view_082.environment_period_override = 2
+	root.add_child(fire_view_082)
+	fire_view_082.set_physics_process(false)
+	fire_view_082.player.position = fire_view_082.level.world_entry
+	fire_view_082.camera.reset_smoothing()
+	fire_view_082.fx.ignite(fire_view_082.player.position+Vector2(100,35),false)
+	fire_view_082.fx.advance(0.25)
+	fire_view_082._update_environment_lighting(1.0,false)
+	fire_view_082._update_blast_lighting()
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var frame_082 := root.get_texture().get_image()
+	if frame_082.is_empty() or frame_082.save_png(out.path_join("environment_fire.png"))!=OK:
+		push_error("CAPTURE FAILED fire lighting")
+		quit(1)
+		return
+	fire_view_082.sound.stop_all()
+	fire_view_082.queue_free()
+	await process_frame
+	print("PASS 0.82 fire environment capture")
 	await create_timer(0.15).timeout
 	quit(0)

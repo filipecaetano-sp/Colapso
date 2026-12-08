@@ -18,8 +18,13 @@ const BARRICADE = preload("res://assets/art/barricade.svg")
 const DEBRIS_WOOD = preload("res://assets/art/debris_wood.svg")
 const DEBRIS_CONCRETE = preload("res://assets/art/debris_concrete.svg")
 const MAX_RUBBLE := 64
-const PROP_HP := {"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
-const MATERIALS := {"crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood","server":"metal","machine":"metal","sofa":"wood","pallet":"wood"}
+const GLASS_TEXTURE = preload("res://assets/art/environment_glass.svg")
+const MAX_GLASS_PANELS := 14
+var glass_panel_count := 0
+var ambient_shadow_offset := Vector2(7,10)
+var ambient_shadow_alpha := 0.40
+const PROP_HP := {"glass":28.0,"crate":50.0,"furniture":50.0,"barrel":32.0,"door":65.0,"barricade":95.0,"barrier":180.0,"push_crate":120.0}
+const MATERIALS := {"glass":"glass","crate":"wood","furniture":"wood","door":"wood","barricade":"wood","barrier":"concrete","barrel":"metal","cargo":"metal","wreck":"metal","car":"metal","transformer":"metal","push_crate":"wood","bed":"metal","bench":"metal","rack":"metal","desk":"wood","server":"metal","machine":"metal","sofa":"wood","pallet":"wood"}
 var nav_revision := 0
 const ROUTE_CACHE_LIMIT := 384
 var route_cache := {}
@@ -86,6 +91,7 @@ static func material_tint(material: String) -> Color:
 	match material:
 		"wood": return Color("#9e8965")
 		"concrete": return Color("#a0a49d")
+		"glass": return Color("#a8cbd3")
 		_: return Color("#909d9d")
 
 func material_of(body: Object) -> String:
@@ -733,6 +739,23 @@ func _architecture_wall(rect: Rect2,sector: int,mirror: bool) -> void:
 	if rect.size.x>0.0 and rect.size.y>0.0:
 		_wall(Architecture.transform_rect(rect,sector,mirror))
 
+# Only exterior wall segments of authored global maps can become glass.
+# The original collision footprint is preserved until the pane breaks.
+func _exterior_glass_candidate(local: Rect2,side: String,at: Vector2) -> bool:
+	if world_plan.is_empty() or glass_panel_count>=MAX_GLASS_PANELS:
+		return false
+	var outward: Vector2 = {"N":Vector2.UP,"S":Vector2.DOWN,"W":Vector2.LEFT,"E":Vector2.RIGHT}[side]
+	var edge := at+outward*36.0
+	for raw in world_plan["rooms"]:
+		var room: Rect2 = raw["rect"]
+		if room!=local and room.grow(8.0).has_point(edge):
+			return false
+	for raw in world_plan["polygons"]:
+		var bounds: Rect2 = raw
+		if bounds.grow(36.0).has_point(edge):
+			return false
+	return true
+
 func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,random: RandomNumberGenerator) -> void:
 	var local: Rect2 = room["rect"]
 	var rect: Rect2 = Architecture.transform_rect(local,sector,mirror)
@@ -742,6 +765,7 @@ func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,
 	var p := local.position
 	var end := local.end
 	var doors_spec: Dictionary = room["doors"]
+	var pane_installed := false
 	for side in ["N","S","W","E"]:
 		var horizontal: bool = side in ["N","S"]
 		var start: float = p.x if horizontal else p.y
@@ -756,7 +780,17 @@ func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,
 		for segment in segments:
 			var a: float = segment[0]
 			var length: float = float(segment[1])-a
-			_architecture_wall(Rect2(a,edge,length,22) if horizontal else Rect2(edge,a,22,length),sector,mirror)
+			var midpoint := Vector2(a+length*0.5,edge+11.0) if horizontal else Vector2(edge+11.0,a+length*0.5)
+			if not pane_installed and length>=190.0 and str(room["floor"])=="clinical" and _exterior_glass_candidate(local,side,midpoint):
+				var left := (length-100.0)*0.5
+				_architecture_wall(Rect2(a,edge,left,22) if horizontal else Rect2(edge,a,22,left),sector,mirror)
+				var pane := Rect2(a+left,edge,100,22) if horizontal else Rect2(edge,a+left,22,100)
+				_prop(Architecture.transform_rect(pane,sector,mirror),"glass")
+				_architecture_wall(Rect2(a+left+100.0,edge,left,22) if horizontal else Rect2(edge,a+left+100.0,22,left),sector,mirror)
+				glass_panel_count += 1
+				pane_installed = true
+			else:
+				_architecture_wall(Rect2(a,edge,length,22) if horizontal else Rect2(edge,a,22,length),sector,mirror)
 	for entry in room["props"]:
 		var kind := str(entry[1])
 		_prop(Architecture.transform_rect(entry[0],sector,mirror),kind)
@@ -792,15 +826,52 @@ func add_crate_impulse(body: Object,impulse: Vector2) -> void:
 
 func advance_crate_impulses(delta: float,wet: bool=false) -> void:
 	var step := clampf(delta,0.0,0.05)
+	var transfers := {}
 	for body in crate_impulses.keys():
 		if not is_instance_valid(body) or not mobile_crates.has(body):
 			crate_impulses.erase(body)
 			continue
 		var motion: Vector2 = crate_impulses[body]
-		if motion.length()<3.0 or not _move_crate(body,motion*step):
+		if motion.length()<3.0:
+			crate_impulses.erase(body)
+		elif not _move_crate(body,motion*step):
+			var neighbor: Object = _crate_contact(body,motion*step)
+			if is_instance_valid(neighbor) and motion.length()>18.0:
+				var stored: Vector2 = transfers.get(neighbor,Vector2.ZERO)
+				transfers[neighbor] = (stored+motion*crate_mass(damageables[body]["rect"].size)*0.60).limit_length(MAX_CRATE_IMPULSE)
 			crate_impulses.erase(body)
 		else:
 			crate_impulses[body] = motion.move_toward(Vector2.ZERO,surface_drag("wood",wet and not is_inside(body.position))*step)
+	for body in transfers:
+		add_crate_impulse(body,transfers[body])
+
+func _crate_contact(body: Object,displacement: Vector2) -> Object:
+	if not damageables.has(body) or displacement.length_squared()<0.0001:
+		return null
+	var current: Rect2 = damageables[body]["rect"]
+	var shape := RectangleShape2D.new()
+	shape.size = current.size
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.transform = Transform2D(0.0,current.get_center()+displacement)
+	query.collision_mask = 1|2|4|8
+	query.exclude = [body.get_rid()]
+	var hits := get_world_2d().direct_space_state.intersect_shape(query,8)
+	# A wall or live actor stops transfer. Only an actual crate contact is valid.
+	var candidate: Object = null
+	for hit in hits:
+		var collider: Object = hit["collider"]
+		if not mobile_crates.has(collider):
+			return null
+		if candidate==null:
+			candidate = collider
+	return candidate
+
+func set_ambient_shadow(offset: Vector2,strength: float) -> void:
+	if ambient_shadow_offset.distance_squared_to(offset)>1.0 or absf(ambient_shadow_alpha-strength)>0.02:
+		ambient_shadow_offset = offset
+		ambient_shadow_alpha = clampf(strength,0.0,0.65)
+		queue_redraw()
 
 func _move_crate(body: Object,displacement: Vector2) -> bool:
 	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or displacement.length_squared()<0.0001:
@@ -962,7 +1033,7 @@ func _prop(rect: Rect2,kind: String) -> void:
 	# Keep collider and sprite indices stable for the existing movable-crate path.
 	var shadow := body.get_node_or_null("WorldShadow")
 	if shadow!=null:
-		if kind in ["furniture","desk","bed","sofa","bench","barrel"]:
+		if kind in ["furniture","desk","bed","sofa","bench","barrel","glass"]:
 			shadow_occluders.erase(shadow)
 			body.remove_child(shadow)
 			shadow.queue_free()
@@ -1095,7 +1166,7 @@ func _rebuild_obstacles() -> void:
 func can_enemy_breach(body: Object) -> bool:
 	# Authored mission gates are not in damageables and must never be
 	# bypassed by AI. Limit breaches to ordinary cover, not loot objects.
-	return is_instance_valid(body) and damageables.has(body) and str(damageables[body]["kind"]) in ["door","barricade","barrier"]
+	return is_instance_valid(body) and damageables.has(body) and str(damageables[body]["kind"]) in ["door","barricade","barrier","glass"]
 
 func damage_prop(body: Object,amount: float) -> Dictionary:
 	if not damageables.has(body) or amount<=0.0:
@@ -1325,7 +1396,7 @@ func _draw_geometry() -> void:
 		# Soft contact shadow plus a directional wall face. Collision and
 		# navigable geometry are deliberately unchanged.
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(12,5),rect.size+Vector2(48,45)),false,Color(1,1,1,0.75))
-		draw_rect(Rect2(rect.position+Vector2(7,10),rect.size+Vector2(12,12)),Color(0.02,0.025,0.027,0.40))
+		draw_rect(Rect2(rect.position+ambient_shadow_offset,rect.size+Vector2(12,12)),Color(0.02,0.025,0.027,ambient_shadow_alpha))
 		if rect.size.x>100 and rect.size.y>100:
 			draw_colored_polygon(PackedVector2Array([Vector2(rect.end.x,rect.position.y),rect.end,rect.end+Vector2(32,30),Vector2(rect.end.x,rect.position.y)+Vector2(32,30)]),Color(0.025,0.035,0.032,0.23))
 			draw_colored_polygon(PackedVector2Array([Vector2(rect.position.x,rect.end.y),rect.end,rect.end+Vector2(32,30),Vector2(rect.position.x,rect.end.y)+Vector2(32,30)]),Color(0.025,0.035,0.032,0.23))
@@ -1350,12 +1421,30 @@ func _draw_geometry() -> void:
 	_draw_angled_walls()
 	for i in range(rubble.size()):
 		var rect: Rect2 = rubble[i]
+		if rubble_materials[i]=="glass":
+			for j in range(9):
+				var shard := rect.get_center()+Vector2(sin(float(j)*2.3),cos(float(j)*1.7))*rect.size*0.42
+				draw_colored_polygon(PackedVector2Array([shard,shard+Vector2(5,-3),shard+Vector2(2,5)]),Color(0.58,0.78,0.81,0.55))
+			continue
 		var texture := DEBRIS_WOOD if rubble_materials[i]=="wood" else DEBRIS_CONCRETE
 		if rubble_materials[i]=="concrete" and is_instance_valid(rubble_texture):
 			draw_texture_rect(rubble_texture,rect,false,Color(0.67,0.68,0.63,0.65))
 		draw_texture_rect(texture,rect.grow(15.0),false)
 	for p in props:
 		if p["kind"]=="push_crate":
+			continue
+		if p["kind"]=="glass":
+			var pane: Rect2 = p["rect"]
+			var vertical := pane.size.y>pane.size.x
+			var dims := Vector2(pane.size.y,pane.size.x) if vertical else pane.size
+			draw_set_transform(pane.get_center(),PI*0.5 if vertical else 0.0)
+			draw_texture_rect(GLASS_TEXTURE,Rect2(-dims*0.5,dims),false)
+			var damage := 1.0-float(p["hp"])/float(p["max_hp"])
+			if damage>0.0:
+				for j in range(5):
+					var tip := Vector2(cos(float(j)*1.7)*dims.x*0.45,sin(float(j)*2.3)*dims.y*0.45)
+					draw_line(Vector2.ZERO,tip,Color(0.77,0.91,0.94,0.80),1.0,true)
+			draw_set_transform(Vector2.ZERO)
 			continue
 		var tex: Texture2D = CAR if p["kind"]=="car" else (BARREL if p["kind"]=="barrel" else (FURNITURE if p["kind"]=="furniture" else CRATE))
 		match p["kind"]:

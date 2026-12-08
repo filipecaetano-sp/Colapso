@@ -15,6 +15,24 @@ const DEBRIS_GRAVITY := 280.0
 const MAX_SETTLED := 80
 const MAX_SMOKE := 24
 const MAX_CASINGS := 48
+const MAX_FIRES := 8
+const FIRE_ART = preload("res://assets/art/environment_fire.svg")
+var fires: Array[Dictionary] = []
+var outdoor_rain := 0.0
+
+func ignite(at: Vector2,indoors: bool) -> void:
+	for fire in fires:
+		var point: Vector2 = fire["at"]
+		if point.distance_squared_to(at)<48.0*48.0:
+			fire["time"] = maxf(float(fire["time"]),8.0)
+			return
+	if fires.size()>=MAX_FIRES:
+		fires.pop_front()
+	fires.append({"at":at,"time":8.0,"age":0.0,"smoke_left":0.0,"indoors":indoors})
+	queue_redraw()
+
+static func fire_energy(remaining: float,age: float) -> float:
+	return clampf(remaining/1.5,0.0,1.0)*(0.58+sin(age*11.0)*0.10+sin(age*19.0)*0.055)
 var casings: Array[Dictionary] = []
 const MIST_TEXTURE = preload("res://assets/art/environment_mist.svg")
 var settled_fragments: Array[Dictionary] = []
@@ -40,8 +58,8 @@ static func fragment_height(progress: float,peak: float,bounce: float) -> float:
 var fragments: Array[Dictionary] = []
 
 func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2.ZERO) -> void:
-	var tint := Color("#937a55") if material=="wood" else (Color("#9da39b") if material=="concrete" else Color("#7b8b8e"))
-	var count := 12 if material=="wood" else 10
+	var tint := Color("#a3cbd1") if material=="glass" else (Color("#937a55") if material=="wood" else (Color("#9da39b") if material=="concrete" else Color("#7b8b8e")))
+	var count := 16 if material=="glass" else (12 if material=="wood" else 10)
 	for i in range(count):
 		if fragments.size()>=MAX_FRAGMENTS:
 			fragments.pop_front()
@@ -55,9 +73,9 @@ func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2
 		if not hit.is_empty():
 			target = hit["position"]-direction*2.0
 		var life := randf_range(0.35,0.65)
-		var restitution := 0.30 if material=="metal" else (0.20 if material=="wood" else 0.10)
+		var restitution := 0.30 if material=="metal" else (0.20 if material=="wood" else (0.12 if material=="glass" else 0.10))
 		var peak := DEBRIS_GRAVITY*pow(life*0.70,2.0)/8.0+randf_range(4.0,10.0)
-		fragments.append({"start":start,"end":target,"time":life,"life":life,"peak":peak,"bounce":restitution,"spin":randf_range(-5.0,5.0),"size":Vector2(randf_range(6,14),randf_range(3,6)) if material=="wood" else Vector2(randf_range(4,9),randf_range(4,8)),"color":tint})
+		fragments.append({"start":start,"end":target,"time":life,"life":life,"peak":peak,"bounce":restitution,"spin":randf_range(-5.0,5.0),"size":Vector2(randf_range(6,14),randf_range(3,6)) if material=="wood" else Vector2(randf_range(4,9),randf_range(4,8)),"color":tint,"material":material})
 	queue_redraw()
 func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,life: float) -> void:
 	for i in range(count):
@@ -110,8 +128,18 @@ func blast(at: Vector2) -> void:
 	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty():
 		return
+	for i in range(fires.size()-1,-1,-1):
+		var fire: Dictionary = fires[i]
+		fire["age"] += delta
+		fire["time"] -= delta*(1.0 if bool(fire["indoors"]) else 1.0+clampf(outdoor_rain,0.0,1.0)*1.6)
+		fire["smoke_left"] -= delta
+		if float(fire["time"])<=0.0:
+			fires.remove_at(i)
+		elif float(fire["smoke_left"])<=0.0:
+			fire["smoke_left"] = 0.55
+			smoke(fire["at"],Vector2.UP,1.8,32.0)
 	for i in range(casings.size()-1,-1,-1):
 		casings[i]["age"] += delta
 		if float(casings[i]["age"])>=12.0:
@@ -169,6 +197,11 @@ func _draw() -> void:
 		var core := 26.0+phase*65.0
 		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
 		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
+	for fire in fires:
+		var at: Vector2 = fire["at"]
+		var alpha := clampf(fire_energy(float(fire["time"]),float(fire["age"])),0.0,1.0)
+		var size_value := 62.0+sin(float(fire["age"])*8.0)*7.0
+		draw_texture_rect(FIRE_ART,Rect2(at-Vector2.ONE*size_value*0.5,Vector2.ONE*size_value),false,Color(1.0,0.86,0.70,alpha))
 	for casing_item in casings:
 		var age := float(casing_item["age"])
 		var progress := clampf(age/0.34,0.0,1.0)
@@ -199,8 +232,11 @@ func _draw() -> void:
 		var dims: Vector2 = fragment["size"]
 		draw_ellipse_shadow(at,dims)
 		draw_set_transform(at-Vector2(0,height),float(fragment["spin"])*progress)
-		draw_rect(Rect2(-dims*0.5,dims),Color(0.12,0.14,0.13,0.9))
-		draw_rect(Rect2(-dims*0.5+Vector2.ONE,dims-Vector2.ONE*2.0),tint)
+		if str(fragment.get("material",""))=="glass":
+			draw_colored_polygon(PackedVector2Array([-dims*0.5,Vector2(dims.x*0.5,-dims.y*0.2),Vector2(0,dims.y*0.5)]),tint)
+		else:
+			draw_rect(Rect2(-dims*0.5,dims),Color(0.12,0.14,0.13,0.9))
+			draw_rect(Rect2(-dims*0.5+Vector2.ONE,dims-Vector2.ONE*2.0),tint)
 		draw_set_transform(Vector2.ZERO)
 	for p in particles:
 		var tint: Color = p["color"]

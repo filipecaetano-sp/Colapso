@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.fx.fires.size()>scene.fx.MAX_FIRES:
+				push_error("BENCHMARK FAILED fire budget")
+				quit(1)
+				return
 			if scene.fx.casings.size()>scene.fx.MAX_CASINGS:
 				push_error("BENCHMARK FAILED casing budget")
 				quit(1)

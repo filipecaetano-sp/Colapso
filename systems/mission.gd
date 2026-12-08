@@ -422,6 +422,7 @@ func _physics_process(delta: float) -> void:
 	_advance_boss_reinforcements(delta)
 	flash_left = maxf(0.0,flash_left-delta)
 	glow.energy = flash_left*(15.0 if environment_system.period==EnvironmentSystem.NIGHT else 9.0)
+	fx.outdoor_rain = environment_system.rain_now
 	fx.advance(delta)
 	_update_blast_lighting()
 	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
@@ -1124,6 +1125,9 @@ func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	fx.shatter(at,material,rect.size,force)
 	if destroyed["kind"]=="barrel":
 		pending_blasts.append(at)
+		fx.ignite(at,level.is_inside(at))
+	elif destroyed["kind"]=="glass":
+		sound.play_at("collision",at,-15,1.23)
 	elif destroyed["kind"] in ["door","barrier","barricade"]:
 		sound.play_at("collision",at,-9)
 	elif destroyed["kind"] in ["crate","furniture"]:
@@ -1225,7 +1229,15 @@ func _update_blast_lighting() -> void:
 			effect.energy = amount*amount*1.7
 			effect.texture_scale = 2.0+(1.0-amount)*0.9
 		else:
-			effect.energy = 0.0
+			var fire_index: int = i-fx.blasts.size()
+			if fire_index>=0 and fire_index<fx.fires.size() and i<(2 if runtime_visual_tier>=2 else 1):
+				var fire: Dictionary = fx.fires[fire_index]
+				effect.position = fire["at"]
+				effect.visible = effect.position.distance_squared_to(player.position)<900.0*900.0
+				effect.energy = fx.fire_energy(float(fire["time"]),float(fire["age"])) if effect.visible else 0.0
+				effect.texture_scale = 1.45
+			else:
+				effect.energy = 0.0
 
 func _update_environment_lighting(delta: float,inside: bool) -> void:
 	var outside := Color(0.81,0.84,0.80) if mission_mode!="operation" else Color(0.77,0.80,0.81)
@@ -1248,6 +1260,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		lighting_refresh_left = 0.15 if graphics_tier>=2 else 0.30
 		if shadow_quality_enabled and runtime_visual_tier>=2:
 			level.refresh_shadow_occluders(player.position)
+		level.set_ambient_shadow(environment_system.projected_shadow(),environment_system.projected_shadow_alpha())
 		var ranked: Array[Dictionary] = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[runtime_visual_tier]),selected_fixtures)
 		selected_fixtures = EnvironmentSystem.stable_slots(ranked,selected_fixtures)
 		fixture_visibility.clear()
