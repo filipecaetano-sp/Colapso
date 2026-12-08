@@ -192,6 +192,8 @@ func set_dynamic_shadows(enabled: bool) -> void:
 		light.shadow_enabled = false
 	local_shadow_index = -1
 	lighting_refresh_left = 0.0
+	if is_instance_valid(level) and is_instance_valid(player):
+		level.refresh_shadow_occluders(player.position,true,runtime_visual_tier if enabled else 0)
 var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
@@ -277,6 +279,7 @@ func _ready() -> void:
 	environment_system.z_index = -1
 	var visual_seed: int = environment_seed_override if environment_seed_override>=0 else int(Time.get_ticks_usec())
 	environment_system.configure(visual_seed,weather.target_intensity)
+	weather.set_wind_seed(visual_seed+7407)
 	if environment_period_override>=0:
 		environment_system.set_period(environment_period_override)
 	environment_system.build_fixtures(level)
@@ -323,6 +326,7 @@ func _process(delta: float) -> void:
 		lighting_refresh_left = 0.0
 		weather.particle_limit = int(Graphics.RAIN_COUNT[next])
 		level.set_runtime_materials(next>=2)
+		level.refresh_shadow_occluders(player.position,true,next if shadow_quality_enabled else 0)
 
 func _physics_process(delta: float) -> void:
 	if state!="active":
@@ -422,8 +426,9 @@ func _physics_process(delta: float) -> void:
 	fx.airflow = weather.wind_direction*weather.world_wind*28.0
 	environment_system.advance_electrical(delta,player.position)
 	for at in environment_system.drain_electrical_events():
-		fx.electrical_arc(at)
-		sound.play_at("electrical",at,-24.0)
+		if player.position.distance_squared_to(at)<900.0*900.0:
+			fx.electrical_arc(at)
+			sound.play_at("electrical",at,-24.0)
 	_advance_corpses(delta)
 	_process_blasts()
 	_advance_boss_reinforcements(delta)
@@ -1038,10 +1043,11 @@ func shoot() -> bool:
 			_hit_prop(target,float(entry["damage"]),entry["force"])
 			fx.material_impact(entry["at"],-entry["direction"],material)
 			sound.play_material_impact(material,entry["at"])
-	fx.casing(origin+player.facing*10.0,player.facing.orthogonal())
-	fx.muzzle_smoke(visual_muzzle,player.facing,int(spec["family"]))
-	var muzzle_wall := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(origin,visual_muzzle,1))
-	glow.position = visual_muzzle-origin if muzzle_wall.is_empty() else Vector2.ZERO
+	var safe_casing: Vector2 = fx.clipped_endpoint(origin,origin+player.facing*10.0)
+	var safe_muzzle: Vector2 = fx.clipped_endpoint(origin,visual_muzzle)
+	fx.casing(safe_casing,player.facing.orthogonal())
+	fx.muzzle_smoke(safe_muzzle,player.facing,int(spec["family"]))
+	glow.position = safe_muzzle-origin
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
 	return true
@@ -1285,8 +1291,7 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	if lighting_refresh_left<=0.0:
 		lighting_refresh_left = 0.15 if runtime_visual_tier>=2 else 0.30
-		if shadow_quality_enabled and runtime_visual_tier>=2:
-			level.refresh_shadow_occluders(player.position)
+		level.refresh_shadow_occluders(player.position,false,runtime_visual_tier if shadow_quality_enabled else 0)
 		level.set_ambient_shadow(environment_system.projected_shadow(),environment_system.projected_shadow_alpha())
 		var ranked: Array[Dictionary] = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[runtime_visual_tier]),selected_fixtures)
 		selected_fixtures = EnvironmentSystem.stable_slots(ranked,selected_fixtures)

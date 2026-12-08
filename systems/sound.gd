@@ -7,6 +7,12 @@ static var procedural_wet_step: AudioStreamWAV
 static var material_clips: Dictionary = {}
 var impact_cooldown := 0.0
 
+# Call only after the test scenes are released, not between gameplay scenes.
+static func release_shared_clips() -> void:
+	procedural_thunder = null
+	procedural_wet_step = null
+	material_clips.clear()
+
 # Deterministic, short original Foley layers; cached once, no downloads.
 static func make_material_clip(kind: String) -> AudioStreamWAV:
 	var clip := AudioStreamWAV.new()

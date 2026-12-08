@@ -3408,6 +3408,61 @@ func _run() -> void:
 	audit_085.queue_free()
 	await process_frame
 	print("PASS 0.85 environmental integration audit and adaptive budgets")
+	var audit_086 = load("res://scenes/campaign_2.tscn").instantiate()
+	audit_086.profile_path = PATH
+	audit_086.environment_seed_override = 8600
+	root.add_child(audit_086)
+	audit_086.set_physics_process(false)
+	await physics_frame
+	var pos_086: Vector2 = audit_086.level.annex_rooms[0].get_center()
+	audit_086.level.refresh_shadow_occluders(pos_086,true,3)
+	if audit_086.level.active_occluders<=0 or audit_086.level.active_occluders>96:
+		fail("ultra shadow budget")
+		return
+	audit_086.level.refresh_shadow_occluders(pos_086,false,2)
+	if audit_086.level.active_occluders>48:
+		fail("adaptive shadow budget invalidates stationary cache")
+		return
+	audit_086.level.refresh_shadow_occluders(pos_086,false,0)
+	if audit_086.level.active_occluders!=0:
+		fail("disabled shadows release all active occluders")
+		return
+	for occ_086 in audit_086.level.shadow_occluders:
+		if is_instance_valid(occ_086) and occ_086.visible:
+			fail("inactive occluder visible")
+			return
+	audit_086.level.refresh_shadow_occluders(pos_086,false,3)
+	if audit_086.level.active_occluders<=0:
+		fail("shadow budget restores at stationary position")
+		return
+	var wind_086 = audit_086.weather
+	wind_086.set_wind_seed(12345)
+	wind_086.advance(1.0,false)
+	var heading_086: Vector2 = wind_086.wind_direction
+	var speed_086: float = wind_086.world_wind
+	wind_086.set_wind_seed(12345)
+	wind_086.advance(1.0,false)
+	if not wind_086.wind_direction.is_equal_approx(heading_086) or not is_equal_approx(wind_086.world_wind,speed_086):
+		fail("reproducible wind seed")
+		return
+	var ray_from_086 := Vector2(70,70)
+	var ray_to_086 := Vector2(10,70)
+	var clipped_086: Vector2 = audit_086.fx.clipped_endpoint(ray_from_086,ray_to_086)
+	if clipped_086.x<39.0 or clipped_086.x>70.0:
+		fail("visual effect ray respects boundary wall")
+		return
+	var inside_wall_086 := Vector2(20,70)
+	if audit_086.fx.clipped_endpoint(inside_wall_086,Vector2(90,70))!=inside_wall_086:
+		fail("effect ray starting inside collider remains at origin")
+		return
+	audit_086.fx.shatter(Vector2(65,70),"glass",Vector2(20,20))
+	for fragment_086 in audit_086.fx.fragments:
+		if fragment_086["start"].x<39.0 or fragment_086["end"].x<39.0:
+			fail("fragment cannot cross boundary on creation")
+			return
+	audit_086.queue_free()
+	await process_frame
+	print("PASS 0.86 adaptive occluders, deterministic wind and safe effect rays")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

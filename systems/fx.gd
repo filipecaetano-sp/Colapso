@@ -93,14 +93,12 @@ func shatter(at: Vector2,material: String,extent: Vector2,force: Vector2=Vector2
 		if fragments.size()>=MAX_FRAGMENTS:
 			fragments.pop_front()
 		var direction := Vector2.from_angle(TAU*float(i)/float(count)+randf_range(-0.18,0.18))
-		var start := at+direction*extent*0.18
+		var wanted_start := at+direction*extent*0.18
 		var distance := randf_range(18.0,45.0)+minf(18.0,force.length()*0.025)
-		var target := start+direction*distance
-		# One ray per fragment at creation; no body or per-frame collision.
-		var ray := PhysicsRayQueryParameters2D.create(start,target,1)
-		var hit := get_world_2d().direct_space_state.intersect_ray(ray)
-		if not hit.is_empty():
-			target = hit["position"]-direction*2.0
+		# One bounded ray from the destruction center also covers the
+		# initial offset, so shards cannot start beyond a neighboring wall.
+		var target := clipped_endpoint(at,wanted_start+direction*distance,2.0)
+		var start := at.lerp(wanted_start,clampf(at.distance_to(target)/maxf(0.001,at.distance_to(wanted_start)),0.0,1.0))
 		var life := randf_range(0.35,0.65)
 		var restitution := 0.30 if material=="metal" else (0.20 if material=="wood" else (0.12 if material=="glass" else 0.10))
 		var peak := DEBRIS_GRAVITY*pow(life*0.70,2.0)/8.0+randf_range(4.0,10.0)
@@ -115,14 +113,27 @@ func emit(at: Vector2,direction: Vector2,count: int,tint: Color,velocity: float,
 	queue_redraw()
 func sparks(at: Vector2,direction: Vector2) -> void:
 	emit(at,direction,5,Color(0.96,0.74,0.42),210,0.18)
+# The returned endpoint cannot lie behind the ray origin, including
+# point-blank contact and a ray starting inside geometry.
+func clipped_endpoint(from: Vector2,to: Vector2,margin: float=1.5) -> Vector2:
+	var motion := to-from
+	if motion.length_squared()<0.0001:
+		return from
+	var ray := PhysicsRayQueryParameters2D.create(from,to,1)
+	ray.hit_from_inside = true
+	var hit := get_world_2d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return to
+	var point: Vector2 = hit["position"]
+	var along := clampf((point-from).dot(motion.normalized())-maxf(0.0,margin),0.0,motion.length())
+	return from+motion.normalized()*along
+
 func casing(at: Vector2,direction: Vector2) -> void:
 	if casings.size()>=MAX_CASINGS:
 		casings.pop_front()
 	var dir := direction.normalized().rotated(randf_range(-0.35,0.35))
 	var end := at+dir*randf_range(15.0,32.0)
-	var hit := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,end,1))
-	if not hit.is_empty():
-		end = hit["position"]-dir*1.5
+	end = clipped_endpoint(at,end)
 	casings.append({"start":at,"end":end,"age":0.0,"spin":randf_range(-PI,PI)})
 	queue_redraw()
 func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
@@ -157,6 +168,8 @@ func blast(at: Vector2) -> void:
 	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
+	if delta<=0.0:
+		return
 	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty() and casings.is_empty() and fires.is_empty() and arcs.is_empty() and impact_marks.is_empty():
 		return
 	for i in range(impact_marks.size()-1,-1,-1):

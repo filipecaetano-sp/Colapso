@@ -121,4 +121,6 @@ func _run() -> void:
 	file.close()
 	print("PASS 0.67 load scenarios including 64 live monsters")
 	print("PASS 0.15 bounded load benchmark")
+	preload("res://systems/sound.gd").release_shared_clips()
+	await process_frame
 	quit(0)

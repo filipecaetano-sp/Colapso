@@ -14,6 +14,16 @@ var wind_target_direction := Vector2.RIGHT
 var wind_drift := Vector2.ZERO
 var rain_drift := Vector2.ZERO
 var gust_rng := RandomNumberGenerator.new()
+
+func set_wind_seed(seed_value: int) -> void:
+	gust_rng.seed = seed_value
+	gust_left = 0.0
+	gust_target = 0.0
+	wind_direction = Vector2.RIGHT
+	wind_target_direction = Vector2.RIGHT
+	wind = 0.0
+	world_wind = 0.0
+	wind_drift = Vector2.ZERO
 var wind_enabled := false
 var wind_offsets: PackedVector2Array = []
 var offsets: PackedVector2Array = []

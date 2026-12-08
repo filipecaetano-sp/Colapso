@@ -854,5 +854,6 @@ func _run() -> void:
 	fire_view_082.queue_free()
 	await process_frame
 	print("PASS 0.82 fire environment capture")
+	preload("res://systems/sound.gd").release_shared_clips()
 	await create_timer(0.15).timeout
 	quit(0)

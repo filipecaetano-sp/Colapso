@@ -37,6 +37,7 @@ var shadow_occluders: Array[LightOccluder2D] = []
 var active_occluders := 0
 var last_shadow_at := Vector2.INF
 var last_shadow_revision := -1
+var last_shadow_budget := -1
 
 func _add_shadow_occluder(body: StaticBody2D,extent: Vector2) -> void:
 	var half := extent*0.5
@@ -57,15 +58,26 @@ func _disable_body_shadow(body: Object) -> void:
 		return
 	var occluder := body.get_node_or_null("WorldShadow") as LightOccluder2D
 	if is_instance_valid(occluder):
+		if occluder.visible:
+			active_occluders = maxi(0,active_occluders-1)
 		occluder.hide()
 		shadow_occluders.erase(occluder)
 		last_shadow_revision = -1
 
-func refresh_shadow_occluders(at: Vector2,force: bool=false) -> void:
-	if not force and last_shadow_revision==nav_revision and last_shadow_at.distance_squared_to(at)<4096.0:
+func refresh_shadow_occluders(at: Vector2,force: bool=false,tier_override: int=-1) -> void:
+	var tier := Graphics.valid(graphics_tier if tier_override<0 else tier_override)
+	var budget := int(Graphics.SHADOW_BUDGET[tier])
+	if not force and last_shadow_budget==budget and last_shadow_revision==nav_revision and last_shadow_at.distance_squared_to(at)<4096.0:
 		return
 	last_shadow_at = at
 	last_shadow_revision = nav_revision
+	last_shadow_budget = budget
+	if budget==0:
+		for occluder in shadow_occluders:
+			if is_instance_valid(occluder):
+				occluder.hide()
+		active_occluders = 0
+		return
 	var candidates: Array[Dictionary] = []
 	for occluder in shadow_occluders:
 		if not is_instance_valid(occluder):
@@ -79,7 +91,7 @@ func refresh_shadow_occluders(at: Vector2,force: bool=false) -> void:
 			candidates.append({"node":occluder,"distance":distance})
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["distance"])<float(b["distance"]))
 	var selected := {}
-	for i in range(mini(int(Graphics.SHADOW_BUDGET[Graphics.valid(graphics_tier)]),candidates.size())):
+	for i in range(mini(budget,candidates.size())):
 		selected[candidates[i]["node"]] = true
 	for occluder in shadow_occluders:
 		if is_instance_valid(occluder):
