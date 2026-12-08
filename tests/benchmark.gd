@@ -8,7 +8,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var output: Array = []
 	var check := PerfStats.summarize(PackedFloat64Array([1.0,2.0,3.0,10.0]))
-	if check["samples"]!=4 or check["mean_ms"]!=4.0 or check["p99_ms"]!=10.0 or check["fps_1pct_low"]!=100.0:
+	if check["samples"]!=4 or check["mean_ms"]!=4.0 or check["p99_ms"]!=10.0 or check["fps_1pct_low"]!=100.0 or check["over_8_33_ms"]!=1 or check["over_11_11_ms"]!=0:
 		push_error("BENCHMARK FAILED percentile calculations")
 		quit(1)
 		return

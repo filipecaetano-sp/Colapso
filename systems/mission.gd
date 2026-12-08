@@ -94,6 +94,9 @@ var perf_objects := 0
 var perf_video_memory := 0.0
 const PerfStats = preload("res://systems/performance_stats.gd")
 var perf_frame_samples := PackedFloat64Array()
+var perf_gpu_samples := PackedFloat64Array()
+var perf_render_cpu_samples := PackedFloat64Array()
+var perf_render_timing_active := false
 var perf_last_usec: int = 0
 var perf_overlay: Label
 var perf_overlay_layer: CanvasLayer
@@ -127,6 +130,8 @@ func _set_spatial_ambient_reference(enabled: bool) -> void:
 func _perf_reset_window() -> void:
 	perf_last_usec = 0
 	perf_frame_samples.clear()
+	perf_gpu_samples.clear()
+	perf_render_cpu_samples.clear()
 	performance_clock = 0.0
 	performance_seconds = 0.0
 	performance_frames = 0
@@ -167,7 +172,7 @@ func _perf_enrich(report: Dictionary) -> void:
 	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
 
 func _perf_export(status: Label) -> void:
-	var report := {"schema":1,"note":"Process frame intervals, not GPU/presentation timestamps; engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
+	var report := {"schema":2,"note":"Frame intervals are process timestamps. Optional viewport GPU/CPU timers are distinct engine render measurements; unavailable is null, never zero. Engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
 	var payload := JSON.stringify(report,"  ")
 	var file := FileAccess.open("user://colapso_performance.json",FileAccess.WRITE)
 	var saved := file!=null
@@ -214,6 +219,9 @@ func _toggle_perf_overlay() -> void:
 	if perf_profile_enabled and perf_scenario!="normal":
 		return
 	perf_profile_enabled = not perf_profile_enabled
+	perf_render_timing_active = perf_profile_enabled and DisplayServer.get_name()!="headless"
+	if DisplayServer.get_name()!="headless":
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),perf_render_timing_active)
 	_perf_reset_window()
 	if not perf_profile_enabled:
 		if is_instance_valid(perf_overlay_layer):
@@ -255,6 +263,8 @@ func _configure_mobile_viewport(_force_reduction: bool=false) -> void:
 	mobile_viewport_active = true
 
 func _exit_tree() -> void:
+	if perf_render_timing_active and is_instance_valid(get_viewport()):
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(),false)
 	PerfActorArt.directional_full_reference = false
 	if mobile_viewport_active and is_instance_valid(get_window()):
 		var window := get_window()
@@ -545,6 +555,14 @@ func _process(delta: float) -> void:
 	if perf_last_usec>0:
 		perf_frame_samples.append(float(now-perf_last_usec)/1000.0)
 	perf_last_usec = now
+	if perf_render_timing_active:
+		var viewport_rid := get_viewport().get_viewport_rid()
+		var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(viewport_rid)
+		var render_cpu_ms := RenderingServer.viewport_get_measured_render_time_cpu(viewport_rid)
+		if is_finite(gpu_ms) and gpu_ms>0.0:
+			perf_gpu_samples.append(gpu_ms)
+		if is_finite(render_cpu_ms) and render_cpu_ms>0.0:
+			perf_render_cpu_samples.append(render_cpu_ms)
 	# Desktop visual tests retain their uncropped reference.
 	if mobile:
 		render_refresh_left -= delta
@@ -567,6 +585,15 @@ func _process(delta: float) -> void:
 		var stats := PerfStats.summarize(perf_frame_samples)
 		perf_frame_samples.clear()
 		var report := {"frames":stats,"gpu_ms":null,"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),"physics_objects":Performance.get_monitor(Performance.PHYSICS_2D_ACTIVE_OBJECTS),"physics_pairs":Performance.get_monitor(Performance.PHYSICS_2D_COLLISION_PAIRS),"route_cache_hits":level.route_cache_hits,"route_cache_misses":level.route_cache_misses,"render_window_updates":level.render_window_updates,"ground_draw_rebuilds":level.ground_draw_rebuilds,"fps":performance_fps,"process_ms":Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,"physics_ms":Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,"static_ram":Performance.get_monitor(Performance.MEMORY_STATIC),"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}
+		var gpu_stats := PerfStats.summarize(perf_gpu_samples)
+		var render_cpu_stats := PerfStats.summarize(perf_render_cpu_samples)
+		report["gpu_ms"] = gpu_stats.get("mean_ms",null)
+		report["gpu_render_samples"] = gpu_stats
+		report["cpu_render_samples"] = render_cpu_stats
+		report["gpu_timer_available"] = not perf_gpu_samples.is_empty()
+		report["gpu_timer_note"] = "Godot viewport render timing; not whole-device GPU utilization or presentation time. Zero/unavailable samples omitted."
+		perf_gpu_samples.clear()
+		perf_render_cpu_samples.clear()
 		_perf_enrich(report)
 		print("COLAPSO_PERF ",JSON.stringify(report))
 		if perf_profile_enabled:
@@ -574,7 +601,7 @@ func _process(delta: float) -> void:
 			if perf_reports.size()>150:
 				perf_reports.pop_front()
 		if is_instance_valid(perf_overlay):
-			perf_overlay.text = "%s | FPS %.1f / média %.1f | frame %.2f ms\n1%% low %.1f | 0.1%% low %.1f | P95/P99 %.2f/%.2f ms\nCPU %.2f ms | Física %.2f ms | GPU n/d\nDraw %d | Nós %d | Zumbis %d | Luzes %d/%d sombras\nPartículas FX %d | RAM motor %.1f MB | VRAM motor %.1f MB\n%s | %s | %dx%d" % [perf_scenario,float(report["fps_current"]),float(stats.get("fps_mean",0)),float(stats.get("mean_ms",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("fps_0_1pct_low",0)),float(stats.get("p95_ms",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],perf_draw_calls,int(report["nodes"]),enemies.size(),report["lights"],report["shadow_lights"],report["fx_particles"],float(report["static_ram"])/1048576.0,float(report["video_memory"])/1048576.0,str(report["renderer"]),str(report["gpu"]),report["viewport_texture_size"][0],report["viewport_texture_size"][1]]
+			perf_overlay.text = "%s | FPS %.1f / média %.1f | frame %.2f ms\n1%% low %.1f | 0.1%% low %.1f | P95/P99 %.2f/%.2f ms\nCPU %.2f ms | Física %.2f ms | GPU %s\nDraw %d | Nós %d | Zumbis %d | Luzes %d/%d sombras\nPartículas FX %d | RAM motor %.1f MB | VRAM motor %.1f MB\n%s | %s | %dx%d" % [perf_scenario,float(report["fps_current"]),float(stats.get("fps_mean",0)),float(stats.get("mean_ms",0)),float(stats.get("fps_1pct_low",0)),float(stats.get("fps_0_1pct_low",0)),float(stats.get("p95_ms",0)),float(stats.get("p99_ms",0)),report["process_ms"],report["physics_ms"],"%.2f ms" % float(report["gpu_ms"]) if report["gpu_ms"]!=null else "n/d",perf_draw_calls,int(report["nodes"]),enemies.size(),report["lights"],report["shadow_lights"],report["fx_particles"],float(report["static_ram"])/1048576.0,float(report["video_memory"])/1048576.0,str(report["renderer"]),str(report["gpu"]),report["viewport_texture_size"][0],report["viewport_texture_size"][1]]
 	if not mobile:
 		return
 	# Ultra is a strict user-selected quality contract: measure, never downgrade.

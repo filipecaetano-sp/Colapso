@@ -427,6 +427,38 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           grep -F "android.permission.INTERNET" /tmp/godot-permissions.log
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
+      - name: Compare desktop renderers (software CI, not Android FPS)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p build
+          if ! ls /usr/share/vulkan/icd.d/*lvp* >/dev/null 2>&1; then
+            sudo apt-get update -q && sudo apt-get install -y mesa-vulkan-drivers || exit 1
+          fi
+          export LIBGL_ALWAYS_SOFTWARE=1
+          gl_status=0
+          timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd 2>&1 | tee /tmp/godot-renderer-gl.log || gl_status=$?
+          vk_status=0
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name '*lvp*' | head -n 1)"
+          timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd -- --expect-mobile 2>&1 | tee /tmp/godot-renderer-vulkan.log || vk_status=$?
+          printf 'OpenGL exit=%s\nVulkan exit=%s\n' "$gl_status" "$vk_status" | tee build/renderer_status.txt
+          test "$gl_status" = 0 && test "$vk_status" = 0
+          grep -F "PASS 0.95.9 renderer lab gl_compatibility" /tmp/godot-renderer-gl.log && grep -F "PASS 0.95.9 renderer lab mobile" /tmp/godot-renderer-vulkan.log
+      - name: Export isolated Vulkan lab APK
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --export-debug "Android Vulkan Lab" build/Colapso-vulkan-lab.apk 2>&1 | tee /tmp/godot-vulkan-export.log
+          test -s build/Colapso-vulkan-lab.apk
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-vulkan-lab.apk | tee /tmp/godot-vulkan-signature.log
+          grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-vulkan-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-vulkan-lab.apk
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-vulkan-lab.apk | tee /tmp/godot-vulkan-badging.log
+          grep -F "package: name='com.filipecaetano.colapso.vulkanlab'" /tmp/godot-vulkan-badging.log
+          unzip -tq build/Colapso-vulkan-lab.apk
+          sha256sum build/Colapso-vulkan-lab.apk > build/VULKAN-SHA256SUMS.txt
       - name: Preserve verified APK and diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -436,6 +468,8 @@ jobs:
             build/SHA256SUMS.txt
             build/*.png
             build/benchmark.json
+            build/renderer_*.json
+            build/renderer_status.txt
             build/balance.json
             assets/art/generated/provenance.json
             assets/audio/generated/provenance.json
@@ -453,6 +487,18 @@ jobs:
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
           gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_menu_wide.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/ui_dossier.png build/chapter_1.png build/chapter_2.png build/chapter_3.png build/chapter_4.png build/chapter_1_interior.png build/chapter_2_interior.png build/chapter_3_interior.png build/chapter_4_interior.png build/expanded_court.png build/expanded_room.png build/architecture_1.png build/architecture_2.png build/architecture_3.png build/architecture_4.png build/architecture_5.png build/alternate_route.png build/integrated_facility.png build/radial_facility.png build/field_objectives.png build/raster_interior.png build/themed_lab.png build/dynamic_shadows.png build/shadow_fallback.png build/world_1.png build/world_2.png build/world_3.png build/world_4.png build/photoreal_environment.png build/rendered_workshop.png build/furnished_1.png build/furnished_2.png build/furnished_3.png build/furnished_4.png build/infected_motion.png build/primordial_actions.png build/predador_actions.png build/monster_travel_directions.png build/monster_scale_gameplay.png build/operator_carbine_gameplay.png build/operator_downed.png build/operator_strafe_reload.png build/operator_knife_20.png build/operator_knife_44.png build/operator_knife_70.png build/hospital_quality_0.png build/hospital_quality_3.png build/environment_period_0.png build/environment_period_1.png build/environment_period_2.png build/advanced_environment_night.png build/environment_wet_materials.png build/environment_fire.png build/branding_loading.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+      - name: Publish separately verified Vulkan experiment
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/VULKAN-SHA256SUMS.txt || exit 0
+          sha256sum -c build/VULKAN-SHA256SUMS.txt
+          version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
+          gh release upload "dev-${version}-${GITHUB_RUN_ID}" build/Colapso-vulkan-lab.apk build/VULKAN-SHA256SUMS.txt
       - name: Summarize diagnostics
         if: always()
         shell: bash
