@@ -603,3 +603,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 ## 0.95.4 — otimização geométrica do atlas de interiores
 - Otimização de overdraw do atlas nativo com regiões não sobrepostas, guarda de filtragem e culling, sem editar assets. A/B Android e métricas de cobertura submetida.
 - Contrato de cobertura e captura comparativa de atlas isolado adicionados; resultados de CI e GPU real pendentes. Iluminação híbrida e comparação de renderizadores continuam bloqueando expansão.
+
+
+## 0.95.5 — overdraw dos infectados
+- Metadados de recorte dos 352 quadros de Predator e Primordial, guarda de filtragem e preservação de escala, pivô e animações. Testes de cobertura e A/B Android. CI e GPU móvel pendentes. Sem redução de resolução ou quantidade de inimigos.

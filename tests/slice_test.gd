@@ -3018,6 +3018,36 @@ func _run() -> void:
 	if not predator_061.uses_predator_atlas() or predator_061.body_texture().get_size()!=Vector2(2816,1024):
 		fail("predator native atlas not active")
 		return
+	# Verify generated trim metadata against both actual imported atlases.
+	# Each original source pixel and destination mapping remains unchanged.
+	if FileAccess.file_exists("res://assets/art/directional_bounds.json"):
+		if art_script.directional_bounds.size()!=2:
+			fail("directional bounds manifest missing families")
+			return
+		for family_0955 in ["predator","primordial"]:
+			var path_0955 := "res://assets/art/predador02/predador.png" if family_0955=="predator" else "res://assets/art/primordial01/primordial.png"
+			var tex_0955 := load(path_0955) as Texture2D
+			var img_0955 := tex_0955.get_image()
+			var area_0955 := 0.0
+			for row_0955 in range(8):
+				for col_0955 in range(22):
+					var cell_0955 := Rect2i(art_script.primordial_region(row_0955,col_0955))
+					var alpha_0955 := Rect2(img_0955.get_region(cell_0955).get_used_rect())
+					var bounds_0955: Rect2 = art_script.directional_frame_bounds(family_0955,row_0955,col_0955)
+					if not bounds_0955.encloses(alpha_0955):
+						fail("directional trim excludes visible pixels")
+						return
+					var full_0955 := Rect2(-90,-90,180,180)
+					var dest_0955: Rect2 = art_script.trimmed_destination(full_0955,bounds_0955)
+					if not dest_0955.position.is_equal_approx(full_0955.position+bounds_0955.position*(180.0/128.0)) or not dest_0955.size.is_equal_approx(bounds_0955.size*(180.0/128.0)):
+						fail("directional trim changes anchor or scale")
+						return
+					area_0955 += bounds_0955.get_area()
+			if area_0955>=176.0*128.0*128.0:
+				fail("directional trim has no area savings")
+				return
+			print("SPRITE_BOUNDS_IMPORTED ",family_0955," ",area_0955)
+		print("PASS 0.95.5 imported directional bounds and anchor contracts")
 	var pred_image_061: Image = predator_061.body_texture().get_image()
 	for row_061 in range(8):
 		for col_061 in range(22):

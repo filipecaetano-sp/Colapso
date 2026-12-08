@@ -24,6 +24,61 @@ var predator_visual := false
 var elite_directional_visual := false
 const PRIMORDIAL_CELL := 128
 const PRIMORDIAL_COLUMNS := 22
+const DIRECTIONAL_BOUNDS_PATH := "res://assets/art/directional_bounds.json"
+static var directional_bounds_loaded := false
+static var directional_bounds: Dictionary = {}
+static var directional_full_reference := false
+
+static func load_directional_bounds() -> void:
+	if directional_bounds_loaded:
+		return
+	directional_bounds_loaded = true
+	if not FileAccess.file_exists(DIRECTIONAL_BOUNDS_PATH):
+		return
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(DIRECTIONAL_BOUNDS_PATH))
+	if not raw is Dictionary or int(raw.get("schema",0))!=1 or int(raw.get("cell",0))!=128 or int(raw.get("guard",0))!=2:
+		return
+	var families = raw.get("families",{})
+	if not families is Dictionary:
+		return
+	for family in ["predator","primordial"]:
+		var entry = families.get(family,{})
+		if not entry is Dictionary:
+			continue
+		var frames = entry.get("frames",[])
+		if not frames is Array or frames.size()!=176:
+			continue
+		var regions: Array[Rect2] = []
+		for item in frames:
+			if not item is Array or item.size()!=4:
+				break
+			var rect := Rect2(float(item[0]),float(item[1]),float(item[2]),float(item[3]))
+			if rect.size.x<=0.0 or rect.size.y<=0.0 or not Rect2(0,0,128,128).encloses(rect):
+				break
+			regions.append(rect)
+		if regions.size()==176:
+			directional_bounds[family] = regions
+
+static func directional_frame_bounds(family: String,row: int,frame: int) -> Rect2:
+	var regions: Array = directional_bounds.get(family,[])
+	if regions.size()!=176:
+		return Rect2(0,0,128,128)
+	return regions[posmod(row,8)*22+clampi(frame,0,21)]
+
+static func trimmed_destination(full: Rect2,bounds: Rect2) -> Rect2:
+	# Keep the original texel-to-world mapping and center; rotation and
+	# mirroring are applied by the existing transform, not by this rect.
+	var ratio := full.size/128.0
+	return Rect2(full.position+bounds.position*ratio,bounds.size*ratio)
+
+func _draw_directional_region(texture: Texture2D,full: Rect2,source: Rect2,row: int,frame: int,tint: Color) -> void:
+	var family := "predator" if uses_predator_atlas() else "primordial"
+	var bounds := directional_frame_bounds(family,row,frame)
+	if directional_full_reference or bounds==Rect2(0,0,128,128):
+		draw_texture_rect_region(texture,full,source,tint,false,true)
+		return
+	draw_texture_rect_region(texture,trimmed_destination(full,bounds),Rect2(source.position+bounds.position,bounds.size),tint,false,true)
+
 const PRIMORDIAL_DRAW_SIZE := 144.0
 const PREDATOR_DRAW_SIZE := 120.0
 # Presentation-only scale. Atlas pixels, actor transform, collision and
@@ -207,7 +262,8 @@ func _draw_primordial(tint: Color) -> void:
 	var direction_index := primordial_direction(heading) if primordial_direction_index<0 else primordial_direction_index
 	if dead and primordial_death_row>=0:
 		direction_index = primordial_death_row
-	var region := primordial_region(directional_source_row(direction_index,frame),frame)
+	var source_row := directional_source_row(direction_index,frame)
+	var region := primordial_region(source_row,frame)
 	var center := civilian_body_offset()
 	var angle := directional_pose_angle(direction_index,frame,heading)
 	var gait_scale := Vector2.ONE
@@ -224,7 +280,7 @@ func _draw_primordial(tint: Color) -> void:
 		modulation.a *= primordial_corpse_opacity(corpse_age)
 	draw_set_transform(center,angle,gait_scale*Vector2(-1.0,1.0) if flip else gait_scale)
 	var rect := directional_draw_rect()
-	draw_texture_rect_region(directional_texture(),rect,region,modulation,false,true)
+	_draw_directional_region(directional_texture(),rect,region,source_row,frame,modulation)
 	draw_set_transform(Vector2.ZERO)
 
 func uses_native_infected_atlas() -> bool:
@@ -664,6 +720,8 @@ func _ready() -> void:
 		var candidate_predator := load(PREDATOR_PATH) as Texture2D
 		if candidate_predator!=null and candidate_predator.get_size()==Vector2(PRIMORDIAL_COLUMNS*PRIMORDIAL_CELL,8*PRIMORDIAL_CELL):
 			predator_atlas = candidate_predator
+	if uses_directional_atlas():
+		load_directional_bounds()
 	if requires_custom_atlas():
 		if body_texture()==null:
 			push_error("Required custom monster atlas unavailable: "+kind)

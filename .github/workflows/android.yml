@@ -163,6 +163,8 @@ jobs:
           /usr/bin/python3 -u tools/prepare_primordial.py | tee /tmp/godot-primordial.log
           grep -F "PASS primordial 176 native-size extracted poses" /tmp/godot-primordial.log
           sha256sum assets/art/primordial01/primordial.png > /tmp/primordial-atlas.sha256
+          /usr/bin/python3 -u tools/prepare_sprite_bounds.py | tee /tmp/godot-sprite-bounds.log
+          grep -F 'PASS 0.95.5 all 352 guarded directional frame bounds preserve alpha' /tmp/godot-sprite-bounds.log
           /usr/bin/python3 .github/validation/prepare_operator.py assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png assets/art/operator_runtime/operator.png | tee /tmp/operator-runtime.log
           sha256sum assets/art/operator_runtime/operator.png > /tmp/operator-atlas.sha256
           /usr/bin/python3 -u tools/verify_ui_kit.py | tee /tmp/godot-ui-kit.log
