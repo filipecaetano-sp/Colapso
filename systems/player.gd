@@ -317,7 +317,7 @@ func reload() -> bool:
 	art.begin_reload()
 	return true
 func select_weapon(index: int) -> bool:
-	if index<0 or index>=available_weapons.size() or not available_weapons[index]:
+	if health<=0.0 or index<0 or index>=available_weapons.size() or not available_weapons[index]:
 		return false
 	weapon = index
 	reload_left = 0.0

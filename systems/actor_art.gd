@@ -434,6 +434,8 @@ var shot_pose_duration := SHOOT_DURATION
 # production raster rig retains its continuous, aim-relative foot poses.
 var operator_aim_row := 2
 var operator_move_row := 2
+var operator_layered_hold := 0.0
+const OPERATOR_LAYER_HOLD := 0.32
 # First in-game use of the approved concept: carbine only. Other weapons
 # still use the established layered rig. No baked muzzle-flash frames.
 const OPERATOR_PATH := "res://assets/art/operator_runtime/operator.png"
@@ -473,16 +475,21 @@ static func death_progress(progress: float) -> float:
 func begin_shot(interval: float=SHOOT_DURATION) -> void:
 	shot_pose_duration = clampf(interval,0.03,SHOOT_DURATION)
 	shot_pose_left = shot_pose_duration
+	if kind=="soldier" and moving_visual:
+		operator_layered_hold = OPERATOR_LAYER_HOLD
 	queue_redraw()
 
 func clear_weapon_animation() -> void:
 	shot_pose_left = 0.0
 	flash = 0.0
 	recoil = 0.0
+	operator_layered_hold = 0.0
 	end_reload()
 func begin_reload() -> void:
 	reload_active = true
 	reload_pose = 0.0
+	if kind=="soldier" and moving_visual:
+		operator_layered_hold = OPERATOR_LAYER_HOLD
 	shot_pose_left = 0.0
 	flash = 0.0
 	recoil = 0.0
@@ -506,7 +513,7 @@ func react_to_hit(force: Vector2) -> void:
 	impact_offset = (impact_offset+force*0.025).limit_length(6.0 if boss_skin else 10.0)
 	queue_redraw()
 func begin_operator_knockdown() -> void:
-	if dead or not uses_operator_atlas():
+	if dead or kind!="soldier" or not operator_enabled:
 		return
 	clear_weapon_animation()
 	begin_death(-Vector2.from_angle(aim_angle),8.0)
@@ -520,12 +527,17 @@ func reset_operator_knockdown() -> void:
 	fall = 0.0
 	corpse_age = 0.0
 	death_travel = 0.0
+	corpse_turn = 0.0
+	death_rotation = 0.0
 	impact_offset = Vector2.ZERO
 	hurt = 0.0
 	move_blend = 0.0
 	moving_visual = false
 	foot_pose = "idle"
 	motion = Vector2.ZERO
+	stride_phase = 0.0
+	operator_aim_row = primordial_direction(aim_angle)
+	operator_move_row = operator_aim_row
 	clear_weapon_animation()
 	queue_redraw()
 
@@ -645,6 +657,11 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		operator_aim_row = primordial_direction(aim_angle)
 		if direction.length_squared()>0.025:
 			operator_move_row = primordial_stable_direction(direction.angle(),operator_move_row)
+		operator_layered_hold = maxf(0.0,operator_layered_hold-delta)
+		if not moving_visual:
+			operator_layered_hold = 0.0
+		elif operator_needs_independent_gait(direction,aim_angle) or reload_active or shot_pose_left>0.0 or flash>0.0:
+			operator_layered_hold = OPERATOR_LAYER_HOLD
 	var visual_heading := civilian_visual_heading(direction,aim)
 	if uses_directional_atlas():
 		# Resolve commitment after timers have advanced; do not retain an
@@ -696,7 +713,7 @@ func _draw() -> void:
 			shadow_alpha *= 1.0-0.08*float(civilian_decay_stage(corpse_age))
 			if uses_directional_atlas():
 				shadow_alpha *= primordial_corpse_opacity(corpse_age)
-	draw_set_transform(shadow_center,0.0,shadow_scale)
+	draw_set_transform(shadow_center,death_facing if dead and kind=="soldier" else 0.0,shadow_scale)
 	draw_texture_rect(CONTACT,Rect2(-31,-26,62,52),false,Color(1,1,1,shadow_alpha))
 	# Status rings and warning markers must remain at the actor's normal origin.
 	draw_set_transform(Vector2(3,5),0.0,Vector2.ONE*scale_value)
@@ -728,7 +745,7 @@ func _draw() -> void:
 	if requires_custom_atlas():
 		draw_set_transform(Vector2.ZERO)
 		return
-	if uses_operator_atlas():
+	if operator_draws_full_body(moving):
 		_draw_operator_carbine(moving,tint)
 		return
 	if kind=="soldier" and survivor_frames.size()==17 and not dead:
@@ -782,7 +799,22 @@ static func foot_state(direction: Vector2,aim: float) -> String:
 	return "run" if relative.x>0.0 and direction.length()>0.8 else "walk"
 
 func uses_operator_atlas() -> bool:
-	return kind=="soldier" and operator_enabled and operator_atlas!=null and weapon==OPERATOR_CARBINE
+	return kind=="soldier" and operator_enabled and operator_atlas!=null and (dead or weapon==OPERATOR_CARBINE)
+
+# The approved atlas fuses rifle, arms, torso and legs. Keep that artwork
+# for compatible carbine poses and terminal falls, but use the existing
+# separate weapon/gait rig for combinations it cannot represent faithfully.
+static func operator_needs_independent_gait(direction: Vector2,aim: float) -> bool:
+	if direction.length_squared()<=0.025:
+		return false
+	return absf(direction.normalized().cross(Vector2.from_angle(aim)))>=0.65
+
+func operator_draws_full_body(moving: bool) -> bool:
+	if not uses_operator_atlas():
+		return false
+	if dead or not moving or survivor_frames.size()!=17:
+		return true
+	return not (operator_needs_independent_gait(motion,aim_angle) or reload_active or reload_pose>0.0 or shot_pose_left>0.0 or flash>0.0 or operator_layered_hold>0.0)
 
 # The source diagonal firing poses for SE/SW point horizontally or
 # toward the wrong side. Substitute the clean side pose and rotate its

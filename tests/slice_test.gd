@@ -1646,6 +1646,61 @@ func _run() -> void:
 			fail("operator return to carbine")
 			return
 		print("PASS 0.64 real operator carbine atlas, eight aim directions and weapon transitions")
+		# Exercise all 64 simultaneous movement/aim combinations without
+		# mistaking the existence of a full-body texture for correct rendering.
+		for aim_row_087 in range(8):
+			var aim_087 := Vector2.from_angle(float(aim_row_087-2)*PI/4.0)
+			for move_row_087 in range(8):
+				var travel_087 := Vector2.from_angle(float(move_row_087-2)*PI/4.0)
+				operator_art.clear_weapon_animation()
+				operator_art.update_art(0.25,travel_087,aim_087)
+				var lateral_087 := absf(travel_087.cross(aim_087))>=0.65
+				if operator_art.operator_draws_full_body(true)==lateral_087:
+					fail("operator correct rig for independent movement and aim")
+					return
+				operator_art.begin_shot(0.12)
+				if operator_art.operator_draws_full_body(true):
+					fail("moving operator fires with independent gait")
+					return
+				operator_art.begin_reload()
+				operator_art.reload_pose = 0.5
+				if operator_art.operator_draws_full_body(true) or operator_art.operator_lower_key(true)=="idle":
+					fail("moving operator reload preserves foot motion")
+					return
+		operator_art.clear_weapon_animation()
+		operator_art.update_art(0.3,Vector2.ZERO,Vector2.RIGHT)
+		if not operator_art.operator_draws_full_body(false):
+			fail("stationary carbine retains approved atlas")
+			return
+		# A single terminal body animation for every weapon, locked to
+		# the facing at knockdown. No old standing rig on pistol death.
+		for gun_087 in range(Weapons.DATA.size()):
+			animation.player.grant_run_weapon(gun_087,1)
+			if not animation.player.select_weapon(gun_087):
+				fail("operator weapon fixture")
+				return
+			var heading_087 := Vector2.from_angle(float(gun_087-2)*PI/4.0)
+			operator_art.update_art(0.25,Vector2.ZERO,heading_087)
+			animation.player.health = 0.0
+			animation.player.mark_downed()
+			if not operator_art.dead or not operator_art.operator_draws_full_body(false) or operator_art.operator_death_row!=gun_087 or animation.player.select_weapon(0):
+				fail("all weapons use locked terminal operator pose")
+				return
+			operator_art.update_art(0.31,Vector2.ZERO,-heading_087)
+			if operator_art.operator_render_column(false)!=20:
+				fail("operator fall intermediate")
+				return
+			operator_art.update_art(0.35,Vector2.ZERO,-heading_087)
+			if operator_art.operator_render_column(false)!=21 or operator_art.operator_death_row!=gun_087 or not is_equal_approx(operator_art.fall,1.0):
+				fail("operator persistent prone direction")
+				return
+			animation.player.health = 100.0
+			animation.player.restore_after_revive()
+			if operator_art.dead or operator_art.fall!=0.0 or operator_art.operator_layered_hold!=0.0 or operator_art.reload_active:
+				fail("operator revive clean visual state")
+				return
+		animation.player.select_weapon(3)
+		print("PASS 0.87 operator twin-stick combinations and all weapon knockdowns")
 	animation.spawn_enemy("walker",true)
 	var animated_enemy = animation.enemies.back()
 	animated_enemy.art.finish_attack()

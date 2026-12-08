@@ -81,7 +81,7 @@ func _run() -> void:
 		return
 	for i_064 in range(scene.enemies.size()):
 		scene.enemies[i_064].position = scene.player.position+scale_offsets_062[i_064%scale_offsets_062.size()]
-	scene.player.art.update_art(0.25,Vector2.DOWN,Vector2.RIGHT)
+	scene.player.art.update_art(0.25,Vector2.RIGHT,Vector2.RIGHT)
 	scene._update_hud()
 	await create_timer(0.25).timeout
 	await RenderingServer.frame_post_draw
@@ -90,6 +90,22 @@ func _run() -> void:
 		push_error("CAPTURE FAILED operator carbine gameplay")
 		quit(1)
 		return
+	scene.player.art.update_art(0.25,Vector2.DOWN,Vector2.RIGHT)
+	scene.player.art.begin_reload()
+	scene.player.art.reload_pose = 0.5
+	if scene.player.art.operator_draws_full_body(true):
+		push_error("CAPTURE FAILED operator independent gait")
+		quit(1)
+		return
+	await create_timer(0.20).timeout
+	await RenderingServer.frame_post_draw
+	var strafe_frame_087 := root.get_texture().get_image()
+	if strafe_frame_087.is_empty() or strafe_frame_087.save_png(out.path_join("operator_strafe_reload.png"))!=OK:
+		push_error("CAPTURE FAILED operator strafe reload")
+		quit(1)
+		return
+	scene.player.art.clear_weapon_animation()
+	scene.player.select_weapon(0)
 	scene.player.art.begin_operator_knockdown()
 	scene.player.art.update_art(0.65,Vector2.ZERO,Vector2.ZERO)
 	await create_timer(0.20).timeout
@@ -101,6 +117,7 @@ func _run() -> void:
 		return
 	scene.player.art.reset_operator_knockdown()
 	print("PASS 0.65 operator downed gameplay capture")
+	print("PASS 0.87 operator independent strafe and pistol downed capture")
 	scene.player.select_weapon(previous_weapon_064)
 	for i_064 in range(scene.enemies.size()):
 		scene.enemies[i_064].position = saved_positions_062[i_064]
