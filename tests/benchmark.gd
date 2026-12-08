@@ -40,6 +40,8 @@ func _run() -> void:
 				scene.fx.blast(Vector2(570,510))
 			if i%3==0:
 				scene.fx.trace(Vector2(570,640),Vector2(890,640))
+			if i%5==0:
+				scene._refresh_render_window()
 			var start := Time.get_ticks_usec()
 			scene._physics_process(1.0/60.0)
 			var cost := float(Time.get_ticks_usec()-start)/1000.0
@@ -106,7 +108,7 @@ func _run() -> void:
 		var sum := 0.0
 		for value in times:
 			sum += value
-		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"route_cache_hits":scene.level.route_cache_hits,"route_cache_misses":scene.level.route_cache_misses,"roster":"75% Predator / 25% Primordial","note":"Headless Linux CPU simulation, not Android FPS"}
+		var row := {"enemies":count,"samples":SAMPLES,"cpu_tick_mean_ms":sum/float(SAMPLES),"cpu_tick_p50_ms":times[SAMPLES/2],"cpu_tick_p95_ms":times[ceili(SAMPLES*0.95)-1],"cpu_tick_max_ms":times.back(),"route_cache_hits":scene.level.route_cache_hits,"route_cache_misses":scene.level.route_cache_misses,"roster":"75% Predator / 25% Primordial","render_window_updates":scene.level.render_window_updates,"note":"Headless Linux CPU simulation with render-window updates, not Android FPS"}
 		output.append(row)
 		print("BENCHMARK ",JSON.stringify(row))
 		scene.queue_free()

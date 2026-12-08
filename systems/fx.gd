@@ -20,6 +20,21 @@ const FIRE_ART = preload("res://assets/art/environment_fire.svg")
 var fires: Array[Dictionary] = []
 var outdoor_rain := 0.0
 var cover: Node2D
+var render_bounds := Rect2()
+var render_bounds_active := false
+func set_render_window(view: Rect2) -> void:
+	if view.size.x<=0.0 or view.size.y<=0.0:
+		return
+	if not render_bounds_active or not render_bounds.grow(-70.0).encloses(view):
+		render_bounds = view.grow(220.0)
+		render_bounds_active = true
+		queue_redraw()
+
+func effect_visible(at: Vector2,radius: float=0.0) -> bool:
+	return not render_bounds_active or render_bounds.grow(maxf(0.0,radius)).has_point(at)
+
+func trace_visible(from: Vector2,to: Vector2) -> bool:
+	return not render_bounds_active or render_bounds.intersects(Rect2(from,Vector2.ZERO).expand(to).grow(12.0),true)
 const MAX_ARCS := 12
 const MAX_IMPACT_MARKS := 96
 var arcs: Array[Dictionary] = []
@@ -232,10 +247,16 @@ func advance(delta: float) -> void:
 	queue_redraw()
 func _draw() -> void:
 	for at in scorch:
+		if not effect_visible(at,65.0):
+			continue
 		draw_texture_rect(SCORCH,Rect2(at-Vector2(65,65),Vector2(130,130)),false)
 	for s in stains:
+		if not effect_visible(s["at"],float(s["radius"])):
+			continue
 		draw_circle(s["at"],s["radius"],Color(0.32,0.055,0.045,0.65))
 	for t in traces:
+		if not trace_visible(t["a"],t["b"]):
+			continue
 		var alpha := clampf(float(t["time"])/0.075,0.0,1.0)
 		var width := float(t["width"])
 		draw_line(t["a"],t["b"],Color(0.95,0.58,0.22,alpha*0.22),width+2.0,true)
@@ -244,11 +265,15 @@ func _draw() -> void:
 		var phase: float = 1.0-float(b["time"])/0.55
 		var at: Vector2 = b["at"]
 		var radius := 32.0+phase*120.0
+		if not effect_visible(at,155.0):
+			continue
 		var core := 26.0+phase*65.0
 		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
 		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
 	for mark in impact_marks:
 		var at: Vector2 = mark["at"]
+		if not effect_visible(at,8.0):
+			continue
 		var side: Vector2 = mark["direction"]
 		var material := str(mark["material"])
 		if material=="glass":
@@ -260,6 +285,8 @@ func _draw() -> void:
 		draw_line(at+side.orthogonal()*2.4,at-side.orthogonal()*2.4,tint,0.8,true)
 	for arc in arcs:
 		var at: Vector2 = arc["at"]
+		if not effect_visible(at,22.0):
+			continue
 		var phase := float(arc["phase"])+float(arc["time"])*30.0
 		var points := PackedVector2Array([at-Vector2(13,4),at+Vector2(-5,sin(phase)*8.0),at+Vector2(3,cos(phase)*6.0),at+Vector2(15,-3)])
 		var alpha := clampf(float(arc["time"])/0.20,0.0,1.0)
@@ -267,6 +294,8 @@ func _draw() -> void:
 		draw_polyline(points,Color(0.84,0.94,1.0,alpha),1.2,true)
 	for fire in fires:
 		var at: Vector2 = fire["at"]
+		if not effect_visible(at,45.0):
+			continue
 		var alpha := clampf(fire_energy(float(fire["time"]),float(fire["age"])),0.0,1.0)
 		var size_value := 62.0+sin(float(fire["age"])*8.0)*7.0
 		draw_texture_rect(FIRE_ART,Rect2(at-Vector2.ONE*size_value*0.5,Vector2.ONE*size_value),false,Color(1.0,0.86,0.70,alpha))
@@ -274,6 +303,8 @@ func _draw() -> void:
 		var age := float(casing_item["age"])
 		var progress := clampf(age/0.34,0.0,1.0)
 		var at: Vector2 = casing_item["start"].lerp(casing_item["end"],progress*(2.0-progress))
+		if not effect_visible(at,15.0):
+			continue
 		var rise := fragment_height(progress,6.0,0.25)
 		var fade := clampf((12.0-age)/2.0,0.0,1.0)
 		draw_set_transform(at-Vector2(0,rise),float(casing_item["spin"])+progress*2.0)
@@ -281,6 +312,8 @@ func _draw() -> void:
 		draw_line(Vector2(-1.8,-0.6),Vector2(1.8,-0.6),Color(0.95,0.77,0.40,fade),0.7)
 		draw_set_transform(Vector2.ZERO)
 	for piece in settled_fragments:
+		if not effect_visible(piece["at"],20.0):
+			continue
 		var tint: Color = piece["color"]
 		tint.a = minf(0.65,float(piece["time"])*0.4)
 		var dims: Vector2 = piece["size"]
@@ -294,10 +327,14 @@ func _draw() -> void:
 		var ratio := clampf(float(cloud["time"])/float(cloud["life"]),0.0,1.0)
 		var radius := float(cloud["radius"])*(1.0+(1.0-ratio)*1.4)
 		var at: Vector2 = cloud["at"]
+		if not effect_visible(at,radius):
+			continue
 		draw_texture_rect(MIST_TEXTURE,Rect2(at-Vector2(radius,radius*0.62),Vector2(radius*2.0,radius*1.24)),false,Color(0.55,0.59,0.58,ratio*0.42))
 	for fragment in fragments:
 		var progress := 1.0-clampf(float(fragment["time"])/float(fragment["life"]),0.0,1.0)
 		var at: Vector2 = fragment["start"].lerp(fragment["end"],1.0-pow(1.0-progress,2.0))
+		if not effect_visible(at,64.0):
+			continue
 		var height := fragment_height(progress,float(fragment["peak"]),float(fragment["bounce"]))
 		var tint: Color = fragment["color"]
 		var dims: Vector2 = fragment["size"]
@@ -310,6 +347,8 @@ func _draw() -> void:
 			draw_rect(Rect2(-dims*0.5+Vector2.ONE,dims-Vector2.ONE*2.0),tint)
 		draw_set_transform(Vector2.ZERO)
 	for p in particles:
+		if not effect_visible(p["at"],float(p["size"])):
+			continue
 		var tint: Color = p["color"]
 		tint.a *= clampf(float(p["time"])/float(p["life"]),0.0,1.0)
 		draw_circle(p["at"],p["size"],tint)

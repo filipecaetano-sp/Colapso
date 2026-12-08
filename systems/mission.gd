@@ -57,6 +57,62 @@ var performance_seconds := 0.0
 var performance_good_windows := 0
 var performance_bad_windows := 0
 var performance_fps := 60.0
+var render_view := Rect2()
+var render_bounds_enabled := false
+var render_refresh_left := 0.0
+var mobile_viewport_active := false
+var previous_scale_mode := Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+var previous_scale_size := Vector2i.ZERO
+var perf_draw_calls := 0
+var perf_objects := 0
+var perf_video_memory := 0.0
+
+static func should_use_mobile_viewport(native_size: Vector2i,base_size: Vector2i) -> bool:
+	return native_size.x>0 and native_size.y>0 and base_size.x>0 and base_size.y>0 and float(native_size.x)*float(native_size.y)>1.5*float(base_size.x)*float(base_size.y)
+
+func _configure_mobile_viewport() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var window := get_tree().root
+	var base_size := window.content_scale_size
+	if not should_use_mobile_viewport(DisplayServer.window_get_size(),base_size):
+		return
+	if window.content_scale_mode!=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:
+		return
+	previous_scale_mode = window.content_scale_mode
+	previous_scale_size = base_size
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	mobile_viewport_active = true
+
+func _exit_tree() -> void:
+	if mobile_viewport_active and is_instance_valid(get_window()):
+		var window := get_window()
+		window.content_scale_mode = previous_scale_mode
+		window.content_scale_size = previous_scale_size
+		mobile_viewport_active = false
+
+func _refresh_render_window() -> void:
+	if not is_instance_valid(camera) or not is_instance_valid(level):
+		return
+	var dimensions: Vector2 = get_viewport_rect().size/camera.zoom
+	render_view = Rect2(camera.get_screen_center_position()-dimensions*0.5,dimensions)
+	render_bounds_enabled = true
+	level.set_render_window(render_view)
+	fx.set_render_window(render_view)
+	var actor_view := render_view.grow(300.0)
+	for enemy in enemies:
+		if is_instance_valid(enemy) and is_instance_valid(enemy.art):
+			enemy.art.set_render_culled(not actor_view.has_point(enemy.global_position))
+	for entry in corpses:
+		var body = entry["node"]
+		if is_instance_valid(body) and is_instance_valid(body.art):
+			body.art.set_render_culled(not actor_view.has_point(body.global_position))
+
+func light_intersects_view(at: Vector2,texture: Texture2D,scale_value: float) -> bool:
+	if not render_bounds_enabled:
+		return true
+	var half := texture.get_size()*scale_value*0.5
+	return render_view.grow(96.0).intersects(Rect2(at-half,half*2.0),true)
 var environment_system = null
 var environment_seed_override := -1
 var environment_period_override := -1
@@ -198,6 +254,7 @@ var hud_clock := 0.0
 func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
+	_configure_mobile_viewport()
 	graphics_tier = Graphics.read(profile_path)
 	runtime_visual_tier = graphics_tier
 	shadow_quality_enabled = graphics_tier>=2
@@ -296,8 +353,16 @@ func _ready() -> void:
 # save settings and player input stay unchanged. Desktop/headless tests
 # retain their explicit quality selection.
 func _process(delta: float) -> void:
-	if not OS.has_feature("mobile") or state!="active":
+	if state!="active":
 		return
+	# Desktop visual tests retain their uncropped reference; Android uses
+	# a padded render-only working set with no change in world state.
+	if not OS.has_feature("mobile"):
+		return
+	render_refresh_left -= delta
+	if render_refresh_left<=0.0:
+		render_refresh_left = 0.08
+		_refresh_render_window()
 	performance_seconds += maxf(delta,0.0)
 	performance_frames += 1
 	if performance_seconds<3.0:
@@ -305,6 +370,13 @@ func _process(delta: float) -> void:
 	performance_fps = float(performance_frames)/maxf(0.001,performance_seconds)
 	performance_seconds = 0.0
 	performance_frames = 0
+	perf_draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	perf_objects = int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	perf_video_memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	performance_clock += 3.0
+	if performance_clock>=12.0:
+		performance_clock = 0.0
+		print("COLAPSO_PERF ",JSON.stringify({"fps":performance_fps,"draw_calls":perf_draw_calls,"rendered_objects":perf_objects,"video_memory":perf_video_memory,"tier":runtime_visual_tier,"viewport_cap":mobile_viewport_active,"active_enemies":enemies.size(),"drawn_walls":level.drawn_wall_count,"drawn_props":level.drawn_prop_count}))
 	if performance_fps<43.0:
 		performance_bad_windows += 1
 		performance_good_windows = 0
@@ -433,7 +505,11 @@ func _physics_process(delta: float) -> void:
 	_process_blasts()
 	_advance_boss_reinforcements(delta)
 	flash_left = maxf(0.0,flash_left-delta)
-	glow.energy = flash_left*(15.0 if environment_system.period==EnvironmentSystem.NIGHT else 9.0)
+	var glow_active := flash_left>0.0
+	if glow.visible!=glow_active:
+		glow.visible = glow_active
+	if glow_active:
+		glow.energy = flash_left*(15.0 if environment_system.period==EnvironmentSystem.NIGHT else 9.0)
 	fx.outdoor_rain = environment_system.rain_now
 	fx.advance(delta)
 	_update_blast_lighting()
@@ -1211,6 +1287,7 @@ func _build_lighting() -> void:
 	glow.texture = LIGHT_TEXTURE
 	glow.texture_scale = 1.3
 	glow.energy = 0.0
+	glow.visible = false
 	glow.color = Color("#ffd2a0")
 	player.add_child(glow)
 	for i in range(EnvironmentSystem.MAX_LOCAL_LIGHTS):
@@ -1239,11 +1316,17 @@ func _build_lighting() -> void:
 func _update_blast_lighting() -> void:
 	var sources: Array[Dictionary] = []
 	var limit := 2 if runtime_visual_tier>=2 else 1
+	if fx.blasts.is_empty() and fx.fires.is_empty():
+		for effect in blast_lights:
+			if effect.visible:
+				effect.visible = false
+				effect.energy = 0.0
+		return
 	# Only visible-range explosions consume the two transient light slots.
 	for index in range(fx.blasts.size()-1,-1,-1):
 		var entry: Dictionary = fx.blasts[index]
 		var point: Vector2 = entry["at"]
-		if point.distance_squared_to(player.position)>=900.0*900.0:
+		if point.distance_squared_to(player.position)>=900.0*900.0 or not light_intersects_view(point,LIGHT_TEXTURE,2.9):
 			continue
 		var amount := clampf(float(entry["time"])/0.55,0.0,1.0)
 		sources.append({"at":point,"energy":amount*amount*1.7,"scale":2.0+(1.0-amount)*0.9,"color":Color("#ffb370")})
@@ -1253,7 +1336,7 @@ func _update_blast_lighting() -> void:
 		var nearby: Array[Dictionary] = []
 		for fire in fx.fires:
 			var point: Vector2 = fire["at"]
-			if point.distance_squared_to(player.position)<900.0*900.0:
+			if point.distance_squared_to(player.position)<900.0*900.0 and light_intersects_view(point,LIGHT_TEXTURE,1.45):
 				nearby.append(fire)
 		nearby.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return player.position.distance_squared_to(a["at"])<player.position.distance_squared_to(b["at"]))
 		for fire in nearby:
@@ -1282,12 +1365,29 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
-	ambient_light.color = ambient_light.color.lerp(environment_system.ambient_for(outside,interior_tint,inside,weather.target_intensity),minf(1.0,delta*2.0))
-	lamp.energy = lerpf(lamp.energy,environment_system.lamp_energy(inside),minf(1.0,delta*3.0))
-	lamp.texture_scale = 1.72 if environment_system.period==EnvironmentSystem.NIGHT else 1.42
-	lamp.rotation = lerp_angle(lamp.rotation,player.facing.angle(),minf(1.0,delta*13.0))
-	lamp.shadow_enabled = shadow_quality_enabled and runtime_visual_tier>=2
-	lamp.height = 0.35
+	var target_ambient: Color = environment_system.ambient_for(outside,interior_tint,inside,weather.target_intensity)
+	var ambient_next := ambient_light.color.lerp(target_ambient,minf(1.0,delta*2.0))
+	if ambient_next!=ambient_light.color:
+		ambient_light.color = ambient_next
+	var target_energy: float = environment_system.lamp_energy(inside)
+	var next_energy := lerpf(lamp.energy,target_energy,minf(1.0,delta*3.0))
+	if absf(target_energy-next_energy)<0.001:
+		next_energy = target_energy
+	if lamp.energy!=next_energy:
+		lamp.energy = next_energy
+	var scale_value := 1.72 if environment_system.period==EnvironmentSystem.NIGHT else 1.42
+	if lamp.texture_scale!=scale_value:
+		lamp.texture_scale = scale_value
+	var angle := lerp_angle(lamp.rotation,player.facing.angle(),minf(1.0,delta*13.0))
+	if absf(angle_difference(angle,player.facing.angle()))<0.002:
+		angle = player.facing.angle()
+	if absf(angle_difference(lamp.rotation,angle))>0.0001:
+		lamp.rotation = angle
+	var shadow_on := shadow_quality_enabled and runtime_visual_tier>=2
+	if lamp.shadow_enabled!=shadow_on:
+		lamp.shadow_enabled = shadow_on
+	if lamp.height!=0.35:
+		lamp.height = 0.35
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	if lighting_refresh_left<=0.0:
 		lighting_refresh_left = 0.15 if runtime_visual_tier>=2 else 0.30
@@ -1309,25 +1409,40 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 	local_shadow_index = -1
 	for i in range(pool.size()):
 		var fixture: PointLight2D = pool[i]
-		fixture.visible = i<selected_fixtures.size()
+		var visible_now := i<selected_fixtures.size()
+		if visible_now:
+			var candidate: Dictionary = selected_fixtures[i]
+			var reach := 1.85 if str(candidate["kind"])=="room" else 2.35
+			visible_now = light_intersects_view(candidate["at"],NEUTRAL_LIGHT,reach)
+		if fixture.visible!=visible_now:
+			fixture.visible = visible_now
 		var cast_shadow := fixture.visible and i==0 and shadow_quality_enabled and runtime_visual_tier==3
 		if fixture.shadow_enabled!=cast_shadow:
 			fixture.shadow_enabled = cast_shadow
 		if not fixture.visible:
-			fixture.energy = 0.0
+			if fixture.energy!=0.0:
+				fixture.energy = 0.0
 			continue
 		var item: Dictionary = selected_fixtures[i]
 		var new_position: Vector2 = item["at"]
 		if fixture.position!=new_position:
 			fixture.position = new_position
 			fixture.energy = 0.0
-		fixture.color = environment_system.fixture_color(item,tint)
-		fixture.texture_scale = 1.85 if str(item["kind"])=="room" else 2.35
-		fixture.height = 0.65 if str(item["kind"])=="room" else 0.42
+		var wanted_color: Color = environment_system.fixture_color(item,tint)
+		if fixture.color!=wanted_color:
+			fixture.color = wanted_color
+		var wanted_scale := 1.85 if str(item["kind"])=="room" else 2.35
+		if fixture.texture_scale!=wanted_scale:
+			fixture.texture_scale = wanted_scale
+		var wanted_height := 0.65 if str(item["kind"])=="room" else 0.42
+		if fixture.height!=wanted_height:
+			fixture.height = wanted_height
 		var energy: float = environment_system.fixture_energy(item,light_clock)
 		if not cast_shadow:
 			energy *= float(fixture_visibility.get(item["id"],1.0))
-		fixture.energy = move_toward(fixture.energy,energy,maxf(delta,0.0)*3.5)
+		var wanted_energy := move_toward(fixture.energy,energy,maxf(delta,0.0)*3.5)
+		if absf(fixture.energy-wanted_energy)>0.001:
+			fixture.energy = wanted_energy
 		# Keep two shadow maps maximum: player's lamp plus nearest fixture.
 		if cast_shadow:
 			local_shadow_index = 0

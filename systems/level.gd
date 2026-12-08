@@ -227,6 +227,8 @@ func _surface_repeat_size(tex: Texture2D) -> Vector2:
 	return tex.get_size()
 
 func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE) -> void:
+	if not render_contains(rect):
+		return
 	var period := _surface_repeat_size(tex)
 	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex) if runtime_materials_enabled else tex
 	if period==tex.get_size():
@@ -245,6 +247,8 @@ func _draw_global_ground() -> void:
 	# goals and road strips. Ground-only detail does not imply collision.
 	for entry in WorldPlans.landscape(campaign_stage):
 		var patch_rect: Rect2 = entry[0]
+		if not render_contains(patch_rect):
+			continue
 		var patch_kind := str(entry[1])
 		var patch_texture: Texture2D = rubble_texture if patch_kind=="rubble" and is_instance_valid(rubble_texture) else environment_materials["grass" if patch_kind=="grass" else "industrial"]
 		var p := patch_rect.position
@@ -277,6 +281,27 @@ func _draw_global_ground() -> void:
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
 var lit_surfaces: Dictionary = {}
+var render_bounds := Rect2()
+var render_bounds_active := false
+var render_window_updates := 0
+var drawn_wall_count := 0
+var drawn_prop_count := 0
+
+# Cache draw commands for a padded camera region. Only rebuild when the
+# visible viewport approaches the cache edge, never for every camera tick.
+func set_render_window(view: Rect2) -> bool:
+	if view.size.x<=0.0 or view.size.y<=0.0:
+		return false
+	if render_bounds_active and render_bounds.grow(-100.0).encloses(view):
+		return false
+	render_bounds = view.grow(320.0)
+	render_bounds_active = true
+	render_window_updates += 1
+	queue_redraw()
+	return true
+
+func render_contains(rect: Rect2,margin: float=0.0) -> bool:
+	return not render_bounds_active or render_bounds.intersects(rect.grow(margin),true)
 var runtime_materials_enabled := true
 
 func set_runtime_materials(enabled: bool) -> void:
@@ -407,6 +432,9 @@ func _draw_detail_decals() -> void:
 	for item in detail_decals:
 		var extent: Vector2 = item["extent"]
 		var at: Vector2 = item["at"]
+		var radius := extent.length()*0.5
+		if not render_contains(Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.0)):
+			continue
 		draw_set_transform(at,float(item["angle"]))
 		draw_texture_rect(detail_textures[item["kind"]],Rect2(-extent*0.5,extent),false,Color(1,1,1,0.75))
 	draw_set_transform(Vector2.ZERO)
@@ -436,6 +464,8 @@ func _prepare_ground_decals() -> void:
 
 func _draw_ground_decals() -> void:
 	for rect in ground_decals:
+		if not render_contains(rect):
+			continue
 		draw_texture_rect(environment_materials["oil"],rect,false,Color(1,1,1,0.54))
 
 var road_texture: Texture2D = FLOOR
@@ -510,6 +540,8 @@ func _polygon_facility(bounds: Rect2,sector: int) -> void:
 
 func _draw_polygon_facilities() -> void:
 	for facility in polygon_facilities:
+		if not render_contains(facility["bounds"],64.0):
+			continue
 		var polygon: PackedVector2Array = facility["polygon"]
 		var tex: Texture2D = environment_materials[facility["floor"]]
 		var uv := PackedVector2Array()
@@ -531,6 +563,8 @@ func _draw_angled_walls() -> void:
 	for wall in angled_walls:
 		var a: Vector2 = wall["a"]
 		var b: Vector2 = wall["b"]
+		if not render_contains(Rect2(a,Vector2.ZERO).expand(b),64.0):
+			continue
 		var normal := (b-a).normalized().orthogonal()
 		draw_line(a+Vector2(8,12),b+Vector2(8,12),Color(0.03,0.05,0.05,0.38),32.0,true)
 		draw_line(a,b,Color("#2b3534"),ANGLED_WALL_THICKNESS+5.0,true)
@@ -1366,6 +1400,8 @@ func _draw_standard_ground() -> void:
 func _draw_room_identity() -> void:
 	for rect in room_metadata:
 		var room: Rect2 = rect
+		if not render_contains(room,64.0):
+			continue
 		var name_text := str(room_metadata[rect]["name"])
 		var accent := Color("#a29270")
 		var clinical: bool = name_text in ["Triagem","Enfermaria","Sala cirúrgica","Farmácia","Recepção"]
@@ -1397,15 +1433,21 @@ func _draw_room_identity() -> void:
 		if not theme_textures.has(str(item.get("style",""))):
 			continue
 		var rect: Rect2 = item["rect"]
+		if not render_contains(rect,32.0):
+			continue
 		var bay := rect.grow(9.0)
 		draw_rect(bay,Color(0.68,0.71,0.62,0.17),false,2.0)
 		draw_rect(Rect2(bay.position,Vector2(17,3)),Color(0.75,0.68,0.46,0.52))
 		draw_rect(Rect2(bay.end-Vector2(17,3),Vector2(17,3)),Color(0.75,0.68,0.46,0.52))
 
 func _draw_geometry() -> void:
+	drawn_wall_count = 0
+	drawn_prop_count = 0
 	if is_instance_valid(room_art_atlas):
 		draw_texture_rect(room_art_atlas,Rect2(0,0,WIDTH,HEIGHT),false)
 	for rect in interiors:
+		if not render_contains(rect,64.0):
+			continue
 		var floor_art: Texture2D = environment_materials["clinical"] if chapter_layout and campaign_stage in [2,3] else (environment_materials["industrial"] if chapter_layout and campaign_stage==1 else interior_texture)
 		if room_metadata.has(rect):
 			floor_art = environment_materials[room_metadata[rect]["floor"]]
@@ -1426,6 +1468,8 @@ func _draw_geometry() -> void:
 			continue
 		var main: Rect2 = facility["main"]
 		var wing: Rect2 = facility["wing"]
+		if not render_contains(main.merge(wing),64.0):
+			continue
 		var tex: Texture2D = environment_materials[facility["floor"]]
 		_draw_surface(tex,main,Color("#c5cac3"))
 		_draw_surface(tex,wing,Color("#c5cac3"))
@@ -1434,8 +1478,13 @@ func _draw_geometry() -> void:
 	_draw_room_identity()
 	_draw_detail_decals()
 	for rect in room_clutter:
+		if not render_contains(rect,32.0):
+			continue
 		draw_texture_rect(CLUTTER,rect,false,Color(0.83,0.86,0.82))
 	for rect in walls:
+		if not render_contains(rect,96.0):
+			continue
+		drawn_wall_count += 1
 		# Soft contact shadow plus a directional wall face. Collision and
 		# navigable geometry are deliberately unchanged.
 		draw_texture_rect(SHADOW,Rect2(rect.position-Vector2(12,5),rect.size+Vector2(48,45)),false,Color(1,1,1,0.75))
@@ -1477,6 +1526,8 @@ func _draw_geometry() -> void:
 	_draw_angled_walls()
 	for i in range(rubble.size()):
 		var rect: Rect2 = rubble[i]
+		if not render_contains(rect,32.0):
+			continue
 		if rubble_materials[i]=="glass":
 			for j in range(9):
 				var shard := rect.get_center()+Vector2(sin(float(j)*2.3),cos(float(j)*1.7))*rect.size*0.42
@@ -1489,6 +1540,11 @@ func _draw_geometry() -> void:
 	for p in props:
 		if p["kind"]=="push_crate":
 			continue
+		var bounds: Rect2 = p["rect"]
+		# Generous padding includes rotated sprite overhangs and shadows.
+		if not render_contains(bounds,maxf(128.0,bounds.size.length()*0.5)):
+			continue
+		drawn_prop_count += 1
 		if p["kind"]=="glass":
 			var pane: Rect2 = p["rect"]
 			var vertical := pane.size.y>pane.size.x

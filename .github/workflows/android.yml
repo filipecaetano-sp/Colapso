@@ -252,6 +252,7 @@ jobs:
           grep -F "PASS 0.84 electrical faults, material audio, roof-aware smoke and bounded impacts" /tmp/godot-slice.log
           grep -F "PASS 0.85 environmental integration audit and adaptive budgets" /tmp/godot-slice.log
           grep -F "PASS 0.86 adaptive occluders, deterministic wind and safe effect rays" /tmp/godot-slice.log
+          grep -F "PASS 0.88 render-only culling, cached map window and mobile pixel budget" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

@@ -435,6 +435,17 @@ var shot_pose_duration := SHOOT_DURATION
 var operator_aim_row := 2
 var operator_move_row := 2
 var operator_layered_hold := 0.0
+var render_culled := false
+
+# Hide only the art CanvasItem. CharacterBody, damage, routing, state
+# timers and animation phase continue at their original rate.
+func set_render_culled(value: bool) -> void:
+	if render_culled==value:
+		return
+	render_culled = value
+	visible = not value
+	if not value:
+		queue_redraw()
 const OPERATOR_LAYER_HOLD := 0.32
 # First in-game use of the approved concept: carbine only. Other weapons
 # still use the established layered rig. No baked muzzle-flash frames.
@@ -623,7 +634,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 		corpse_age += delta
 		if fall<1.0:
 			fall = minf(1.0,fall+delta/maxf(death_duration,0.01))
-			queue_redraw()
+			if not render_culled:
+				queue_redraw()
 		elif uses_native_infected_atlas() and previous_frame!=native_infected_frame():
 			queue_redraw()
 		elif uses_directional_atlas() and corpse_age>=PRIMORDIAL_FADE_START and corpse_age-delta<PRIMORDIAL_FADE_END:
@@ -692,7 +704,8 @@ func update_art(delta: float,direction: Vector2,aim: Vector2) -> void:
 			foot_pose = "walk"
 	recoil = move_toward(recoil,0.0,delta*36.0)
 	flash = maxf(0.0,flash-delta)
-	queue_redraw()
+	if not render_culled:
+		queue_redraw()
 func _draw() -> void:
 	var scale_value := 1.65 if boss_skin else (1.28 if kind in ["brute","bloater"] else (1.15 if kind=="charger" else 1.0))
 	var tint := Color(1.0,0.69,0.60) if hurt>0.0 else (Color(0.85,0.94,0.64) if kind=="bloater" else Color.WHITE)

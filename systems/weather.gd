@@ -48,7 +48,9 @@ func _register_roof(rect: Rect2,item: Dictionary) -> void:
 
 func covered(at: Vector2) -> bool:
 	var key := Vector2i((at/ROOF_CELL).floor())
-	for item in roof_buckets.get(key,[]):
+	if not roof_buckets.has(key):
+		return false
+	for item in roof_buckets[key]:
 		var rect: Rect2 = item["rect"]
 		if rect.has_point(at) and (not item.has("polygon") or Geometry2D.is_point_in_polygon(at,item["polygon"])):
 			return true
@@ -98,10 +100,10 @@ func _draw() -> void:
 			draw_line(point,tip,tint,1.5,true)
 	if world_intensity<0.01:
 		return
+	var fall := (Vector2(28.0,520.0)+wind_direction*world_wind*190.0).normalized()
 	for i in range(mini(particle_limit,offsets.size())):
 		var at := offsets[i]
 		var p := Vector2(fposmod(at.x+760.0+rain_drift.x-global_position.x,1520.0)-760.0,fposmod(at.y+470.0+rain_drift.y-global_position.y,940.0)-470.0)
-		var fall := (Vector2(28.0,520.0)+wind_direction*world_wind*190.0).normalized()
 		var tail := p-fall*(14.0+float(i%5)*3.0)
 		if covered(global_position+p) or covered(global_position+tail):
 			continue

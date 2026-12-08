@@ -3518,6 +3518,53 @@ func _run() -> void:
 	audit_086.queue_free()
 	await process_frame
 	print("PASS 0.86 adaptive occluders, deterministic wind and safe effect rays")
+	var perf_088 = load("res://scenes/campaign_2.tscn").instantiate()
+	perf_088.profile_path = PATH
+	root.add_child(perf_088)
+	perf_088.set_physics_process(false)
+	await physics_frame
+	var view_088 := Rect2(80,80,720,420)
+	if not perf_088.level.set_render_window(view_088) or perf_088.level.set_render_window(Rect2(100,100,720,420)):
+		fail("map render cache hysteresis")
+		return
+	if not perf_088.level.render_contains(Rect2(100,100,50,50)) or perf_088.level.render_contains(Rect2(3000,2000,50,50)):
+		fail("map viewport visibility")
+		return
+	var nav_088: int = perf_088.level.nav_revision
+	var prop_count_088: int = perf_088.level.props.size()
+	var wall_count_088: int = perf_088.level.walls.size()
+	if not perf_088.level.set_render_window(Rect2(2500,1500,720,420)) or not perf_088.level.render_contains(Rect2(3000,1600,50,50)):
+		fail("map restores distant geometry on camera movement")
+		return
+	if perf_088.level.nav_revision!=nav_088 or perf_088.level.props.size()!=prop_count_088 or perf_088.level.walls.size()!=wall_count_088:
+		fail("render culling never mutates world or navigation")
+		return
+	perf_088.fx.set_render_window(view_088)
+	if perf_088.fx.effect_visible(Vector2(3000,2000),100.0) or not perf_088.fx.trace_visible(Vector2(-500,200),Vector2(3000,200)):
+		fail("effect visibility includes crossing traces")
+		return
+	perf_088.fx.ignite(Vector2(3000,2000),false)
+	perf_088.fx.advance(0.5)
+	if perf_088.fx.fires.is_empty() or float(perf_088.fx.fires[0]["time"])>=8.0:
+		fail("offscreen effects still simulate")
+		return
+	var art_088 = perf_088.player.art
+	art_088.set_render_culled(true)
+	var phase_088: float = art_088.stride_phase
+	art_088.update_art(0.2,Vector2.RIGHT,Vector2.RIGHT)
+	if art_088.visible or art_088.stride_phase==phase_088:
+		fail("culled actor still advances animation phase")
+		return
+	art_088.set_render_culled(false)
+	if not art_088.visible:
+		fail("actor art restored")
+		return
+	if not perf_088.should_use_mobile_viewport(Vector2i(2400,1080),Vector2i(1280,720)) or perf_088.should_use_mobile_viewport(Vector2i(1280,720),Vector2i(1280,720)):
+		fail("mobile viewport cap only for high pixel count")
+		return
+	perf_088.queue_free()
+	await process_frame
+	print("PASS 0.88 render-only culling, cached map window and mobile pixel budget")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):
