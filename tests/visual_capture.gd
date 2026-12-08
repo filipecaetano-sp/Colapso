@@ -110,6 +110,37 @@ func _run() -> void:
 		push_error("CAPTURE FAILED spatial ambient transition")
 		quit(1)
 		return
+	# Compare the reference fragment normalization against vertex
+	# normalization, including coordinates outside the world, fractional
+	# translation, rotation and linear filtering at indoor boundaries.
+	ambient_rect_0957.position = Vector2(-13.25,-4.5)
+	ambient_rect_0957.rotation = 0.035
+	ambient_rect_0957.size = Vector2(285,145)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var optimized_0960 := ambient_view_0957.get_texture().get_image()
+	ambient_material_0957.shader = preload("res://tests/spatial_ambient_reference.gdshader")
+	ambient_material_0957.set_shader_parameter("indoor_mask",ImageTexture.create_from_image(ambient_mask_0957))
+	ambient_material_0957.set_shader_parameter("world_extent",Vector2(256,128))
+	ambient_material_0957.set_shader_parameter("indoor_gain",Vector3(0.7,0.7,0.7))
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var original_0960 := ambient_view_0957.get_texture().get_image()
+	if original_0960.is_empty() or optimized_0960.is_empty():
+		push_error("CAPTURE FAILED ambient shader comparison")
+		quit(1)
+		return
+	var max_error_0960 := 0.0
+	for y_0960 in range(128):
+		for x_0960 in range(256):
+			var old_0960 := original_0960.get_pixel(x_0960,y_0960)
+			var new_0960 := optimized_0960.get_pixel(x_0960,y_0960)
+			max_error_0960 = maxf(max_error_0960,maxf(absf(old_0960.r-new_0960.r),maxf(absf(old_0960.g-new_0960.g),maxf(absf(old_0960.b-new_0960.b),absf(old_0960.a-new_0960.a)))))
+	if max_error_0960>2.0/255.0:
+		push_error("CAPTURE FAILED ambient shader parity: "+str(max_error_0960))
+		quit(1)
+		return
+	print("PASS 0.96.0 ambient shader parity max error ",max_error_0960)
 	ambient_view_0957.queue_free()
 	print("PASS 0.95.7 rendered spatial ambient mask and smooth transition")
 	var fixture_view_0958 := SubViewport.new()

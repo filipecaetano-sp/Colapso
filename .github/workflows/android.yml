@@ -318,6 +318,10 @@ jobs:
           export COLAPSO_CAPTURE_DIR="$PWD/build"
           timeout 150 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method gl_compatibility --resolution 1280x720 --audio-driver Dummy --script res://tests/visual_capture.gd 2>&1 | tee /tmp/godot-visual.log
           grep -F "PASS real 2D render" /tmp/godot-visual.log
+          grep -F "PASS 0.96.0 ambient shader parity" /tmp/godot-visual.log
+          grep -F "PASS 0.95.7 rendered spatial ambient mask and smooth transition" /tmp/godot-visual.log
+          grep -F "PASS 0.95.8 fixed fixture command pixel parity" /tmp/godot-visual.log
+          grep -F "PASS 0.95.6 pixel-identical persistent decal cache and redraw isolation" /tmp/godot-visual.log
           grep -F "Raster survivor sequences: 17" /tmp/godot-visual.log
           grep -F "PASS 0.10 capture three operation environments" /tmp/godot-visual.log
           grep -F "PASS 0.16 boss encounter render" /tmp/godot-visual.log
@@ -443,7 +447,7 @@ jobs:
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name '*lvp*' | head -n 1)"
           timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy --script res://tests/renderer_benchmark.gd -- --expect-mobile 2>&1 | tee /tmp/godot-renderer-vulkan.log || vk_status=$?
           printf 'OpenGL exit=%s\nVulkan exit=%s\n' "$gl_status" "$vk_status" | tee build/renderer_status.txt
-          test "$gl_status" = 0 && test "$vk_status" = 0
+          if [ "$gl_status" != 0 ] || [ "$vk_status" != 0 ]; then exit 1; fi
           grep -F "PASS 0.95.9 renderer lab gl_compatibility" /tmp/godot-renderer-gl.log && grep -F "PASS 0.95.9 renderer lab mobile" /tmp/godot-renderer-vulkan.log
       - name: Export isolated Vulkan lab APK
         continue-on-error: true

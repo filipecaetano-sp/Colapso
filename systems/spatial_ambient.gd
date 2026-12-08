@@ -6,6 +6,7 @@ var mask_texture: ImageTexture
 var world_extent := Vector2.ZERO
 var material: ShaderMaterial
 var gain := Vector3.ONE
+var uniform_updates := 0
 
 # Build the union of fixed rectangular and polygonal roof footprints.
 # A separable 3-tap tent filter softens only ambient boundaries; no
@@ -64,3 +65,4 @@ func set_ambient(exterior: Color,interior: Color) -> void:
 	if not gain.is_equal_approx(next):
 		gain = next
 		material.set_shader_parameter("indoor_gain",gain)
+		uniform_updates += 1

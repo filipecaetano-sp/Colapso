@@ -623,3 +623,7 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.95.9 — laboratório de renderizadores
 - Medição de GPU/CPU de viewport sob demanda, limites 60/90/120 FPS, teste gráfico comparativo OpenGL/Vulkan e APK experimental isolado. Compatibilidade continua padrão. CI, exportação experimental e benchmark Android ainda pendentes.
+
+
+## 0.96.0 — consolidação de shaders e validação
+- Normalização UV no vertex shader, teste de paridade com referência, gates explícitos de cache/iluminação e correção do status do laboratório. Qualidade Ultra inalterada. Build e desempenho no dispositivo pendentes; não avançar em novos sistemas antes de validar.
