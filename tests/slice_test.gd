@@ -3269,6 +3269,51 @@ func _run() -> void:
 	scene_082.queue_free()
 	await process_frame
 	print("PASS 0.82 glass destruction, temporary fire, rain extinction and directional shadows")
+	var enemy_083 = preload("res://systems/enemy.gd")
+	var contact_083: Vector2 = enemy_083.corpse_contact_response(Vector2(80,40),Vector2.LEFT)
+	if contact_083.x>=0.0 or contact_083.y<=0.0 or contact_083.length()>=Vector2(80,40).length():
+		fail("corpse dissipative contact response")
+		return
+	if enemy_083.corpse_contact_response(Vector2.RIGHT*80,Vector2.ZERO)!=Vector2.ZERO:
+		fail("corpse unknown contact safely stops")
+		return
+	var scene_083 = load("res://scenes/campaign_2.tscn").instantiate()
+	scene_083.profile_path = PATH
+	root.add_child(scene_083)
+	scene_083.set_physics_process(false)
+	await physics_frame
+	if scene_083.level.lit_surfaces.size()!=4:
+		fail("lit material coverage")
+		return
+	for diffuse_083 in scene_083.level.lit_surfaces:
+		var material_083: CanvasTexture = scene_083.level.lit_surfaces[diffuse_083]
+		if material_083.diffuse_texture!=diffuse_083 or material_083.normal_texture==null or material_083.specular_texture==null:
+			fail("surface preserves raster with normal and specular maps")
+			return
+	var body_083 = enemy_083.new()
+	body_083.kind = "predator"
+	body_083.level = scene_083.level
+	body_083.target = scene_083.player
+	body_083.position = scene_083.level.world_entry
+	scene_083.add_child(body_083)
+	body_083.hit(9999.0,Vector2.RIGHT*140.0)
+	if not body_083.dead or body_083.corpse_velocity.length()<=0.0:
+		fail("physical corpse initial impulse")
+		return
+	body_083.art.fall = 1.0
+	body_083.corpse_velocity = Vector2.ZERO
+	body_083.apply_corpse_impulse(Vector2.DOWN*150.0)
+	if body_083.corpse_velocity.length()>90.001 or body_083.corpse_velocity.length()<1.0:
+		fail("repeat corpse impulse bounded")
+		return
+	for tick_083 in range(60):
+		body_083.advance_corpse(1.0/60.0)
+	if body_083.corpse_velocity.length()>2.0 or absf(body_083.art.corpse_turn)>0.401:
+		fail("corpse settles with bounded rotation")
+		return
+	scene_083.queue_free()
+	await process_frame
+	print("PASS 0.83 lit surfaces, dissipative corpse contact and repeated impulse")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

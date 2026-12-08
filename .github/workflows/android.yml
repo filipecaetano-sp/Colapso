@@ -247,6 +247,7 @@ jobs:
           grep -F "PASS 0.80 directional light, wet surfaces, fog, mass, thunder and bounded effects" /tmp/godot-slice.log
           grep -F "PASS 0.81 roof masking, stable lighting, surface materials and casing lifecycle" /tmp/godot-slice.log
           grep -F "PASS 0.82 glass destruction, temporary fire, rain extinction and directional shadows" /tmp/godot-slice.log
+          grep -F "PASS 0.83 lit surfaces, dissipative corpse contact and repeated impulse" /tmp/godot-slice.log
           if compgen -G 'assets/art/generated/zombie_*.png' > /dev/null; then echo 'Retired zombie art present'; exit 1; fi
           grep -F "PASS 0.37 raster prop variants, decal budget and movable crate art" /tmp/godot-slice.log
           grep -F "PASS 0.38 twelve specialized props and preserved room routes" /tmp/godot-slice.log

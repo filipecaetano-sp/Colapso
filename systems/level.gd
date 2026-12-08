@@ -214,14 +214,15 @@ func _surface_repeat_size(tex: Texture2D) -> Vector2:
 
 func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE) -> void:
 	var period := _surface_repeat_size(tex)
+	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex)
 	if period==tex.get_size():
-		draw_texture_rect(tex,rect,true,tint)
+		draw_texture_rect(rendered_texture,rect,true,tint)
 		return
 	var points := PackedVector2Array([rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)])
 	var uv := PackedVector2Array()
 	for point in points:
 		uv.append((point-rect.position)/period)
-	draw_polygon(points,PackedColorArray([tint]),uv,tex)
+	draw_polygon(points,PackedColorArray([tint]),uv,rendered_texture)
 
 func _draw_global_ground() -> void:
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
@@ -261,6 +262,24 @@ func _draw_global_ground() -> void:
 	draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}
+var lit_surfaces: Dictionary = {}
+const WALL_NORMAL = preload("res://assets/art/environment_wall_normal.svg")
+const FLOOR_NORMAL = preload("res://assets/art/environment_floor_normal.svg")
+const SURFACE_SPECULAR = preload("res://assets/art/environment_surface_specular.svg")
+
+func _prepare_lit_surfaces() -> void:
+	lit_surfaces.clear()
+	if graphics_tier<2:
+		return
+	for id in ["wall","industrial","clinical","road"]:
+		var diffuse: Texture2D = environment_materials[id]
+		var material := CanvasTexture.new()
+		material.diffuse_texture = diffuse
+		material.normal_texture = FLOOR_NORMAL if id in ["clinical","industrial"] else WALL_NORMAL
+		material.specular_texture = SURFACE_SPECULAR
+		material.specular_color = Color(0.45,0.49,0.51) if id=="clinical" else Color(0.24,0.27,0.28)
+		material.specular_shininess = 0.55 if id=="clinical" else 0.25
+		lit_surfaces[diffuse] = material
 var photo_material_count := 0
 var model_textures: Dictionary = {}
 var rubble_texture: Texture2D
@@ -533,6 +552,7 @@ func _ready() -> void:
 	chapter_layout = not authored_operation and campaign_stage>=0 and campaign_stage<4
 	_load_environment_materials()
 	_load_photographic_art()
+	_prepare_lit_surfaces()
 	if open_campaign:
 		var atlas_path := Graphics.asset_path("room_art_"+str(campaign_stage),graphics_tier)
 		if ResourceLoader.exists(atlas_path):
@@ -745,15 +765,16 @@ func _exterior_glass_candidate(local: Rect2,side: String,at: Vector2) -> bool:
 	if world_plan.is_empty() or glass_panel_count>=MAX_GLASS_PANELS:
 		return false
 	var outward: Vector2 = {"N":Vector2.UP,"S":Vector2.DOWN,"W":Vector2.LEFT,"E":Vector2.RIGHT}[side]
-	var edge := at+outward*36.0
-	for raw in world_plan["rooms"]:
-		var room: Rect2 = raw["rect"]
-		if room!=local and room.grow(8.0).has_point(edge):
-			return false
-	for raw in world_plan["polygons"]:
-		var bounds: Rect2 = raw
-		if bounds.grow(36.0).has_point(edge):
-			return false
+	for lateral in [-50.0,0.0,50.0]:
+		var edge: Vector2 = at+outward*36.0+outward.orthogonal()*lateral
+		for raw in world_plan["rooms"]:
+			var room: Rect2 = raw["rect"]
+			if room!=local and room.grow(8.0).has_point(edge):
+				return false
+		for raw in world_plan["polygons"]:
+			var bounds: Rect2 = raw
+			if bounds.grow(36.0).has_point(edge):
+				return false
 	return true
 
 func _build_architecture_room(room: Dictionary,id: int,sector: int,mirror: bool,random: RandomNumberGenerator) -> void:
@@ -1414,6 +1435,19 @@ func _draw_geometry() -> void:
 					draw_line(vent.position+Vector2(5,5+fin*5),vent.position+Vector2(37,5+fin*5),Color("#273432"),2)
 		else:
 			_draw_surface(environment_materials["wall"],rect,Color(0.71,0.73,0.70))
+			if rect.size.x>=180.0 and rect.size.y<=30.0:
+				var cable_start := rect.position+Vector2(12,rect.size.y*0.35)
+				var cable_end := Vector2(rect.end.x-12,cable_start.y)
+				draw_line(cable_start,cable_end,Color(0.16,0.20,0.20,0.70),2.5,true)
+				draw_line(cable_start+Vector2(0,-1),cable_end+Vector2(0,-1),Color(0.59,0.61,0.55,0.36),1.0,true)
+				for j in range(1,mini(5,floori(rect.size.x/80.0))):
+					var clip := cable_start.lerp(cable_end,float(j)/5.0)
+					draw_rect(Rect2(clip-Vector2(2,3),Vector2(4,6)),Color("#6d7470"))
+			elif rect.size.y>=180.0 and rect.size.x<=30.0:
+				var pipe_start := rect.position+Vector2(rect.size.x*0.44,12)
+				var pipe_end := Vector2(pipe_start.x,rect.end.y-12)
+				draw_line(pipe_start,pipe_end,Color(0.16,0.20,0.20,0.70),3.0,true)
+				draw_line(pipe_start-Vector2(1,0),pipe_end-Vector2(1,0),Color(0.65,0.67,0.60,0.32),1.0,true)
 		var bottom := rect.end.y
 		draw_rect(Rect2(rect.position.x,bottom-6,rect.size.x,6),Color(0.13,0.15,0.16,0.90))
 		draw_line(rect.position,Vector2(rect.end.x,rect.position.y),Color(0.64,0.64,0.59,0.65),2.0)

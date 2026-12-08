@@ -68,6 +68,23 @@ var dead := false
 var corpse_velocity := Vector2.ZERO
 var corpse_collision_shape: CircleShape2D
 var corpse_query: PhysicsShapeQueryParameters2D
+var corpse_spin := 0.0
+
+static func corpse_contact_response(incoming: Vector2,normal: Vector2) -> Vector2:
+	if normal.length_squared()<0.5:
+		return Vector2.ZERO
+	var axis := normal.normalized()
+	var approach := incoming.dot(axis)
+	if approach>=0.0:
+		return incoming*0.65
+	return incoming.slide(axis)*0.68-axis*approach*0.12
+
+func apply_corpse_impulse(force: Vector2) -> void:
+	if not dead or force.length_squared()<1.0:
+		return
+	corpse_velocity = (corpse_velocity+corpse_impulse(kind,force)).limit_length(90.0)
+	var lateral := Vector2.from_angle(art.death_facing).cross(force.normalized())
+	corpse_spin = clampf(corpse_spin+lateral*minf(force.length()*0.008/body_mass(kind),1.4),-2.0,2.0)
 
 static func body_mass(monster_kind: String) -> float:
 	return 2.7 if monster_kind=="brute" else (1.0 if monster_kind=="predator" else 1.25)
@@ -81,10 +98,16 @@ func advance_corpse(delta: float) -> void:
 	art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
 	if art.fall<1.0:
 		return
+	var step := clampf(delta,0.0,0.05)
+	if absf(corpse_spin)>0.02:
+		art.corpse_turn = clampf(art.corpse_turn+corpse_spin*step,-0.40,0.40)
+		corpse_spin = move_toward(corpse_spin,0.0,step*5.0)
+		art.queue_redraw()
+	else:
+		corpse_spin = 0.0
 	if corpse_velocity.length()<2.0:
 		corpse_velocity = Vector2.ZERO
 		return
-	var step := clampf(delta,0.0,0.05)
 	var motion := corpse_velocity*step
 	if corpse_query==null:
 		corpse_collision_shape = CircleShape2D.new()
@@ -102,9 +125,18 @@ func advance_corpse(delta: float) -> void:
 		return
 	query.motion = motion
 	var fractions := space.cast_motion(query)
-	var safe := float(fractions[0]) if fractions.size()>=2 else 0.0
+	var safe := clampf(float(fractions[0]),0.0,1.0) if fractions.size()>=2 else 0.0
+	var unsafe := clampf(float(fractions[1]),safe,1.0) if fractions.size()>=2 else 0.0
+	var start := query.transform.origin
 	global_position += motion*safe
-	corpse_velocity = Vector2.ZERO if safe<0.99 else corpse_velocity.move_toward(Vector2.ZERO,step*(205.0 if kind=="brute" else 145.0))
+	if safe<0.99:
+		query.motion = Vector2.ZERO
+		query.transform = Transform2D(0.0,start+motion*unsafe+motion.normalized()*0.20)
+		var contact := space.get_rest_info(query)
+		var normal: Vector2 = contact.get("normal",Vector2.ZERO)
+		corpse_velocity = corpse_contact_response(corpse_velocity,normal)
+		corpse_spin = clampf(corpse_spin+corpse_velocity.cross(normal)*0.01,-2.0,2.0)
+	corpse_velocity = corpse_velocity.move_toward(Vector2.ZERO,step*(205.0 if kind=="brute" else 145.0))
 var windup := 0.0
 var stagger := 0.0
 var push := Vector2.ZERO
@@ -466,6 +498,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		var direction := force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(art.facing)
 		var travel := minf(22.0,force.length()*0.065/body_mass(kind))
 		corpse_velocity = corpse_impulse(kind,force)
+		corpse_spin = clampf(Vector2.from_angle(art.facing).cross(direction)*minf(force.length()*0.008/body_mass(kind),1.4),-2.0,2.0)
 		if travel>0.0:
 			var ray := PhysicsRayQueryParameters2D.create(global_position,global_position+direction*(travel+18.0),1)
 			var wall := get_world_2d().direct_space_state.intersect_ray(ray)

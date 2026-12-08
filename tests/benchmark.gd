@@ -49,6 +49,10 @@ func _run() -> void:
 				push_error("BENCHMARK FAILED live pacing bound")
 				quit(1)
 				return
+			if scene.level.lit_surfaces.size()>4:
+				push_error("BENCHMARK FAILED lit surface budget")
+				quit(1)
+				return
 			if scene.fx.fires.size()>scene.fx.MAX_FIRES:
 				push_error("BENCHMARK FAILED fire budget")
 				quit(1)

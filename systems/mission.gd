@@ -1143,6 +1143,14 @@ func _process_blasts() -> void:
 		horde.register_noise(at,3.0)
 		fx.blast(at)
 		sound.play_at("explosion",at,-5)
+		# Previously defeated bodies are visual only, with no score or loot.
+		for entry in corpses:
+			var corpse = entry["node"]
+			if is_instance_valid(corpse) and float(entry["age"])<21.0:
+				var center: Vector2 = corpse.global_position+corpse.art.civilian_body_offset()
+				var distance := at.distance_to(center)
+				if distance<=155.0 and distance>0.01 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,center,1)).is_empty():
+					corpse.apply_corpse_impulse(at.direction_to(center)*lerpf(150.0,35.0,distance/155.0))
 		for enemy in enemies.duplicate():
 			if is_instance_valid(enemy) and enemy.position.distance_to(at)<=155.0:
 				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))

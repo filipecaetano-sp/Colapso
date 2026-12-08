@@ -187,7 +187,7 @@ func directional_source_mirrored(row: int,frame: int) -> bool:
 
 func directional_pose_angle(row: int,frame: int,heading: float) -> float:
 	if dead:
-		return primordial_death_heading+death_rotation*0.35 if frame==21 else 0.0
+		return primordial_death_heading+death_rotation*0.35+corpse_turn if frame==21 else 0.0
 	var canonical := float(row-2)*PI/4.0
 	# The diagonal poses are closer to lateral views than their labels.
 	# A small projection correction is preferable to rotating the entire
@@ -291,7 +291,7 @@ func _draw_native_infected(tint: Color) -> void:
 	var frame := native_infected_frame()
 	var settled := death_progress(fall) if dead else 0.0
 	var center := civilian_body_offset()
-	var heading := death_facing+death_rotation*settled if dead else facing
+	var heading := death_facing+death_rotation*settled+corpse_turn if dead else facing
 	var angle := runner_frame_angle(frame,heading) if is_runner else civilian_frame_angle(frame,heading)
 	var sway := sin(stride_phase*TAU)*0.04 if moving_visual and not dead else 0.0
 	var breathing := 1.0+sin(animation_clock*TAU*0.65)*0.008 if frame<2 else 1.0
@@ -460,6 +460,7 @@ var strike_duration := 0.12
 var reload_active := false
 var impact_offset := Vector2.ZERO
 var death_rotation := 0.0
+var corpse_turn := 0.0
 var death_duration := 0.30
 var death_facing := 0.0
 
@@ -530,6 +531,7 @@ func reset_operator_knockdown() -> void:
 
 func begin_death(force: Vector2,travel: float) -> void:
 	corpse_age = 0.0
+	corpse_turn = 0.0
 	dead = true
 	fall = 0.0
 	death_direction = force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(facing)
