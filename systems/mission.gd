@@ -47,6 +47,16 @@ var operation
 var dry_fire_left := 0.0
 const Weather = preload("res://systems/weather.gd")
 const EnvironmentSystem = preload("res://systems/environment.gd")
+const Atmosphere = preload("res://systems/atmosphere.gd")
+const BEAM_TEXTURE = preload("res://assets/art/environment_beam.svg")
+var atmosphere_layer
+var runtime_visual_tier := 3
+var performance_clock := 0.0
+var performance_frames := 0
+var performance_seconds := 0.0
+var performance_good_windows := 0
+var performance_bad_windows := 0
+var performance_fps := 60.0
 var environment_system = null
 var environment_seed_override := -1
 var environment_period_override := -1
@@ -186,6 +196,7 @@ func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
 	graphics_tier = Graphics.read(profile_path)
+	runtime_visual_tier = graphics_tier
 	shadow_quality_enabled = graphics_tier>=2
 	level = Level.new()
 	level.graphics_tier = graphics_tier
@@ -266,10 +277,48 @@ func _ready() -> void:
 	if environment_period_override>=0:
 		environment_system.set_period(environment_period_override)
 	environment_system.build_fixtures(level)
+	atmosphere_layer = Atmosphere.new()
+	atmosphere_layer.z_index = -1
+	atmosphere_layer.configure(level,visual_seed,weather.target_intensity)
+	add_child(atmosphere_layer)
 	add_child(environment_system)
 	_build_lighting()
 	_build_hud()
 	_update_hud()
+# Only optional effects are adapted; textures, gameplay, lighting period,
+# save settings and player input stay unchanged. Desktop/headless tests
+# retain their explicit quality selection.
+func _process(delta: float) -> void:
+	if not OS.has_feature("mobile") or state!="active":
+		return
+	performance_seconds += maxf(delta,0.0)
+	performance_frames += 1
+	if performance_seconds<3.0:
+		return
+	performance_fps = float(performance_frames)/maxf(0.001,performance_seconds)
+	performance_seconds = 0.0
+	performance_frames = 0
+	if performance_fps<43.0:
+		performance_bad_windows += 1
+		performance_good_windows = 0
+	elif performance_fps>57.0:
+		performance_good_windows += 1
+		performance_bad_windows = 0
+	else:
+		performance_bad_windows = 0
+		performance_good_windows = 0
+	var next := runtime_visual_tier
+	if performance_bad_windows>=2:
+		next = maxi(0,next-1)
+		performance_bad_windows = 0
+	elif performance_good_windows>=5:
+		next = mini(graphics_tier,next+1)
+		performance_good_windows = 0
+	if next!=runtime_visual_tier:
+		runtime_visual_tier = next
+		lighting_refresh_left = 0.0
+		weather.particle_limit = int(Graphics.RAIN_COUNT[next])
+
 func _physics_process(delta: float) -> void:
 	if state!="active":
 		return
@@ -294,13 +343,13 @@ func _physics_process(delta: float) -> void:
 		if movement.dot(contact.get_normal())<-0.2:
 			if level.push_crate(contact.get_collider(),-contact.get_normal(),delta):
 				break
-	level.advance_crate_impulses(delta)
+	level.advance_crate_impulses(delta,atmosphere_layer.wetness>0.45)
 	_update_camera(delta,movement,aim)
 	tactical_map.update_map(delta,sector,sector_clear)
 	if movement.length()>0.2:
 		player.step_timer -= delta
 		if player.step_timer<=0.0:
-			sound.play_step(player.position,level.is_inside(player.position),rng.randi_range(0,3))
+			sound.play_step(player.position,level.is_inside(player.position),rng.randi_range(0,3),float(atmosphere_layer.wetness))
 			player.step_timer = 0.31
 	if fire:
 		if player.magazines[player.weapon]<=0:
@@ -346,6 +395,8 @@ func _physics_process(delta: float) -> void:
 	environment_system.advance_weather(delta,inside)
 	weather.target_intensity = environment_system.rain_now
 	weather.advance(delta,inside)
+	if environment_system.consume_thunder():
+		sound.play_thunder(inside)
 	sound.mix_environment(inside,delta,weather.target_intensity,weather.wind)
 	groan_timer -= delta
 	if groan_timer<=0.0 and not enemies.is_empty():
@@ -362,6 +413,8 @@ func _physics_process(delta: float) -> void:
 			sound.play_at("zombie_%d"%rng.randi_range(0,3),nearest_enemy.position,-20)
 		groan_timer = rng.randf_range(1.8,3.4)
 	_update_environment_lighting(delta,inside)
+	atmosphere_layer.advance(delta,player.position,inside,environment_system.rain_now,weather.wind_direction*weather.wind,environment_system.period,runtime_visual_tier,selected_fixtures)
+	fx.airflow = weather.wind_direction*weather.wind*28.0 if not inside else Vector2.ZERO
 	_advance_corpses(delta)
 	_process_blasts()
 	_advance_boss_reinforcements(delta)
@@ -1088,7 +1141,8 @@ func _process_blasts() -> void:
 			if is_instance_valid(enemy) and enemy.position.distance_to(at)<=155.0:
 				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))
 				if cover.is_empty():
-					_damage(enemy,125.0,at.direction_to(enemy.position)*220.0)
+					var force_scale := lerpf(1.0,0.25,clampf(at.distance_to(enemy.position)/155.0,0.0,1.0))
+					_damage(enemy,125.0,at.direction_to(enemy.position)*220.0*force_scale)
 		# Snapshot exposure before changing cover, so damage order cannot
 		# make one explosion pass through a barrier it just destroyed.
 		var exposed: Array[Object] = []
@@ -1099,7 +1153,7 @@ func _process_blasts() -> void:
 					exposed.append(body)
 		for body in exposed:
 			if is_instance_valid(body):
-				var impulse: Vector2 = at.direction_to(body.position)*140.0
+				var impulse: Vector2 = at.direction_to(body.position)*140.0*lerpf(1.0,0.25,clampf(at.distance_to(body.position)/155.0,0.0,1.0))
 				_hit_prop(body,90.0,at.direction_to(body.position)*220.0)
 				level.add_crate_impulse(body,impulse)
 func _advance_corpses(delta: float) -> void:
@@ -1110,7 +1164,7 @@ func _advance_corpses(delta: float) -> void:
 			entry["node"].queue_free()
 			corpses.remove_at(i)
 		else:
-			entry["node"].art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
+			entry["node"].advance_corpse(delta)
 func set_environment_period(value: int) -> void:
 	environment_system.set_period(value)
 	lighting_refresh_left = 0.0
@@ -1121,8 +1175,8 @@ func _build_lighting() -> void:
 	ambient_light.color = Color(0.76,0.78,0.74)
 	add_child(ambient_light)
 	lamp = PointLight2D.new()
-	lamp.texture = NEUTRAL_LIGHT
-	lamp.texture_scale = 2.4
+	lamp.texture = BEAM_TEXTURE
+	lamp.texture_scale = 1.42
 	lamp.energy = 0.32
 	lamp.color = Color("#e0e9dd")
 	_configure_soft_shadows(lamp)
@@ -1161,7 +1215,7 @@ func _update_blast_lighting() -> void:
 	for i in range(blast_lights.size()):
 		var effect := blast_lights[i]
 		var index: int = fx.blasts.size()-1-i
-		effect.visible = index>=0 and i< (2 if graphics_tier>=2 else 1)
+		effect.visible = index>=0 and i< (2 if runtime_visual_tier>=2 else 1)
 		if effect.visible:
 			var entry: Dictionary = fx.blasts[index]
 			effect.position = entry["at"]
@@ -1183,32 +1237,38 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
 	ambient_light.color = ambient_light.color.lerp(environment_system.ambient_for(outside,interior_tint,inside,weather.target_intensity),minf(1.0,delta*2.0))
 	lamp.energy = lerpf(lamp.energy,environment_system.lamp_energy(inside),minf(1.0,delta*3.0))
-	lamp.texture_scale = 2.75 if environment_system.period==EnvironmentSystem.NIGHT else 2.4
-	lamp.shadow_enabled = shadow_quality_enabled
+	lamp.texture_scale = 1.72 if environment_system.period==EnvironmentSystem.NIGHT else 1.42
+	lamp.rotation = lerp_angle(lamp.rotation,player.facing.angle(),minf(1.0,delta*13.0))
+	lamp.shadow_enabled = shadow_quality_enabled and runtime_visual_tier>=2
 	lighting_refresh_left = maxf(0.0,lighting_refresh_left-delta)
 	if lighting_refresh_left<=0.0:
 		lighting_refresh_left = 0.15 if graphics_tier>=2 else 0.30
-		if shadow_quality_enabled:
+		if shadow_quality_enabled and runtime_visual_tier>=2:
 			level.refresh_shadow_occluders(player.position)
-		selected_fixtures = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[graphics_tier]))
+		selected_fixtures = environment_system.nearest_fixtures(player.position,inside,int(Graphics.LIGHT_COUNT[runtime_visual_tier]),selected_fixtures)
 	light_clock = fposmod(light_clock+delta,120.0)
 	var pool: Array = scene_lights+extra_scene_lights
 	local_shadow_index = -1
 	for i in range(pool.size()):
 		var fixture: PointLight2D = pool[i]
 		fixture.visible = i<selected_fixtures.size()
-		fixture.shadow_enabled = false
+		var cast_shadow := fixture.visible and i==0 and shadow_quality_enabled and runtime_visual_tier==3
+		if fixture.shadow_enabled!=cast_shadow:
+			fixture.shadow_enabled = cast_shadow
 		if not fixture.visible:
 			fixture.energy = 0.0
 			continue
 		var item: Dictionary = selected_fixtures[i]
-		fixture.position = item["at"]
+		var new_position: Vector2 = item["at"]
+		if fixture.position!=new_position:
+			fixture.position = new_position
+			fixture.energy = 0.0
 		fixture.color = environment_system.fixture_color(item,tint)
 		fixture.texture_scale = 1.85 if str(item["kind"])=="room" else 2.35
-		fixture.energy = environment_system.fixture_energy(item,light_clock)
+		var energy: float = environment_system.fixture_energy(item,light_clock)
+		fixture.energy = move_toward(fixture.energy,energy,maxf(delta,0.0)*3.5)
 		# Keep two shadow maps maximum: player's lamp plus nearest fixture.
-		if i==0 and shadow_quality_enabled and graphics_tier==3:
-			fixture.shadow_enabled = true
+		if cast_shadow:
 			local_shadow_index = 0
 func _collect() -> void:
 	for i in range(permanent_drops.size()-1,-1,-1):

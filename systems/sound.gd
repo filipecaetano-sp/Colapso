@@ -2,6 +2,36 @@ extends Node2D
 const ROOT := "res://assets/audio/generated/"
 const NAMES = ["pistol","smg","shotgun","reload","reload_smg","reload_shotgun","impact","collision","cash","zombie_0","zombie_1","zombie_2","zombie_3","step_0","step_1","step_2","step_3","wind","rain","explosion","door_open","indoor","dry_fire","rifle_alt","theme_industry","theme_hospital","theme_lab","metalstep_0","metalstep_1","metalstep_2","metalstep_3"]
 var streams: Dictionary = {}
+static var procedural_thunder: AudioStreamWAV
+static var procedural_wet_step: AudioStreamWAV
+
+# Original filtered-noise Foley, generated once per process. No external
+# recording is represented as licensed or authentic thunder.
+static func _make_weather_clip(thunder: bool) -> AudioStreamWAV:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = 16000
+	var length := 35200 if thunder else 2800
+	var pcm := PackedByteArray()
+	pcm.resize(length*2)
+	var random := RandomNumberGenerator.new()
+	random.seed = 80081 if thunder else 80082
+	var slow := 0.0
+	var fast := 0.0
+	for i in range(length):
+		var time := float(i)/16000.0
+		var noise := random.randf_range(-1.0,1.0)
+		slow = lerpf(slow,noise,0.021 if thunder else 0.12)
+		fast = lerpf(fast,noise,0.16 if thunder else 0.45)
+		var envelope := (1.0-exp(-time*18.0))*exp(-time*1.8) if thunder else minf(1.0,time*140.0)*exp(-time*23.0)
+		var value := (slow*1.4+fast*0.35+sin(time*TAU*43.0)*0.06) if thunder else (fast*0.65+noise*0.15)
+		pcm.encode_s16(i*2,roundi(clampf(value*envelope,-0.8,0.8)*32767.0))
+	clip.data = pcm
+	return clip
+
+func play_thunder(inside: bool) -> void:
+	if is_instance_valid(listener):
+		play_at("thunder",listener.global_position,-30.0 if inside else -20.0,0.93)
 var voices: Array[AudioStreamPlayer2D] = []
 var combat_cursor := 0
 var effect_cursor := 6
@@ -25,11 +55,13 @@ func set_chapter_theme(stage: int) -> void:
 		chapter_ambience.stream = stream
 		chapter_ambience.play()
 
-func play_step(at: Vector2,inside: bool,index: int) -> void:
+func play_step(at: Vector2,inside: bool,index: int,wetness: float=0.0) -> void:
 	var key := "metalstep_%d" % (index%4)
 	if not inside or not streams.has(key):
 		key = "step_%d" % (index%4)
 	play_at(key,at,-18.0)
+	if not inside and wetness>0.45:
+		play_at("wet_step",at,-25.0,1.0)
 var rain_mix := 0.0
 var room_mix := 0.0
 var last_impact := 0
@@ -47,6 +79,12 @@ func _ready() -> void:
 			var clip = load(path)
 			if clip is AudioStream:
 				streams[key] = clip
+	if procedural_thunder==null:
+		procedural_thunder = _make_weather_clip(true)
+	if procedural_wet_step==null:
+		procedural_wet_step = _make_weather_clip(false)
+	streams["thunder"] = procedural_thunder
+	streams["wet_step"] = procedural_wet_step
 	for i in range(16):
 		var voice := AudioStreamPlayer2D.new()
 		voice.max_distance = 1000.0

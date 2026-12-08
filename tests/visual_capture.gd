@@ -781,5 +781,30 @@ func _run() -> void:
 	environment_view_075.queue_free()
 	await process_frame
 	print("PASS 0.75 daytime, dusk and rainy night captures")
+	var advanced_view_080 = load("res://scenes/campaign_2.tscn").instantiate()
+	advanced_view_080.environment_seed_override = 8000
+	advanced_view_080.environment_period_override = 2
+	root.add_child(advanced_view_080)
+	advanced_view_080.set_physics_process(false)
+	advanced_view_080.player.position = advanced_view_080.level.world_entry
+	advanced_view_080.player.facing = Vector2.RIGHT
+	advanced_view_080.camera.reset_smoothing()
+	advanced_view_080.weather.target_intensity = 0.95
+	advanced_view_080.weather.advance(1.0,false)
+	advanced_view_080._update_environment_lighting(1.0,false)
+	advanced_view_080.atmosphere_layer.wetness = 0.90
+	advanced_view_080.atmosphere_layer.advance(3.0,advanced_view_080.player.position,false,0.95,Vector2.RIGHT,2,3,advanced_view_080.selected_fixtures)
+	advanced_view_080.fx.smoke(advanced_view_080.player.position+Vector2(80,10),Vector2.RIGHT,2.0,70.0)
+	await create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var advanced_frame_080 := root.get_texture().get_image()
+	if advanced_frame_080.is_empty() or advanced_frame_080.save_png(out.path_join("advanced_environment_night.png"))!=OK:
+		push_error("CAPTURE FAILED advanced environment")
+		quit(1)
+		return
+	advanced_view_080.sound.stop_all()
+	advanced_view_080.queue_free()
+	await process_frame
+	print("PASS 0.80 advanced rainy night environment capture")
 	await create_timer(0.15).timeout
 	quit(0)

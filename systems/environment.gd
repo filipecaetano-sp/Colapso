@@ -15,6 +15,9 @@ var weather_left := 0.0
 var lightning_left := 0.0
 var lightning := 0.0
 var visual_darkness := 0.0
+var thunder_delay := -1.0
+var thunder_pending := false
+var cloud_cover := 0.0
 
 static func period_for_roll(roll: float) -> int:
 	return DAY if roll<0.45 else (DUSK if roll<0.65 else NIGHT)
@@ -25,6 +28,9 @@ func configure(seed_value: int,base_rain: float) -> void:
 	rain_base = clampf(base_rain,0.0,1.0)
 	rain_goal = rain_base
 	rain_now = rain_base
+	cloud_cover = clampf(rain_base*0.65,0.0,1.0)
+	thunder_delay = -1.0
+	thunder_pending = false
 	weather_left = rng.randf_range(22.0,48.0)
 	lightning_left = rng.randf_range(12.0,30.0)
 
@@ -41,12 +47,24 @@ func advance_weather(delta: float,indoors: bool) -> void:
 		if rain_base<0.1 and rng.randf()<0.50:
 			rain_goal = 0.0
 	rain_now = move_toward(rain_now,rain_goal,delta*0.035)
+	cloud_cover = move_toward(cloud_cover,clampf(rain_now*0.88,0.0,1.0),delta*0.05)
+	if thunder_delay>=0.0:
+		thunder_delay -= delta
+		if thunder_delay<=0.0:
+			thunder_pending = true
+			thunder_delay = -1.0
 	lightning = move_toward(lightning,0.0,delta*0.75)
 	lightning_left -= delta
 	if lightning_left<=0.0:
 		lightning_left = rng.randf_range(15.0,38.0)
 		if not indoors and rain_now>0.66:
 			lightning = 0.16
+			thunder_delay = rng.randf_range(1.2,3.6)
+
+func consume_thunder() -> bool:
+	var pending := thunder_pending
+	thunder_pending = false
+	return pending
 
 func ambient_for(outside: Color,interior: Color,indoors: bool,rain: float) -> Color:
 	var day_tint := outside if not indoors else interior
@@ -54,7 +72,7 @@ func ambient_for(outside: Color,interior: Color,indoors: bool,rain: float) -> Co
 	var night_tint := Color(0.25,0.31,0.41).lerp(outside*Color(0.45,0.51,0.60),0.25) if not indoors else interior*Color(0.74,0.79,0.86)
 	var result: Color = [day_tint,dusk_tint,night_tint][period]
 	if not indoors:
-		result = result.lerp(result*Color(0.79,0.87,0.96),clampf(rain,0.0,1.0)*0.42)
+		result = result.lerp(result*Color(0.79,0.87,0.96),clampf(maxf(rain,cloud_cover),0.0,1.0)*0.42)
 		result = result.lerp(Color(0.76,0.83,0.94),lightning)
 	return result
 
@@ -97,7 +115,10 @@ func build_fixtures(level) -> void:
 				_add_fixture(at,"street")
 	queue_redraw()
 
-func nearest_fixtures(at: Vector2,inside: bool,limit: int) -> Array[Dictionary]:
+func nearest_fixtures(at: Vector2,inside: bool,limit: int,previous: Array[Dictionary]=[]) -> Array[Dictionary]:
+	var previous_ids := {}
+	for item in previous:
+		previous_ids[item["id"]] = true
 	var ranked: Array[Dictionary] = []
 	for item in fixtures:
 		var point: Vector2 = item["at"]
@@ -106,7 +127,9 @@ func nearest_fixtures(at: Vector2,inside: bool,limit: int) -> Array[Dictionary]:
 			continue
 		var room: Rect2 = item["room"]
 		var occupied := inside and room.has_point(at)
-		ranked.append({"item":item,"score":distance-(1000000.0 if occupied else 0.0)})
+		var hysteresis := 9000.0 if previous_ids.has(item["id"]) and not occupied else 0.0
+		var room_penalty := 18000.0 if inside and not occupied else 0.0
+		ranked.append({"item":item,"score":distance-(1000000.0 if occupied else 0.0)-hysteresis+room_penalty})
 	ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["score"])<float(b["score"]))
 	var result: Array[Dictionary] = []
 	for i in range(mini(clampi(limit,0,MAX_LOCAL_LIGHTS),ranked.size())):
@@ -136,6 +159,7 @@ func _draw() -> void:
 			draw_rect(Rect2(at-Vector2(14,6),Vector2(28,12)),Color(0.14,0.17,0.18,0.95))
 			draw_rect(Rect2(at-Vector2(11,3),Vector2(22,6)),tint.lerp(Color(0.33,0.38,0.39),0.32*(1.0-visual_darkness)))
 		else:
+			draw_line(at+Vector2(3,4),at+Vector2(24,18),Color(0.04,0.05,0.06,0.50),5.0,true)
 			draw_circle(at+Vector2(4,5),12.0,Color(0.05,0.06,0.07,0.50))
 			draw_circle(at,8.0,Color("#30383a"))
 			draw_circle(at,5.0,tint.lerp(Color("#827b67"),0.48*(1.0-visual_darkness)))

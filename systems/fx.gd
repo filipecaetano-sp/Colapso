@@ -12,6 +12,18 @@ var particles: Array[Dictionary] = []
 const MAX_PARTICLES := 220
 const MAX_FRAGMENTS := 64
 const DEBRIS_GRAVITY := 280.0
+const MAX_SETTLED := 80
+const MAX_SMOKE := 24
+const MIST_TEXTURE = preload("res://assets/art/environment_mist.svg")
+var settled_fragments: Array[Dictionary] = []
+var smoke_clouds: Array[Dictionary] = []
+var airflow := Vector2.ZERO
+
+func smoke(at: Vector2,heading: Vector2,life: float,radius: float) -> void:
+	if smoke_clouds.size()>=MAX_SMOKE:
+		smoke_clouds.pop_front()
+	smoke_clouds.append({"at":at,"velocity":heading*20.0,"time":life,"life":life,"radius":radius})
+	queue_redraw()
 
 static func fragment_height(progress: float,peak: float,bounce: float) -> float:
 	var p := clampf(progress,0.0,1.0)
@@ -59,6 +71,7 @@ func casing(at: Vector2,direction: Vector2) -> void:
 func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
 	var count := 5 if weapon==2 else 2
 	emit(at,direction,count,Color(0.55,0.56,0.53,0.35),42.0,0.23)
+	smoke(at,direction,0.65,15.0)
 
 func trace(a: Vector2,b: Vector2,width: float=1.8) -> void:
 	if a.distance_squared_to(b)<1.0:
@@ -84,14 +97,33 @@ func blast(at: Vector2) -> void:
 	scorch.append(at)
 	emit(at,Vector2.ZERO,24,Color(0.92,0.46,0.16),260.0,0.40)
 	emit(at,Vector2.ZERO,16,Color(0.30,0.32,0.29,0.7),90.0,0.8)
+	smoke(at,Vector2.ZERO,2.6,56.0)
 	queue_redraw()
 func advance(delta: float) -> void:
-	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty():
+	if particles.is_empty() and traces.is_empty() and blasts.is_empty() and fragments.is_empty() and smoke_clouds.is_empty() and settled_fragments.is_empty():
 		return
 	for i in range(fragments.size()-1,-1,-1):
 		fragments[i]["time"] -= delta
 		if float(fragments[i]["time"])<=0.0:
+			var fragment: Dictionary = fragments[i]
+			if settled_fragments.size()>=MAX_SETTLED:
+				settled_fragments.pop_front()
+			settled_fragments.append({"at":fragment["end"],"size":fragment["size"],"color":fragment["color"],"angle":fragment["spin"],"time":12.0})
 			fragments.remove_at(i)
+	for i in range(settled_fragments.size()-1,-1,-1):
+		settled_fragments[i]["time"] -= delta
+		if float(settled_fragments[i]["time"])<=0.0:
+			settled_fragments.remove_at(i)
+	for i in range(smoke_clouds.size()-1,-1,-1):
+		var cloud: Dictionary = smoke_clouds[i]
+		cloud["time"] -= delta
+		if float(cloud["time"])<=0.0:
+			smoke_clouds.remove_at(i)
+		else:
+			var movement: Vector2 = (cloud["velocity"]+airflow)*delta
+			var at: Vector2 = cloud["at"]
+			if movement.length_squared()>0.01 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,at+movement,1)).is_empty():
+				cloud["at"] = at+movement
 	for i in range(particles.size()-1,-1,-1):
 		var p: Dictionary = particles[i]
 		p["time"] -= delta
@@ -123,6 +155,18 @@ func _draw() -> void:
 		var core := 26.0+phase*65.0
 		draw_texture_rect(BLAST_CORE,Rect2(at-Vector2.ONE*core,Vector2.ONE*core*2.0),false,Color(1,1,1,pow(1.0-phase,2.0)))
 		draw_arc(at,radius,0,TAU,48,Color(0.97,0.71,0.27,(1.0-phase)*0.65),2.0,true)
+	for piece in settled_fragments:
+		var tint: Color = piece["color"]
+		tint.a = minf(0.65,float(piece["time"])*0.4)
+		var dims: Vector2 = piece["size"]
+		draw_set_transform(piece["at"],float(piece["angle"]))
+		draw_rect(Rect2(-dims*0.5,dims),tint)
+		draw_set_transform(Vector2.ZERO)
+	for cloud in smoke_clouds:
+		var ratio := clampf(float(cloud["time"])/float(cloud["life"]),0.0,1.0)
+		var radius := float(cloud["radius"])*(1.0+(1.0-ratio)*1.4)
+		var at: Vector2 = cloud["at"]
+		draw_texture_rect(MIST_TEXTURE,Rect2(at-Vector2(radius,radius*0.62),Vector2(radius*2.0,radius*1.24)),false,Color(0.55,0.59,0.58,ratio*0.42))
 	for fragment in fragments:
 		var progress := 1.0-clampf(float(fragment["time"])/float(fragment["life"]),0.0,1.0)
 		var at: Vector2 = fragment["start"].lerp(fragment["end"],1.0-pow(1.0-progress,2.0))

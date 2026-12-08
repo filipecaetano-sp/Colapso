@@ -65,6 +65,38 @@ const ROUTE_RETARGET_MIN_INTERVAL := 0.24
 var route_age := 0.0
 var attack_timer := 0.0
 var dead := false
+var corpse_velocity := Vector2.ZERO
+
+static func body_mass(monster_kind: String) -> float:
+	return 2.7 if monster_kind=="brute" else (1.0 if monster_kind=="predator" else 1.25)
+
+static func corpse_impulse(monster_kind: String,force: Vector2) -> Vector2:
+	return (force*0.40/body_mass(monster_kind)).limit_length(90.0)
+
+func advance_corpse(delta: float) -> void:
+	if not dead:
+		return
+	art.update_art(delta,Vector2.ZERO,Vector2.ZERO)
+	if art.fall<1.0 or corpse_velocity.length()<2.0:
+		return
+	var step := clampf(delta,0.0,0.05)
+	var motion := corpse_velocity*step
+	var circle := CircleShape2D.new()
+	circle.radius = 19.0 if kind=="brute" else 15.0
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = circle
+	query.transform = Transform2D(0.0,global_position+art.civilian_body_offset())
+	query.motion = motion
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var space := get_world_2d().direct_space_state
+	if not space.intersect_shape(query,1).is_empty():
+		corpse_velocity = Vector2.ZERO
+		return
+	var fractions := space.cast_motion(query)
+	var safe := float(fractions[0]) if fractions.size()>=2 else 0.0
+	global_position += motion*safe
+	corpse_velocity = Vector2.ZERO if safe<0.99 else corpse_velocity.move_toward(Vector2.ZERO,step*(205.0 if kind=="brute" else 145.0))
 var windup := 0.0
 var stagger := 0.0
 var push := Vector2.ZERO
@@ -414,7 +446,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 		impact_meter = 0.0
 		stagger = 0.12 if kind in ["brute","bloater"] else 0.19
 		art.begin_primordial_stagger(stagger+0.12)
-		push = force.limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
+		push = (force/body_mass(kind)).limit_length(110.0 if kind in ["brute","bloater"] else 220.0)
 		windup = 0.0
 		charge_left = 0.0
 		breach_left = 0.0
@@ -424,7 +456,8 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	if health<=0.0:
 		dead = true
 		var direction := force.normalized() if force.length_squared()>0.01 else Vector2.from_angle(art.facing)
-		var travel := minf(22.0,force.length()*0.065)
+		var travel := minf(22.0,force.length()*0.065/body_mass(kind))
+		corpse_velocity = corpse_impulse(kind,force)
 		if travel>0.0:
 			var ray := PhysicsRayQueryParameters2D.create(global_position,global_position+direction*(travel+18.0),1)
 			var wall := get_world_2d().direct_space_state.intersect_ray(ray)

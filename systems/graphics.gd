@@ -4,6 +4,7 @@ const SUFFIXES := ["_low","_medium","",""]
 const SHADOW_BUDGET := [0,0,48,96]
 const LIGHT_COUNT := [2,3,5,8]
 const RAIN_COUNT := [24,42,64,84]
+const AMBIENT_FEATURES := ["Poças e neblina leves","Reflexos simulados e neblina moderada","Fumaça, reflexos e iluminação detalhada","Efeitos completos com ajuste adaptativo"]
 const DESCRIPTION := [
 	"Texturas econômicas, duas fontes locais e iluminação noturna sem sombras dinâmicas.",
 	"Texturas intermediárias, três fontes locais e clima moderado.",

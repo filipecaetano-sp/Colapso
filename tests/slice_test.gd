@@ -3119,6 +3119,67 @@ func _run() -> void:
 	env_scene_075.queue_free()
 	await process_frame
 	print("PASS 0.75 randomized environment, anchored lighting, blast lights and physical debris")
+	var environment_080 = preload("res://systems/environment.gd")
+	var atmosphere_080 = preload("res://systems/atmosphere.gd")
+	var enemy_080 = preload("res://systems/enemy.gd")
+	var level_080 = preload("res://systems/level.gd")
+	if atmosphere_080.update_wetness(0.1,0.9,1.0)<=0.1 or atmosphere_080.update_wetness(0.8,0.0,1.0)>=0.8 or atmosphere_080.update_wetness(0.0,1.0,1000.0)>1.0:
+		fail("wetness accumulation and drying")
+		return
+	if enemy_080.body_mass("brute")<=enemy_080.body_mass("predator") or enemy_080.corpse_impulse("brute",Vector2.RIGHT*200).length()>=enemy_080.corpse_impulse("predator",Vector2.RIGHT*200).length():
+		fail("monster mass and corpse impulse")
+		return
+	if level_080.crate_mass(Vector2(120,74))>=level_080.crate_mass(Vector2(200,150)) or level_080.surface_drag("wood",true)>=level_080.surface_drag("wood",false):
+		fail("crate mass and material friction")
+		return
+	var storm_080 = environment_080.new()
+	storm_080.configure(8000,0.9)
+	storm_080.lightning_left = 0.0
+	storm_080.advance_weather(0.1,false)
+	if storm_080.lightning<=0.0 or storm_080.thunder_delay<=0.0 or storm_080.consume_thunder():
+		fail("thunder must follow lightning after delay")
+		return
+	storm_080.advance_weather(4.0,false)
+	if not storm_080.consume_thunder() or storm_080.consume_thunder():
+		fail("one delayed thunder per lightning")
+		return
+	storm_080.free()
+	var view_080 = load("res://scenes/campaign_2.tscn").instantiate()
+	view_080.profile_path = PATH
+	view_080.environment_seed_override = 8000
+	view_080.environment_period_override = 2
+	root.add_child(view_080)
+	view_080.set_physics_process(false)
+	await physics_frame
+	view_080.player.position = view_080.level.world_entry
+	view_080.player.facing = Vector2.UP
+	view_080._update_environment_lighting(1.0,false)
+	if absf(angle_difference(view_080.lamp.rotation,Vector2.UP.angle()))>0.01 or view_080.lamp.texture.resource_path!="res://assets/art/environment_beam.svg":
+		fail("directional lamp follows actual aim")
+		return
+	var atmosphere_live_080 = view_080.atmosphere_layer
+	atmosphere_live_080.advance(1.0,view_080.player.position,false,0.9,Vector2.RIGHT,2,3,view_080.selected_fixtures)
+	if atmosphere_live_080.puddles.is_empty() or atmosphere_live_080.puddles.size()>96 or atmosphere_live_080.nearby_puddles.size()>36 or atmosphere_live_080.nearby_banks.size()>9:
+		fail("bounded world atmosphere")
+		return
+	for pool_080 in atmosphere_live_080.puddles:
+		if view_080.level.is_inside(pool_080["at"]):
+			fail("puddle inside roofed room")
+			return
+	if not view_080.sound.streams.has("thunder") or not view_080.sound.streams.has("wet_step"):
+		fail("weather Foley available offline")
+		return
+	view_080.fx.blast(view_080.player.position)
+	if view_080.fx.smoke_clouds.is_empty():
+		fail("blast smoke")
+		return
+	view_080.fx.advance(3.0)
+	if not view_080.fx.smoke_clouds.is_empty():
+		fail("smoke cleanup")
+		return
+	view_080.queue_free()
+	await process_frame
+	print("PASS 0.80 directional light, wet surfaces, fog, mass, thunder and bounded effects")
 	var global_signatures_040 := {}
 	var entries_040 := {}
 	for stage_040 in range(4):

@@ -117,6 +117,13 @@ var mobile_crates: Dictionary = {}
 const PUSH_SPEED := 95.0
 const CRATE_DRAG := 150.0
 const MAX_CRATE_IMPULSE := 95.0
+
+static func crate_mass(extent: Vector2) -> float:
+	return clampf(extent.x*extent.y/8880.0,0.65,2.5)
+
+static func surface_drag(material: String,wet: bool) -> float:
+	var dry := 190.0 if material=="concrete" else (125.0 if material=="metal" else 150.0)
+	return dry*(0.82 if wet else 1.0)
 var crate_impulses: Dictionary = {}
 var nav := AStarGrid2D.new()
 var authored_operation := false
@@ -780,9 +787,10 @@ func push_crate(body: Object,movement: Vector2,delta: float) -> bool:
 func add_crate_impulse(body: Object,impulse: Vector2) -> void:
 	if is_instance_valid(body) and mobile_crates.has(body) and damageables.has(body):
 		var current: Vector2 = crate_impulses.get(body,Vector2.ZERO)
-		crate_impulses[body] = (current+impulse*0.48).limit_length(MAX_CRATE_IMPULSE)
+		var rect: Rect2 = damageables[body]["rect"]
+		crate_impulses[body] = (current+impulse*0.48/crate_mass(rect.size)).limit_length(MAX_CRATE_IMPULSE)
 
-func advance_crate_impulses(delta: float) -> void:
+func advance_crate_impulses(delta: float,wet: bool=false) -> void:
 	var step := clampf(delta,0.0,0.05)
 	for body in crate_impulses.keys():
 		if not is_instance_valid(body) or not mobile_crates.has(body):
@@ -792,7 +800,7 @@ func advance_crate_impulses(delta: float) -> void:
 		if motion.length()<3.0 or not _move_crate(body,motion*step):
 			crate_impulses.erase(body)
 		else:
-			crate_impulses[body] = motion.move_toward(Vector2.ZERO,CRATE_DRAG*step)
+			crate_impulses[body] = motion.move_toward(Vector2.ZERO,surface_drag("wood",wet)*step)
 
 func _move_crate(body: Object,displacement: Vector2) -> bool:
 	if not is_instance_valid(body) or not mobile_crates.has(body) or not damageables.has(body) or displacement.length_squared()<0.0001:

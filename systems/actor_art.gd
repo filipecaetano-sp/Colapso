@@ -187,7 +187,7 @@ func directional_source_mirrored(row: int,frame: int) -> bool:
 
 func directional_pose_angle(row: int,frame: int,heading: float) -> float:
 	if dead:
-		return primordial_death_heading if frame==21 else 0.0
+		return primordial_death_heading+death_rotation*0.35 if frame==21 else 0.0
 	var canonical := float(row-2)*PI/4.0
 	# The diagonal poses are closer to lateral views than their labels.
 	# A small projection correction is preferable to rotating the entire
@@ -538,7 +538,7 @@ func begin_death(force: Vector2,travel: float) -> void:
 	primordial_death_heading = float(primordial_death_row-2)*PI/4.0
 	death_travel = clampf(travel,0.0,22.0)
 	death_rotation = clampf(sin(death_direction.angle()-facing)*0.58,-0.58,0.58)
-	death_duration = 0.32 if uses_runner_atlas() else (0.42 if uses_civilian_atlas() else (0.44 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)))
+	death_duration = 0.32 if uses_runner_atlas() else (0.42 if uses_civilian_atlas() else (0.48 if boss_skin or kind in ["brute","bloater"] else (0.23 if kind=="runner" else 0.30)))
 	impact_offset = Vector2.ZERO
 	cancel_attack()
 	end_reload()
