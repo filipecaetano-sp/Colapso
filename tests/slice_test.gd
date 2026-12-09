@@ -1561,14 +1561,38 @@ func _run() -> void:
 		root.add_child(chapter)
 		chapter.set_physics_process(false)
 		await physics_frame
-		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or (chapter.level.world_plan.is_empty() if index<4 else chapter.level.interiors.size()!=18):
+		if chapter.campaign_stage!=index or chapter.mission_mode!=campaign.STAGES[index]["mode"] or (chapter.level.world_plan.is_empty() if campaign.is_open(index) else chapter.level.interiors.size()!=18):
 			fail("campaign chapter configuration")
 			return
-		if index<4:
+		if campaign.is_open(index):
 			for site in chapter.level.world_sites:
 				if not chapter.level.spawn_cell_clear(site) or chapter.level.path_between(chapter.level.world_entry,site).is_empty():
 					fail("campaign global traversal")
 					return
+			if index>=5:
+				if chapter.level.annex_rooms.size()!=10 or chapter.level.path_between(chapter.level.world_entry,chapter.level.world_exit).is_empty():
+					fail("expansion distinct world routes")
+					return
+				var goals_0986 = chapter.field_objectives
+				if goals_0986.available(2) or not goals_0986.begin(goals_0986.sites[0]):
+					fail("expansion final objective dependency")
+					return
+				var required_0986: float = goals_0986.required_hold()
+				if required_0986<=0.0 or goals_0986.complete() or goals_0986.advance_hold(required_0986*0.5,goals_0986.sites[0],true):
+					fail("expansion hold cannot complete early")
+					return
+				if goals_0986.advance_hold(required_0986,goals_0986.sites[0]+Vector2(200,0),true) or goals_0986.hold_left!=required_0986:
+					fail("leaving terminal resets hold")
+					return
+				if not goals_0986.advance_hold(required_0986,goals_0986.sites[0],true) or not goals_0986.complete():
+					fail("expansion hold completion")
+					return
+				if index==6:
+					goals_0986.done.assign([true,true,true])
+					goals_0986.advance(150.1)
+					if not goals_0986.failed or goals_0986.can_extract():
+						fail("rail extraction deadline")
+						return
 			chapter.queue_free()
 			await process_frame
 			continue
@@ -1584,7 +1608,18 @@ func _run() -> void:
 				return
 		chapter.queue_free()
 		await process_frame
+	if campaign.STAGES.size()!=7 or campaign.max_stars()!=21 or campaign.unlocked(Profile.read(campaign_path),5):
+		fail("expanded campaign catalog and legacy unlocks")
+		return
+	for chapter_0986 in range(1,5):
+		if Profile.record(true,0,0,campaign_path,[],[],0,0,0,0,chapter_0986,300.0,85.0)!=OK:
+			fail("legacy campaign completion unlocks expansion")
+			return
+	if not campaign.unlocked(Profile.read(campaign_path),5) or campaign.unlocked(Profile.read(campaign_path),6):
+		fail("expansion unlock ordering")
+		return
 	DirAccess.remove_absolute(campaign_path)
+	print("PASS 0.98.6 two new regions, terminal holds, timed extraction and preserved unlocks")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

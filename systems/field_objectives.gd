@@ -5,10 +5,17 @@ const TITLES := [
 	["Rádio de emergência","Depósito de mantimentos","Sinal de evacuação"],
 	["Controle da subestação","Gerador auxiliar","Relés de distribuição"],
 	["Central de busca","Registro de pacientes","Abrigo do sobrevivente"],
-	["Controle de descontaminação","Banco de dados","Amostra biológica"]
+	["Controle de descontaminação","Banco de dados","Amostra biológica"],
+	[],
+	["Inspeção da carga","Controle dos guindastes","Selagem do cais"],
+	["Sinalização norte","Controle da via","Autorização de embarque"]
 ]
 const ACTIONS := ["Ative o rádio","Proteja os mantimentos","Ative o sinal de evacuação"]
-const QUOTAS := [[24,30,36],[28,34,40],[24,32,44],[28,36,48]]
+const QUOTAS := [[24,30,36],[28,34,40],[24,32,44],[28,36,48],[],[34,42,52],[36,44,56]]
+const HOLD_SECONDS := {5:[8.0,10.0,14.0],6:[6.0,8.0,12.0]}
+const HOLD_RADIUS := 110.0
+const DISPATCH_WINDOW := 150.0
+var hold_left := 0.0
 const SAMPLE_WINDOW := 180.0
 var stage := 0
 var sites: Array[Vector2] = []
@@ -19,7 +26,10 @@ var sample_left := SAMPLE_WINDOW
 var failed := false
 
 func configure(world,chapter: int) -> void:
-	stage = clampi(chapter,0,3)
+	stage = clampi(chapter,0,TITLES.size()-1)
+	if stage==4:
+		stage = 3
+	sample_left = DISPATCH_WINDOW if stage==6 else SAMPLE_WINDOW
 	if not world.world_plan.is_empty():
 		sites.assign(world.world_sites)
 		extraction = world.world_exit
@@ -48,7 +58,7 @@ func available(index: int) -> bool:
 		return false
 	# Rescue and vaccine have a final dependency; their first two tasks
 	# can be completed in either order.
-	return not (stage in [2,3] and index==2) or (done[0] and done[1])
+	return not (stage in [2,3,5,6] and index==2) or (done[0] and done[1])
 
 func nearest_available(at: Vector2) -> int:
 	var best := -1
@@ -66,14 +76,30 @@ func begin(at: Vector2) -> bool:
 	if index<0 or at.distance_to(sites[index])>80.0:
 		return false
 	active = index
+	hold_left = required_hold()
 	queue_redraw()
 	return true
 
 func quota() -> int:
 	return int(QUOTAS[stage][active]) if active>=0 else 0
 
+func required_hold() -> float:
+	if active<0 or not HOLD_SECONDS.has(stage):
+		return 0.0
+	return float(HOLD_SECONDS[stage][active])
+
+func advance_hold(delta: float,at: Vector2,clear: bool) -> bool:
+	var required := required_hold()
+	if required<=0.0:
+		return true
+	if not clear or at.distance_squared_to(sites[active])>HOLD_RADIUS*HOLD_RADIUS:
+		hold_left = required
+		return false
+	hold_left = maxf(0.0,hold_left-maxf(0.0,delta))
+	return hold_left<=0.0
+
 func complete() -> bool:
-	if active<0:
+	if active<0 or hold_left>0.0:
 		return false
 	done[active] = true
 	active = -1
@@ -81,7 +107,7 @@ func complete() -> bool:
 	return true
 
 func advance(delta: float) -> void:
-	if stage==3 and done[2] and not failed:
+	if stage in [3,6] and done[2] and not failed:
 		sample_left = maxf(0.0,sample_left-delta)
 		failed = sample_left<=0.0
 
@@ -98,9 +124,11 @@ func goal(at: Vector2) -> Vector2:
 
 func instruction(at: Vector2,kills: int) -> String:
 	if active>=0:
+		if required_hold()>0.0 and kills>=quota():
+			return "CONFIRME: %s\nPermaneça perto do terminal · %ds" % [TITLES[stage][active],ceili(hold_left)]
 		return "DEFENDA: %s\nElimine %d/%d infectados" % [TITLES[stage][active],kills,quota()]
 	if can_extract():
-		return "AMOSTRA RECUPERADA · EXTRAIA EM %ds" % ceili(sample_left) if stage==3 else "OBJETIVOS CONCLUÍDOS · EXTRAIA"
+		return ("AMOSTRA RECUPERADA · EXTRAIA EM %ds" % ceili(sample_left) if stage==3 else ("VIA LIBERADA · EXTRAIA EM %ds" % ceili(sample_left) if stage==6 else "OBJETIVOS CONCLUÍDOS · EXTRAIA"))
 	var index := nearest_available(at)
 	if index<0:
 		return "LOCALIZE O OBJETIVO"

@@ -24,15 +24,15 @@ func _ready() -> void:
 	back.custom_minimum_size = Vector2(120,48)
 	top.add_child(back)
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
-	var heading := _label(top,"CAMPANHA / REGIÃO 01",28,Color.WHITE)
+	var heading := _label(top,"CAMPANHA / SETORES",28,Color.WHITE)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var data := Profile.read()
 	var total := 0
 	for i in range(Campaign.STAGES.size()):
 		total += int(data["campaign_stars_"+str(i)])
-	_label(top,"ESTRELAS %d / 15" % total,20,Color("#dfba79"))
+	_label(top,"ESTRELAS %d / %d" % [total,Campaign.max_stars()],20,Color("#dfba79"))
 	var progress := ProgressBar.new()
-	progress.max_value = 15
+	progress.max_value = Campaign.max_stars()
 	progress.value = total
 	progress.show_percentage = false
 	progress.custom_minimum_size.y = 9
@@ -66,7 +66,7 @@ func _ready() -> void:
 		panel.add_child(row)
 		_label(row,"%02d" % (i+1),38,spec["tint"])
 		if Atlas.available():
-			Atlas.picture(row,["campaign_city","power","vaccine","region_port","extraction"][i],Vector2(140,76))
+			Atlas.picture(row,["campaign_city","power","vaccine","region_port","extraction","region_port","campaign_city"][i],Vector2(140,76))
 		var content := VBoxContainer.new()
 		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(content)

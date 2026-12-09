@@ -104,12 +104,12 @@ func show_section(index: int) -> void:
 		card("OPERADOR / "+str(Classes.DATA[data["class_id"]]["name"]).to_upper(),"Patente: "+Masteries.career_rank(Classes.level(int(data["xp"])))+" · Experiência permanente registrada no aparelho.","operator_portrait","NÍVEL %d  ·  %d XP" % [Classes.level(int(data["xp"])),data["xp"]])
 		card("OPERAÇÕES","Partidas registradas e extrações bem-sucedidas.","result_extraction","%d / %d" % [data["wins"],data["runs"]])
 		card("COMBATE","Total de eliminações e chefes registrados.","hud_boss","%d ABATES · %d CHEFES" % [data["kills"],int(data["boss_kills"])+int(data["survival_bosses"])])
-		card("CAMPANHA","Estrelas conquistadas nos capítulos existentes.","campaign_city","%d / 15" % stars)
+		card("CAMPANHA","Estrelas conquistadas nos capítulos existentes.","campaign_city","%d / %d" % [stars,Campaign.max_stars()])
 		card("SOBREVIVÊNCIA","Maior onda registrada.","survival","ONDA %d" % data["best_wave"])
 	elif section==1:
 		card("PRIMEIRA EXTRAÇÃO","Conclua uma operação. Marco de referência, sem recompensa extra fictícia.","medal_extraction","%d / 1" % mini(int(data["wins"]),1))
 		card("VETERANO","Registre 100 abates.","medal_hunter","%d / 100" % mini(int(data["kills"]),100))
-		card("CONQUISTA DA REGIÃO","Complete as 15 estrelas da campanha.","medal_containment","%d / 15" % stars)
+		card("CONQUISTA DA REGIÃO","Complete todas as estrelas da campanha.","medal_containment","%d / %d" % [stars,Campaign.max_stars()])
 		card("RESISTÊNCIA","Chegue à onda 10 na sobrevivência.","medal_survival","%d / 10" % mini(int(data["best_wave"]),10))
 	elif section==2:
 		for role in InfectedRoles.LIVE:

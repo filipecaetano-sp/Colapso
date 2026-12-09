@@ -285,19 +285,19 @@ func _build_operations(parent: Control) -> void:
 		if stars>0 and i<Campaign.STAGES.size()-1:
 			next_index = i+1
 	var next_stage: Dictionary = Campaign.STAGES[next_index]
-	var next_label := _label(title_box,"PRÓXIMO CAPÍTULO · "+str(next_stage["name"]).to_upper() if total<15 else "CAMPANHA CONCLUÍDA · REJOGUE",16,UI.MUTED)
+	var next_label := _label(title_box,"PRÓXIMO CAPÍTULO · "+str(next_stage["name"]).to_upper() if total<Campaign.max_stars() else "CAMPANHA CONCLUÍDA · REJOGUE",16,UI.MUTED)
 	next_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var brief := _label(hero,str(next_stage["brief"]),14,UI.MUTED)
 	brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var bar := ProgressBar.new()
-	bar.max_value = 15
+	bar.max_value = Campaign.max_stars()
 	bar.value = total
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 9
 	var stars_row := HBoxContainer.new()
 	hero.add_child(stars_row)
 	Atlas.picture(stars_row,"icon_star",Vector2(23,23))
-	_label(stars_row,"%d / 15 ESTRELAS" % total,14,UI.GOLD)
+	_label(stars_row,"%d / %d ESTRELAS" % [total,Campaign.max_stars()],14,UI.GOLD)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stars_row.add_child(bar)
 	var actions := HBoxContainer.new()

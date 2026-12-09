@@ -850,7 +850,7 @@ func _polygon_facility(bounds: Rect2,sector: int) -> void:
 	var polygon := PolygonArchitecture.footprint(bounds,campaign_stage)
 	var landmark := bounds.get_center()
 	var floor_name := "clinical" if campaign_stage in [2,3] else "industrial"
-	var name_text: String = PolygonArchitecture.NAMES[campaign_stage]
+	var name_text: String = "Posto de apoio do cais" if campaign_stage==5 else ("Pavilhão ferroviário" if campaign_stage==6 else PolygonArchitecture.NAMES[campaign_stage])
 	var info := {"bounds":bounds,"polygon":polygon,"name":name_text,"floor":floor_name,"sector":sector}
 	core_facilities.append(info)
 	polygon_facilities.append(info)
@@ -942,7 +942,7 @@ func _ready() -> void:
 	_load_environment_materials()
 	_load_photographic_art()
 	_prepare_lit_surfaces()
-	if open_campaign:
+	if open_campaign and campaign_stage<4:
 		var atlas_path := Graphics.asset_path("room_art_"+str(campaign_stage),graphics_tier)
 		if ResourceLoader.exists(atlas_path):
 			room_art_atlas = load(atlas_path) as Texture2D

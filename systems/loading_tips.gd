@@ -48,7 +48,9 @@ const TIPS := [
 	"Marcadores azuis no radar indicam contratos opcionais de exploração.",
 	"Permaneça próximo ao terminal para concluir o contrato. A extração não depende de contratos.",
 	"Instalações externas mudam de posição e oferecem cobertura durante a exploração.",
-	"Use os pátios e postos de apoio para interromper a linha de visão dos infectados."
+	"Use os pátios e postos de apoio para interromper a linha de visão dos infectados.",
+	"No porto e na ferrovia, permaneça junto ao terminal após derrotar os infectados.",
+	"Na ferrovia, alcance a extração em até 150 segundos após liberar a via."
 ]
 static var last_index := -1
 

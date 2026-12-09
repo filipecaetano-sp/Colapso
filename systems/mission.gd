@@ -466,7 +466,7 @@ func _ready() -> void:
 	level.graphics_tier = graphics_tier
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
-	level.open_campaign = campaign_stage>=0 and campaign_stage<4
+	level.open_campaign = Campaign.is_open(campaign_stage)
 	level.exterior_expansion = level.open_campaign
 	level.z_index = -2
 	add_child(level)
@@ -909,6 +909,9 @@ func _advance_field_mission(delta: float) -> void:
 		if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
 			_spawn_horde_pack(field_objectives.completed()+floori(float(campaign_stage)/2.0))
 		if sector_kills>=_quota() and enemies.is_empty():
+			var point: Vector2 = field_objectives.sites[field_objectives.active]
+			if not field_objectives.advance_hold(delta,player.position,_weapon_link_clear(player.position,point)):
+				return
 			field_objectives.complete()
 			sector_clear = field_objectives.can_extract()
 			player.checkpoint_heal(12.0)
@@ -1875,6 +1878,10 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		outside = [Color("#c3c2b0"),Color("#abb9c0"),Color("#c3b9a5"),Color("#b0c4c0")][campaign_stage]
 		interior_tint = [Color("#777b71"),Color("#687880"),Color("#81776a"),Color("#6c827d")][campaign_stage]
 		tint = [Color("#e0bd86"),Color("#b5d0e2"),Color("#f1c28c"),Color("#a7d7cb")][campaign_stage]
+	elif level.open_campaign and campaign_stage>=5:
+		outside = Color("#b0c1c7") if campaign_stage==5 else Color("#c6bba5")
+		interior_tint = Color("#697a83") if campaign_stage==5 else Color("#827769")
+		tint = Color("#b4d8e2") if campaign_stage==5 else Color("#e6c18d")
 	# Exterior canvas tint no longer changes with the observer's room.
 	# Local roof coverage shades each world fragment independently.
 	var exterior_ambient: Color = environment_system.ambient_for(outside,interior_tint,false,weather.target_intensity)
