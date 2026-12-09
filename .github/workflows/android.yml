@@ -14,23 +14,37 @@ jobs:
     timeout-minutes: 90
     env:
       GODOT_VERSION: 4.6-stable
+      BLENDER_VERSION: 4.5.3
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender and Godot
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y blender
+          # Use upstream Blender, not Ubuntu's build without OpenImageDenoiser.
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          url="https://download.blender.org/release/Blender4.5"
+          mkdir -p /tmp/blender-download
+          curl -fL --retry 4 "$url/$archive" -o "/tmp/blender-download/$archive"
+          curl -fL --retry 4 "$url/blender-${BLENDER_VERSION}.sha256" -o /tmp/blender-download/checksums.txt
+          (cd /tmp/blender-download && grep -E "[[:space:]]\*?$archive$" checksums.txt > linux.sha256 && sha256sum -c linux.sha256)
+          sudo tar -xJf "/tmp/blender-download/$archive" -C /opt
+          sudo ln -sf "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender
+          blender --version | head -n 1 | grep -F "Blender $BLENDER_VERSION"
           base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
           curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot-bin
           sudo install -m 755 "/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
           blender --version
+      - name: Verify Cycles CPU and OpenImageDenoiser before rendering
+        run: |
+          set -euo pipefail
+          blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
+          grep -F 'PASS Cycles CPU OpenImageDenoiser' /tmp/cycles-preflight.log
       - name: Render original 2.5D laboratory
         run: |
           set -euo pipefail
-          blender -b --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
+          blender -b --factory-startup --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
           python3 tools/check_render.py
       - name: Preserve render proof
         uses: actions/upload-artifact@v4
@@ -140,6 +154,7 @@ jobs:
         with:
           name: COLAPSO-0.0.1-diagnostics
           path: |
+            /tmp/cycles-preflight.log
             /tmp/blender.log
             /tmp/import.log
             /tmp/test.log

@@ -47,3 +47,6 @@ Godot 4.6: https://docs.godotengine.org/en/4.6/tutorials/editor/command_line_tut
 Godot Gradle: https://docs.godotengine.org/en/stable/tutorials/export/android_gradle_build.html
 Blender background: https://docs.blender.org/manual/en/4.0/advanced/command_line/arguments.html
 Nenhum arquivo de jogos terceiros utilizado.
+
+## Registro de validação — correção da primeira compilação 0.0.1
+Run 48432516825 falhou na primeira renderização, antes do Godot/Android, com `RuntimeError: Error: Build without OpenImageDenoiser` no Blender Ubuntu 4.0.2. Substituição pelo binário oficial Blender 4.5.3 LTS com verificação SHA-256 publicada pelo fabricante, teste mínimo real de Cycles CPU com OIDN e seleção explícita do denoiser. Nenhuma redução de resolução, amostragem ou qualidade; etapa 02 permanece em validação até o novo CI renderizar e a cena ser conferida. Referência oficial: https://download.blender.org/release/Blender4.5/ .

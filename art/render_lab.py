@@ -26,6 +26,7 @@ def reset():
     scene.cycles.device = "CPU"
     scene.cycles.samples = 24
     scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
