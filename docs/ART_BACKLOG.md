@@ -25,6 +25,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-20 | Desafios | Cartões e emblemas Relâmpago, Cerco e Recursos Escassos, ícones de regras, resultados e recordes | PENDENTE | interface funcional reutiliza tema atual; sem substituir assets aprovados |
 
+| ART-21 | Rotação diária e contratos regionais | Cartão diário, quatro emblemas de modificadores, terminal médico, carga apreendida e sinal ferroviário | PENDENTE | reaproveitamento provisório do tema e terminal existente; preservar o atlas HD |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.

@@ -9,6 +9,7 @@ const ArmorModels = preload("res://systems/armor_models.gd")
 const Masteries = preload("res://systems/masteries.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
+const Daily = preload("res://systems/daily_challenge.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -25,6 +26,12 @@ static func read(path: String = PATH) -> Dictionary:
 	for id in Difficulty.IDS:
 		var record_key := "best_wave_"+str(id)
 		data[record_key] = maxi(0,int(cfg.get_value("career",record_key,data["best_wave"] if id=="normal" else 0)))
+	data["challenge_daily_claimed_day"] = maxi(-1,int(cfg.get_value("challenges","challenge_daily_claimed_day",-1)))
+	data["challenge_daily_days"] = maxi(0,int(cfg.get_value("challenges","challenge_daily_days",0)))
+	for id in Difficulty.IDS:
+		var daily_key := "challenge_daily_time_"+str(id)
+		var stored_time := float(cfg.get_value("challenges",daily_key,0.0))
+		data[daily_key] = maxf(0.0,stored_time) if is_finite(stored_time) else 0.0
 	for challenge in Challenges.IDS:
 		for id in Difficulty.IDS:
 			for field in ["waves","wins","time"]:
@@ -459,6 +466,28 @@ static func record_challenge(id: String,difficulty: String,waves: int,seconds: f
 		data[wins_key] = int(data[wins_key])+1
 		if float(data[time_key])<=0.0 or seconds<float(data[time_key]):
 			data[time_key] = seconds
+	return _save(data,path)
+# One daily reward across all difficulties; never touches standard challenge records.
+static func record_daily(day: int,difficulty: String,waves: int,seconds: float,health: float,won: bool,path: String=PATH) -> Error:
+	if day<0 or difficulty not in Difficulty.IDS or not is_finite(seconds) or not is_finite(health) or seconds<0.0:
+		return ERR_INVALID_PARAMETER
+	if not won or not Challenges.cleared(Daily.contract(day),waves,seconds,health):
+		return OK
+	var data := read(path)
+	var last := int(data["challenge_daily_claimed_day"])
+	if day<last:
+		return OK
+	if Daily.claimable(day,last):
+		data["challenge_daily_claimed_day"] = day
+		data["challenge_daily_days"] += 1
+		for id in Difficulty.IDS:
+			data["challenge_daily_time_"+str(id)] = 0.0
+		for currency in Daily.REWARD:
+			var base := int(Daily.REWARD[currency])
+			data[currency] += base+Difficulty.bonus(difficulty,base,true)
+	var time_key := "challenge_daily_time_"+difficulty
+	if float(data[time_key])<=0.0 or seconds<float(data[time_key]):
+		data[time_key] = seconds
 	return _save(data,path)
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()

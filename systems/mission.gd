@@ -313,6 +313,9 @@ const VIP = preload("res://systems/vip.gd")
 const Director = preload("res://systems/survival_director.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
+const Daily = preload("res://systems/daily_challenge.gd")
+@export var daily_challenge := false
+var daily_day := -1
 @export var challenge_id := ""
 var difficulty_id := "normal"
 @export var mission_mode := "extraction"
@@ -464,7 +467,8 @@ func _ready() -> void:
 	cash_rng.randomize()
 	var career := Profile.read(profile_path)
 	difficulty_id = Difficulty.valid(career.get("difficulty_id","normal"))
-	challenge_id = Challenges.valid(challenge_id) if mission_mode=="endless" else ""
+	daily_day = Daily.today() if daily_challenge and mission_mode=="endless" else -1
+	challenge_id = Daily.contract(daily_day) if daily_day>=0 else (Challenges.valid(challenge_id) if mission_mode=="endless" else "")
 	graphics_tier = Graphics.read(profile_path)
 	_configure_mobile_viewport()
 	runtime_visual_tier = graphics_tier
@@ -489,7 +493,7 @@ func _ready() -> void:
 		add_child(field_objectives)
 		field_contracts = FieldContracts.new()
 		field_contracts.z_index = -1
-		field_contracts.configure(level,level.layout_seed+983)
+		field_contracts.configure(level,level.layout_seed+983,campaign_stage)
 		add_child(field_contracts)
 	if mission_mode=="operation":
 		operation = Operation.new()
@@ -499,6 +503,7 @@ func _ready() -> void:
 		director = Director.new()
 		director.difficulty_id = difficulty_id
 		director.challenge_id = challenge_id
+		director.daily_day = daily_day
 		for i in range(2):
 			level.open_door(i)
 	fx = FX.new()
@@ -874,9 +879,13 @@ func _advance_field_contract(delta: float) -> void:
 	var grade: int = int(reward["grade"])
 	if grade>=0 and collected_boxes.size()<Loot.MAX_SESSION:
 		collected_boxes.append(mini(Loot.GRADES.size()-1,grade+floori(float(campaign_stage)/2.0)))
-	if reward["id"]=="supply":
-		player.resupply(2)
-		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
+	var ammo_reward := int(reward.get("ammo",0))
+	if ammo_reward>0:
+		player.resupply(ammo_reward)
+	var heal_reward := float(reward.get("heal",0.0))
+	if heal_reward>0.0:
+		player.checkpoint_heal(heal_reward)
+	player.grenades = mini(player.grenade_capacity(),player.grenades+int(reward.get("grenades",0)))
 	gear_notice = "CONTRATO CONCLUÍDO · +$%d" % int(reward["cash"])
 	gear_notice_left = 3.0
 	sound.play_at("cash",player.position,-9)
@@ -893,12 +902,11 @@ func _begin_field_contract() -> bool:
 	# Bounded optional pressure uses the existing ambient budget. It never
 	# advances the primary kill quota and is not a prerequisite for extraction.
 	var id: String = str(field_contracts.entries[index]["id"])
-	if id!="supply":
-		for i in range(2 if id=="relay" else 3):
-			var before := ambient_spawned
-			spawn_enemy(InfectedRoles.ambient_kind(campaign_stage,ambient_spawned),false,true)
-			if ambient_spawned==before:
-				break
+	for i in range(int(FieldContracts.DATA[id].get("pressure",0))):
+		var before := ambient_spawned
+		spawn_enemy(InfectedRoles.ambient_kind(campaign_stage,ambient_spawned),false,true)
+		if ambient_spawned==before:
+			break
 	gear_notice = str(FieldContracts.DATA[id]["name"]).to_upper()+" · PERMANEÇA PRÓXIMO"
 	gear_notice_left = 3.0
 	return true
@@ -2315,17 +2323,21 @@ func finish(won: bool) -> void:
 func _finish_challenge(won: bool) -> void:
 	var success: bool = won and Challenges.cleared(challenge_id,director.completed,elapsed,player.health)
 	var old := Profile.read(profile_path)
-	var saved: bool = Profile.record_challenge(challenge_id,difficulty_id,director.completed,elapsed,player.health,success,profile_path)==OK
+	var save_error: Error = Profile.record_daily(daily_day,difficulty_id,director.completed,elapsed,player.health,success,profile_path) if daily_day>=0 else Profile.record_challenge(challenge_id,difficulty_id,director.completed,elapsed,player.health,success,profile_path)
+	var saved := save_error==OK
 	var title: String = str(Challenges.value(challenge_id,"name","Desafio")).to_upper()
 	result_text.text = title+"\n"+("DESAFIO CONCLUÍDO" if success else "DESAFIO ENCERRADO")+"\n%d / %d ONDAS · %d:%02d" % [director.completed,int(Challenges.value(challenge_id,"waves",0)),floori(elapsed/60.0),int(elapsed)%60]
 	result_text.text += "\n"+Difficulty.title(difficulty_id).to_upper()
+	if daily_day>=0:
+		result_text.text += "\nDIÁRIO · "+Daily.day_label(daily_day)
 	if saved:
 		var current := Profile.read(profile_path)
 		result_text.text += "\n+$%d · +%d XP · +%d PEÇAS" % [int(current["cash"])-int(old["cash"]),int(current["xp"])-int(old["xp"]),int(current["parts"])-int(old["parts"])]
 		if success:
-			var best_key := Challenges.record_key(challenge_id,difficulty_id,"time")
+			var best_key := "challenge_daily_time_"+difficulty_id if daily_day>=0 else Challenges.record_key(challenge_id,difficulty_id,"time")
 			var best := float(current[best_key])
-			result_text.text += "\nRECORDE · %d:%02d" % [floori(best/60.0),int(best)%60]
+			if best>0.0 and (daily_day<0 or int(current["challenge_daily_claimed_day"])==daily_day):
+				result_text.text += "\nRECORDE · %d:%02d" % [floori(best/60.0),int(best)%60]
 	else:
 		result_text.text += "\nFalha ao salvar"
 	action.text = "JOGAR NOVAMENTE"
@@ -2755,6 +2767,9 @@ func _update_hud() -> void:
 		stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
 	if not challenge_id.is_empty():
 		stats.text = "%s · %d/%d" % [str(Challenges.value(challenge_id,"name","")).to_upper(),mini(director.wave,int(Challenges.value(challenge_id,"waves",1))),int(Challenges.value(challenge_id,"waves",1))]
+		if daily_day>=0:
+			stats.text = "DIÁRIO · %d/%d ONDAS" % [mini(director.wave,int(Challenges.value(challenge_id,"waves",1))),int(Challenges.value(challenge_id,"waves",1))]
+			objective.text += "\n"+str(Daily.value(daily_day,"name","")).to_upper()
 		var time_limit := float(Challenges.value(challenge_id,"seconds",0.0))
 		if time_limit>0.0:
 			var left := ceili(maxf(0.0,time_limit-elapsed))

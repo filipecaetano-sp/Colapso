@@ -6,6 +6,7 @@ const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
+const Daily = preload("res://systems/daily_challenge.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -141,6 +142,52 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(trial_path)
 	print("PASS 0.98.8 challenge goals, deadline, isolated records and first-clear rewards")
+	var rotations := {}
+	for day in range(12):
+		var id := Daily.contract(day)
+		var modifier := Daily.modifier(day)
+		rotations[id+":"+modifier] = true
+		for difficulty in Difficulty.IDS:
+			for wave in range(1,121):
+				var rotating := Director.new()
+				rotating.daily_day = day
+				rotating.challenge_id = id
+				rotating.difficulty_id = difficulty
+				rotating.wave = wave
+				if rotating.quota()>180 or rotating.interval()<=0.0 or rotating.health_multiplier()<=0.0 or rotating.damage_multiplier()<=0.0:
+					_fail("daily rotation bounds")
+					return
+	if rotations.size()!=12 or Daily.contract(0)!=Daily.contract(12) or Daily.modifier(0)!=Daily.modifier(12):
+		_fail("daily 12-day unique rotation")
+		return
+	var daily_path := "user://balance_daily_0990.cfg"
+	DirAccess.remove_absolute(daily_path)
+	if Profile.record_daily(0,"normal",2,100.0,100.0,true,daily_path)!=OK or int(Profile.read(daily_path)["challenge_daily_claimed_day"])!=-1:
+		_fail("daily incomplete cannot claim")
+		return
+	if Profile.record_daily(0,"normal",3,100.0,100.0,true,daily_path)!=OK:
+		_fail("daily first claim")
+		return
+	var initial_daily := Profile.read(daily_path)
+	if int(initial_daily["cash"])!=100 or int(initial_daily["challenge_daily_days"])!=1 or int(initial_daily["challenge_rush_normal_wins"])!=0:
+		_fail("daily independent reward")
+		return
+	if Profile.record_daily(0,"hard",3,90.0,100.0,true,daily_path)!=OK:
+		_fail("daily alternate difficulty replay")
+		return
+	var replay_daily := Profile.read(daily_path)
+	if int(replay_daily["cash"])!=100 or float(replay_daily["challenge_daily_time_hard"])!=90.0 or int(replay_daily["challenge_daily_days"])!=1:
+		_fail("daily duplicate claim")
+		return
+	if Profile.record_daily(1,"hard",5,100.0,100.0,true,daily_path)!=OK or Profile.record_daily(0,"nightmare",3,80.0,100.0,true,daily_path)!=OK:
+		_fail("daily rollover save")
+		return
+	var next_daily := Profile.read(daily_path)
+	if int(next_daily["cash"])!=220 or int(next_daily["challenge_daily_days"])!=2 or int(next_daily["challenge_daily_claimed_day"])!=1 or float(next_daily["challenge_daily_time_normal"])!=0.0 or float(next_daily["challenge_daily_time_nightmare"])!=0.0:
+		_fail("daily rollover and rollback protection")
+		return
+	DirAccess.remove_absolute(daily_path)
+	print("PASS 0.99.0 daily 12 rotations, 4320 bounded configurations and isolated daily claims")
 	var economy := []
 	for completed in [0,1,2,5,10,20,40]:
 		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})

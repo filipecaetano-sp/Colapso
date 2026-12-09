@@ -1695,6 +1695,56 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(challenge_path_0989)
 	print("PASS 0.98.9 challenge scenes, medic no-heal guard, deadline and idempotent finish")
+	var daily_0990 = preload("res://systems/daily_challenge.gd")
+	var challenges_0990 = preload("res://systems/challenges.gd")
+	var contracts_0990 = preload("res://systems/field_contracts.gd")
+	var daily_path_0990 := "user://daily_integration_0990.cfg"
+	DirAccess.remove_absolute(daily_path_0990)
+	var daily_scene_0990 = load("res://scenes/challenge_daily.tscn").instantiate()
+	daily_scene_0990.profile_path = daily_path_0990
+	root.add_child(daily_scene_0990)
+	daily_scene_0990.set_physics_process(false)
+	await physics_frame
+	var snapshot_day_0990: int = daily_scene_0990.daily_day
+	if snapshot_day_0990<0 or daily_scene_0990.director.daily_day!=snapshot_day_0990 or daily_scene_0990.challenge_id!=daily_0990.contract(snapshot_day_0990):
+		fail("daily scene snapshot")
+		return
+	var target_0990 := int(challenges_0990.value(daily_scene_0990.challenge_id,"waves",0))
+	for i_0990 in range(target_0990):
+		daily_scene_0990.director.rest = 0.0
+		daily_scene_0990.sector_spawned = daily_scene_0990._quota()
+		daily_scene_0990.sector_kills = daily_scene_0990._quota()
+		daily_scene_0990.elapsed += 20.0
+		daily_scene_0990._advance_endless(0.016)
+	var daily_save_0990 := Profile.read(daily_path_0990)
+	if daily_scene_0990.state!="finished" or int(daily_save_0990["challenge_daily_claimed_day"])!=snapshot_day_0990 or int(daily_save_0990["cash"])!=100 or int(daily_save_0990["best_wave"])!=0:
+		fail("daily scene isolated completion")
+		return
+	daily_scene_0990.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(daily_path_0990)
+	if contracts_0990.catalog(5)!=["supply","cargo","containment"] or contracts_0990.catalog(6)!=["medical","relay","signal"] or contracts_0990.catalog(0)!=contracts_0990.IDS:
+		fail("regional optional contract catalog")
+		return
+	var contract_fixture_0990 = contracts_0990.new()
+	for id_0990 in ["medical","cargo","signal"]:
+		contract_fixture_0990.entries.assign([{"id":id_0990,"at":Vector2.ZERO,"done":false}])
+		if not contract_fixture_0990.begin(0):
+			fail("regional contract start")
+			return
+		var duration_0990 := float(contracts_0990.DATA[id_0990]["duration"])
+		if not contract_fixture_0990.advance(duration_0990*0.5,Vector2.ZERO,true).is_empty() or not contract_fixture_0990.advance(duration_0990,Vector2(150,0),true).is_empty():
+			fail("regional contract early completion or cancellation")
+			return
+		if not contract_fixture_0990.begin(0):
+			fail("regional contract retry")
+			return
+		var reward_0990: Dictionary = contract_fixture_0990.advance(duration_0990,Vector2.ZERO,true)
+		if reward_0990.get("id","")!=id_0990 or contract_fixture_0990.begin(0):
+			fail("regional contract single reward")
+			return
+	contract_fixture_0990.free()
+	print("PASS 0.99.0 daily scene snapshot and regional contract guards")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

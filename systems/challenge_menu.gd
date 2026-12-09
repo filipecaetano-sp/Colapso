@@ -1,6 +1,7 @@
 extends Control
 const Challenges = preload("res://systems/challenges.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
+const Daily = preload("res://systems/daily_challenge.gd")
 const Profile = preload("res://systems/profile.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Branding = preload("res://systems/branding.gd")
@@ -35,6 +36,12 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation",10)
 	scroll.add_child(list)
 	_card(list,"SOBREVIVÊNCIA INFINITA","Modo clássico, sem limite de ondas. Recorde: %d" % int(data["best_wave_"+difficulty]),"endless")
+	var day := Daily.today()
+	var daily_spec: Dictionary = Challenges.spec(Daily.contract(day))
+	var daily_reward := "Prêmio: $%d · %d XP · %d peças" % [int(Daily.REWARD["cash"])+Difficulty.bonus(difficulty,int(Daily.REWARD["cash"]),true),int(Daily.REWARD["xp"])+Difficulty.bonus(difficulty,int(Daily.REWARD["xp"]),true),int(Daily.REWARD["parts"])+Difficulty.bonus(difficulty,int(Daily.REWARD["parts"]),true)] if Daily.claimable(day,int(data["challenge_daily_claimed_day"])) else "Prêmio diário indisponível ou já recebido"
+	var daily_record := float(data["challenge_daily_time_"+difficulty]) if day==int(data["challenge_daily_claimed_day"]) else 0.0
+	var daily_note := " · Recorde: %d:%02d" % [floori(daily_record/60.0),int(daily_record)%60] if daily_record>0.0 else ""
+	_card(list,"DESAFIO DIÁRIO · "+Daily.day_label(day),str(daily_spec["name"])+" · "+str(Daily.value(day,"name",""))+"\n"+str(daily_spec["brief"])+" "+str(Daily.value(day,"brief",""))+"\n"+daily_reward+daily_note+" · Dias vencidos: %d · 00:00 UTC" % int(data["challenge_daily_days"]),"challenge_daily")
 	for id in Challenges.IDS:
 		var spec: Dictionary = Challenges.spec(id)
 		var waves := int(data[Challenges.record_key(id,difficulty,"waves")])

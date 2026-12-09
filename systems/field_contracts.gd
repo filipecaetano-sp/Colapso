@@ -2,9 +2,12 @@ extends Node2D
 # Optional run objectives; never consume the main mission's counters.
 const IDS := ["supply","relay","containment"]
 const DATA := {
-	"supply":{"name":"Suprimentos abandonados","duration":3.0,"cash":25,"grade":-1,"color":Color("#8fd3a8")},
-	"relay":{"name":"Sinal de inteligência","duration":8.0,"cash":35,"grade":1,"color":Color("#8fcbe7")},
-	"containment":{"name":"Estação de contenção","duration":12.0,"cash":50,"grade":2,"color":Color("#e5b873")}
+	"supply":{"name":"Suprimentos abandonados","duration":3.0,"cash":25,"grade":-1,"ammo":2,"grenades":1,"pressure":0,"color":Color("#8fd3a8")},
+	"relay":{"name":"Sinal de inteligência","duration":8.0,"cash":35,"grade":1,"pressure":2,"color":Color("#8fcbe7")},
+	"containment":{"name":"Estação de contenção","duration":12.0,"cash":50,"grade":2,"pressure":3,"color":Color("#e5b873")},
+	"medical":{"name":"Estação médica de emergência","duration":6.0,"cash":20,"grade":-1,"heal":22.0,"pressure":1,"color":Color("#8fd3a8")},
+	"cargo":{"name":"Inspeção de carga apreendida","duration":10.0,"cash":40,"grade":2,"ammo":1,"pressure":2,"color":Color("#d6bc8a")},
+	"signal":{"name":"Restabelecer sinal ferroviário","duration":14.0,"cash":60,"grade":2,"pressure":3,"color":Color("#8fcbe7")}
 }
 const START_RADIUS := 64.0
 const HOLD_RADIUS := 90.0
@@ -16,7 +19,14 @@ var remaining := 0.0
 var completed_count := 0
 var draw_tick := 0.0
 
-func configure(world,seed_value: int) -> void:
+static func catalog(chapter: int) -> Array:
+	if chapter==5:
+		return ["supply","cargo","containment"]
+	if chapter==6:
+		return ["medical","relay","signal"]
+	return IDS.duplicate()
+
+func configure(world,seed_value: int,chapter: int=-1) -> void:
 	entries.clear()
 	active = -1
 	remaining = 0.0
@@ -32,7 +42,7 @@ func configure(world,seed_value: int) -> void:
 	for cache in world.weapon_caches:
 		forbidden.append(cache["at"])
 	var probes := 0
-	for id in IDS:
+	for id in catalog(chapter):
 		while not candidates.is_empty() and probes<MAX_ROUTE_PROBES:
 			var index := random.randi_range(0,candidates.size()-1)
 			var at: Vector2 = candidates[index]
