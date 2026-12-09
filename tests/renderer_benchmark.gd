@@ -78,9 +78,11 @@ func _run() -> void:
 	var original_world: bool = scene.level.visible
 	var original_ground: bool = scene.level.ground_layer.visible
 	var original_ground_reference: bool = scene.level.ground_culling_reference
+	var baseline_image: Image
+	var partition_image: Image
 	var original_fixtures: bool = scene.environment_system.visible
 	var original_fixed: bool = scene.spatial_ambient.fixed_active
-	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","compact_light_footprints","without_world_and_child_occluders","baseline_after"]:
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","compact_light_footprints","partitioned_ground_lab","without_world_and_child_occluders","baseline_after"]:
 		for i in range(lights.size()):
 			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
 			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
@@ -98,9 +100,18 @@ func _run() -> void:
 		scene.level.visible = original_world and scenario!="without_world_and_child_occluders"
 		scene.level.ground_layer.visible = original_ground and scenario!="without_ground_layer"
 		scene.level.set_ground_culling_reference(original_ground_reference or scenario=="without_ground_culling")
+		scene.level.set_ground_partition_lab(scenario=="partitioned_ground_lab")
 		scene.environment_system.visible = original_fixtures and scenario!="without_fixture_art"
 		var measured: Dictionary = await _measure_static(rid)
 		measured["scenario"] = scenario
+		measured["ground_partition_lab"] = scene.level.ground_partition_lab
+		if scenario=="baseline_before":
+			baseline_image = root.get_texture().get_image()
+		elif scenario=="partitioned_ground_lab":
+			partition_image = root.get_texture().get_image()
+			measured["visual_diff_sample"] = _image_difference(baseline_image,partition_image)
+			if not partition_image.is_empty():
+				partition_image.save_png("res://build/ground_partition_"+requested+".png")
 		measured["ground_commands_considered"] = scene.level.ground_commands_considered
 		measured["ground_commands_submitted"] = scene.level.ground_commands_submitted
 		measured["compact_lights"] = compact_textures.size() if scenario=="compact_light_footprints" else 0
@@ -199,3 +210,24 @@ func _measure_static(rid: RID) -> Dictionary:
 	for value in calls:
 		call_sum += value
 	return {"frames":Stats.summarize(frames),"gpu":Stats.summarize(gpu_samples),"render_cpu":Stats.summarize(cpu_samples),"draw_calls_mean":call_sum/maxf(1.0,float(calls.size()))}
+
+# Sample the entire frame at regular intervals; record rather than hide
+# potential differences (UI and dynamic effects may also contribute).
+func _image_difference(a: Image,b: Image) -> Dictionary:
+	if a==null or b==null or a.is_empty() or b.is_empty() or a.get_size()!=b.get_size():
+		return {"available":false}
+	var count := 0
+	var changed := 0
+	var max_delta := 0.0
+	var sum_delta := 0.0
+	for y in range(0,a.get_height(),4):
+		for x in range(0,a.get_width(),4):
+			var first := a.get_pixel(x,y)
+			var second := b.get_pixel(x,y)
+			var delta := maxf(absf(first.r-second.r),maxf(absf(first.g-second.g),absf(first.b-second.b)))
+			count += 1
+			sum_delta += delta
+			max_delta = maxf(max_delta,delta)
+			if delta>1.0/255.0:
+				changed += 1
+	return {"available":true,"samples":count,"changed_over_one_byte":changed,"mean_max_channel_delta":sum_delta/maxi(count,1),"max_channel_delta":max_delta}

@@ -3786,6 +3786,27 @@ func _run() -> void:
 		fail("room light deduplication accounting")
 		return
 	print("PASS 0.96.7 exact room light cache and conservative footprint bounds")
+	var road_0968 := PackedVector2Array([Vector2(-500,200),Vector2(2000,200),Vector2(2000,800)])
+	var road_bounds_0968: Rect2 = perf_088.level.ground_polyline_bounds(road_0968,256.0)
+	if not road_bounds_0968.encloses(Rect2(-500,200,2500,600)):
+		fail("road culling retains full polyline and joins")
+		return
+	var uv_0968: Vector2 = perf_088.level.ground_tile_uv(Vector2(384,512),Vector2(40,40),Vector2(2048,2048))
+	if not uv_0968.is_equal_approx(Vector2(344,472)/2048.0):
+		fail("ground partition keeps original UV phase")
+		return
+	if perf_088.level.ground_partition_lab:
+		fail("experimental ground partition must be disabled in production")
+		return
+	perf_088.level.set_ground_partition_lab(true)
+	if not is_instance_valid(perf_088.level.ground_partition_layer) or perf_088.level.ground_partition_tiles.is_empty():
+		fail("ground partition lab creates independent canvas tiles")
+		return
+	perf_088.level.set_ground_partition_lab(false)
+	if perf_088.level.ground_partition_lab or perf_088.level.ground_partition_layer.visible:
+		fail("ground partition lab restores reference")
+		return
+	print("PASS 0.96.8 ground partition UV, conservative bounds and fallback")
 	var nav_088: int = perf_088.level.nav_revision
 	var prop_count_088: int = perf_088.level.props.size()
 	var wall_count_088: int = perf_088.level.walls.size()

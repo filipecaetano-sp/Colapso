@@ -247,6 +247,14 @@ func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE,target: Ca
 static func ground_segment_bounds(a: Vector2,b: Vector2,padding: float) -> Rect2:
 	return Rect2(Vector2(minf(a.x,b.x),minf(a.y,b.y)),Vector2(absf(b.x-a.x),absf(b.y-a.y))).grow(padding)
 
+static func ground_polyline_bounds(points: PackedVector2Array,padding: float) -> Rect2:
+	if points.is_empty():
+		return Rect2()
+	var bounds := Rect2(points[0],Vector2.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	return bounds.grow(padding)
+
 func _ground_command_visible(rect: Rect2) -> bool:
 	ground_commands_considered += 1
 	if ground_culling_reference or render_contains(rect):
@@ -267,7 +275,8 @@ func _draw_global_ground(target: CanvasItem) -> void:
 	if campaign_stage==0:
 		# Distinguish urban lots from asphalt streets; preserve other maps.
 		floor_art = pavement_texture
-	_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),Color(0.78,0.80,0.77) if campaign_stage==0 else Color.WHITE,target)
+	if not ground_partition_lab or target!=ground_layer:
+		_draw_surface(floor_art,Rect2(40,40,WIDTH-80,HEIGHT-80),Color(0.78,0.80,0.77) if campaign_stage==0 else Color.WHITE,target)
 	# Irregular islands of photographic grass and broken concrete, away from doors,
 	# goals and road strips. Ground-only detail does not imply collision.
 	for entry in WorldPlans.landscape(campaign_stage):
@@ -290,6 +299,10 @@ func _draw_global_ground(target: CanvasItem) -> void:
 	# length and width of each segment rather than stretching a single image.
 	for raw in world_plan["roads"]:
 		var points := PackedVector2Array(raw)
+		# Cull only whole roads, not individual joins. Conservative padding
+		# includes thick antialiased road borders and corner overhangs.
+		if points.size()<2 or not _ground_command_visible(ground_polyline_bounds(points,256.0)):
+			continue
 		if campaign_stage==0:
 			target.draw_polyline(points,Color("#777c72"),184.0,true)
 			target.draw_polyline(points,Color("#303b38"),162.0,true)
@@ -341,6 +354,10 @@ var ground_draw_rebuilds := 0
 var ground_culling_reference := false
 var ground_commands_considered := 0
 var ground_commands_submitted := 0
+var ground_partition_lab := false
+var ground_partition_layer: Node2D
+var ground_partition_tiles: Array[Node2D] = []
+const GROUND_TILE_SIZE := 384
 
 func _install_ground_cache() -> void:
 	ground_layer = Node2D.new()
@@ -352,13 +369,78 @@ func _install_ground_cache() -> void:
 
 func _draw_cached_ground() -> void:
 	ground_draw_rebuilds += 1
-	_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT),Color.WHITE,ground_layer)
+	if not ground_partition_lab:
+		_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT),Color.WHITE,ground_layer)
 	if not world_plan.is_empty():
 		_draw_global_ground(ground_layer)
+
+# Laboratory only: split the two largest lit ground surfaces into
+# independent canvas items. Keep UV origin and layer ordering unchanged.
+# Original rendering remains the default until A/B image validation.
+func set_ground_partition_lab(enabled: bool) -> void:
+	if ground_partition_lab==enabled or not is_instance_valid(ground_layer):
+		return
+	ground_partition_lab = enabled
+	if enabled:
+		if not is_instance_valid(ground_partition_layer):
+			ground_partition_layer = Node2D.new()
+			ground_partition_layer.name = "GroundPartitionLab"
+			ground_partition_layer.show_behind_parent = true
+			ground_partition_layer.use_parent_material = true
+			ground_partition_layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			ground_layer.add_child(ground_partition_layer)
+			for y in range(0,HEIGHT,GROUND_TILE_SIZE):
+				for x in range(0,WIDTH,GROUND_TILE_SIZE):
+					var bounds := Rect2(x,y,mini(GROUND_TILE_SIZE,WIDTH-x),mini(GROUND_TILE_SIZE,HEIGHT-y))
+					var tile := Node2D.new()
+					tile.position = bounds.position
+					tile.use_parent_material = true
+					tile.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+					tile.set_meta("world_bounds",bounds)
+					tile.draw.connect(_draw_ground_partition_tile.bind(tile,bounds))
+					ground_partition_layer.add_child(tile)
+					ground_partition_tiles.append(tile)
+		ground_partition_layer.show()
+		_refresh_ground_partition()
+	else:
+		ground_partition_layer.hide()
+	ground_layer.queue_redraw()
+
+func _refresh_ground_partition() -> void:
+	if not ground_partition_lab:
+		return
+	for tile in ground_partition_tiles:
+		var bounds: Rect2 = tile.get_meta("world_bounds")
+		tile.visible = render_contains(bounds)
+		if tile.visible:
+			tile.queue_redraw()
+
+static func ground_tile_uv(point: Vector2,origin: Vector2,period: Vector2) -> Vector2:
+	return (point-origin)/period
+
+func _draw_partition_surface(tile: Node2D,bounds: Rect2,source: Rect2,tex: Texture2D,tint: Color) -> void:
+	var part := bounds.intersection(source)
+	if not part.has_area():
+		return
+	var period := _surface_repeat_size(tex)
+	var rendered_texture: Texture2D = lit_surfaces.get(tex,tex) if runtime_materials_enabled else tex
+	var points := PackedVector2Array([part.position,Vector2(part.end.x,part.position.y),part.end,Vector2(part.position.x,part.end.y)])
+	var uv := PackedVector2Array()
+	for i in range(points.size()):
+		uv.append(ground_tile_uv(points[i],source.position,period))
+		points[i] -= bounds.position
+	tile.draw_polygon(points,PackedColorArray([tint]),uv,rendered_texture)
+
+func _draw_ground_partition_tile(tile: Node2D,bounds: Rect2) -> void:
+	_draw_partition_surface(tile,bounds,Rect2(0,0,WIDTH,HEIGHT),road_texture,Color.WHITE)
+	if not world_plan.is_empty():
+		var floor_art: Texture2D = pavement_texture if campaign_stage==0 else environment_materials[world_plan["floor"]]
+		_draw_partition_surface(tile,bounds,Rect2(40,40,WIDTH-80,HEIGHT-80),floor_art,Color(0.78,0.80,0.77) if campaign_stage==0 else Color.WHITE)
 
 func _invalidate_ground() -> void:
 	if is_instance_valid(ground_layer):
 		ground_layer.queue_redraw()
+	_refresh_ground_partition()
 
 # Cache draw commands for a padded camera region. Only rebuild when the
 # visible viewport approaches the cache edge, never for every camera tick.
