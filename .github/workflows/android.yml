@@ -735,6 +735,20 @@ jobs:
               echo '~~~'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve Android packaging failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-install-diagnostics-${{ github.run_number }}
+          path: |
+            /tmp/godot-android-package.log
+            /tmp/godot-android-install.log
+            /tmp/godot-export.log
+            /tmp/godot-signature.log
+            /tmp/godot-prior-signature.log
+            /tmp/godot-zipalign.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Summarize diagnostics
         if: always()
         shell: bash

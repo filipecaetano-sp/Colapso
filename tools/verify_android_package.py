@@ -22,7 +22,14 @@ assert re.search(r"^package: name='" + re.escape(a.package) + r"' versionCode='"
 assert re.search(r"^sdkVersion:'24'$", badging, re.M), "unexpected minimum SDK"
 target = re.search(r"^targetSdkVersion:'(\d+)'", badging, re.M)
 assert target and int(target[1]) >= 35, "unexpected target SDK"
-assert "launchable-activity: name=" in badging, "missing launcher"
+# aapt badging is a summary; also inspect the real compiled manifest.
+manifest = subprocess.check_output([a.aapt, "dump", "xmltree", str(a.apk), "AndroidManifest.xml"], text=True)
+launcher = re.search(r"^launchable-activity: name='([^']+)'", badging, re.M)
+if not launcher:
+    print(manifest)
+    raise AssertionError("missing MAIN/LAUNCHER activity; do not publish")
+assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest, "compiled manifest lacks launcher intent"
+print("PASS launcher:", launcher[1])
 native = re.search(r"^native-code: (.+)$", badging, re.M)
 assert native and set(re.findall(r"'([^']+)'", native[1])) == set(a.abi), "ABI mismatch"
 machine = {"armeabi-v7a":40, "arm64-v8a":183, "x86_64":62, "x86":3}

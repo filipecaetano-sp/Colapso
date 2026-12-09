@@ -31,4 +31,11 @@ adb shell dumpsys package "$pkg" | grep -F "versionCode=$code"
 adb shell dumpsys package "$pkg" | grep -F "versionName=$version"
 adb shell "run-as $pkg cat files/ci_install_marker" | grep -F 'colapso-update-check'
 adb shell "run-as $pkg rm files/ci_install_marker"
+# Verify the real PackageManager resolves the same MAIN/LAUNCHER contract.
+component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -n1)"
+[[ "$component" == "$pkg/"* ]] || { echo "Launcher resolution failed: $component"; exit 1; }
+adb shell am start -W -n "$component" | tee -a /tmp/godot-android-install.log
+grep -F "Status: ok" /tmp/godot-android-install.log
+echo "PASS Android resolved and started launcher $component" | tee -a /tmp/godot-android-install.log
+adb shell am force-stop "$pkg"
 echo "PASS Android PackageManager install/update and private data preservation" | tee -a /tmp/godot-android-install.log

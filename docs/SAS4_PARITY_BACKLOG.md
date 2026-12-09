@@ -127,3 +127,6 @@ Prior 0.99.8/0.99.9 CI passed. Private clans, leadership permissions, consent-ba
 
 ## 1.0.2 — Android packaging hotfix (before 10H.2)
 Owner reported 1.0.1 invalid package. CI had verified signature and metadata but lacked real package-manager installation. Preserve app ID/certificate, advance version, add ARMv7/x86_64 support to primary, mandatory emulator installation/update and saved marker check, verify exact release bytes. Actual device error unknown. No gameplay/visual changes. CI pending; resume multiplayer roadmap after installation confirmation.
+
+## 1.0.3 — Android launcher hotfix
+1.0.2 run 48411116237 failed in package verification: aapt did not report launchable-activity; signatures, ZIP alignment, all 210 UI assets, version and 3 ABI list had passed. Explicit Godot package/show_in_app_library=true in all Android presets, no home launcher/TV flags, same ID/cert, versionCode 184. Inspect binary manifest as well as badging; fail closed if MAIN/LAUNCHER missing. Mandatory Android PackageManager install/update remains and adds resolve-activity and actual launch command. Failure diagnostics artifact. No physical root-cause confirmation; no changes to gameplay or graphics. Do not distribute until CI passes.
