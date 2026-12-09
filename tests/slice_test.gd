@@ -1769,6 +1769,74 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(event_path_0991)
 	print("PASS 0.99.1 event menu eligibility, claim and refresh")
+	var special_path_0992 := "user://special_encounter_0992.cfg"
+	DirAccess.remove_absolute(special_path_0992)
+	var perimeter_0992 = load("res://scenes/challenge_perimeter.tscn").instantiate()
+	perimeter_0992.profile_path = special_path_0992
+	root.add_child(perimeter_0992)
+	perimeter_0992.set_physics_process(false)
+	await physics_frame
+	var special_0992 = perimeter_0992.special_encounter
+	if not is_instance_valid(special_0992) or perimeter_0992._feedback_goal()!=special_0992.position:
+		fail("perimeter scene marker")
+		return
+	perimeter_0992.sector_spawned = perimeter_0992._quota()
+	perimeter_0992.sector_kills = perimeter_0992._quota()
+	perimeter_0992.player.position = special_0992.position+Vector2(200,0)
+	perimeter_0992._advance_endless(15.0)
+	if perimeter_0992.director.completed!=0 or special_0992.held!=0.0:
+		fail("perimeter outside cannot advance")
+		return
+	perimeter_0992.player.position = special_0992.position
+	perimeter_0992._advance_endless(7.0)
+	if perimeter_0992.director.completed!=0 or not is_equal_approx(special_0992.held,7.0):
+		fail("perimeter partial hold")
+		return
+	perimeter_0992._advance_endless(8.0)
+	if perimeter_0992.director.completed!=1 or special_0992.held!=0.0:
+		fail("perimeter confirmed wave and reset")
+		return
+	perimeter_0992.queue_free()
+	await process_frame
+	var countdown_0992 = load("res://scenes/challenge_countdown.tscn").instantiate()
+	countdown_0992.profile_path = special_path_0992
+	root.add_child(countdown_0992)
+	countdown_0992.set_physics_process(false)
+	await physics_frame
+	countdown_0992.director.rest = 4.0
+	countdown_0992._advance_endless(3.0)
+	if countdown_0992.special_encounter.wave_left!=100.0:
+		fail("countdown rest exclusion")
+		return
+	countdown_0992.director.rest = 0.0
+	countdown_0992._advance_endless(100.1)
+	if countdown_0992.state!="finished" or int(Profile.read(special_path_0992)["challenge_countdown_normal_wins"])!=0:
+		fail("countdown deadline failure")
+		return
+	countdown_0992.queue_free()
+	await process_frame
+	var hunt_0992 = load("res://scenes/challenge_hunt.tscn").instantiate()
+	hunt_0992.profile_path = special_path_0992
+	root.add_child(hunt_0992)
+	hunt_0992.set_physics_process(false)
+	await physics_frame
+	hunt_0992.director.wave = 2
+	hunt_0992.sector_spawned = hunt_0992._quota()-1
+	hunt_0992.sector_kills = hunt_0992._quota()-1
+	hunt_0992.spawn_timer = 0.0
+	hunt_0992._advance_endless(0.016)
+	if not is_instance_valid(hunt_0992.active_boss) or hunt_0992.active_boss.variant!="herald":
+		fail("special hunt boss actual spawn")
+		return
+	hunt_0992._damage(hunt_0992.active_boss,10000.0)
+	hunt_0992._advance_endless(0.016)
+	if hunt_0992.director.completed!=1 or hunt_0992.survival_bosses!=1:
+		fail("special hunt boss kill")
+		return
+	hunt_0992.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(special_path_0992)
+	print("PASS 0.99.2 special encounter scene gates, countdown and boss spawn")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

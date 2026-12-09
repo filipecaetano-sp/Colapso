@@ -314,6 +314,8 @@ const Director = preload("res://systems/survival_director.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
 const Daily = preload("res://systems/daily_challenge.gd")
+const SpecialEncounter = preload("res://systems/special_encounter.gd")
+var special_encounter: Node2D
 @export var daily_challenge := false
 var daily_day := -1
 @export var challenge_id := ""
@@ -519,6 +521,11 @@ func _ready() -> void:
 	player.position = level.world_entry if level.open_campaign else Vector2(115,640)
 	add_child(player)
 	player.z_index = 2
+	if challenge_id in Challenges.SPECIAL_IDS and (float(Challenges.value(challenge_id,"hold",0.0))>0.0 or float(Challenges.value(challenge_id,"wave_seconds",0.0))>0.0):
+		special_encounter = SpecialEncounter.new()
+		special_encounter.z_index = -1
+		special_encounter.configure(challenge_id,player.position)
+		add_child(special_encounter)
 	if mission_mode=="rescue":
 		vip = VIP.new()
 		vip.position = field_objectives.sites[2]+Vector2(0,42) if is_instance_valid(field_objectives) else level.caches[4]["at"]
@@ -947,6 +954,8 @@ func _feedback_goal() -> Vector2:
 			return vip.position
 		return field_objectives.goal(player.position)
 	if mission_mode=="endless":
+		if is_instance_valid(special_encounter) and special_encounter.needs_hold():
+			return special_encounter.position
 		return Vector2.INF
 	if mission_mode=="operation":
 		if not operation.activated[sector] or (operation.secured[sector] and not operation.armed[sector]):
@@ -1029,7 +1038,7 @@ func _spawn_horde_pack(intensity: int) -> void:
 		if mission_mode=="operation":
 			kind = Operation.kind_for_slot(sector,sector_spawned)
 		elif mission_mode=="endless" and director.is_boss_wave() and sector_spawned==_quota()-1:
-			kind = InfectedRoles.survival_boss(director.wave)
+			kind = director.boss_kind()
 		var previous := sector_spawned
 		spawn_enemy(kind)
 		if sector_spawned==previous:
@@ -1326,14 +1335,26 @@ func _advance_endless(delta: float) -> void:
 	if director.rest>0.0:
 		director.rest = maxf(0.0,director.rest-delta)
 		return
+	if is_instance_valid(special_encounter):
+		var clear := true
+		if special_encounter.needs_hold() and player.position.distance_squared_to(special_encounter.position)<=SpecialEncounter.RADIUS*SpecialEncounter.RADIUS:
+			clear = _weapon_link_clear(player.position,special_encounter.position) if player.position.distance_squared_to(special_encounter.position)>1.0 else true
+		special_encounter.advance(delta,player.position,clear)
+		if special_encounter.expired():
+			finish(false)
+			return
 	spawn_timer -= delta
 	if spawn_timer<=0.0 and sector_spawned<_quota() and enemies.size()<MAX_ENEMIES:
 		_spawn_horde_pack(mini(4,director.wave-1))
 	if sector_kills>=_quota() and enemies.is_empty():
+		if is_instance_valid(special_encounter) and special_encounter.needs_hold():
+			return
 		director.next_wave(player.health,elapsed)
 		if Challenges.cleared(challenge_id,director.completed,elapsed,player.health):
 			finish(true)
 			return
+		if is_instance_valid(special_encounter):
+			special_encounter.reset_wave()
 		var wave_modifier: String = director.modifier()
 		if not wave_modifier.is_empty():
 			gear_notice = "ONDA ESPECIAL · "+str(Difficulty.MOD_DATA[wave_modifier]["name"]).to_upper()
@@ -2770,6 +2791,8 @@ func _update_hud() -> void:
 		if daily_day>=0:
 			stats.text = "DIÁRIO · %d/%d ONDAS" % [mini(director.wave,int(Challenges.value(challenge_id,"waves",1))),int(Challenges.value(challenge_id,"waves",1))]
 			objective.text += "\n"+str(Daily.value(daily_day,"name","")).to_upper()
+		if is_instance_valid(special_encounter):
+			objective.text += "\n"+special_encounter.instruction()
 		var time_limit := float(Challenges.value(challenge_id,"seconds",0.0))
 		if time_limit>0.0:
 			var left := ceili(maxf(0.0,time_limit-elapsed))

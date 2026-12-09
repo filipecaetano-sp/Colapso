@@ -237,6 +237,34 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(event_path)
 	print("PASS 0.99.1 weekly rotations, progress caps, monotonic weeks and lifetime rewards")
+	var special_path := "user://balance_special_0992.cfg"
+	DirAccess.remove_absolute(special_path)
+	if Challenges.IDS.size()!=3 or Challenges.all_ids().size()!=6:
+		_fail("daily pool preserved")
+		return
+	for id in Challenges.SPECIAL_IDS:
+		var spec: Dictionary = Challenges.spec(id)
+		for difficulty in Difficulty.IDS:
+			for wave in range(1,int(spec["waves"])+1):
+				var special := Director.new()
+				special.challenge_id = id
+				special.difficulty_id = difficulty
+				special.wave = wave
+				if special.quota()<1 or special.quota()>180 or special.interval()<=0.0 or (special.is_boss_wave() and not special.modifier().is_empty()):
+					_fail("special wave bounds")
+					return
+				if id=="hunt" and special.boss_kind()!=str(spec["boss_waves"].get(wave,"")):
+					_fail("special boss schedule")
+					return
+			if Profile.record_challenge(id,difficulty,int(spec["waves"]),120.0,70.0,true,special_path)!=OK:
+				_fail("special challenge save")
+				return
+			var saved_special := Profile.read(special_path)
+			if int(saved_special[Challenges.record_key(id,difficulty,"wins")])!=1 or int(saved_special["best_wave"])!=0:
+				_fail("special record isolation")
+				return
+	DirAccess.remove_absolute(special_path)
+	print("PASS 0.99.2 special boss schedule, 42 wave configurations and isolated records")
 	var economy := []
 	for completed in [0,1,2,5,10,20,40]:
 		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})

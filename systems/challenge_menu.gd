@@ -43,7 +43,9 @@ func _ready() -> void:
 	var daily_record := float(data["challenge_daily_time_"+difficulty]) if day==int(data["challenge_daily_claimed_day"]) else 0.0
 	var daily_note := " · Recorde: %d:%02d" % [floori(daily_record/60.0),int(daily_record)%60] if daily_record>0.0 else ""
 	_card(list,"DESAFIO DIÁRIO · "+Daily.day_label(day),str(daily_spec["name"])+" · "+str(Daily.value(day,"name",""))+"\n"+str(daily_spec["brief"])+" "+str(Daily.value(day,"brief",""))+"\n"+daily_reward+daily_note+" · Dias vencidos: %d · 00:00 UTC" % int(data["challenge_daily_days"]),"challenge_daily")
-	for id in Challenges.IDS:
+	for id in Challenges.all_ids():
+		if id==Challenges.SPECIAL_IDS[0]:
+			_label(list,"OPERAÇÕES ESPECIAIS",23,Color("#dfba79"))
 		var spec: Dictionary = Challenges.spec(id)
 		var waves := int(data[Challenges.record_key(id,difficulty,"waves")])
 		var best := float(data[Challenges.record_key(id,difficulty,"time")])

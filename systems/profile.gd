@@ -43,7 +43,7 @@ static func read(path: String = PATH) -> Dictionary:
 	for event_id in Events.MILESTONES:
 		var milestone_key := Events.milestone_key(event_id)
 		data[milestone_key] = bool(cfg.get_value("events",milestone_key,false))
-	for challenge in Challenges.IDS:
+	for challenge in Challenges.all_ids():
 		for id in Difficulty.IDS:
 			for field in ["waves","wins","time"]:
 				var key := Challenges.record_key(challenge,id,field)
