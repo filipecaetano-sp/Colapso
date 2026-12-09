@@ -9,6 +9,7 @@ const GRENADE_ICON = preload("res://assets/art/hud/grenade.svg")
 const CRATE_ICON = preload("res://assets/art/hud/crate.svg")
 const MASK_ICON = preload("res://assets/art/hud/mask.svg")
 const KNIFE_ICON = preload("res://assets/art/hud/knife.svg")
+const TURRET_ICON = preload("res://assets/art/tactical_turret.svg")
 # Independent touch ownership, including a third finger while both sticks are active.
 var symbol := "action"
 var counter := ""
@@ -117,6 +118,11 @@ func _draw() -> void:
 				draw_texture_rect(art,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,Color("#f7c94d")*tint if symbol=="buy_premium" else tint)
 				if supply:
 					draw_string(ThemeDB.fallback_font,c+Vector2(-5,-s-2),"+",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b5f3ff"))
+			"turret":
+				draw_texture_rect(TURRET_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+			"grenade_type":
+				draw_texture_rect(GRENADE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+				draw_arc(c,r-4,0.0,TAU,32,Color("#9bdcf4"),1.5,true)
 			"knife":
 				draw_texture_rect(KNIFE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
 			"ability":

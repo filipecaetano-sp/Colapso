@@ -30,7 +30,11 @@ const TIPS := [
 	"Na campanha, o tempo da operação também influencia suas estrelas.",
 	"Se uma rota estiver bloqueada por infectados, procure outro caminho.",
 	"Consulte a tela de controles no menu para rever os comandos.",
-	"Antes da missão, confira sua arma inicial e seus equipamentos."
+	"Antes da missão, confira sua arma inicial e seus equipamentos.",
+	"Alterne granadas de fragmentação, fogo e gelo no seletor do HUD.",
+	"Granadas criogênicas reduzem a velocidade dos infectados; cobertura bloqueia o efeito.",
+	"Instale uma torre automática em local livre para auxiliar no combate.",
+	"Torres têm munição e duração limitadas; mantenha os infectados afastados."
 ]
 static var last_index := -1
 

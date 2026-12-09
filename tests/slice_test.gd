@@ -2074,6 +2074,32 @@ func _run() -> void:
 		fail("swept projectile resolves collision")
 		return
 	targets[0].health = original_health_0974
+	# Run-only turret purchase and live damage on an unobstructed target.
+	range_scene.cash = 200
+	var tactical_0977 = range_scene.tactical_gear
+	if not range_scene.buy_deploy_turret() or range_scene.cash!=110 or tactical_0977.turrets.size()!=1:
+		fail("turret placement and atomic debit")
+		return
+	var turret_health_before_0977: float = targets[0].health
+	tactical_0977.advance(0.05)
+	if int(tactical_0977.turrets[0]["ammo"])!=35 or targets[0].health>=turret_health_before_0977:
+		fail("turret live shot and ammunition debit")
+		return
+	tactical_0977.advance(24.0)
+	if not tactical_0977.turrets.is_empty():
+		fail("turret expires")
+		return
+	# Elemental grenade shares existing charge count, applies live status.
+	range_scene.player.grenades = 1
+	range_scene.cycle_grenade_type()
+	range_scene.cycle_grenade_type()
+	if not range_scene.grenade() or range_scene.player.grenades!=0 or targets[0].frost_slow<=0.0:
+		fail("cryo grenade charge and exposed enemy slow")
+		return
+	if range_scene.grenade():
+		fail("empty grenade reserve")
+		return
+	print("PASS 0.97.7 tactical turret, expiry and shared elemental grenade reserve")
 	range_scene.player.select_weapon(7)
 	range_scene.level._prop(Rect2(270,610,20,60),"barricade")
 	await physics_frame
@@ -2740,7 +2766,7 @@ func _run() -> void:
 	hud_scene_048.set_physics_process(false)
 	await process_frame
 	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
-	if hud_scene_048.hud_actions.size()!=12 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+	if hud_scene_048.hud_actions.size()!=14 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
 		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
 	for i_051 in range(hud_scene_048.hud_actions.size()):
@@ -2819,8 +2845,14 @@ func _run() -> void:
 	if not hud_scene_048.buy_grenade() or hud_scene_048.player.grenades!=1:
 		fail("grenade purchase")
 		return
+	var charges_0977: int = hud_scene_048.player.grenades
+	for expected_0977 in ["fire","cryo","frag"]:
+		hud_scene_048.cycle_grenade_type()
+		if hud_scene_048.tactical_gear.grenade_id()!=expected_0977 or hud_scene_048.player.grenades!=charges_0977:
+			fail("grenade selector changes only type")
+			return
 	hud_scene_048.cash = 0
-	if hud_scene_048.buy_ammo() or hud_scene_048.buy_grenade():
+	if hud_scene_048.buy_ammo() or hud_scene_048.buy_grenade() or hud_scene_048.buy_deploy_turret():
 		fail("cannot purchase with insufficient money")
 		return
 	hud_scene_048.player.reserves[0] = int(Weapons.DATA[0]["reserve"])*2

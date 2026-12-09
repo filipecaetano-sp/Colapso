@@ -354,6 +354,10 @@ var hud_actions: Array[Button] = []
 var run_cache_count := 0
 const Projectiles = preload("res://systems/projectiles.gd")
 const FX = preload("res://systems/fx.gd")
+const TacticalGear = preload("res://systems/tactical_gear.gd")
+var tactical_gear
+var grenade_select_button: Button
+var turret_button: Button
 const Sound = preload("res://systems/sound.gd")
 const Profile = preload("res://systems/profile.gd")
 const Graphics = preload("res://systems/graphics.gd")
@@ -476,6 +480,10 @@ func _ready() -> void:
 			level.open_door(i)
 	fx = FX.new()
 	add_child(fx)
+	tactical_gear = TacticalGear.new()
+	tactical_gear.mission = self
+	tactical_gear.z_index = 1
+	add_child(tactical_gear)
 	projectiles = Projectiles.new()
 	projectiles.z_index = 3
 	add_child(projectiles)
@@ -713,6 +721,7 @@ func _physics_process(delta: float) -> void:
 			if not enemy.dead:
 				enemy.advance(delta)
 	_advance_player_projectiles(delta)
+	tactical_gear.advance(delta)
 	projectiles.advance(delta,player)
 	_collect()
 	_collect_cache()
@@ -894,6 +903,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R: _reload()
 			KEY_Q: _switch()
 			KEY_G: grenade()
+			KEY_T: cycle_grenade_type()
+			KEY_B: buy_deploy_turret()
 			KEY_E: interact()
 			KEY_F: _ability()
 			KEY_V: melee()
@@ -1595,8 +1606,34 @@ func grenade() -> bool:
 	var wall: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,target,1))
 	if not wall.is_empty():
 		target = wall["position"]-player.facing*8.0
-	pending_blasts.append(target)
+	tactical_gear.grenade_effect(target,tactical_gear.grenade_id())
+	_update_hud()
 	return true
+
+func cycle_grenade_type() -> void:
+	if state!="active":
+		return
+	var id: String = tactical_gear.cycle_grenade()
+	gear_notice = "GRANADA · "+str(TacticalGear.GRENADES[id]["name"]).to_upper()
+	gear_notice_left = 2.0
+	_update_hud()
+
+func buy_deploy_turret() -> bool:
+	if state!="active" or cash<TacticalGear.TURRET_PRICE or tactical_gear.turrets.size()>=TacticalGear.TURRET_CAP:
+		return false
+	var at: Vector2 = tactical_gear.placement()
+	if not tactical_gear.deploy(at):
+		gear_notice = "TORRE · SEM ESPAÇO LIVRE"
+		gear_notice_left = 2.0
+		_update_hud()
+		return false
+	cash -= TacticalGear.TURRET_PRICE
+	gear_notice = "TORRE INSTALADA · %d DISPAROS" % TacticalGear.TURRET_AMMO
+	gear_notice_left = 3.0
+	sound.play_at("cash",player.position,-10.0)
+	_update_hud()
+	return true
+
 func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 	if not is_instance_valid(body):
 		return
@@ -2063,6 +2100,8 @@ func finish(won: bool) -> void:
 	if player.health<=0.0:
 		player.mark_downed()
 	state = "finished"
+	tactical_gear.clear()
+	player_projectiles.clear()
 	decline_revive.hide()
 	controls.reset()
 	controls.enabled = false
@@ -2257,6 +2296,8 @@ func _build_hud() -> void:
 	premium_buy_button = _hud_action(canvas,"buy_premium","Reforço de dano",Vector2(-281,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_premium)
 	premium_buy_label = _hud_supply_label(canvas,Vector2(-315,-119))
 	crate_summary_button = _hud_action(canvas,"crates","Caixas da missão",Vector2(-65,83),Vector2(52,52),Control.PRESET_TOP_RIGHT,show_crate_summary)
+	grenade_select_button = _hud_action(canvas,"grenade_type","Alternar granada",Vector2(-65,145),Vector2(52,52),Control.PRESET_TOP_RIGHT,cycle_grenade_type)
+	turret_button = _hud_action(canvas,"turret","Comprar e instalar torre",Vector2(-65,207),Vector2(52,52),Control.PRESET_TOP_RIGHT,buy_deploy_turret)
 	gear_panel = PanelContainer.new()
 	canvas.add_child(gear_panel)
 	gear_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.055,0.06,0.88),Color("#779084"),8.0))
@@ -2520,7 +2561,15 @@ func _update_hud() -> void:
 	reload_button.set("progress",reload_bar.value if reloading else 0.0)
 	reload_button.queue_redraw()
 	reload_button.disabled = reloading or player.reserves[player.weapon]<=0 or player.magazines[player.weapon]>=int(player.weapon_spec()["capacity"])
-	grenade_button.tooltip_text = "Granadas: %d" % player.grenades
+	var grenade_spec: Dictionary = TacticalGear.GRENADES[tactical_gear.grenade_id()]
+	grenade_button.tooltip_text = "%s · %d cargas" % [grenade_spec["name"],player.grenades]
+	grenade_select_button.set("counter",str(grenade_spec["short"]))
+	grenade_select_button.tooltip_text = "Alternar granada · "+str(grenade_spec["name"])
+	grenade_select_button.queue_redraw()
+	turret_button.disabled = cash<TacticalGear.TURRET_PRICE or tactical_gear.turrets.size()>=TacticalGear.TURRET_CAP
+	turret_button.tooltip_text = "Instalar torre · $%d · %d/%d ativas" % [TacticalGear.TURRET_PRICE,tactical_gear.turrets.size(),TacticalGear.TURRET_CAP]
+	turret_button.set("counter","$%d" % TacticalGear.TURRET_PRICE)
+	turret_button.queue_redraw()
 	grenade_button.set("counter",str(player.grenades))
 	grenade_button.disabled = player.grenades<=0
 	grenade_button.queue_redraw()
