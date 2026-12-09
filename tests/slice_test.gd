@@ -3134,6 +3134,32 @@ func _run() -> void:
 			variant_0970.queue_free()
 	await process_frame
 	print("PASS 0.97.0 nine distinct combat roles with two approved visual families")
+	var traits_0971 = preload("res://systems/elite_traits.gd")
+	var elite_seen_0971 := {}
+	for slot_0971 in range(120):
+		var id_0971: String = traits_0971.choose("predator",4,slot_0971,0)
+		if not id_0971.is_empty():
+			elite_seen_0971[id_0971] = true
+		if traits_0971.choose("predator",4,slot_0971,5)!="" or traits_0971.choose("predator",1,slot_0971,0)!="" or traits_0971.choose("bloater",4,slot_0971,0)!="":
+			fail("elite cap, progression and explosive exclusion")
+			return
+	if elite_seen_0971.size()!=5 or not is_equal_approx(traits_0971.direct_damage("armored",100.0,false),75.0) or not is_equal_approx(traits_0971.direct_damage("armored",100.0,true),100.0):
+		fail("elite variety and direct damage contract")
+		return
+	var elite_0971 = preload("res://systems/enemy.gd").new()
+	elite_0971.kind = "predator"
+	elite_0971.elite_trait = "thermal"
+	elite_0971.approved_role_visual = true
+	root.add_child(elite_0971)
+	elite_0971.apply_element("fire",3)
+	if not is_equal_approx(elite_0971.burn_dps,3.6) or elite_0971.art.elite_marker.a<=0.0 or not is_equal_approx(elite_0971.health,54.0*1.15):
+		fail("elite thermal status and marker")
+		return
+	elite_0971.queue_free()
+	if horde_script.behavior_role("spitter",0,true)!="ranged" or horde_script.behavior_role("shielded",0,true)!="vanguard" or roles_0970.reinforcement_kind("herald",3,4)!="spitter":
+		fail("expanded horde role and boss reinforcement composition")
+		return
+	print("PASS 0.97.1 elite traits, resistance, cap and mixed horde roles")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

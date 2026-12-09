@@ -21,3 +21,19 @@ static func visual_family(role: String) -> String:
 
 static func tint(role: String) -> Color:
 	return DATA.get(role,DATA["predator"])[2]
+
+# Preserve quotas and boss budgets while introducing mixed formations.
+static func ambient_kind(stage: int,slot: int) -> String:
+	if stage<=0:
+		return "runner" if posmod(slot,6)==4 else "predator"
+	var roster := ["predator","runner","predator","spitter","predator","brute"] if stage==1 else ["predator","runner","shielded","spitter","predator","brute","charger","regenerator"]
+	return roster[posmod(slot,roster.size())]
+
+static func reinforcement_kind(boss: String,phase: int,pending: int) -> String:
+	if phase==2:
+		return "runner" if pending==2 else "predator"
+	if pending==1:
+		return "brute"
+	if boss=="herald":
+		return "spitter" if pending%2==0 else "runner"
+	return "shielded" if pending%2==0 else "predator"

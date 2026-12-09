@@ -26,3 +26,8 @@ Twin sticks, independent aim, shooting, knife, reload, grenades, cash, ammunitio
 - [ ] Android release validation (later per user), performance with original Ultra quality, device matrix, save migration and Play Store readiness.
 ## Caveats
 No direct APK runtime comparison, no recovered proprietary logic. Current nine roles share two approved atlases; not nine unique visual assets. The benchmark experimental flags stay disabled. Build not requested for this change; commit uses [skip ci] to avoid a new push-triggered workflow. Existing queued jobs may finish independently.
+
+## Increment 0.97.1 — session 1
+- Five elite affixes, bounded active count, deterministic encounter slots, no stacking equivalent innate traits, resistances, marker/minimap/Dossier.
+- Expanded squad roles, attack reservations, ambient composition and boss phase reinforcements; added a telegraphed fixed-area Herald attack and corrected boss health ceiling and target locking.
+- Pending: native unique role assets and sounds, more boss families, robots/armed enemies and device balance validation. No claim of literal SAS4 AI. Tests authored; not run. No compilation; [skip ci].

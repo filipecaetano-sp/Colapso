@@ -464,6 +464,7 @@ func _draw_operator_kit(tint: Color) -> void:
 		draw_texture_rect(HELMET,Rect2(-7,-10,20,20),false,tint*Color(0.76,0.81,0.73))
 		if int(armor_ranks.get("helmet",0))>0:
 			draw_line(Vector2(-5,-8),Vector2(5,-8),Color("#b3c0bd")*tint,1.5,true)
+var elite_marker := Color(0,0,0,0)
 var boss_skin := false
 var herald_skin := false
 var burning := false
@@ -884,6 +885,11 @@ func _draw() -> void:
 		if frozen:
 			draw_arc(Vector2.ZERO,32.0,0.0,TAU,28,Color(0.48,0.86,1.0,0.80),2.0,true)
 	_draw_primordial_warning()
+	if not dead and elite_marker.a>0.0:
+		draw_set_transform(Vector2.ZERO)
+		var marker := Vector2(0,-52)
+		draw_colored_polygon(PackedVector2Array([marker+Vector2(0,-7),marker+Vector2(7,0),marker+Vector2(0,7),marker+Vector2(-7,0)]),Color(0.05,0.07,0.08,0.94))
+		draw_polyline(PackedVector2Array([marker+Vector2(0,-7),marker+Vector2(7,0),marker+Vector2(0,7),marker+Vector2(-7,0),marker+Vector2(0,-7)]),elite_marker,2.0,true)
 	var moving: bool = moving_visual and not dead
 	if uses_directional_atlas():
 		_draw_primordial(tint)

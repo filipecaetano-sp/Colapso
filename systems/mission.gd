@@ -690,6 +690,8 @@ func _physics_process(delta: float) -> void:
 	var escort_available: bool = is_instance_valid(vip) and vip.released and vip.health>0.0
 	for enemy in enemies:
 		if is_instance_valid(enemy) and not enemy.dead and enemy.windup<=0.0 and enemy.charge_left<=0.0:
+			if enemy==active_boss and active_boss.warning_left>0.0:
+				continue
 			# Hysteresis prevents repeated route resets while escort and player
 			# are nearly equidistant. A downed escort is no longer a target.
 			var vip_margin := -15.0 if enemy.target==vip else 45.0
@@ -811,7 +813,7 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 	var planned := Horde.ambush_pack_size(campaign_stage,ambient_spawned,enemies.size())
 	for i in range(planned):
 		var previous := ambient_spawned
-		var kind := "brute" if campaign_stage>=1 and (ambient_spawned+1)%6==0 else "predator"
+		var kind := InfectedRoles.ambient_kind(campaign_stage,ambient_spawned)
 		spawn_enemy(kind,false,true)
 		if ambient_spawned==previous:
 			break
@@ -894,6 +896,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_V: melee()
 			KEY_ESCAPE: toggle_pause()
 const InfectedRoles = preload("res://systems/infected_roles.gd")
+const EliteTraits = preload("res://systems/elite_traits.gd")
 const LIVE_MONSTERS := InfectedRoles.LIVE
 
 static func live_monster_kind(requested: String) -> String:
@@ -914,7 +917,7 @@ func _advance_boss_reinforcements(delta: float) -> void:
 	var before := boss_reinforcement_spawned
 	for i in range(boss_reinforcement_pending):
 		var previous := boss_reinforcement_spawned
-		var kind := "brute" if boss_reinforcement_phase==3 and boss_reinforcement_pending==1 else "predator"
+		var kind := InfectedRoles.reinforcement_kind(active_boss.variant,boss_reinforcement_phase,boss_reinforcement_pending)
 		spawn_enemy(kind,false,false,true)
 		if boss_reinforcement_spawned==previous:
 			break
@@ -1108,6 +1111,13 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 		enemy.variant = kind
 	enemy.kind = "brute" if is_boss else kind
 	enemy.approved_role_visual = production_roster and not is_boss
+	if enemy.approved_role_visual and not ambient and not reinforcement:
+		var elite_progress: int = director.wave-1 if mission_mode=="endless" else (field_objectives.completed()+campaign_stage if is_instance_valid(field_objectives) else sector)
+		var elite_count := 0
+		for active in enemies:
+			if is_instance_valid(active) and not active.dead and not active.elite_trait.is_empty():
+				elite_count += 1
+		enemy.elite_trait = EliteTraits.choose(kind,elite_progress,sector_spawned,elite_count)
 	enemy.horde_slot = next_horde_slot
 	enemy.horde_coordinator = horde
 	enemy.ambient_encounter = ambient
@@ -1407,7 +1417,8 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 	if not is_instance_valid(enemy) or enemy.dead:
 		return
 	var pos: Vector2 = enemy.position
-	var killed: bool = enemy.hit(damage,force)
+	var effective_damage := EliteTraits.direct_damage(enemy.elite_trait,damage,periodic)
+	var killed: bool = enemy.hit(effective_damage,force)
 	if not periodic or killed:
 		fx.blood(pos,killed,force)
 	if killed:

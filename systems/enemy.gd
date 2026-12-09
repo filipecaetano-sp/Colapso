@@ -3,6 +3,8 @@ const Art = preload("res://systems/actor_art.gd")
 const Horde = preload("res://systems/horde.gd")
 const InfectedRoles = preload("res://systems/infected_roles.gd")
 var approved_role_visual := false
+const EliteTraits = preload("res://systems/elite_traits.gd")
+var elite_trait := ""
 const TYPES = {"predator":{"hp":54.0,"speed":125.0,"damage":8.0},"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
 var kind := "walker"
 var health := 54.0
@@ -20,11 +22,11 @@ func apply_element(element: String,rank: int) -> void:
 		return
 	rank = clampi(rank,1,3)
 	if element=="fire":
-		burn_dps = maxf(burn_dps,3.0+2.0*rank)
+		burn_dps = maxf(burn_dps,(3.0+2.0*rank)*EliteTraits.multiplier(elite_trait,"fire"))
 		burn_left = 3.0
 	elif element=="frost":
 		var resistance := 0.35 if kind=="frostguard" else (0.5 if art.boss_skin else 1.0)
-		frost_slow = maxf(frost_slow,(0.06+0.06*rank)*resistance)
+		frost_slow = maxf(frost_slow,(0.06+0.06*rank)*resistance*EliteTraits.multiplier(elite_trait,"frost"))
 		frost_left = 2.0
 
 func advance_status(delta: float) -> float:
@@ -48,8 +50,9 @@ func advance_status(delta: float) -> float:
 		burn_tick = 0.0
 	if burn_left<=0.0:
 		burn_dps = 0.0
-	if kind=="regenerator" and heal_delay<=0.0 and not had_burn:
-		health = minf(health_ceiling,health+delta*7.0)
+	if (kind=="regenerator" or elite_trait=="vital") and heal_delay<=0.0 and not had_burn:
+		var regeneration := 7.0 if kind=="regenerator" else minf(7.0,health_ceiling*0.025)
+		health = minf(health_ceiling,health+delta*regeneration)
 	art.burning = burn_left>0.0
 	art.frozen = frost_left>0.0
 	return amount
@@ -236,10 +239,10 @@ static func bullet_radius(kind_id: String) -> float:
 
 func _ready() -> void:
 	var spec: Dictionary = TYPES[kind]
-	health = float(spec["hp"])
+	health = float(spec["hp"])*EliteTraits.multiplier(elite_trait,"hp")
 	health_ceiling = health
-	speed = float(spec["speed"])
-	damage = float(spec["damage"])
+	speed = float(spec["speed"])*EliteTraits.multiplier(elite_trait,"speed")
+	damage = float(spec["damage"])*EliteTraits.multiplier(elite_trait,"damage")
 	collision_layer = 4
 	collision_mask = 1|2|4
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -264,9 +267,11 @@ func _ready() -> void:
 	art.kind = InfectedRoles.visual_family(kind) if approved_role_visual else kind
 	if approved_role_visual:
 		art.self_modulate = InfectedRoles.tint(kind)
+	if EliteTraits.DATA.has(elite_trait):
+		art.elite_marker = EliteTraits.DATA[elite_trait]["color"]
 	configure_actor_art()
 	add_child(art)
-	behavior_role = "standard" if art.boss_skin else Horde.behavior_role(kind,horde_slot)
+	behavior_role = "standard" if art.boss_skin else Horde.behavior_role(kind,horde_slot,approved_role_visual)
 
 func configure_actor_art() -> void:
 	pass
@@ -499,7 +504,7 @@ func advance(delta: float) -> void:
 	diff = target.global_position-global_position
 	art.update_art(delta,travel_velocity/maxf(speed,1.0),diff)
 	if diff.length()<attack_distance() and attack_timer<=0.0 and _clear_attack():
-		if is_directional_fighter() and is_instance_valid(horde_coordinator) and not horde_coordinator.can_commit_attack(self,target):
+		if (is_directional_fighter() or approved_role_visual) and is_instance_valid(horde_coordinator) and not horde_coordinator.can_commit_attack(self,target):
 			return
 		windup = 0.72 if kind=="charger" else (0.55 if kind=="spitter" else (0.62 if kind=="brute" else (0.20 if kind=="runner" else 0.34)))
 		attack_aim = diff.normalized()
@@ -526,7 +531,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	art.hurt = 0.12
 	art.react_to_hit(force)
 	impact_meter += maxf(0.0,amount)
-	var resistance := 34.0 if kind in ["brute","bloater"] else 20.0
+	var resistance := (34.0 if kind in ["brute","bloater"] else 20.0)*EliteTraits.multiplier(elite_trait,"stagger")
 	if impact_meter>=resistance:
 		impact_meter = 0.0
 		stagger = 0.12 if kind in ["brute","bloater"] else 0.19

@@ -22,6 +22,8 @@ var special := ""
 var attack_index := 0
 var locked_aim := Vector2.RIGHT
 var anchor_point := Vector2.ZERO
+var marked_point := Vector2.ZERO
+const MARK_RADIUS := 95.0
 signal shockwave(at: Vector2)
 
 func configure_actor_art() -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 	super._ready()
 	max_health = 760.0 if variant=="herald" else BASE_HEALTH
 	health = max_health
+	health_ceiling = max_health
 	speed = 62.0
 	damage = 24.0
 	art.queue_redraw()
@@ -52,7 +55,8 @@ func begin_special(pattern: String) -> void:
 	locked_aim = global_position.direction_to(target.global_position)
 	if locked_aim.length_squared()<0.01:
 		locked_aim = Vector2.RIGHT
-	warning_total = 1.15 if pattern=="pulse" or pattern=="nova" else 0.85
+	marked_point = target.global_position
+	warning_total = 1.25 if pattern=="marked" else (1.15 if pattern=="pulse" or pattern=="nova" else 0.85)
 	warning_left = warning_total
 	velocity = Vector2.ZERO
 	windup = 0.0
@@ -87,7 +91,7 @@ func advance(delta: float) -> void:
 			attack_index += 1
 			var pattern := "pulse" if distance<160.0 or (phase>=2 and attack_index%2==0) else "fan"
 			if variant=="herald" and attack_index%2==1:
-				pattern = "nova"
+				pattern = "marked" if phase>=2 and attack_index%4==3 else "nova"
 			begin_special(pattern)
 			return
 	super.advance(delta)
@@ -97,6 +101,10 @@ func _resolve_special() -> void:
 		shockwave.emit(anchor_point)
 		if target.global_position.distance_to(anchor_point)<=pulse_radius() and _clear_attack():
 			target.take_damage((28.0 if phase<3 else 35.0)*special_damage_scale)
+	elif special=="marked":
+		shockwave.emit(marked_point)
+		if target.global_position.distance_to(marked_point)<=MARK_RADIUS and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(marked_point,target.global_position,1)).is_empty():
+			target.take_damage((22.0 if phase<3 else 29.0)*special_damage_scale)
 	elif special=="nova":
 		var total := 6+phase*2
 		for i in range(total):
@@ -138,6 +146,11 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO,pulse_radius(),Color(0.85,0.14,0.10,0.10+progress*0.16))
 		draw_arc(Vector2.ZERO,pulse_radius(),0.0,TAU,64,tint,3.0,true)
 		draw_arc(Vector2.ZERO,pulse_radius()*progress,0.0,TAU,48,tint,2.0,true)
+	elif special=="marked":
+		var local_mark := to_local(marked_point)
+		draw_circle(local_mark,MARK_RADIUS,Color(0.85,0.18,0.12,0.12+progress*0.18))
+		draw_arc(local_mark,MARK_RADIUS,0.0,TAU,48,tint,3.0,true)
+		draw_arc(local_mark,MARK_RADIUS*progress,0.0,TAU,48,tint,2.0,true)
 	elif special=="nova":
 		var total := 6+phase*2
 		for i in range(total):

@@ -80,7 +80,7 @@ func advance_pacing(delta: float,health: float,nearby: int,ammo_fraction: float)
 func effective_pressure(wave_pressure: float=1.0) -> float:
 	return clampf(live_pressure*wave_pressure,0.78,1.30)
 
-static func behavior_role(kind: String,slot: int) -> String:
+static func behavior_role(kind: String,slot: int,expanded: bool=false) -> String:
 	if kind=="predator":
 		match posmod(slot,8):
 			0,4: return "pursuer"
@@ -90,6 +90,15 @@ static func behavior_role(kind: String,slot: int) -> String:
 			7: return "stalker"
 	if kind=="brute":
 		return "breaker" if posmod(slot,2)==0 else "juggernaut"
+	if expanded:
+		match kind:
+			"runner": return "interceptor" if posmod(slot,2)==0 else "flank_left"
+			"spitter": return "ranged"
+			"charger": return "charger"
+			"shielded": return "vanguard"
+			"bloater": return "hazard"
+			"regenerator": return "stalker"
+			"frostguard": return "juggernaut"
 	return "standard"
 
 static func behavior_offset(role: String,kind: String,slot: int,at: Vector2,destination: Vector2,target_velocity: Vector2) -> Vector2:
@@ -98,7 +107,11 @@ static func behavior_offset(role: String,kind: String,slot: int,at: Vector2,dest
 	if role=="interceptor":
 		return (target_velocity*0.55).limit_length(110.0)
 	if role=="stalker":
-		return approach_offset(kind,slot,at,destination)*0.60
+		return approach_offset("walker",slot,at,destination)*0.60
+	if role=="ranged":
+		return (at-destination).normalized().orthogonal()*(80.0 if posmod(slot,2)==0 else -80.0)
+	if role=="vanguard" or role=="charger" or role=="hazard":
+		return Vector2.ZERO
 	return approach_offset(kind,slot,at,destination)
 
 static func pursuit_speed_factor(role: String,distance: float) -> float:
@@ -270,7 +283,7 @@ func refresh(delta: float,enemies: Array) -> void:
 			var heading := lane_heading(enemy_at,enemy.path,destination)
 			enemy.crowd_lane_heading = heading
 			enemy.crowd_follow_factor = following_factor(enemy_at,heading,neighbors)
-			if enemy.kind=="predator" and enemy.behavior_role!="standard":
+			if enemy.kind in ["predator","runner","regenerator"] and enemy.behavior_role!="standard":
 				enemy.crowd_support = close_support_direction(enemy_at,destination,neighbors,enemy.horde_slot)
 			# Packed followers use their leader's route direction rather
 			# than repeatedly selecting competing lateral goals.

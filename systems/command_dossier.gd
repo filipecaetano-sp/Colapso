@@ -6,6 +6,7 @@ const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const InfectedRoles = preload("res://systems/infected_roles.gd")
+const EliteTraits = preload("res://systems/elite_traits.gd")
 var profile_path := Profile.PATH
 var data: Dictionary
 var list: VBoxContainer
@@ -113,6 +114,10 @@ func show_section(index: int) -> void:
 		for role in InfectedRoles.LIVE:
 			var info: Array = InfectedRoles.DATA[role]
 			card(str(info[0]).to_upper(),str(info[1]),"hud_boss","INFECTADO")
+		for trait_id in EliteTraits.ORDER:
+			var trait: Dictionary = EliteTraits.DATA[trait_id]
+			card(str(trait["name"]).to_upper(),str(trait["description"]),"hud_boss","ELITE")
+		card("ARAUTO","Em fases avançadas, marca uma área de impacto. Saia do círculo antes da detonação.","hud_boss","CHEFE")
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("EQUIPAMENTOS AVANÇADOS","Arte de referência para expansões de inventário; sem itens compráveis fictícios.","mod_chip","PLANEJADO")
