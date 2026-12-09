@@ -124,3 +124,6 @@ Prior 0.99.8/0.99.9 CI passed. Private clans, leadership permissions, consent-ba
 
 ## 1.0.1 — 10H.1 security hardening
 1.0.0 CI passed. Optional WSS/TLS, strict trust, rate limits, idle cleanup and Linux single-writer guard, no public ingress. ENet private unchanged; WSS/TCP performance not measured. New deterministic and encrypted real-client CI tests pending. ART-32. Next 10H.2 load and negative TLS validation.
+
+## 1.0.2 — Android packaging hotfix (before 10H.2)
+Owner reported 1.0.1 invalid package. CI had verified signature and metadata but lacked real package-manager installation. Preserve app ID/certificate, advance version, add ARMv7/x86_64 support to primary, mandatory emulator installation/update and saved marker check, verify exact release bytes. Actual device error unknown. No gameplay/visual changes. CI pending; resume multiplayer roadmap after installation confirmation.

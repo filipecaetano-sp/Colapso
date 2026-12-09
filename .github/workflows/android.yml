@@ -21,7 +21,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       GODOT_VERSION: "4.6-stable"
     steps:
@@ -564,10 +564,40 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-debug.apk > /tmp/godot-zipalign.log
           unzip -tq build/Colapso-debug.apk
           /usr/bin/python3 tools/verify_modern_apk.py build/Colapso-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
+          /usr/bin/python3 tools/verify_android_package.py build/Colapso-debug.apk --aapt "$ANDROID_HOME/build-tools/35.0.1/aapt" --package com.filipecaetano.colapso --version "$(sed -n 's/^config\/version="\([^"]*\)"$/\1/p' project.godot)" --code "$(sed -n 's/^version\/code=//p' export_presets.cfg | head -n1)" --abi arm64-v8a --abi armeabi-v7a --abi x86_64 | tee /tmp/godot-android-package.log
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           grep -F "android.permission.INTERNET" /tmp/godot-permissions.log
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
+      - name: Fetch and verify previous release for upgrade regression
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/colapso-previous
+          gh release download dev-1.0.1-48407944994 --repo "$GITHUB_REPOSITORY" --pattern Colapso-debug.apk --dir /tmp/colapso-previous
+          echo "8806d2d1f6ad5832d130b4fe2d7081e10e7a209be7628a05e854a3cba2c49c25  /tmp/colapso-previous/Colapso-debug.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/colapso-previous/Colapso-debug.apk | tee /tmp/godot-prior-signature.log
+          grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-prior-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/colapso-previous/Colapso-debug.apk | grep -F "package: name='com.filipecaetano.colapso' versionCode='182' versionName='1.0.1'"
+      - name: Enable KVM for Android installation validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Mandatory Android PackageManager installation and update test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/verify_android_install.sh build/Colapso-debug.apk /tmp/colapso-previous/Colapso-debug.apk
       - name: Compare desktop renderers (software CI, not Android FPS)
         continue-on-error: true
         shell: bash
@@ -601,7 +631,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-vulkan-lab.apk | tee /tmp/godot-vulkan-signature.log
           grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-vulkan-signature.log
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-vulkan-lab.apk
-          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-vulkan-lab.apk | tee /tmp/godot-vulkan-badging.log
+          /usr/bin/python3 tools/verify_android_package.py build/Colapso-vulkan-lab.apk --aapt "$ANDROID_HOME/build-tools/35.0.1/aapt" --package com.filipecaetano.colapso.vulkanlab --version "$(sed -n 's/^config\/version="\([^"]*\)"$/\1/p' project.godot)" --code "$(sed -n 's/^version\/code=//p' export_presets.cfg | head -n1)" --abi arm64-v8a --abi x86_64 | tee /tmp/godot-vulkan-badging.log
           grep -F "package: name='com.filipecaetano.colapso.vulkanlab'" /tmp/godot-vulkan-badging.log
           unzip -tq build/Colapso-vulkan-lab.apk
           /usr/bin/python3 tools/verify_modern_apk.py build/Colapso-vulkan-lab.apk
@@ -646,7 +676,22 @@ jobs:
           test -n "$version"
           tag="dev-${version}-${GITHUB_RUN_ID}"
           cp assets/art/generated/provenance.json build/art-provenance.json
-          gh release create "$tag" build/Colapso-debug.apk build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_menu_wide.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/ui_dossier.png build/chapter_1.png build/chapter_2.png build/chapter_3.png build/chapter_4.png build/chapter_1_interior.png build/chapter_2_interior.png build/chapter_3_interior.png build/chapter_4_interior.png build/expanded_court.png build/expanded_room.png build/architecture_1.png build/architecture_2.png build/architecture_3.png build/architecture_4.png build/architecture_5.png build/alternate_route.png build/integrated_facility.png build/radial_facility.png build/field_objectives.png build/raster_interior.png build/themed_lab.png build/dynamic_shadows.png build/shadow_fallback.png build/world_1.png build/world_2.png build/world_3.png build/world_4.png build/photoreal_environment.png build/rendered_workshop.png build/furnished_1.png build/furnished_2.png build/furnished_3.png build/furnished_4.png build/infected_motion.png build/primordial_actions.png build/predador_actions.png build/monster_travel_directions.png build/monster_scale_gameplay.png build/operator_carbine_gameplay.png build/operator_downed.png build/operator_strafe_reload.png build/operator_knife_20.png build/operator_knife_44.png build/operator_knife_70.png build/hospital_quality_0.png build/hospital_quality_3.png build/environment_period_0.png build/environment_period_1.png build/environment_period_2.png build/advanced_environment_night.png build/environment_wet_materials.png build/environment_fire.png build/branding_loading.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+          cp build/Colapso-debug.apk "build/Colapso-$version.apk"
+          sha256sum "build/Colapso-$version.apk" >> build/SHA256SUMS.txt
+          gh release create "$tag" "build/Colapso-$version.apk" build/SHA256SUMS.txt build/gameplay.png build/operation_sector_2.png build/operation_sector_3.png build/boss_encounter.png build/herald_encounter.png build/character_lineup.png build/environment_destruction.png build/ui_menu.png build/ui_menu_wide.png build/ui_campaign.png build/ui_inventory.png build/ui_training.png build/ui_workshop.png build/ui_recovery.png build/ui_collection.png build/ui_dossier.png build/chapter_1.png build/chapter_2.png build/chapter_3.png build/chapter_4.png build/chapter_1_interior.png build/chapter_2_interior.png build/chapter_3_interior.png build/chapter_4_interior.png build/expanded_court.png build/expanded_room.png build/architecture_1.png build/architecture_2.png build/architecture_3.png build/architecture_4.png build/architecture_5.png build/alternate_route.png build/integrated_facility.png build/radial_facility.png build/field_objectives.png build/raster_interior.png build/themed_lab.png build/dynamic_shadows.png build/shadow_fallback.png build/world_1.png build/world_2.png build/world_3.png build/world_4.png build/photoreal_environment.png build/rendered_workshop.png build/furnished_1.png build/furnished_2.png build/furnished_3.png build/furnished_4.png build/infected_motion.png build/primordial_actions.png build/predador_actions.png build/monster_travel_directions.png build/monster_scale_gameplay.png build/operator_carbine_gameplay.png build/operator_downed.png build/operator_strafe_reload.png build/operator_knife_20.png build/operator_knife_44.png build/operator_knife_70.png build/hospital_quality_0.png build/hospital_quality_3.png build/environment_period_0.png build/environment_period_1.png build/environment_period_2.png build/advanced_environment_night.png build/environment_wet_materials.png build/environment_fire.png build/branding_loading.png build/benchmark.json build/balance.json assets/audio/generated/provenance.json build/art-provenance.json --target "$GITHUB_SHA" --title "COLAPSO ${version} - prototipo ${GITHUB_RUN_NUMBER}" --notes "APK de depuracao para testes. Arte e áudio provisórios; não é versão final." --prerelease --latest=false
+      - name: Verify exact published primary APK
+        if: steps.publish_release.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^config\/version="\([^"]*\)"$/\1/p' project.godot)"
+          mkdir -p /tmp/colapso-delivery
+          gh release download "dev-${version}-${GITHUB_RUN_ID}" --repo "$GITHUB_REPOSITORY" --pattern "Colapso-$version.apk" --dir /tmp/colapso-delivery
+          cmp "build/Colapso-debug.apk" "/tmp/colapso-delivery/Colapso-$version.apk"
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify "/tmp/colapso-delivery/Colapso-$version.apk"
+          echo "PASS published APK byte-for-byte identity"
       - name: Publish separately verified Vulkan experiment
         if: success()
         continue-on-error: true
@@ -680,6 +725,7 @@ jobs:
               echo "- Vulkan Lab: não validado; não usar arquivo parcial."
             fi
             echo "- Publicação em Releases: ${{ steps.publish_release.outcome }}."
+            if grep -Fq "PASS Android PackageManager install/update and private data preservation" /tmp/godot-android-install.log 2>/dev/null; then echo "- Instalação e atualização em Android virtual: aprovadas."; fi
             echo "- Os artefatos independem da permissão de publicação em Releases."
             if [ -s build/renderer_status.txt ]; then
               echo
