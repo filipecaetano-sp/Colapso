@@ -1224,7 +1224,7 @@ func _run() -> void:
 	var arsenal_path := "user://expanded_arsenal_test.cfg"
 	if FileAccess.file_exists(arsenal_path):
 		DirAccess.remove_absolute(arsenal_path)
-	if Weapons.DATA.size()!=8 or Profile.set_start_weapon(3,arsenal_path)==OK:
+	if Weapons.DATA.size()!=16 or Profile.set_start_weapon(3,arsenal_path)==OK or Profile.set_start_weapon(15,arsenal_path)==OK:
 		fail("new weapon lock")
 		return
 	if Profile.record(false,0,0,arsenal_path,[],[{"weapon":3,"tier":2}])!=OK or Weapons.unlocked(3,Profile.read(arsenal_path)):
@@ -1813,7 +1813,7 @@ func _run() -> void:
 			operator_art.update_art(0.25,Vector2.ZERO,heading_087)
 			animation.player.health = 0.0
 			animation.player.mark_downed()
-			if not operator_art.dead or not operator_art.operator_draws_full_body(false) or operator_art.operator_death_row!=gun_087 or animation.player.select_weapon(0):
+			if not operator_art.dead or not operator_art.operator_draws_full_body(false) or operator_art.operator_death_row!=posmod(gun_087,8) or animation.player.select_weapon(0):
 				fail("all weapons use locked terminal operator pose")
 				return
 			operator_art.update_art(0.31,Vector2.ZERO,-heading_087)
@@ -1821,7 +1821,7 @@ func _run() -> void:
 				fail("operator fall intermediate")
 				return
 			operator_art.update_art(0.35,Vector2.ZERO,-heading_087)
-			if operator_art.operator_render_column(false)!=21 or operator_art.operator_death_row!=gun_087 or not is_equal_approx(operator_art.fall,1.0):
+			if operator_art.operator_render_column(false)!=21 or operator_art.operator_death_row!=posmod(gun_087,8) or not is_equal_approx(operator_art.fall,1.0):
 				fail("operator persistent prone direction")
 				return
 			animation.player.health = 100.0
@@ -3175,6 +3175,27 @@ func _run() -> void:
 		return
 	sentinel_0972.queue_free()
 	print("PASS 0.97.2 third boss family and exact cross attack geometry")
+	if preload("res://systems/run_rules.gd").WEAPON_WEIGHTS.size()!=Weapons.DATA.size() or Weapons.DATA.size()!=16:
+		fail("expanded arsenal drop table coverage")
+		return
+	for gun_0973 in range(8,16):
+		var spec_0973 := Weapons.effective(gun_0973)
+		if Weapons.preview_texture(gun_0973)==null or Weapons.unlocked(gun_0973,{}):
+			fail("new gun preview and locked default")
+			return
+		if float(spec_0973["damage"])<=0.0 or float(spec_0973["range"])<=0.0:
+			fail("expanded weapon combat stats")
+			return
+	var fire_0973 := Weapons.effective(12)
+	Weapons.apply_mod(fire_0973,"frost",3)
+	if fire_0973["element"]!="fire" or Weapons.mod_compatible(12,"frost"):
+		fail("intrinsic element cannot be replaced")
+		return
+	Weapons.apply_mod(fire_0973,"fire",3)
+	if fire_0973["element_rank"]!=3:
+		fail("compatible intrinsic element upgrade")
+		return
+	print("PASS 0.97.3 sixteen weapons and intrinsic element compatibility")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

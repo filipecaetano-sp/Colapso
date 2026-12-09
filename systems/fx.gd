@@ -202,12 +202,12 @@ func muzzle_smoke(at: Vector2,direction: Vector2,weapon: int) -> void:
 	emit(at,direction,count,Color(0.55,0.56,0.53,0.35),42.0,0.23)
 	smoke(at,direction,0.65,15.0)
 
-func trace(a: Vector2,b: Vector2,width: float=1.8) -> void:
+func trace(a: Vector2,b: Vector2,width: float=1.8,tint: Color=Color(1,0.89,0.63)) -> void:
 	if a.distance_squared_to(b)<1.0:
 		return
 	if traces.size()>=MAX_TRACES:
 		traces.pop_front()
-	traces.append({"a":a,"b":b,"time":0.075,"width":clampf(width,0.8,3.0)})
+	traces.append({"a":a,"b":b,"time":0.075,"width":clampf(width,0.8,3.0),"tint":tint})
 	queue_redraw()
 func blood(at: Vector2,lethal: bool,force: Vector2=Vector2.ZERO) -> void:
 	var direction := force.normalized()
@@ -305,8 +305,9 @@ func _draw() -> void:
 			continue
 		var alpha := clampf(float(t["time"])/0.075,0.0,1.0)
 		var width := float(t["width"])
-		draw_line(t["a"],t["b"],Color(0.95,0.58,0.22,alpha*0.22),width+2.0,true)
-		draw_line(t["a"],t["b"],Color(1,0.89,0.63,alpha*0.8),width,true)
+		var tint: Color = t.get("tint",Color(1,0.89,0.63))
+		draw_line(t["a"],t["b"],Color(tint.darkened(0.20),alpha*0.22),width+2.0,true)
+		draw_line(t["a"],t["b"],Color(tint,alpha*0.8),width,true)
 	for b in blasts:
 		var phase: float = 1.0-float(b["time"])/0.55
 		var at: Vector2 = b["at"]

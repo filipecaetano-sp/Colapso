@@ -24,6 +24,7 @@ static func quality(grade: int,rng: RandomNumberGenerator) -> int:
 static func roll(grade: int,rng: RandomNumberGenerator) -> Dictionary:
 	var tier := quality(grade,rng)
 	if rng.randf()<0.52:
-		var index := rng.randi_range(0,Weapons.DATA.size()-1)
+		var highest := mini(Weapons.DATA.size()-1,7+clampi(grade,0,7)*2)
+		var index := rng.randi_range(0,highest)
 		return {"type":"weapon","index":index,"tier":tier,"name":Weapons.DATA[index]["name"]}
 	return {"type":"armor","slot":SLOTS[rng.randi_range(0,SLOTS.size()-1)],"tier":tier}

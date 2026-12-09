@@ -180,7 +180,7 @@ static func upgrade_weapon(index: int,path: String=PATH) -> Error:
 	data[key] = rank+1
 	return _save(data,path)
 static func upgrade_mod(index: int,id: String,path: String=PATH) -> Error:
-	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS:
+	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS or not Weapons.mod_compatible(index,id):
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
 	var rank := Weapons.mod_rank(data,index,id)
@@ -194,7 +194,7 @@ static func upgrade_mod(index: int,id: String,path: String=PATH) -> Error:
 	data["weapon_mod_"+str(index)+"_"+id] = rank+1
 	return _save(data,path)
 static func select_mod(index: int,id: String,path: String=PATH) -> Error:
-	if index<0 or index>=Weapons.DATA.size() or (id!="" and id not in Weapons.MOD_IDS):
+	if index<0 or index>=Weapons.DATA.size() or (id!="" and (id not in Weapons.MOD_IDS or not Weapons.mod_compatible(index,id))):
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
 	if not Weapons.unlocked(index,data) or (id!="" and Weapons.mod_rank(data,index,id)<=0):
@@ -204,7 +204,7 @@ static func select_mod(index: int,id: String,path: String=PATH) -> Error:
 	return _save(data,path)
 
 static func toggle_mod(index: int,id: String,path: String=PATH) -> Error:
-	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS:
+	if index<0 or index>=Weapons.DATA.size() or id not in Weapons.MOD_IDS or not Weapons.mod_compatible(index,id):
 		return ERR_INVALID_PARAMETER
 	var data := read(path)
 	if not Weapons.unlocked(index,data) or Weapons.mod_rank(data,index,id)<=0:

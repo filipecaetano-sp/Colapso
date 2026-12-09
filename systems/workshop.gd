@@ -84,6 +84,8 @@ func _refresh() -> void:
 	info.text = "Dano %.1f × %d · Recarga %.2fs · DPS ideal %.1f / a 250 px %.1f" % [spec["damage"],spec["pellets"],spec["reload"],Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))] if owned else "Arma bloqueada: extraia-a antes de modificar."
 	info.text += " · MÓDULOS %d/%d" % [choices.size(),limit] if owned else ""
 	for id in Weapons.MOD_IDS:
+		if not Weapons.mod_compatible(selected,id):
+			continue
 		var mod: Dictionary = Weapons.MOD_DATA[id]
 		var rank := Weapons.mod_rank(data,selected,id)
 		var panel := PanelContainer.new()

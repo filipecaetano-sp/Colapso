@@ -21,7 +21,7 @@ static func cash_drop_amount(kind: String,roll: float) -> int:
 const KNIFE_DAMAGE := 34.0
 const KNIFE_REACH := 64.0
 const KNIFE_COOLDOWN := 0.46
-const WEAPON_WEIGHTS := [0,30,24,20,12,7,5,2]
+const WEAPON_WEIGHTS := [0,30,24,20,12,7,5,2,6,5,4,3,3,2,2,2]
 const RARITY_WEIGHTS := [63,25,9,2.7,0.3]
 const ENEMIES := ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]
 const ENEMY_WEIGHTS := [

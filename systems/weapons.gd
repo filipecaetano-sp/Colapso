@@ -8,9 +8,17 @@ const DATA = [
 	{"name":"Revólver pesado","damage":72.0,"capacity":6,"interval":0.48,"reload":1.85,"range":590.0,"pellets":1,"spread":0.025,"reserve":48,"sound":"pistol","impact_force":240.0,"recoil":7.0,"kick":32.0,"muzzle":34.0,"trace_width":2.2,"pose":"handgun","preview":"revolver","reload_sound":"reload","family":0},
 	{"name":"Rifle de precisão","damage":125.0,"capacity":5,"interval":0.78,"reload":2.2,"range":950.0,"pellets":1,"spread":0.012,"reserve":35,"sound":"rifle_alt","impact_force":260.0,"recoil":9.0,"kick":40.0,"muzzle":49.0,"trace_width":2.3,"pose":"rifle","preview":"sniper","reload_sound":"reload_smg","family":1,"penetration":2,"retention":0.65},
 	{"name":"Metralhadora de apoio","damage":19.0,"capacity":64,"interval":0.11,"reload":3.2,"range":620.0,"pellets":1,"spread":0.095,"reserve":192,"sound":"smg","impact_force":125.0,"recoil":4.2,"kick":12.0,"muzzle":46.0,"trace_width":1.6,"pose":"rifle","preview":"lmg","reload_sound":"reload_smg","family":1},
-	{"name":"Rifle de pulso","damage":144.0,"capacity":4,"interval":1.15,"reload":2.6,"range":870.0,"pellets":1,"spread":0.016,"reserve":24,"sound":"rifle_alt","impact_force":240.0,"recoil":8.0,"kick":35.0,"muzzle":53.0,"trace_width":3.0,"pose":"rifle","preview":"rail","reload_sound":"reload_smg","family":1,"penetration":3,"retention":0.70}
+	{"name":"Rifle de pulso","damage":144.0,"capacity":4,"interval":1.15,"reload":2.6,"range":870.0,"pellets":1,"spread":0.016,"reserve":24,"sound":"rifle_alt","impact_force":240.0,"recoil":8.0,"kick":35.0,"muzzle":53.0,"trace_width":3.0,"pose":"rifle","preview":"rail","reload_sound":"reload_smg","family":1,"penetration":3,"retention":0.70},
+	{"name":"Pistola automática V-9","damage":17.0,"capacity":20,"interval":0.12,"reload":1.42,"range":460.0,"pellets":1,"spread":0.09,"reserve":140,"sound":"smg","impact_force":90.0,"recoil":3.2,"kick":10.0,"muzzle":33.0,"trace_width":1.4,"pose":"handgun","preview":"v9","reload_sound":"reload","family":0,"category":"Pistolas"},
+	{"name":"Escopeta de combate Brecha","damage":13.0,"capacity":9,"interval":0.48,"reload":2.5,"range":340.0,"pellets":8,"spread":0.28,"reserve":54,"sound":"shotgun","impact_force":70.0,"recoil":7.2,"kick":37.0,"muzzle":43.0,"trace_width":1.8,"pose":"shotgun","preview":"breach","reload_sound":"reload_shotgun","family":2,"category":"Escopetas"},
+	{"name":"Rifle de batalha M-42","damage":58.0,"capacity":15,"interval":0.36,"reload":2.1,"range":810.0,"pellets":1,"spread":0.022,"reserve":90,"sound":"rifle_alt","impact_force":200.0,"recoil":5.8,"kick":25.0,"muzzle":48.0,"trace_width":2.0,"pose":"rifle","preview":"m42","reload_sound":"reload_smg","family":1,"penetration":2,"retention":0.55,"category":"Rifles"},
+	{"name":"Metralhadora Bastion","damage":25.0,"capacity":90,"interval":0.145,"reload":4.1,"range":690.0,"pellets":1,"spread":0.085,"reserve":270,"sound":"smg","impact_force":150.0,"recoil":5.2,"kick":17.0,"muzzle":49.0,"trace_width":1.9,"pose":"rifle","preview":"bastion","reload_sound":"reload_smg","family":1,"category":"Metralhadoras"},
+	{"name":"Projetor Ígneo","damage":5.5,"capacity":60,"interval":0.14,"reload":3.0,"range":230.0,"pellets":5,"spread":0.26,"reserve":180,"sound":"smg","impact_force":18.0,"recoil":1.6,"kick":3.0,"muzzle":40.0,"trace_width":2.8,"pose":"rifle","preview":"igneo","reload_sound":"reload_smg","family":1,"category":"Elementais","mode":"cone","element":"fire","element_rank":2,"trace_tint":"#ff9a4d","no_casing":true},
+	{"name":"Carabina Voltaica","damage":36.0,"capacity":18,"interval":0.31,"reload":2.45,"range":580.0,"pellets":1,"spread":0.035,"reserve":90,"sound":"rifle_alt","impact_force":95.0,"recoil":3.1,"kick":9.0,"muzzle":44.0,"trace_width":2.4,"pose":"rifle","preview":"volta","reload_sound":"reload_smg","family":1,"category":"Energia","mode":"chain","chain_count":2,"chain_range":125.0,"chain_retention":0.58,"trace_tint":"#85ddff","no_casing":true},
+	{"name":"Lançador de impacto Atlas","damage":100.0,"capacity":4,"interval":1.1,"reload":3.1,"range":620.0,"pellets":1,"spread":0.025,"reserve":24,"sound":"shotgun","impact_force":155.0,"recoil":8.2,"kick":39.0,"muzzle":50.0,"trace_width":2.6,"pose":"rifle","preview":"atlas","reload_sound":"reload_shotgun","family":1,"category":"Lançadores","mode":"projectile","projectile_speed":460.0,"splash_radius":105.0,"trace_tint":"#ffca72"},
+	{"name":"Dispersor Boreal","damage":9.0,"capacity":24,"interval":0.32,"reload":2.5,"range":320.0,"pellets":5,"spread":0.18,"reserve":120,"sound":"rifle_alt","impact_force":45.0,"recoil":3.2,"kick":8.0,"muzzle":42.0,"trace_width":2.1,"pose":"shotgun","preview":"boreal","reload_sound":"reload_shotgun","family":2,"category":"Elementais","mode":"cone","element":"frost","element_rank":2,"trace_tint":"#91e5f5","no_casing":true}
 ]
-const ORIGINAL_PREVIEWS := {"lmg":preload("res://assets/art/preview_lmg.svg"),"rail":preload("res://assets/art/preview_rail.svg")}
+const ORIGINAL_PREVIEWS := {"lmg":preload("res://assets/art/preview_lmg.svg"),"rail":preload("res://assets/art/preview_rail.svg"),"v9":preload("res://assets/art/preview_v9.svg"),"breach":preload("res://assets/art/preview_breach.svg"),"m42":preload("res://assets/art/preview_m42.svg"),"bastion":preload("res://assets/art/preview_bastion.svg"),"igneo":preload("res://assets/art/preview_igneo.svg"),"volta":preload("res://assets/art/preview_volta.svg"),"atlas":preload("res://assets/art/preview_atlas.svg"),"boreal":preload("res://assets/art/preview_boreal.svg")}
 const FALLBACK_PREVIEWS := [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 
 static func preview_texture(index: int) -> Texture2D:
@@ -28,7 +36,21 @@ static func preview_texture(index: int) -> Texture2D:
 			return tex
 	return FALLBACK_PREVIEWS[int(spec["family"])]
 
+static func category(index: int) -> String:
+	var base := ["Pistolas","Submetralhadoras","Escopetas","Rifles","Pistolas","Precisão","Metralhadoras","Energia"]
+	return str(DATA[index].get("category",base[index] if index<base.size() else "Especial"))
+
+static func mod_compatible(index: int,id: String) -> bool:
+	if index<0 or index>=DATA.size():
+		return false
+	var innate := str(DATA[index].get("element",""))
+	return id not in ["fire","frost"] or innate.is_empty() or id==innate
+
 static func role_text(spec: Dictionary) -> String:
+	match str(spec.get("mode","direct")):
+		"chain": return "ARCO ELÉTRICO · ATÉ %d ALVOS ADICIONAIS" % int(spec["chain_count"])
+		"projectile": return "PROJÉTIL DE IMPACTO · EXPLOSÃO %d PX · BLOQUEADA POR COBERTURA" % int(spec["splash_radius"])
+		"cone": return "DISPERSÃO ELEMENTAL · %s" % ("QUEIMADURA" if spec.get("element","")=="fire" else "LENTIDÃO")
 	var limit := int(spec.get("penetration",1))
 	if limit>1:
 		return "PERFURA ATÉ %d ALVOS · %d%% DANO RETIDO" % [limit,roundi(float(spec.get("retention",1.0))*100.0)]
@@ -69,7 +91,7 @@ static func mod_selection(data: Dictionary,index: int) -> Array[String]:
 	var limit := slot_limit(int(data.get("weapon_tier_"+str(index),0)))
 	for value in raw:
 		var id := str(value)
-		if mod_rank(data,index,id)<=0 or id in result or result.size()>=limit:
+		if not mod_compatible(index,id) or mod_rank(data,index,id)<=0 or id in result or result.size()>=limit:
 			continue
 		if id in ["fire","frost"] and ("fire" in result or "frost" in result):
 			continue
@@ -100,8 +122,10 @@ static func apply_mod(spec: Dictionary,id: String,rank: int) -> void:
 			spec["recoil"] *= 1.0+0.04*rank
 			spec["kick"] *= 1.0+0.04*rank
 		"fire","frost":
-			spec["element"] = id
-			spec["element_rank"] = rank
+			var innate := str(spec.get("element",""))
+			if innate.is_empty() or innate==id:
+				spec["element"] = id
+				spec["element_rank"] = maxi(int(spec.get("element_rank",0)),rank)
 static func effective(index: int,tier: int=0,rank: int=0) -> Dictionary:
 	var spec: Dictionary = DATA[clampi(index,0,DATA.size()-1)].duplicate()
 	tier = clampi(tier,0,TIERS.size()-1)

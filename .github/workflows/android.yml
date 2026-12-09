@@ -304,7 +304,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout 60 godot --headless --path . --script res://tests/balance_test.gd 2>&1 | tee /tmp/godot-balance.log
-          grep -F "PASS 0.26 balance 4800 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
+          grep -F "PASS 0.26 balance 9600 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
           test -s build/balance.json
           if grep -E "SCRIPT ERROR|Parse Error|BALANCE FAILED" /tmp/godot-balance.log; then exit 1; fi
       - name: Measure CPU simulation with 8, 32 and 64 infectados

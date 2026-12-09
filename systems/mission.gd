@@ -401,6 +401,8 @@ var ability_button: Button
 var desktop_aim := false
 var corpses: Array[Dictionary] = []
 var pending_blasts: Array[Vector2] = []
+var player_projectiles: Array[Dictionary] = []
+const MAX_PLAYER_PROJECTILES := 8
 var glow: PointLight2D
 var flash_left := 0.0
 var recovered: Array[String] = []
@@ -710,6 +712,7 @@ func _physics_process(delta: float) -> void:
 				_damage(enemy,burn,Vector2.ZERO,true)
 			if not enemy.dead:
 				enemy.advance(delta)
+	_advance_player_projectiles(delta)
 	projectiles.advance(delta,player)
 	_collect()
 	_collect_cache()
@@ -1344,16 +1347,135 @@ func _bullet_ray(origin: Vector2,end: Vector2,excluded: Array[RID]) -> Dictionar
 		return hit
 	return {}
 
+# All secondary effects resolve against the pre-hit world and use the same
+# damage/loot path as ordinary shots. Cover is authoritative.
+func _weapon_link_clear(a: Vector2,b: Vector2) -> bool:
+	return get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(a,b,1)).is_empty()
+
+func _weapon_trace(a: Vector2,b: Vector2,spec: Dictionary) -> void:
+	if spec.has("trace_tint"):
+		fx.trace(a,b,float(spec["trace_width"]),Color(str(spec["trace_tint"])))
+	else:
+		fx.trace(a,b,float(spec["trace_width"]))
+
+func _extend_electric_hits(hits: Dictionary,spec: Dictionary) -> void:
+	if hits.is_empty():
+		return
+	var first = hits.keys()[0]
+	if not is_instance_valid(first) or not enemies.has(first):
+		return
+	var source = first
+	var strength := 1.0
+	var base: float = float(hits[first]["damage"])
+	for hop in range(clampi(int(spec.get("chain_count",0)),0,3)):
+		var nearest = null
+		var best := pow(float(spec["chain_range"]),2)
+		for candidate in enemies:
+			if not is_instance_valid(candidate) or candidate.dead or hits.has(candidate):
+				continue
+			var distance: float = source.position.distance_squared_to(candidate.position)
+			if distance<best and _weapon_link_clear(source.position,candidate.position):
+				best = distance
+				nearest = candidate
+		if nearest==null:
+			break
+		strength *= float(spec["chain_retention"])
+		var direction: Vector2 = source.position.direction_to(nearest.position)
+		hits[nearest] = {"damage":base*strength,"force":direction*float(spec["impact_force"])*strength,"at":nearest.position,"direction":direction}
+		_weapon_trace(source.position,nearest.position,spec)
+		source = nearest
+
+func _resolve_weapon_hits(hits: Dictionary,spec: Dictionary) -> void:
+	for target in hits:
+		if not is_instance_valid(target):
+			continue
+		var entry: Dictionary = hits[target]
+		if enemies.has(target):
+			_damage(target,float(entry["damage"]),entry["force"])
+			feedback_layer.notify_hit(target.dead)
+			if not target.dead and spec.has("element"):
+				target.apply_element(str(spec["element"]),int(spec["element_rank"]))
+				var element_tint := Color("#ff964a") if spec["element"]=="fire" else Color("#8ad7ef")
+				fx.emit(entry["at"],entry["direction"],4,element_tint,85.0,0.24)
+		else:
+			var material: String = level.material_of(target)
+			_hit_prop(target,float(entry["damage"]),entry["force"])
+			fx.material_impact(entry["at"],-entry["direction"],material)
+			sound.play_material_impact(material,entry["at"])
+
+func _player_projectile_impact(at: Vector2,direction: Vector2,spec: Dictionary,damage_scale: float,direct: Object) -> void:
+	var hits := {}
+	var radius := float(spec["splash_radius"])
+	for enemy in enemies:
+		if not is_instance_valid(enemy) or enemy.dead:
+			continue
+		var distance: float = enemy.position.distance_to(at)
+		if enemy!=direct and (distance>radius or not _weapon_link_clear(at,enemy.position)):
+			continue
+		var factor := 1.0 if enemy==direct else lerpf(1.0,0.35,clampf(distance/radius,0.0,1.0))
+		var heading: Vector2 = at.direction_to(enemy.position) if distance>0.01 else direction
+		hits[enemy] = {"damage":float(spec["damage"])*damage_scale*factor,"force":heading*float(spec["impact_force"])*factor,"at":enemy.position,"direction":heading}
+	# Snapshot scenery exposure too. Destruction cannot expose a second
+	# target during the same blast.
+	for body in level.damageables:
+		if not is_instance_valid(body):
+			continue
+		var distance: float = at.distance_to(body.position)
+		if body!=direct and distance>radius:
+			continue
+		var cover := get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,body.position,1))
+		if body!=direct and not cover.is_empty() and cover.get("collider")!=body:
+			continue
+		var factor := 1.0 if body==direct else lerpf(0.65,0.25,clampf(distance/radius,0.0,1.0))
+		var heading: Vector2 = at.direction_to(body.position)
+		hits[body] = {"damage":float(spec["damage"])*damage_scale*factor,"force":heading*float(spec["impact_force"])*factor,"at":body.position,"direction":heading}
+	fx.blast(at)
+	sound.play_at("explosion",at,-8)
+	_resolve_weapon_hits(hits,spec)
+
+func _advance_player_projectiles(delta: float) -> void:
+	for i in range(player_projectiles.size()-1,-1,-1):
+		var projectile: Dictionary = player_projectiles[i]
+		var spec: Dictionary = projectile["spec"]
+		var start: Vector2 = projectile["at"]
+		var direction: Vector2 = projectile["direction"]
+		var travel := minf(float(projectile["remaining"]),float(spec["projectile_speed"])*maxf(delta,0.0))
+		if travel<=0.0:
+			continue
+		var end := start+direction*travel
+		var excluded: Array[RID] = [player.get_rid()]
+		var hit := _bullet_ray(start,end,excluded)
+		if not hit.is_empty():
+			end = hit["position"]
+		_weapon_trace(start,end,spec)
+		projectile["remaining"] = float(projectile["remaining"])-travel
+		if not hit.is_empty() or float(projectile["remaining"])<=0.001:
+			player_projectiles.remove_at(i)
+			# Move the blast just to the near side of a solid impact.
+			var at := end-direction*minf(2.0,start.distance_to(end))
+			_player_projectile_impact(at,direction,spec,float(projectile["damage_scale"]),hit.get("collider"))
+		else:
+			projectile["at"] = end
+
 func shoot() -> bool:
-	if state!="active" or not player.consume_shot():
+	if state!="active":
 		return false
 	var spec: Dictionary = player.weapon_spec()
+	if spec.get("mode","direct")=="projectile" and player_projectiles.size()>=MAX_PLAYER_PROJECTILES:
+		return false
+	if not player.consume_shot():
+		return false
 	var premium := int(premium_rounds.get(player.weapon,0))>0
 	if premium:
 		premium_rounds[player.weapon] = int(premium_rounds[player.weapon])-1
 	var damage_scale := PREMIUM_MULTIPLIER if premium else 1.0
 	var origin: Vector2 = player.position
 	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
+	if spec.get("mode","direct")=="projectile":
+		var direction: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
+		player_projectiles.append({"at":origin,"direction":direction,"remaining":float(spec["range"]),"spec":spec.duplicate(),"damage_scale":damage_scale})
+		_weapon_muzzle_feedback(origin,visual_muzzle,spec)
+		return true
 	var hits: Dictionary = {}
 	# Resolve all pellets against the same pre-shot world. Apply one combined
 	# hit per target, preventing pellet-order artifacts and repeated stagger.
@@ -1388,31 +1510,22 @@ func shoot() -> bool:
 		# Ray starts at the actor for collision safety; visual trace begins at
 		# muzzle distance along the ray, never beyond a close obstruction.
 		var trace_start: Vector2 = origin+dir*minf(float(spec["muzzle"]),origin.distance_to(end))
-		fx.trace(trace_start,end,float(spec["trace_width"]))
-	for target in hits:
-		if not is_instance_valid(target):
-			continue
-		var entry: Dictionary = hits[target]
-		if enemies.has(target):
-			_damage(target,float(entry["damage"]),entry["force"])
-			feedback_layer.notify_hit(target.dead)
-			if not target.dead and spec.has("element"):
-				target.apply_element(str(spec["element"]),int(spec["element_rank"]))
-				var element_tint := Color("#ff964a") if spec["element"]=="fire" else Color("#8ad7ef")
-				fx.emit(entry["at"],entry["direction"],4,element_tint,85.0,0.24)
-		else:
-			var material: String = level.material_of(target)
-			_hit_prop(target,float(entry["damage"]),entry["force"])
-			fx.material_impact(entry["at"],-entry["direction"],material)
-			sound.play_material_impact(material,entry["at"])
+		_weapon_trace(trace_start,end,spec)
+	if spec.get("mode","direct")=="chain":
+		_extend_electric_hits(hits,spec)
+	_resolve_weapon_hits(hits,spec)
+	_weapon_muzzle_feedback(origin,visual_muzzle,spec)
+	return true
+
+func _weapon_muzzle_feedback(origin: Vector2,visual_muzzle: Vector2,spec: Dictionary) -> void:
 	var safe_casing: Vector2 = fx.clipped_endpoint(origin,origin+player.facing*10.0)
 	var safe_muzzle: Vector2 = fx.clipped_endpoint(origin,visual_muzzle)
-	fx.casing(safe_casing,player.facing.orthogonal())
+	if not bool(spec.get("no_casing",false)):
+		fx.casing(safe_casing,player.facing.orthogonal())
 	fx.muzzle_smoke(safe_muzzle,player.facing,int(spec["family"]))
 	glow.position = safe_muzzle-origin
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
-	return true
 func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=false) -> void:
 	if not is_instance_valid(enemy) or enemy.dead:
 		return

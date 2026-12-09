@@ -111,7 +111,7 @@ func _refresh() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		_label(info,str(spec["name"])+"  +"+str(rank),22,Weapons.COLORS[tier])
-		_label(info,Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
+		_label(info,Weapons.category(i)+" · "+Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
 		_label(info,"Dano %.1f × %d  |  %.1f tiros/s  |  Recarga %.2fs" % [spec["damage"],spec["pellets"],1.0/float(spec["interval"]),spec["reload"]],16)
 		_label(info,"DPS sustentado ideal: %.1f · 250 px: %.1f" % [Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))],15,UI.MUTED)
 		var role := Weapons.role_text(spec)
