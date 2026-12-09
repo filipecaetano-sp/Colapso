@@ -7,6 +7,7 @@ var started := 0
 var remote_id := 0
 var initial := Vector2.ZERO
 var shot_observed := false
+var observed_ping := false
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -68,7 +69,7 @@ func _tick() -> void:
 			if at.x>initial.x+45.0 and lobby.net_state.combat.kills>=1 and int(lobby.net_state.combat.weapons[remote_id]["mag"])<State.Combat.MAG:
 				phase = 4
 		elif phase==4 and lobby.room_active:
-			if Time.get_ticks_msec()-started>2000:
+			if Time.get_ticks_msec()-started>3000:
 				lobby._stop_room()
 				phase = 2
 		elif phase==2 and lobby.members.size()==1:
@@ -98,7 +99,13 @@ func _tick() -> void:
 					phase = 3
 			else:
 				_fail("room stopped before snapshot observed")
+		elif phase==3 and lobby.room_active:
+			observed_ping = observed_ping or lobby.link.ping_ms>=0.0
 		elif phase==3 and not lobby.room_active:
+			if not observed_ping:
+				_fail("missing ping echo")
+				return
+			print("PASS 0.99.6 real compact transport and ping echo")
 			print("PASS cooperative ENet client handshake, snapshot and return to lobby")
 			lobby._disconnect()
 			quit()

@@ -37,6 +37,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-26 | Missões cooperativas | Sinalizadores, zona de extração, indicador de aliado abatido/reanimação, seleção de missão e feedback de objetivos | PENDENTE | protótipo funcional com marcadores; preservar sprites aprovados |
 
+| ART-27 | Rede | Indicadores de ping, estado degradado, desconexão e futura reconexão | PARCIAL | diagnóstico textual funcional, arte final posterior |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.

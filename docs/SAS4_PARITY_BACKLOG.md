@@ -106,3 +106,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.5 — Session 10C: LAN shared objectives and revival
 0.99.4 CI passed 48388157855; 0.99.3 failed and superseded. Host-selectable survival and Operation Signal, three relay zones plus team extraction, authoritative hold-to-revive, one revive per operator, stale input and range checks, 40 HP, adjusted remaining wave quota on departure, all-down loss precedence. Protocol 3, bounded snapshot fields, HUD feedback; existing simple arena, no campaign integration, internet hosting or persistent economy. New deterministic tests authored; CI and device validation pending. ART-26 pending. Next 10D stability, then online dedicated architecture.
+
+## 0.99.6 — Session 10D: compact LAN transport and link stability
+0.99.5 CI passed. Protocol 4, 240-byte maximum snapshot payload, full snapshots at 20 Hz, validated exact binary layout, ping and sequence gap HUD, stale connection watchdog, reliable reload fallback and control cleanup. 2000 deterministic packet mutations plus truncation, limits, roundtrip and real ENet ping test. No prediction/reconciliation beyond interpolation and large correction snap, no automatic reconnection or actual Internet deployment. CI and Android validation pending. ART-27 pending. Next: dedicated server architecture.

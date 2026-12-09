@@ -6,6 +6,8 @@ const Atlas = preload("res://systems/ui_atlas.gd")
 const Branding = preload("res://systems/branding.gd")
 const NetState = preload("res://systems/coop_state.gd")
 const Room = preload("res://systems/coop_room.gd")
+const Codec = preload("res://systems/coop_codec.gd")
+const Link = preload("res://systems/coop_link.gd")
 const PORT := 24560
 const MAX_PLAYERS := 4
 var members: Dictionary = {}
@@ -32,6 +34,10 @@ var last_snapshot_seq := -1
 var room_active := false
 var ready_cooldown: Dictionary = {}
 var mission_picker: OptionButton
+var link := Link.new()
+var peer_seen: Dictionary = {}
+var ping_rate: Dictionary = {}
+var reload_rate: Dictionary = {}
 
 func _ready() -> void:
 	theme = UI.build()
@@ -171,6 +177,9 @@ func _peer_left(id: int) -> void:
 	if multiplayer.is_server() and peer != null:
 		pending.erase(id)
 		ready_cooldown.erase(id)
+		peer_seen.erase(id)
+		ping_rate.erase(id)
+		reload_rate.erase(id)
 		members.erase(id)
 		if room_active:
 			net_state.remove(id)
@@ -265,6 +274,12 @@ func _enter_room(generation: int,initial: Dictionary) -> void:
 	snapshot_seq = 0
 	last_snapshot_seq = -1
 	room_active = true
+	link.reset(Time.get_ticks_msec())
+	peer_seen.clear()
+	ping_rate.clear()
+	reload_rate.clear()
+	for id in members:
+		peer_seen[id] = Time.get_ticks_msec()
 	lobby_view.hide()
 	room = Room.new()
 	room.local_id = multiplayer.get_unique_id()
@@ -295,7 +310,12 @@ func _end_room(generation: int) -> void:
 
 func _clear_room() -> void:
 	room_active = false
+	peer_seen.clear()
+	ping_rate.clear()
+	reload_rate.clear()
 	if is_instance_valid(room):
+		room.controls.enabled = false
+		room.controls.reset()
 		room.hide()
 		room.queue_free()
 	room = null
@@ -307,15 +327,47 @@ func _clear_room() -> void:
 func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool,interact: bool) -> void:
 	if not room_active or not multiplayer.is_server() or generation!=session_id:
 		return
-	net_state.accept(multiplayer.get_remote_sender_id(),number,direction,aim,fire,reload,interact)
+	var sender := multiplayer.get_remote_sender_id()
+	if net_state.accept(sender,number,direction,aim,fire,reload,interact):
+		peer_seen[sender] = Time.get_ticks_msec()
 
 @rpc("authority","call_remote","unreliable_ordered")
-func _state_packet(generation: int,number: int,snapshot: Dictionary,combat_snapshot: Dictionary) -> void:
-	if not room_active or generation!=session_id or number<=last_snapshot_seq or not NetState.valid_snapshot(snapshot) or not NetState.Combat.valid_snapshot(combat_snapshot):
+func _state_packet(generation: int,number: int,packet: PackedByteArray) -> void:
+	if not room_active or generation!=session_id or number<=last_snapshot_seq:
+		return
+	var decoded := Codec.decode(packet)
+	if decoded.is_empty() or not decoded["players"].has(multiplayer.get_unique_id()) or not link.observe(number,packet.size(),Time.get_ticks_msec()):
 		return
 	last_snapshot_seq = number
-	room.apply_snapshot(snapshot)
-	room.apply_combat(combat_snapshot)
+	room.apply_snapshot(decoded["players"])
+	room.apply_combat(decoded["combat"])
+
+@rpc("any_peer","call_remote","unreliable")
+func _ping(generation: int,stamp: int) -> void:
+	if not room_active or not multiplayer.is_server() or generation!=session_id:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var now := Time.get_ticks_msec()
+	if not members.has(id) or stamp<0 or now-int(ping_rate.get(id,-1000))<500:
+		return
+	ping_rate[id] = now
+	_pong.rpc_id(id,generation,stamp)
+
+@rpc("authority","call_remote","unreliable")
+func _pong(generation: int,stamp: int) -> void:
+	if room_active and generation==session_id:
+		link.pong(stamp,Time.get_ticks_msec())
+
+@rpc("any_peer","call_remote","reliable")
+func _reload_request(generation: int) -> void:
+	if not room_active or not multiplayer.is_server() or generation!=session_id or net_state.combat.result!=0:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var now := Time.get_ticks_msec()
+	if not members.has(id) or now-int(reload_rate.get(id,-1000))<250:
+		return
+	reload_rate[id] = now
+	net_state.combat.begin_reload(id)
 
 func _physics_process(delta: float) -> void:
 	if peer==null:
@@ -328,6 +380,22 @@ func _physics_process(delta: float) -> void:
 				_refresh("Conexão sem validação encerrada.")
 	if not room_active:
 		return
+	var now := Time.get_ticks_msec()
+	if multiplayer.is_server():
+		for id in peer_seen.keys():
+			if id!=1 and now-int(peer_seen[id])>Link.PEER_TIMEOUT_MS:
+				peer_seen.erase(id)
+				peer.disconnect_peer(id)
+				if not room_active:
+					return
+	else:
+		if link.timed_out(now):
+			_failed()
+			return
+		if link.should_ping(now):
+			_ping.rpc_id(1,session_id,link.start_ping(now))
+		room.network_ping = link.ping_ms
+		room.network_gaps = link.gap_percent()
 	input_clock += delta
 	if input_clock>=NetState.INPUT_PERIOD:
 		input_clock = fmod(input_clock,NetState.INPUT_PERIOD)
@@ -341,6 +409,8 @@ func _physics_process(delta: float) -> void:
 			net_state.accept(1,sequence,direction,aim,fire,reload,interact)
 		else:
 			_input_packet.rpc_id(1,session_id,sequence,direction,aim,fire,reload,interact)
+			if reload:
+				_reload_request.rpc_id(1,session_id)
 	if multiplayer.is_server():
 		net_state.step(delta)
 		snapshot_clock += delta
@@ -351,7 +421,10 @@ func _physics_process(delta: float) -> void:
 			var combat_snapshot: Dictionary = net_state.combat.snapshot()
 			room.apply_snapshot(snapshot)
 			room.apply_combat(combat_snapshot)
-			_state_packet.rpc(session_id,snapshot_seq,snapshot,combat_snapshot)
+			var packet := Codec.encode(snapshot,combat_snapshot)
+			if not packet.is_empty():
+				room.network_payload = packet.size()
+				_state_packet.rpc(session_id,snapshot_seq,packet)
 
 func _disconnect() -> void:
 	_close_peer()

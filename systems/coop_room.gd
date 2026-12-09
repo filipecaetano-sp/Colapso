@@ -21,6 +21,11 @@ var local_id := 1
 var status: Label
 var leave: Button
 var snapshot_age := 0.0
+var network_ping := -1.0
+var network_gaps := 0.0
+var network_payload := 0
+var network_label: Label
+var hud_clock := 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,6 +63,11 @@ func _ready() -> void:
 	objective_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	objective_label.offset_top = 67
 	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	network_label = Label.new()
+	network_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	network_label.add_theme_font_size_override("font_size",14)
+	add_child(network_label)
+	network_label.position = Vector2(24,91)
 func interacting() -> bool:
 	return is_instance_valid(interact_button) and (interact_button.button_pressed or Input.is_physical_key_pressed(KEY_E))
 func movement() -> Vector2:
@@ -109,6 +119,8 @@ func apply_snapshot(data: Dictionary) -> void:
 	for id in displayed.keys():
 		if not targets.has(id):
 			displayed.erase(id)
+			shot_seen.erase(id)
+			traces.erase(id)
 	for id in targets:
 		if not displayed.has(id):
 			displayed[id] = targets[id][0]
@@ -117,8 +129,14 @@ func _process(delta: float) -> void:
 	for id in targets:
 		var current: Vector2 = displayed[id]
 		var next: Vector2 = targets[id][0]
-		displayed[id] = current.lerp(next,1.0-exp(-delta*20.0))
+		displayed[id] = next if current.distance_squared_to(next)>150.0*150.0 else current.lerp(next,1.0-exp(-delta*20.0))
 	_update_combat_view(delta)
+	hud_clock += delta
+	if hud_clock>=0.2:
+		hud_clock = fmod(hud_clock,0.2)
+		network_label.text = ("HOST · %d bytes/estado" % network_payload) if local_id==1 else ("PING %s · LACUNAS %.1f%%" % [str(roundi(network_ping))+" ms" if network_ping>=0.0 else "—",network_gaps])
+		if snapshot_age>0.8:
+			network_label.text += " · conexão instável"
 	queue_redraw()
 func _update_combat_view(delta: float) -> void:
 	arena_scale = maxf(0.05,minf((size.x-60.0)/State.WORLD.size.x,(size.y-180.0)/State.WORLD.size.y))

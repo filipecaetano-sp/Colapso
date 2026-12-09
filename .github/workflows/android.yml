@@ -187,7 +187,7 @@ jobs:
           export COLAPSO_REQUIRE_SURVIVOR=1
           export COLAPSO_REQUIRE_OPERATOR=1
           # Fail immediately on invalid scripts rather than waiting for a timed-out SceneTree.
-          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd systems/coop_state.gd systems/coop_combat.gd systems/coop_room.gd tests/coop_network_test.gd tests/coop_combat_test.gd systems/infected_roles.gd systems/elite_traits.gd systems/armor_models.gd systems/class_abilities.gd systems/masteries.gd systems/field_contracts.gd systems/exterior_sites.gd systems/expansion_plans.gd systems/world_plans.gd systems/field_objectives.gd systems/difficulty.gd systems/challenges.gd systems/special_encounter.gd systems/daily_challenge.gd systems/challenge_menu.gd systems/events.gd systems/events_menu.gd systems/survival_director.gd systems/campaign.gd systems/campaign_menu.gd systems/level.gd systems/classes.gd systems/training.gd systems/boss.gd systems/weapons.gd systems/profile.gd systems/player.gd systems/loot.gd systems/items.gd systems/recovery.gd systems/collection.gd systems/inventory.gd systems/workshop.gd systems/command_dossier.gd systems/tactical_gear.gd systems/hud_touch_button.gd systems/fx.gd systems/tactical_map.gd tests/slice_test.gd tests/balance_test.gd tests/renderer_benchmark.gd; do
+          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd systems/coop_state.gd systems/coop_combat.gd systems/coop_codec.gd systems/coop_link.gd tests/coop_codec_test.gd systems/coop_room.gd tests/coop_network_test.gd tests/coop_combat_test.gd systems/infected_roles.gd systems/elite_traits.gd systems/armor_models.gd systems/class_abilities.gd systems/masteries.gd systems/field_contracts.gd systems/exterior_sites.gd systems/expansion_plans.gd systems/world_plans.gd systems/field_objectives.gd systems/difficulty.gd systems/challenges.gd systems/special_encounter.gd systems/daily_challenge.gd systems/challenge_menu.gd systems/events.gd systems/events_menu.gd systems/survival_director.gd systems/campaign.gd systems/campaign_menu.gd systems/level.gd systems/classes.gd systems/training.gd systems/boss.gd systems/weapons.gd systems/profile.gd systems/player.gd systems/loot.gd systems/items.gd systems/recovery.gd systems/collection.gd systems/inventory.gd systems/workshop.gd systems/command_dossier.gd systems/tactical_gear.gd systems/hud_touch_button.gd systems/fx.gd systems/tactical_map.gd tests/slice_test.gd tests/balance_test.gd tests/renderer_benchmark.gd; do
             echo "Checking $script" | tee -a /tmp/godot-parse.log
             timeout 30 godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
             if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
@@ -327,6 +327,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          timeout 30 godot --headless --path . --script res://tests/coop_codec_test.gd 2>&1 | tee /tmp/coop-codec.log
+          grep -F "PASS 0.99.6 240-byte full snapshots, 2000 mutations, gap tracking and timeout" /tmp/coop-codec.log
+          if grep -E "SCRIPT ERROR|Parse Error|COOP CODEC FAILED" /tmp/coop-codec.log; then exit 1; fi
           timeout 30 godot --headless --path . --script res://tests/coop_combat_test.gd 2>&1 | tee /tmp/coop-combat.log
           grep -F "PASS 0.99.4 authoritative combat, ammo, cadence, damage, defeat and victory" /tmp/coop-combat.log
           grep -F "PASS 0.99.5 shared relay objectives, squad scaling, bounded revive and extraction" /tmp/coop-combat.log
@@ -343,6 +346,7 @@ jobs:
           wait "$server_pid"
           grep -F "PASS cooperative ENet host authority, remote movement, room end and disconnect" /tmp/coop-host.log
           grep -F "PASS cooperative ENet client handshake, snapshot and return to lobby" /tmp/coop-client.log
+          grep -F "PASS 0.99.6 real compact transport and ping echo" /tmp/coop-client.log
           if grep -E "SCRIPT ERROR|Parse Error|COOP FAILED" /tmp/coop-host.log /tmp/coop-client.log; then exit 1; fi
       - name: Validate weapon balance and survival economy
         shell: bash
