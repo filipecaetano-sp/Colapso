@@ -2272,7 +2272,7 @@ func finish(won: bool) -> void:
 		return
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage,difficulty_id)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage,difficulty_id,int(field_contracts.completed_count) if is_instance_valid(field_contracts) else 0)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if saved:
 		var mastery_reward := Masteries.bank(previous,player.mastery_usage)

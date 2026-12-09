@@ -27,6 +27,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-21 | Rotação diária e contratos regionais | Cartão diário, quatro emblemas de modificadores, terminal médico, carga apreendida e sinal ferroviário | PENDENTE | reaproveitamento provisório do tema e terminal existente; preservar o atlas HD |
 
+| ART-22 | Eventos e conquistas | Oito emblemas semanais, oito medalhas permanentes, central de eventos, animação de resgate e estados | PENDENTE | menu funcional no tema aprovado; não reduzir qualidade nem usar arte proprietária |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.

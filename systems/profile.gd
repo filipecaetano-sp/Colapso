@@ -10,6 +10,7 @@ const Masteries = preload("res://systems/masteries.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
 const Daily = preload("res://systems/daily_challenge.gd")
+const Events = preload("res://systems/events.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -32,6 +33,16 @@ static func read(path: String = PATH) -> Dictionary:
 		var daily_key := "challenge_daily_time_"+str(id)
 		var stored_time := float(cfg.get_value("challenges",daily_key,0.0))
 		data[daily_key] = maxf(0.0,stored_time) if is_finite(stored_time) else 0.0
+	data["event_week"] = maxi(-1,int(cfg.get_value("events","event_week",-1)))
+	data["event_weeks_completed"] = maxi(0,int(cfg.get_value("events","event_weeks_completed",0)))
+	for event_id in Events.TASKS:
+		var progress_key := Events.progress_key(event_id)
+		var claim_key := Events.claim_key(event_id)
+		data[progress_key] = clampi(int(cfg.get_value("events",progress_key,0)),0,int(Events.TASKS[event_id]["goal"]))
+		data[claim_key] = bool(cfg.get_value("events",claim_key,false))
+	for event_id in Events.MILESTONES:
+		var milestone_key := Events.milestone_key(event_id)
+		data[milestone_key] = bool(cfg.get_value("events",milestone_key,false))
 	for challenge in Challenges.IDS:
 		for id in Difficulty.IDS:
 			for field in ["waves","wins","time"]:
@@ -120,7 +131,7 @@ static func reset_training(id: String,path: String=PATH) -> Error:
 		data["skill_"+id+"_"+skill] = 0
 	return _save(data,path)
 
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[],mastery_usage: Dictionary={},difficulty_id: String="normal") -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[],mastery_usage: Dictionary={},difficulty_id: String="normal",field_contract_count: int=0) -> Error:
 	var data := read(path)
 	var run_difficulty := Difficulty.valid(difficulty_id)
 	data["runs"] += 1
@@ -196,6 +207,7 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 					data[key] = tier
 				else:
 					data["parts"] += 1+int(tier)
+	Events.advance(data,Events.week(Daily.today()),{"kills":maxi(0,kills),"extract":int(won),"waves":maxi(0,completed_waves),"contracts":clampi(field_contract_count,0,3) if won else 0,"bosses":int(won and bosses>0)+banked_elites,"hard_extract":int(won and run_difficulty!="normal")})
 	return _save(data,path)
 static func spend_revive(path: String=PATH) -> Error:
 	var data := read(path)
@@ -466,6 +478,7 @@ static func record_challenge(id: String,difficulty: String,waves: int,seconds: f
 		data[wins_key] = int(data[wins_key])+1
 		if float(data[time_key])<=0.0 or seconds<float(data[time_key]):
 			data[time_key] = seconds
+		Events.advance(data,Events.week(Daily.today()),{"challenges":1})
 	return _save(data,path)
 # One daily reward across all difficulties; never touches standard challenge records.
 static func record_daily(day: int,difficulty: String,waves: int,seconds: float,health: float,won: bool,path: String=PATH) -> Error:
@@ -480,6 +493,7 @@ static func record_daily(day: int,difficulty: String,waves: int,seconds: float,h
 	if Daily.claimable(day,last):
 		data["challenge_daily_claimed_day"] = day
 		data["challenge_daily_days"] += 1
+		Events.advance(data,Events.week(day),{"daily":1})
 		for id in Difficulty.IDS:
 			data["challenge_daily_time_"+str(id)] = 0.0
 		for currency in Daily.REWARD:
@@ -488,6 +502,17 @@ static func record_daily(day: int,difficulty: String,waves: int,seconds: float,h
 	var time_key := "challenge_daily_time_"+difficulty
 	if float(data[time_key])<=0.0 or seconds<float(data[time_key]):
 		data[time_key] = seconds
+	return _save(data,path)
+static func claim_event(id: String,path: String=PATH,day: int=-1) -> Error:
+	var data := read(path)
+	var week_id := Events.week(Daily.today() if day<0 else day)
+	if not Events.claim(data,week_id,id):
+		return ERR_UNAVAILABLE
+	return _save(data,path)
+static func claim_milestone(id: String,path: String=PATH) -> Error:
+	var data := read(path)
+	if not Events.claim_milestone(data,id):
+		return ERR_UNAVAILABLE
 	return _save(data,path)
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
@@ -505,6 +530,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 			section = "masteries"
 		if key.begins_with("challenge_"):
 			section = "challenges"
+		if key.begins_with("event_"):
+			section = "events"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

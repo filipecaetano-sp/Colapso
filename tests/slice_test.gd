@@ -1745,6 +1745,30 @@ func _run() -> void:
 			return
 	contract_fixture_0990.free()
 	print("PASS 0.99.0 daily scene snapshot and regional contract guards")
+	var event_path_0991 := "user://event_menu_0991.cfg"
+	DirAccess.remove_absolute(event_path_0991)
+	if Profile.record(true,0,0,event_path_0991)!=OK:
+		fail("event menu fixture save")
+		return
+	var event_menu_0991 = load("res://scenes/events.tscn").instantiate()
+	event_menu_0991.profile_path = event_path_0991
+	root.add_child(event_menu_0991)
+	await process_frame
+	var milestone_button_0991 = event_menu_0991.find_child("Milestone_first_extract",true,false)
+	var locked_button_0991 = event_menu_0991.find_child("Milestone_veteran",true,false)
+	if not is_instance_valid(milestone_button_0991) or milestone_button_0991.disabled or not is_instance_valid(locked_button_0991) or not locked_button_0991.disabled:
+		fail("event menu eligibility")
+		return
+	milestone_button_0991.pressed.emit()
+	await process_frame
+	var claimed_button_0991 = event_menu_0991.find_child("Milestone_first_extract",true,false)
+	if not is_instance_valid(claimed_button_0991) or not claimed_button_0991.disabled or not bool(Profile.read(event_path_0991)["event_milestone_first_extract"]):
+		fail("event menu claim and refresh")
+		return
+	event_menu_0991.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(event_path_0991)
+	print("PASS 0.99.1 event menu eligibility, claim and refresh")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

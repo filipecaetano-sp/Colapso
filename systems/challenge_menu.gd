@@ -26,6 +26,7 @@ func _ready() -> void:
 	var data := Profile.read()
 	var difficulty: String = data["difficulty_id"]
 	_label(top,Difficulty.title(difficulty).to_upper(),20,Color("#dfba79"))
+	_button(top,"EVENTOS","events")
 	_label(page,"Desafios sem reviver. Recompensas únicas por dificuldade; recordes separados.",18,Color("#a9b7c5"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

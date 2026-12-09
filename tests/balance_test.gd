@@ -7,6 +7,7 @@ const Classes = preload("res://systems/classes.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
 const Challenges = preload("res://systems/challenges.gd")
 const Daily = preload("res://systems/daily_challenge.gd")
+const Events = preload("res://systems/events.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -188,6 +189,54 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(daily_path)
 	print("PASS 0.99.0 daily 12 rotations, 4320 bounded configurations and isolated daily claims")
+	var event_path := "user://balance_events_0991.cfg"
+	DirAccess.remove_absolute(event_path)
+	var event_data := Profile.read(event_path)
+	if Events.week(4)!=0 or Events.week(10)!=0 or Events.week(11)!=1 or Events.start_day(2)!=18:
+		_fail("weekly Monday UTC boundaries")
+		return
+	for week_id in range(3):
+		Events.advance(event_data,week_id,{})
+		if Events.active(week_id).size()!=3:
+			_fail("weekly task count")
+			return
+		for event_id in Events.active(week_id):
+			if Events.claim(event_data,week_id,event_id):
+				_fail("weekly early claim")
+				return
+			Events.advance(event_data,week_id,{event_id:100000})
+			if int(event_data[Events.progress_key(event_id)])!=int(Events.TASKS[event_id]["goal"]) or not Events.claim(event_data,week_id,event_id) or Events.claim(event_data,week_id,event_id):
+				_fail("weekly capped progress and single claim")
+				return
+		if int(event_data["event_weeks_completed"])!=week_id+1:
+			_fail("weekly full completion counter")
+			return
+	Events.advance(event_data,1,{"kills":100})
+	if int(event_data["event_week"])!=2 or Events.claim(event_data,1,"daily"):
+		_fail("weekly rollback or stale claim")
+		return
+	event_data["wins"] = 25
+	if not Events.claim_milestone(event_data,"veteran") or Events.claim_milestone(event_data,"veteran") or Events.claim_milestone(event_data,"slayer"):
+		_fail("lifetime achievement guards")
+		return
+	var current_week := Events.week(Daily.today())
+	if Profile.record(true,250,0,event_path,[],[],0,12,1,2,-1,100.0,100.0,[],{},"hard",3)!=OK:
+		_fail("weekly integrated profile record")
+		return
+	var integrated := Profile.read(event_path)
+	var metrics := {"kills":250,"extract":1,"waves":12,"contracts":3,"bosses":3,"daily":0,"hard_extract":1,"challenges":0}
+	for event_id in Events.active(current_week):
+		if int(integrated[Events.progress_key(event_id)])!=mini(int(metrics[event_id]),int(Events.TASKS[event_id]["goal"])):
+			_fail("weekly actual run contribution")
+			return
+	if Profile.claim_milestone("first_extract",event_path)!=OK or Profile.claim_milestone("first_extract",event_path)==OK:
+		_fail("lifetime persisted claim")
+		return
+	if int(Profile.read(event_path)["cash"])-int(integrated["cash"])!=75:
+		_fail("lifetime persisted reward")
+		return
+	DirAccess.remove_absolute(event_path)
+	print("PASS 0.99.1 weekly rotations, progress caps, monotonic weeks and lifetime rewards")
 	var economy := []
 	for completed in [0,1,2,5,10,20,40]:
 		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})
