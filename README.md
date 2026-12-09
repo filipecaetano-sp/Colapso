@@ -20,3 +20,5 @@ Desktop: WASD e mouse. Android: analógico esquerdo de movimento e direito de or
 
 ### Ambiente de renderização
 O CI usa Blender oficial 4.5.3 LTS (arquivo Linux x64 verificado pelo SHA-256 publicado pelo Blender), em vez do pacote Ubuntu 4.0.2 sem OpenImageDenoiser. O teste de um render de 64×64 com Cycles CPU e OIDN é obrigatório antes da arte. A resolução e amostragem da arte continuam inalteradas.
+
+O Android SDK é configurado pela action setup-android v4 com command-line tools 12266719 e pacotes explícitos (sem o pacote obsoleto `tools`). O certificado de desenvolvimento independente é salvo antes da exportação, com verificação de identidade do APK. A cache de CI não é armazenamento permanente de chaves de produção; assinatura de publicação definitiva ainda deve ser planejada.
