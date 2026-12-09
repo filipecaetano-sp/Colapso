@@ -11,3 +11,6 @@ LAN prototype, ENet UDP 24560, 2–4 players. All participants must run the same
 - 10F: real Android multi-device tests and release gates.
 
 Reference: https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html
+
+## 10B (0.99.4)
+Owner confirmed LAN cooperative development continues before dedicated internet hosting. Protocol 2. Pure combat simulation has authoritative finite arena waves, two enemy roles, hitscan, magazine/reserve, reload, rate limiting, nearest-target melee, downed movement guard and terminal squad victory/defeat. Existing 20 Hz input/state transport carries aim/fire/reload intent and validated bounded combat state. Clients render/interpolate approved infected families; no economy or profile writes. No offline campaign maps, full weapon inventory, revival or dedicated server yet. First-pass tuning (16 concurrent enemies, 3 waves) is provisional; next 10C: full cooperative objectives and revive. Tests added for deterministic combat and remote input/kill/replication. Pending CI and Android validation.

@@ -6,6 +6,7 @@ var phase := 0
 var started := 0
 var remote_id := 0
 var initial := Vector2.ZERO
+var shot_observed := false
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -59,10 +60,15 @@ func _tick() -> void:
 			if lobby._can_start():
 				lobby._start_room()
 				initial = lobby.net_state.players[remote_id]["position"]
+				lobby.net_state.combat.spawn_left = 10.0
+				lobby.net_state.combat.spawn(initial+Vector2(140,0),0)
 				phase = 1
 		elif phase==1 and lobby.room_active:
 			var at: Vector2 = lobby.net_state.players[remote_id]["position"]
-			if at.x>initial.x+45.0:
+			if at.x>initial.x+45.0 and lobby.net_state.combat.kills>=1 and int(lobby.net_state.combat.weapons[remote_id]["mag"])<State.Combat.MAG:
+				phase = 4
+		elif phase==4 and lobby.room_active:
+			if Time.get_ticks_msec()-started>2000:
 				lobby._stop_room()
 				phase = 2
 		elif phase==2 and lobby.members.size()==1:
@@ -78,12 +84,17 @@ func _tick() -> void:
 			initial = lobby.room.targets[id][0]
 			lobby.room.controls.left_id = 0
 			lobby.room.controls.movement = Vector2.RIGHT
+			lobby.room.controls.right_id = 1
+			lobby.room.controls.aim = Vector2.RIGHT
+			lobby.room.controls.aiming = true
 			phase = 2
 		elif phase==2:
 			if lobby.room_active:
 				var id: int = lobby.multiplayer.get_unique_id()
-				lobby.room.controls.movement = Vector2.RIGHT
-				if lobby.room.targets.has(id) and Vector2(lobby.room.targets[id][0]).x>initial.x+10.0:
+				lobby.room.controls.movement = Vector2.ZERO if Vector2(lobby.room.targets[id][0]).x>initial.x+55.0 else Vector2.RIGHT
+				lobby.room.controls.aim = Vector2.RIGHT
+				lobby.room.controls.aiming = true
+				if not lobby.room.combat_data.is_empty() and int(lobby.room.combat_data["kills"])>=1 and int(lobby.room.combat_data["stats"][id][1])<State.Combat.MAG and Vector2(lobby.room.targets[id][0]).x>initial.x+10.0:
 					phase = 3
 			else:
 				_fail("room stopped before snapshot observed")

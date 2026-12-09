@@ -50,7 +50,7 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",26)
 	rows.add_child(heading)
 	var description := Label.new()
-	description.text = "LAN · até 4 participantes · mesma versão do jogo\nTreinamento sincronizado; combate e matchmaking ainda indisponíveis."
+	description.text = "LAN · até 4 participantes · mesma versão do jogo\nArena cooperativa experimental · 3 ondas · sem recompensas persistentes."
 	rows.add_child(description)
 	address = LineEdit.new()
 	address.placeholder_text = "IP do anfitrião (mesma rede Wi-Fi)"
@@ -199,7 +199,7 @@ func _request_ready(value: bool) -> void:
 
 func _publish() -> void:
 	_receive_roster.rpc(members)
-	_refresh("Lobby ativo · marque pronto para iniciar o treinamento.")
+	_refresh("Lobby ativo · marque pronto para iniciar o combate.")
 
 @rpc("authority","call_remote","reliable")
 func _receive_roster(snapshot: Dictionary) -> void:
@@ -210,7 +210,7 @@ func _receive_roster(snapshot: Dictionary) -> void:
 			return
 	connecting = false
 	members = snapshot.duplicate()
-	_refresh("Lobby ativo · marque pronto para iniciar o treinamento.")
+	_refresh("Lobby ativo · marque pronto para iniciar o combate.")
 
 func _refresh(message: String) -> void:
 	status.text = message
@@ -240,13 +240,15 @@ func _start_room() -> void:
 	peer.refuse_new_connections = true
 	net_state.reset(members.keys())
 	_enter_room(session_id,net_state.snapshot())
-	_begin_room.rpc(session_id,net_state.snapshot())
+	room.apply_combat(net_state.combat.snapshot())
+	_begin_room.rpc(session_id,net_state.snapshot(),net_state.combat.snapshot())
 
 @rpc("authority","call_remote","reliable")
-func _begin_room(generation: int,initial: Dictionary) -> void:
-	if peer==null or room_active or generation<=session_id or not NetState.valid_snapshot(initial) or not initial.has(multiplayer.get_unique_id()):
+func _begin_room(generation: int,initial: Dictionary,combat_snapshot: Dictionary) -> void:
+	if peer==null or room_active or generation<=session_id or not NetState.valid_snapshot(initial) or not initial.has(multiplayer.get_unique_id()) or not NetState.Combat.valid_snapshot(combat_snapshot):
 		return
 	_enter_room(generation,initial)
+	room.apply_combat(combat_snapshot)
 
 func _enter_room(generation: int,initial: Dictionary) -> void:
 	session_id = generation
@@ -295,17 +297,18 @@ func _clear_room() -> void:
 		lobby_view.show()
 
 @rpc("any_peer","call_remote","unreliable_ordered")
-func _input_packet(generation: int,number: int,direction: Vector2) -> void:
+func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool) -> void:
 	if not room_active or not multiplayer.is_server() or generation!=session_id:
 		return
-	net_state.accept(multiplayer.get_remote_sender_id(),number,direction)
+	net_state.accept(multiplayer.get_remote_sender_id(),number,direction,aim,fire,reload)
 
 @rpc("authority","call_remote","unreliable_ordered")
-func _state_packet(generation: int,number: int,snapshot: Dictionary) -> void:
-	if not room_active or generation!=session_id or number<=last_snapshot_seq or not NetState.valid_snapshot(snapshot):
+func _state_packet(generation: int,number: int,snapshot: Dictionary,combat_snapshot: Dictionary) -> void:
+	if not room_active or generation!=session_id or number<=last_snapshot_seq or not NetState.valid_snapshot(snapshot) or not NetState.Combat.valid_snapshot(combat_snapshot):
 		return
 	last_snapshot_seq = number
 	room.apply_snapshot(snapshot)
+	room.apply_combat(combat_snapshot)
 
 func _physics_process(delta: float) -> void:
 	if peer==null:
@@ -323,10 +326,13 @@ func _physics_process(delta: float) -> void:
 		input_clock = fmod(input_clock,NetState.INPUT_PERIOD)
 		sequence += 1
 		var direction: Vector2 = room.movement()
+		var aim: Vector2 = room.aim_direction()
+		var fire: bool = room.firing()
+		var reload: bool = room.take_reload()
 		if multiplayer.is_server():
-			net_state.accept(1,sequence,direction)
+			net_state.accept(1,sequence,direction,aim,fire,reload)
 		else:
-			_input_packet.rpc_id(1,session_id,sequence,direction)
+			_input_packet.rpc_id(1,session_id,sequence,direction,aim,fire,reload)
 	if multiplayer.is_server():
 		net_state.step(delta)
 		snapshot_clock += delta
@@ -334,8 +340,10 @@ func _physics_process(delta: float) -> void:
 			snapshot_clock = fmod(snapshot_clock,NetState.SNAPSHOT_PERIOD)
 			snapshot_seq += 1
 			var snapshot := net_state.snapshot()
+			var combat_snapshot: Dictionary = net_state.combat.snapshot()
 			room.apply_snapshot(snapshot)
-			_state_packet.rpc(session_id,snapshot_seq,snapshot)
+			room.apply_combat(combat_snapshot)
+			_state_packet.rpc(session_id,snapshot_seq,snapshot,combat_snapshot)
 
 func _disconnect() -> void:
 	_close_peer()

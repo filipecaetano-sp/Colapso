@@ -33,6 +33,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-24 | Treinamento cooperativo | Sala, marcadores aliados, indicadores de conexão e avatares | PARCIAL | usa soldado e controles existentes, ambiente de teste simples, não é arte final de missão |
 
+| ART-25 | Combate cooperativo | HUD de vida/munição dos aliados, feedback de acertos, cenário cooperativo e resultados | PARCIAL | arena experimental e famílias aprovadas reutilizadas; arte definitiva após lógica |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.
