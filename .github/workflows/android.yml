@@ -21,7 +21,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       GODOT_VERSION: "4.6-stable"
     steps:
@@ -577,6 +577,17 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           grep -F "android.permission.INTERNET" /tmp/godot-permissions.log
           sha256sum build/Colapso-debug.apk > build/SHA256SUMS.txt
+      - name: Preserve signed and statically verified APK before emulator validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-APK-candidate-${{ github.run_number }}
+          path: |
+            build/Colapso-debug.apk
+            build/SHA256SUMS.txt
+            /tmp/godot-android-package.log
+            /tmp/godot-signature.log
+          if-no-files-found: error
+          retention-days: 30
       - name: Fetch and verify previous release for upgrade regression
         env:
           GH_TOKEN: ${{ github.token }}
@@ -589,14 +600,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/colapso-previous/Colapso-debug.apk | tee /tmp/godot-prior-signature.log
           grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-prior-signature.log
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/colapso-previous/Colapso-debug.apk | grep -F "package: name='com.filipecaetano.colapso' versionCode='182' versionName='1.0.1'"
-      - name: Enable KVM for Android installation validation
+      - name: Detect KVM or select software emulator
+        id: emulator_accel
         shell: bash
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          if [[ -c /dev/kvm ]]; then
+            sudo chmod a+rw /dev/kvm || true
+          fi
+          if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "KVM device accessible; emulator will auto-detect acceleration."
+            echo "disable_hw=auto" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::KVM unavailable on this runner; using software CPU emulation."
+            echo "disable_hw=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Mandatory Android PackageManager installation and update test
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -604,6 +622,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disable-linux-hw-accel: ${{ steps.emulator_accel.outputs.disable_hw }}
+          emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash tools/verify_android_install.sh build/Colapso-debug.apk /tmp/colapso-previous/Colapso-debug.apk
@@ -735,7 +755,8 @@ jobs:
             fi
             echo "- Publicação em Releases: ${{ steps.publish_release.outcome }}."
             if grep -Fq "PASS Android PackageManager install/update and private data preservation" /tmp/godot-android-install.log 2>/dev/null; then echo "- Instalação e atualização em Android virtual: aprovadas."; fi
-            echo "- Os artefatos independem da permissão de publicação em Releases."
+            echo "- O artefato COLAPSO-APK-candidate contém o APK assinado e verificado estaticamente; não equivale a aprovação de instalação."
+            echo "- Releases e artefato final dependem da instalação e abertura aprovadas."
             if [ -s build/renderer_status.txt ]; then
               echo
               echo '### Laboratório de renderizadores (CI em software, não FPS Android)'

@@ -47,3 +47,6 @@ Owner confirmed LAN cooperative development continues before dedicated internet 
 
 ## 1.0.5 — Official Android template extraction
 Previous run failed in template setup, five manifest tests passed. Source verified against Godot 4.6-stable editor/export/export_template_manager.cpp: official android_source.zip extracted into android/build, parent android/.build_version set to GODOT_VERSION_FULL_CONFIG (4.6.stable), .gdignore to prevent scanning; wrapper executable. Direct APK exporter provider-authority rewrite confirmed in platform/android/export/export_plugin.cpp. No graphics, save schema or multiplayer modifications. Gradle wrapper preflight and all existing Android validation gates retained; CI pending.
+
+## 1.0.6 — KVM optional, installer test mandatory
+1.0.5 Gradle/manifest/signature/package checks passed; GitHub runner failed at KVM preparation. Software-emulator fallback supported by reactivecircus/android-emulator-runner v2 and Android emulator -accel off. Preserve candidate artifact before runtime test, maintain fail-closed release gate. Explicit adb installation status plus process liveness. No gameplay/graphics/network changes. CI pending.

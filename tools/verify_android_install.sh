@@ -12,8 +12,14 @@ abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Emulator ABI list: $abis"
 install() {
   local file="$1"
-  adb install --no-streaming -r "$file" 2>&1 | tee -a /tmp/godot-android-install.log
-  adb shell pm path "$pkg" | grep -F 'package:'
+  local output
+  if ! output="$(adb install --no-streaming -r "$file" 2>&1)"; then
+    printf '%s\n' "$output" | tee -a /tmp/godot-android-install.log
+    return 1
+  fi
+  printf '%s\n' "$output" | tee -a /tmp/godot-android-install.log
+  grep -qx 'Success' <<< "$output" || return 1
+  adb shell pm path "$pkg" | grep -F 'package:' || return 1
 }
 : > /tmp/godot-android-install.log
 if [[ ",$abis," == *,arm64-v8a,* ]] && install "$prior"; then
@@ -36,6 +42,7 @@ component="$(adb shell cmd package resolve-activity --brief -a android.intent.ac
 adb shell am start -W -n "$component" | tee -a /tmp/godot-android-install.log
 grep -F "Status: ok" /tmp/godot-android-install.log
 echo "PASS Android resolved and started launcher $component" | tee -a /tmp/godot-android-install.log
+sleep 10
 adb shell pidof "$pkg" | grep -E "[0-9]+" || { adb logcat -d -t 500; exit 1; }
 adb shell am force-stop "$pkg"
 echo "PASS Android PackageManager install/update and private data preservation" | tee -a /tmp/godot-android-install.log
