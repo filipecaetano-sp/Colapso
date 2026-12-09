@@ -120,7 +120,7 @@ func _refresh() -> void:
 		var heading := _label(col,name_text,18,Weapons.COLORS[tier])
 		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var art := TextureRect.new()
-		art.texture = Weapons.preview_texture(int(item["index"])) if item["type"]=="weapon" else ARMOR_ART[item["slot"]]
+		art.texture = Weapons.preview_texture(int(item["index"])) if item["type"]=="weapon" else Atlas.modern_or("armor_"+str(item["slot"]),ARMOR_ART[item["slot"]])
 		art.custom_minimum_size = Vector2(120,76)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

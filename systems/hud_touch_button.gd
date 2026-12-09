@@ -89,7 +89,7 @@ func _draw() -> void:
 	var supply := symbol in ["buy_ammo","buy_grenade","buy_premium","crates"]
 	if custom_art_symbol!=symbol:
 		custom_art_symbol = symbol
-		var id: String = str({"reload":"hud_reload","grenade":"hud_grenade","knife":"hud_knife","ability":"hud_ability","action":"hud_action","crates":"hud_crates","pause":"hud_pause","previous":"hud_previous","next":"hud_next","buy_grenade":"hud_grenade","buy_ammo":"hud_ammo","buy_premium":"hud_ammo"}.get(symbol,""))
+		var id: String = str({"reload":"hud_reload","grenade":"hud_grenade","knife":"hud_knife","ability":"hud_ability","action":"hud_action","crates":"hud_crates","pause":"hud_pause","previous":"hud_previous","next":"hud_next","buy_grenade":"hud_grenade","buy_ammo":"","buy_premium":""}.get(symbol,""))
 		custom_art = Atlas.modern(id) if not id.is_empty() else null
 	var box := Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0)
 	if custom_art!=null:
@@ -129,6 +129,8 @@ func _draw() -> void:
 			"previous","next":
 				var sign_x := -1.0 if symbol=="previous" else 1.0
 				draw_polyline(PackedVector2Array([c+Vector2(-sign_x*s*0.4,-s*0.7),c+Vector2(sign_x*s*0.45,0),c+Vector2(-sign_x*s*0.4,s*0.7)]),tint,5,true)
+	if custom_art!=null and supply and symbol!="crates":
+		draw_string(ThemeDB.fallback_font,c+Vector2(-5,-s-2),"+",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#f7cf88"))
 	if counter!="":
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(counter,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x

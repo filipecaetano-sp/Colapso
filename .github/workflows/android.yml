@@ -169,6 +169,7 @@ jobs:
           /usr/bin/python3 .github/validation/prepare_operator.py assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png assets/art/operator_runtime/operator.png | tee /tmp/operator-runtime.log
           sha256sum assets/art/operator_runtime/operator.png > /tmp/operator-atlas.sha256
           /usr/bin/python3 -u tools/import_modern_ui.py | tee /tmp/godot-modern-ui.log
+          grep -F "PASS 0.96.4 cleaned 17 reviewed UI crops without RGB resampling" /tmp/godot-modern-ui.log
           grep -F "PASS 0.96.3 reviewed UI package: 210 native RGBA crops, 13 source sheets, manifest and exact hashes" /tmp/godot-modern-ui.log
           /usr/bin/python3 -u tools/verify_ui_kit.py | tee /tmp/godot-ui-kit.log
           grep -F "PASS 0.93 UI manifest and vector skins" /tmp/godot-ui-kit.log
@@ -434,6 +435,7 @@ jobs:
           grep -F "Signer #1 certificate SHA-256 digest: a6a380e49f606513094ea284075cdfdf64e98ebf5dc0fa5e1f41cb58105293a6" /tmp/godot-signature.log
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 -v 4 build/Colapso-debug.apk > /tmp/godot-zipalign.log
           unzip -tq build/Colapso-debug.apk
+          /usr/bin/python3 tools/verify_modern_apk.py build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-debug.apk
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump permissions build/Colapso-debug.apk | tee /tmp/godot-permissions.log
           grep -F "android.permission.INTERNET" /tmp/godot-permissions.log
@@ -474,6 +476,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging build/Colapso-vulkan-lab.apk | tee /tmp/godot-vulkan-badging.log
           grep -F "package: name='com.filipecaetano.colapso.vulkanlab'" /tmp/godot-vulkan-badging.log
           unzip -tq build/Colapso-vulkan-lab.apk
+          /usr/bin/python3 tools/verify_modern_apk.py build/Colapso-vulkan-lab.apk
           sha256sum build/Colapso-vulkan-lab.apk > build/VULKAN-SHA256SUMS.txt
       - name: Preserve independently verified Vulkan APK
         if: success() && hashFiles('build/VULKAN-SHA256SUMS.txt') != ''

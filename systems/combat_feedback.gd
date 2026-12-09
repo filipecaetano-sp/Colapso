@@ -1,4 +1,6 @@
 extends Control
+const Atlas = preload("res://systems/ui_atlas.gd")
+var waypoint_art: Texture2D
 var player
 var camera: Camera2D
 var damage_left := 0.0
@@ -8,6 +10,7 @@ var aim_visible := false
 var waypoint := Vector2.INF
 var active := true
 func _ready() -> void:
+	waypoint_art = Atlas.modern("marker_flag")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func notify_damage(amount: float) -> void:
@@ -52,6 +55,8 @@ func _draw() -> void:
 	var tint := Color("#e0c083")
 	if safe.has_point(goal):
 		draw_arc(goal,25,0.0,TAU,36,Color(tint,0.7),2.0,true)
+		if waypoint_art!=null:
+			draw_texture_rect(waypoint_art,Rect2(goal-Vector2(14,54),Vector2(28,28)),false)
 	else:
 		var direction: Vector2 = (goal-transform*player.global_position).normalized()
 		var edge := Vector2(clampf(goal.x,safe.position.x+12,safe.end.x-12),clampf(goal.y,safe.position.y+12,safe.end.y-12))

@@ -14,7 +14,7 @@ static func skin(id: String,padding: float=9.0) -> StyleBoxTexture:
 	style.texture = load(KIT+id+".svg") as Texture2D
 	# The approved orange primary asset is an isolated, text-free image.
 	# Rounded neutral controls retain nine-slice vector geometry.
-	if id=="primary_normal":
+	if id in ["primary_normal","button_normal","button_hover","button_pressed","progress_bg"]:
 		style.texture = Atlas.modern_or(id,style.texture)
 	var tex_size := style.texture.get_size()
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:

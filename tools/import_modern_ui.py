@@ -30,3 +30,5 @@ with zipfile.ZipFile(pack) as z:
         path = root / PurePosixPath(name).name
         path.write_bytes(z.read(name))
 print("PASS 0.96.3 reviewed UI package: 210 native RGBA crops, 13 source sheets, manifest and exact hashes")
+from refine_modern_ui import refine
+refine(root)

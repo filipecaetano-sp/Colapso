@@ -115,6 +115,10 @@ static func modern_or(id: String,fallback: Texture2D) -> Texture2D:
 	var texture := modern(id)
 	return texture if texture!=null else fallback
 
+static func crate_art(grade: int,fallback: Texture2D) -> Texture2D:
+	var ids := ["crate_basic","crate_supply","crate_blue","crate_tactical","crate_advanced","crate_premium","crate_tactical","crate_infected"]
+	return modern_or(str(ids[clampi(grade,0,ids.size()-1)]),fallback)
+
 static func catalog_ids() -> Array[String]:
 	if not _modern_checked:
 		_modern_checked = true

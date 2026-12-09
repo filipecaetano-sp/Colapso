@@ -1837,7 +1837,9 @@ func _draw() -> void:
 		var at: Vector2 = item["at"]
 		var tint: Color = Loot.COLORS[int(item["grade"])]
 		draw_circle(at,21.0,Color(tint,0.16))
-		draw_texture_rect(BOX_ART,Rect2(at-Vector2(19,11),Vector2(38,22)),false,tint)
+		var crate: Texture2D = ModernAtlas.crate_art(int(item["grade"]),BOX_ART)
+		var extent := crate.get_size()*minf(38.0/crate.get_width(),25.0/crate.get_height())
+		draw_texture_rect(crate,Rect2(at-extent*0.5,extent),false,Color.WHITE if crate!=BOX_ART else tint)
 		draw_arc(at,23.0,0.0,TAU,24,Color(tint,0.8),1.5,true)
 	for item in drops:
 		var at: Vector2 = item["at"]

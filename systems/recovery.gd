@@ -90,10 +90,9 @@ func _refresh() -> void:
 		panel.add_child(column)
 		_label(column,Loot.GRADES[grade].to_upper()+" · "+str(quantity),20,Loot.COLORS[grade])
 		var box := TextureRect.new()
-		var grade_ids := ["crate_basic","crate_supply","crate_tactical","crate_advanced","crate_premium","crate_blue","crate_infected","crate_premium"]
-		var grade_art := Atlas.modern(str(grade_ids[mini(grade,grade_ids.size()-1)]))
-		box.texture = grade_art if grade_art!=null else BOX
-		box.modulate = (Color.WHITE if grade_art!=null else Loot.COLORS[grade]) if quantity>0 else Color(0.48,0.48,0.48)
+		var grade_art := Atlas.crate_art(grade,BOX)
+		box.texture = grade_art
+		box.modulate = (Color.WHITE if grade_art!=BOX else Loot.COLORS[grade]) if quantity>0 else Color(0.48,0.48,0.48)
 		box.custom_minimum_size = Vector2(160,72)
 		box.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		box.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -113,7 +112,7 @@ func _open(grade: int) -> void:
 		result.text = "Não foi possível abrir a caixa."
 		return
 	var tier := int(reward["tier"])
-	reveal.texture = Weapons.preview_texture(int(reward["index"])) if reward["type"]=="weapon" else BOX
+	reveal.texture = Weapons.preview_texture(int(reward["index"])) if reward["type"]=="weapon" else Atlas.modern_or("armor_"+str(reward["item"].get("slot","vest")),BOX)
 	reveal.modulate = Color.WHITE
 	result.add_theme_color_override("font_color",Weapons.COLORS[tier])
 	result.text = str(reward["name"])+" · "+Weapons.TIERS[tier]+" · "+Items.description(reward["item"])+" · NA COLEÇÃO"
