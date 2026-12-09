@@ -5,6 +5,7 @@ const Director = preload("res://systems/survival_director.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
+const Challenges = preload("res://systems/challenges.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -99,6 +100,47 @@ func _run() -> void:
 			if wave in [1,6,9,12,15,120]:
 				difficulty_rows.append({"wave":wave,"difficulty":id,"health":previous_hp,"damage":previous_damage,"quota":previous_quota,"modifier":tuned.modifier()})
 	print("PASS 0.98.7 difficulty matrix: 360 wave configurations, normal baseline and caps")
+	var trial_path := "user://balance_challenge_0988.cfg"
+	if FileAccess.file_exists(trial_path):
+		DirAccess.remove_absolute(trial_path)
+	for id in Challenges.IDS:
+		var spec: Dictionary = Challenges.spec(id)
+		var goal := int(spec["waves"])
+		if Challenges.cleared(id,goal-1,100.0,100.0) or Challenges.cleared(id,goal,100.0,0.0) or not Challenges.cleared(id,goal,100.0,1.0):
+			_fail("challenge completion guard")
+			return
+		for difficulty in Difficulty.IDS:
+			for wave in range(1,goal+1):
+				var trial := Director.new()
+				trial.challenge_id = id
+				trial.difficulty_id = difficulty
+				trial.wave = wave
+				if trial.quota()>180 or trial.interval()<=0.0:
+					_fail("challenge horde bounds")
+					return
+			if Profile.record_challenge(id,difficulty,goal-1,100.0,100.0,true,trial_path)!=OK:
+				_fail("challenge partial persistence")
+				return
+			var partial := Profile.read(trial_path)
+			if int(partial[Challenges.record_key(id,difficulty,"wins")])!=0 or Profile.record_challenge(id,difficulty,goal,100.0,100.0,true,trial_path)!=OK:
+				_fail("challenge false completion")
+				return
+			var first := Profile.read(trial_path)
+			if int(first["cash"])-int(partial["cash"])!=int(spec["cash"])+Difficulty.bonus(difficulty,int(spec["cash"]),true) or int(first["best_wave"])!=0:
+				_fail("challenge reward isolation")
+				return
+			if Profile.record_challenge(id,difficulty,goal,90.0,100.0,true,trial_path)!=OK:
+				_fail("challenge repeat persistence")
+				return
+			var repeat_data := Profile.read(trial_path)
+			if int(repeat_data["cash"])!=int(first["cash"]) or int(repeat_data["xp"])!=int(first["xp"]) or int(repeat_data["parts"])!=int(first["parts"]) or float(repeat_data[Challenges.record_key(id,difficulty,"time")])!=90.0:
+				_fail("challenge repeat reward or personal best")
+				return
+	if Challenges.cleared("rush",3,241.0,100.0) or not Challenges.cleared("rush",3,240.0,100.0):
+		_fail("challenge deadline boundary")
+		return
+	DirAccess.remove_absolute(trial_path)
+	print("PASS 0.98.8 challenge goals, deadline, isolated records and first-clear rewards")
 	var economy := []
 	for completed in [0,1,2,5,10,20,40]:
 		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})

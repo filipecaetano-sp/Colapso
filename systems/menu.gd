@@ -332,7 +332,7 @@ func _build_operations(parent: Control) -> void:
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",4)
 	right.add_child(grid)
-	for mode in [["CONTENÇÃO","operation","containment"],["EXTRAÇÃO","mission","extraction"],["RESGATE VIP","rescue","vip"],["REDE ELÉTRICA","power","power"],["RECUPERAR VACINA","vaccine","vaccine"],["SOBREVIVÊNCIA","endless","survival"]]:
+	for mode in [["CONTENÇÃO","operation","containment"],["EXTRAÇÃO","mission","extraction"],["RESGATE VIP","rescue","vip"],["REDE ELÉTRICA","power","power"],["RECUPERAR VACINA","vaccine","vaccine"],["SOBREVIVÊNCIA","challenges","survival"]]:
 		var mission_button := _button(grid,str(mode[0]),_start.bind(str(mode[1])),Vector2(0,43))
 		mission_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		mission_button.size_flags_vertical = Control.SIZE_EXPAND_FILL

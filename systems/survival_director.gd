@@ -2,6 +2,8 @@ extends RefCounted
 const Balance = preload("res://systems/balance.gd")
 const Horde = preload("res://systems/horde.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
+const Challenges = preload("res://systems/challenges.gd")
+var challenge_id := ""
 var difficulty_id := "normal"
 var damage_taken := 0.0
 var wave := 1
@@ -29,7 +31,7 @@ func damage_multiplier() -> float:
 func modifier() -> String:
 	return Difficulty.wave_modifier(difficulty_id,wave)
 func spawn_interval_factor() -> float:
-	return Difficulty.scale(difficulty_id,"interval")*Difficulty.modifier_scale(difficulty_id,wave,"interval")
+	return Difficulty.scale(difficulty_id,"interval")*Difficulty.modifier_scale(difficulty_id,wave,"interval")*float(Challenges.value(challenge_id,"interval",1.0))
 func next_wave(health: float,elapsed: float) -> void:
 	completed += 1
 	var duration := maxf(1.0,elapsed-started_at)
@@ -41,7 +43,7 @@ func next_wave(health: float,elapsed: float) -> void:
 	elif duration<float(quota())*1.8 and damage<15.0:
 		pressure = minf(Balance.MAX_PRESSURE,pressure+0.07)
 	wave += 1
-	start_health = minf(100.0,health+12.0)
+	start_health = minf(100.0,health+float(Challenges.value(challenge_id,"heal",12.0)))
 	started_at = elapsed
 	rest = 4.0
 func tokens() -> int:

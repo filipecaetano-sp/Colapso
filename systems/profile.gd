@@ -8,6 +8,7 @@ const Items = preload("res://systems/items.gd")
 const ArmorModels = preload("res://systems/armor_models.gd")
 const Masteries = preload("res://systems/masteries.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
+const Challenges = preload("res://systems/challenges.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -24,6 +25,12 @@ static func read(path: String = PATH) -> Dictionary:
 	for id in Difficulty.IDS:
 		var record_key := "best_wave_"+str(id)
 		data[record_key] = maxi(0,int(cfg.get_value("career",record_key,data["best_wave"] if id=="normal" else 0)))
+	for challenge in Challenges.IDS:
+		for id in Difficulty.IDS:
+			for field in ["waves","wins","time"]:
+				var key := Challenges.record_key(challenge,id,field)
+				var stored := float(cfg.get_value("challenges",key,0.0))
+				data[key] = maxf(0.0,stored) if is_finite(stored) else 0.0
 	for track in Masteries.TRACKS:
 		var key := "mastery_"+str(track)
 		data[key] = Masteries.clean_points(cfg.get_value("masteries",key,0.0))
@@ -433,6 +440,26 @@ static func set_difficulty(id: String,path: String=PATH) -> Error:
 	data["difficulty_id"] = id
 	return _save(data,path)
 
+# Challenge records and first-clear awards are deliberately isolated from endless.
+static func record_challenge(id: String,difficulty: String,waves: int,seconds: float,health: float,won: bool,path: String=PATH) -> Error:
+	if Challenges.valid(id).is_empty() or difficulty not in Difficulty.IDS or not is_finite(seconds) or seconds<0.0 or not is_finite(health):
+		return ERR_INVALID_PARAMETER
+	var spec: Dictionary = Challenges.spec(id)
+	var success := won and Challenges.cleared(id,waves,seconds,health)
+	var data := read(path)
+	var waves_key := Challenges.record_key(id,difficulty,"waves")
+	var wins_key := Challenges.record_key(id,difficulty,"wins")
+	var time_key := Challenges.record_key(id,difficulty,"time")
+	data[waves_key] = maxi(int(data[waves_key]),clampi(waves,0,int(spec["waves"])))
+	if success:
+		if int(data[wins_key])==0:
+			for currency in ["cash","xp","parts"]:
+				var base := int(spec[currency])
+				data[currency] += base+Difficulty.bonus(difficulty,base,true)
+		data[wins_key] = int(data[wins_key])+1
+		if float(data[time_key])<=0.0 or seconds<float(data[time_key]):
+			data[time_key] = seconds
+	return _save(data,path)
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
@@ -447,6 +474,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 			section = "items"
 		if key.begins_with("mastery_"):
 			section = "masteries"
+		if key.begins_with("challenge_"):
+			section = "challenges"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

@@ -312,6 +312,8 @@ var devices
 const VIP = preload("res://systems/vip.gd")
 const Director = preload("res://systems/survival_director.gd")
 const Difficulty = preload("res://systems/difficulty.gd")
+const Challenges = preload("res://systems/challenges.gd")
+@export var challenge_id := ""
 var difficulty_id := "normal"
 @export var mission_mode := "extraction"
 var vip
@@ -462,6 +464,7 @@ func _ready() -> void:
 	cash_rng.randomize()
 	var career := Profile.read(profile_path)
 	difficulty_id = Difficulty.valid(career.get("difficulty_id","normal"))
+	challenge_id = Challenges.valid(challenge_id) if mission_mode=="endless" else ""
 	graphics_tier = Graphics.read(profile_path)
 	_configure_mobile_viewport()
 	runtime_visual_tier = graphics_tier
@@ -495,6 +498,7 @@ func _ready() -> void:
 	if mission_mode=="endless":
 		director = Director.new()
 		director.difficulty_id = difficulty_id
+		director.challenge_id = challenge_id
 		for i in range(2):
 			level.open_door(i)
 	fx = FX.new()
@@ -795,7 +799,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if mission_mode=="endless":
 		_advance_endless(delta)
-		if player.health<=0.0:
+		if player.health<=0.0 and state=="active":
 			_offer_revive()
 		_tick_hud(delta)
 		return
@@ -1308,6 +1312,9 @@ func _advance_operation(delta: float) -> void:
 	if sector==2 and operation.armed[2] and player.health>0.0 and player.position.x>3430 and absf(player.position.y-640)<85:
 		finish(true)
 func _advance_endless(delta: float) -> void:
+	if not challenge_id.is_empty() and (player.health<=0.0 or Challenges.expired(challenge_id,elapsed)):
+		finish(false)
+		return
 	if director.rest>0.0:
 		director.rest = maxf(0.0,director.rest-delta)
 		return
@@ -1316,16 +1323,19 @@ func _advance_endless(delta: float) -> void:
 		_spawn_horde_pack(mini(4,director.wave-1))
 	if sector_kills>=_quota() and enemies.is_empty():
 		director.next_wave(player.health,elapsed)
+		if Challenges.cleared(challenge_id,director.completed,elapsed,player.health):
+			finish(true)
+			return
 		var wave_modifier: String = director.modifier()
 		if not wave_modifier.is_empty():
 			gear_notice = "ONDA ESPECIAL · "+str(Difficulty.MOD_DATA[wave_modifier]["name"]).to_upper()
 			gear_notice_left = 4.0
-		earned_tokens = director.tokens()
+		earned_tokens = director.tokens() if challenge_id.is_empty() else 0
 		sector_spawned = 0
 		sector_kills = 0
-		player.checkpoint_heal(12.0)
-		player.resupply(3)
-		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
+		player.checkpoint_heal(float(Challenges.value(challenge_id,"heal",12.0)))
+		player.resupply(int(Challenges.value(challenge_id,"ammo",3)))
+		player.grenades = mini(player.grenade_capacity(),player.grenades+int(Challenges.value(challenge_id,"grenades",1)))
 func interact() -> bool:
 	if state!="active":
 		return false
@@ -2196,7 +2206,7 @@ func toggle_pause() -> void:
 		overlay.hide()
 func _offer_revive() -> void:
 	player.mark_downed()
-	if revive_used or int(Profile.read(profile_path)["tokens"])<=0:
+	if not challenge_id.is_empty() or revive_used or int(Profile.read(profile_path)["tokens"])<=0:
 		finish(false)
 		return
 	state = "revive_offer"
@@ -2211,7 +2221,7 @@ func _offer_revive() -> void:
 	decline_revive.show()
 	overlay.show()
 func _revive() -> void:
-	if state!="revive_offer":
+	if state!="revive_offer" or not challenge_id.is_empty():
 		return
 	if Profile.spend_revive(profile_path)!=OK:
 		finish(false)
@@ -2247,6 +2257,9 @@ func finish(won: bool) -> void:
 	feedback_layer.active = false
 	feedback_layer.queue_redraw()
 	sound.set_paused(true)
+	if not challenge_id.is_empty():
+		_finish_challenge(won)
+		return
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
 	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage,difficulty_id)==OK
@@ -2295,6 +2308,26 @@ func finish(won: bool) -> void:
 		result_text.text += "\nBÔNUS · +$%d · +%d XP" % [extra_cash,extra_xp]
 	action.text = "JOGAR NOVAMENTE"
 	result_text.add_theme_color_override("font_color",Color("#efc17e") if won else Color("#ffaaa3"))
+	UI.primary(action)
+	overlay.show()
+func _finish_challenge(won: bool) -> void:
+	var success: bool = won and Challenges.cleared(challenge_id,director.completed,elapsed,player.health)
+	var old := Profile.read(profile_path)
+	var saved: bool = Profile.record_challenge(challenge_id,difficulty_id,director.completed,elapsed,player.health,success,profile_path)==OK
+	var title: String = str(Challenges.value(challenge_id,"name","Desafio")).to_upper()
+	result_text.text = title+"\n"+("DESAFIO CONCLUÍDO" if success else "DESAFIO ENCERRADO")+"\n%d / %d ONDAS · %d:%02d" % [director.completed,int(Challenges.value(challenge_id,"waves",0)),floori(elapsed/60.0),int(elapsed)%60]
+	result_text.text += "\n"+Difficulty.title(difficulty_id).to_upper()
+	if saved:
+		var current := Profile.read(profile_path)
+		result_text.text += "\n+$%d · +%d XP · +%d PEÇAS" % [int(current["cash"])-int(old["cash"]),int(current["xp"])-int(old["xp"]),int(current["parts"])-int(old["parts"])]
+		if success:
+			var best_key := Challenges.record_key(challenge_id,difficulty_id,"time")
+			var best := float(current[best_key])
+			result_text.text += "\nRECORDE · %d:%02d" % [floori(best/60.0),int(best)%60]
+	else:
+		result_text.text += "\nFalha ao salvar"
+	action.text = "JOGAR NOVAMENTE"
+	result_text.add_theme_color_override("font_color",Color("#efc17e") if success else Color("#ffaaa3"))
 	UI.primary(action)
 	overlay.show()
 func _build_hud() -> void:
@@ -2516,7 +2549,7 @@ func _build_hud() -> void:
 	_button(list,"MAPA DA CAMPANHA" if Campaign.valid(campaign_stage) else "MENU",func():
 		if state=="revive_offer" or (state=="paused" and mission_mode=="endless"):
 			finish(false)
-		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else "res://scenes/menu.tscn"))
+		get_tree().change_scene_to_file("res://scenes/campaign.tscn" if Campaign.valid(campaign_stage) else ("res://scenes/challenges.tscn" if not challenge_id.is_empty() else "res://scenes/menu.tscn")))
 	overlay.hide()
 func _hud_frame(texture: Texture2D,margin: int) -> StyleBoxTexture:
 	var skin := StyleBoxTexture.new()
@@ -2718,6 +2751,12 @@ func _update_hud() -> void:
 	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
 	if not is_instance_valid(field_objectives):
 		stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
+	if not challenge_id.is_empty():
+		stats.text = "%s · %d/%d" % [str(Challenges.value(challenge_id,"name","")).to_upper(),mini(director.wave,int(Challenges.value(challenge_id,"waves",1))),int(Challenges.value(challenge_id,"waves",1))]
+		var time_limit := float(Challenges.value(challenge_id,"seconds",0.0))
+		if time_limit>0.0:
+			var left := ceili(maxf(0.0,time_limit-elapsed))
+			objective.text += "\nTEMPO RESTANTE · %d:%02d" % [floori(float(left)/60.0),left%60]
 	if difficulty_id!="normal":
 		stats.text += " · "+Difficulty.title(difficulty_id).to_upper()
 		if mission_mode=="endless" and not director.modifier().is_empty():

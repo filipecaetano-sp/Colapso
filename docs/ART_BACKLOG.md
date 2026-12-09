@@ -23,6 +23,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 | ART-18 | Multiplayer/online | Lobby e estados de conexão, avatares, cooperativo, resultados, presença | PENDENTE | design final depende de implementação real; não criar interface enganosa |
 | ART-19 | Loja/publicação | Ícone, screenshots, material promocional e apresentação final | PENDENTE | somente após validação do produto |
 
+| ART-20 | Desafios | Cartões e emblemas Relâmpago, Cerco e Recursos Escassos, ícones de regras, resultados e recordes | PENDENTE | interface funcional reutiliza tema atual; sem substituir assets aprovados |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.
