@@ -4,6 +4,8 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	assert(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc",false), "Android requires ETC2/ASTC import")
+	print("PASS Android texture import configuration")
 	var scene := load("res://scenes/laboratory.tscn") as PackedScene
 	assert(scene != null)
 	var lab = scene.instantiate()

@@ -22,3 +22,5 @@ Desktop: WASD e mouse. Android: analógico esquerdo de movimento e direito de or
 O CI usa Blender oficial 4.5.3 LTS (arquivo Linux x64 verificado pelo SHA-256 publicado pelo Blender), em vez do pacote Ubuntu 4.0.2 sem OpenImageDenoiser. O teste de um render de 64×64 com Cycles CPU e OIDN é obrigatório antes da arte. A resolução e amostragem da arte continuam inalteradas.
 
 O Android SDK é configurado pela action setup-android v4 com command-line tools 12266719 e pacotes explícitos (sem o pacote obsoleto `tools`). O certificado de desenvolvimento independente é salvo antes da exportação, com verificação de identidade do APK. A cache de CI não é armazenamento permanente de chaves de produção; assinatura de publicação definitiva ainda deve ser planejada.
+
+A importação mobile ETC2/ASTC está habilitada explicitamente em project.godot. O teste headless confirma a configuração antes da exportação Android. Isso habilita os formatos de importação exigidos pelo exportador, sem alterar as dimensões ou os PNG originais da arte. O exportador utiliza logs verbosos e checagem de arquivos de SDK/template/chave.
