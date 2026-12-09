@@ -1745,7 +1745,7 @@ func _run() -> void:
 	if operator_art.flash!=0.0 or operator_art.recoil!=0.0 or operator_art.reload_active or animation.player.reload_duration!=0.0:
 		fail("operator weapon switch visual cleanup")
 		return
-	print("PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions")
+	print("PASS 0.63 independent aim and gait, all weapons, shot and reload transitions")
 	if OS.get_environment("COLAPSO_REQUIRE_OPERATOR")=="1":
 		animation.player.grant_run_weapon(3,1)
 		if not animation.player.select_weapon(3) or not operator_art.uses_operator_atlas():
@@ -2096,7 +2096,7 @@ func _run() -> void:
 	range_scene.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(armory_path)
-	print("PASS 0.26 eight weapons, new caches, limited penetration and cover")
+	print("PASS 0.26 expanded weapons, new caches, limited penetration and cover")
 	var recovery_path := "user://recovery_027_test.cfg"
 	if FileAccess.file_exists(recovery_path):
 		DirAccess.remove_absolute(recovery_path)
@@ -2689,16 +2689,47 @@ func _run() -> void:
 	random_047.seed = 4707
 	var rare_count_047 := 0
 	var distribution_047 := {}
-	for roll_047 in range(20000):
+	var eligible_047 := {}
+	var total_weight_047 := 0.0
+	const SAMPLES_047 := 20000
+	if rules_047.WEAPON_WEIGHTS.size()!=Weapons.DATA.size():
+		fail("campaign cache weight table must match complete weapon catalog")
+		return
+	for weapon_047 in range(Weapons.DATA.size()):
+		var weight_047: float = float(rules_047.WEAPON_WEIGHTS[weapon_047])
+		if weight_047<0.0:
+			fail("negative campaign cache weight")
+			return
+		if weight_047>0.0:
+			eligible_047[weapon_047] = weight_047
+			total_weight_047 += weight_047
+	if eligible_047.is_empty() or eligible_047.has(0):
+		fail("campaign cache must exclude initial pistol and include recovered weapons")
+		return
+	for roll_047 in range(SAMPLES_047):
 		var rolled_047: Dictionary = rules_047.roll_cache(random_047)
+		var weapon_id_047: int = int(rolled_047["weapon"])
 		rare_count_047 += int(rolled_047["permanent"])
-		distribution_047[int(rolled_047["weapon"])] = true
+		if not eligible_047.has(weapon_id_047):
+			fail("cache selected unavailable weapon %d" % weapon_id_047)
+			return
+		distribution_047[weapon_id_047] = int(distribution_047.get(weapon_id_047,0))+1
 		if rolled_047["permanent"] and int(rolled_047["tier"])<1:
 			fail("permanent cache quality")
 			return
-	if rare_count_047<95 or rare_count_047>210 or distribution_047.size()!=7:
-		fail("seeded campaign loot distribution")
+	var expected_rare_047: float = float(SAMPLES_047)*rules_047.PERMANENT_CACHE_CHANCE
+	var sigma_rare_047 := sqrt(expected_rare_047*(1.0-rules_047.PERMANENT_CACHE_CHANCE))
+	if absf(float(rare_count_047)-expected_rare_047)>5.0*sigma_rare_047 or distribution_047.size()!=eligible_047.size():
+		fail("seeded campaign loot distribution: rare %d, distinct %d/%d" % [rare_count_047,distribution_047.size(),eligible_047.size()])
 		return
+	for weapon_047 in eligible_047:
+		var chance_047: float = float(eligible_047[weapon_047])/total_weight_047
+		var expected_047 := float(SAMPLES_047)*chance_047
+		var sigma_047 := sqrt(expected_047*(1.0-chance_047))
+		if absf(float(distribution_047.get(weapon_047,0))-expected_047)>5.0*sigma_047:
+			fail("campaign cache weight mismatch for weapon %d: %d vs %.1f" % [weapon_047,distribution_047.get(weapon_047,0),expected_047])
+			return
+	print("PASS 0.97.6 seeded loot: all %d eligible weapons, rarity and weighted frequencies" % eligible_047.size())
 	print("PASS 0.47 campaign knife, temporary weapons, rare extraction and boss progression")
 	var hud_scene_048 = load("res://scenes/campaign_1.tscn").instantiate()
 	var hud_path_051 := "user://hud_regression_051.cfg"

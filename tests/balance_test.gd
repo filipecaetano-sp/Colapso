@@ -35,6 +35,11 @@ func _run() -> void:
 							_fail("weapon modifier bound")
 							return
 						configs += 1
+	var expected_configs := Weapons.DATA.size()*5*6*Weapons.MOD_IDS.size()*4
+	if configs!=expected_configs:
+		_fail("weapon modifier matrix coverage: %d/%d" % [configs,expected_configs])
+		return
+	print("PASS dynamic weapon balance matrix: %d/%d" % [configs,expected_configs])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 250
 	var waves: Array = []

@@ -218,7 +218,7 @@ jobs:
           grep -F "PASS 0.22 animation transitions, follow-through and directional death" /tmp/godot-slice.log
           grep -F "PASS 0.23 unique class kits, armor ranks and infected silhouettes" /tmp/godot-slice.log
           grep -F "PASS 0.24 destructible cover, material damage, navigation and debris budgets" /tmp/godot-slice.log
-          grep -F "PASS 0.26 eight weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
+          grep -F "PASS 0.26 expanded weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
           grep -F "PASS 0.97.4 projectile collision, electric chain and two saved primary slots" /tmp/godot-slice.log
           grep -F "PASS 0.97.4 cycling reach and penetration modules" /tmp/godot-slice.log
           grep -F "PASS 0.27 eight box grades, five armor slots and three simultaneous modules" /tmp/godot-slice.log
@@ -232,6 +232,12 @@ jobs:
           grep -F "PASS 0.35 twelve polygon facilities, diagonal collision and navigation" /tmp/godot-slice.log
           grep -F "PASS 0.36 open campaign network and nonlinear mission objectives" /tmp/godot-slice.log
           grep -F "PASS 0.47 campaign knife, temporary weapons, rare extraction and boss progression" /tmp/godot-slice.log
+          grep -F "PASS 0.97.6 seeded loot: all " /tmp/godot-slice.log
+          grep -F "PASS 0.97.5 dossier threat and elite catalog" /tmp/godot-slice.log
+          grep -F "PASS 0.97.0 nine distinct combat roles with two approved visual families" /tmp/godot-slice.log
+          grep -F "PASS 0.97.1 elite traits, resistance, cap and mixed horde roles" /tmp/godot-slice.log
+          grep -F "PASS 0.97.2 third boss family and exact cross attack geometry" /tmp/godot-slice.log
+          grep -F "PASS 0.97.3 sixteen weapons and intrinsic element compatibility" /tmp/godot-slice.log
           grep -F "PASS 0.48 circular reference HUD and independent touch action" /tmp/godot-slice.log
           grep -F "PASS 0.49 generated transparent skins and wider camera" /tmp/godot-slice.log
           grep -F "PASS 0.50 live health vest and consumable purchases" /tmp/godot-slice.log
@@ -256,7 +262,7 @@ jobs:
           sha256sum -c /tmp/operator-atlas.sha256
           grep -F "PASS 0.61 two-family live roster and predator 176 native atlas cells" /tmp/godot-slice.log
           grep -F "PASS 0.62 enlarged monster sprites and shadows without physical scaling" /tmp/godot-slice.log
-          grep -F "PASS 0.63 independent aim and gait, eight weapons, shot and reload transitions" /tmp/godot-slice.log
+          grep -F "PASS 0.63 independent aim and gait, all weapons, shot and reload transitions" /tmp/godot-slice.log
           grep -F "PASS 0.64 real operator carbine atlas, eight aim directions and weapon transitions" /tmp/godot-slice.log
           grep -F "PASS 0.87 operator twin-stick combinations and all weapon knockdowns" /tmp/godot-slice.log
           grep -F "PASS 0.65 operator knockdown and revive lifecycle" /tmp/godot-slice.log
@@ -308,7 +314,8 @@ jobs:
         run: |
           set -euo pipefail
           timeout 60 godot --headless --path . --script res://tests/balance_test.gd 2>&1 | tee /tmp/godot-balance.log
-          grep -F "PASS 0.26 balance 15360 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
+          grep -F "PASS dynamic weapon balance matrix:" /tmp/godot-balance.log
+          grep -E "PASS 0\.26 balance [0-9]+ configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
           test -s build/balance.json
           if grep -E "SCRIPT ERROR|Parse Error|BALANCE FAILED" /tmp/godot-balance.log; then exit 1; fi
       - name: Measure CPU simulation with 8, 32 and 64 infectados
