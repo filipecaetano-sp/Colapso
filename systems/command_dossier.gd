@@ -121,6 +121,7 @@ func show_section(index: int) -> void:
 		card("ARAUTO","Em fases avançadas, marca uma área de impacto. Saia do círculo antes da detonação.","hud_boss","CHEFE")
 		card("SENTINELA","Chefe pesado. Em fases avançadas, anuncia quatro faixas de impacto; esquive pelas diagonais.","hud_boss","CHEFE")
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
+		card("CONTRATOS DE CAMPO","Até três pontos opcionais por mapa aberto. Suprimentos, inteligência e contenção, com recompensas e posições variáveis.","icon_target","DISPONÍVEL")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("GRANADAS TÁTICAS","Alterne fragmentação, fogo e gelo no HUD. Todos os tipos usam a mesma reserva de granadas.","hud_grenade","DISPONÍVEL")
 		card("ENERGIA E HABILIDADES","Cada classe possui três habilidades ativas. Desbloqueie as adicionais em Treinamento. A energia é regenerável e compartilhada entre as habilidades.","skill_ammo","DISPONÍVEL")

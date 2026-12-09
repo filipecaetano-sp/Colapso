@@ -187,7 +187,7 @@ jobs:
           export COLAPSO_REQUIRE_SURVIVOR=1
           export COLAPSO_REQUIRE_OPERATOR=1
           # Fail immediately on invalid scripts rather than waiting for a timed-out SceneTree.
-          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd systems/infected_roles.gd systems/elite_traits.gd systems/armor_models.gd systems/class_abilities.gd systems/masteries.gd systems/classes.gd systems/training.gd systems/boss.gd systems/weapons.gd systems/profile.gd systems/player.gd systems/loot.gd systems/items.gd systems/recovery.gd systems/collection.gd systems/inventory.gd systems/workshop.gd systems/command_dossier.gd systems/tactical_gear.gd systems/hud_touch_button.gd systems/fx.gd systems/tactical_map.gd tests/slice_test.gd tests/balance_test.gd tests/renderer_benchmark.gd; do
+          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd systems/infected_roles.gd systems/elite_traits.gd systems/armor_models.gd systems/class_abilities.gd systems/masteries.gd systems/field_contracts.gd systems/classes.gd systems/training.gd systems/boss.gd systems/weapons.gd systems/profile.gd systems/player.gd systems/loot.gd systems/items.gd systems/recovery.gd systems/collection.gd systems/inventory.gd systems/workshop.gd systems/command_dossier.gd systems/tactical_gear.gd systems/hud_touch_button.gd systems/fx.gd systems/tactical_map.gd tests/slice_test.gd tests/balance_test.gd tests/renderer_benchmark.gd; do
             echo "Checking $script" | tee -a /tmp/godot-parse.log
             timeout 30 godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
             if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
@@ -226,6 +226,7 @@ jobs:
           grep -F "PASS 0.98.0 fourteen mastery tracks, banked progress and one-time rewards" /tmp/godot-slice.log
           grep -F "PASS 0.98.1 earned keys, sealed rewards, batch opening and protected atomic salvage" /tmp/godot-slice.log
           grep -F "PASS 0.98.2 complete recovery catalog and stock/key button guards" /tmp/godot-slice.log
+          grep -F "PASS 0.98.3 reachable optional contracts, cancellation and one-time rewards" /tmp/godot-slice.log
           grep -F "PASS 0.97.4 cycling reach and penetration modules" /tmp/godot-slice.log
           grep -F "PASS 0.27 recovery catalog, five armor slots and three simultaneous modules" /tmp/godot-slice.log
           grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log

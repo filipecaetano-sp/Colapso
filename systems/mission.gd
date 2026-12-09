@@ -2,6 +2,8 @@ extends Node2D
 const Operation = preload("res://systems/operation.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const FieldObjectives = preload("res://systems/field_objectives.gd")
+const FieldContracts = preload("res://systems/field_contracts.gd")
+var field_contracts
 var field_objectives = null
 const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
@@ -476,6 +478,10 @@ func _ready() -> void:
 		field_objectives.z_index = -1
 		field_objectives.configure(level,campaign_stage)
 		add_child(field_objectives)
+		field_contracts = FieldContracts.new()
+		field_contracts.z_index = -1
+		field_contracts.configure(level,level.layout_seed+983)
+		add_child(field_contracts)
 	if mission_mode=="operation":
 		operation = Operation.new()
 		operation.z_index = -1
@@ -777,6 +783,7 @@ func _physics_process(delta: float) -> void:
 	feedback_layer.advance(delta,fire or aim.length_squared()>0.05,_feedback_goal())
 	if is_instance_valid(field_objectives):
 		_advance_exploration_ambush(delta,player.position.distance_to(before_exploration_move))
+		_advance_field_contract(delta)
 		_advance_field_mission(delta)
 		_tick_hud(delta)
 		return
@@ -842,6 +849,49 @@ func _advance_exploration_ambush(delta: float,travel: float) -> void:
 	else:
 		# Retry after a short delay, without consuming the zone or budget.
 		horde.exploration_cooldown = 0.8
+
+func _advance_field_contract(delta: float) -> void:
+	if not is_instance_valid(field_contracts) or field_contracts.active<0:
+		return
+	if state!="active" or player.health<=0.0 or field_objectives.active>=0 or field_objectives.can_extract():
+		field_contracts.cancel()
+		return
+	var point: Vector2 = field_contracts.entries[field_contracts.active]["at"]
+	var reward: Dictionary = field_contracts.advance(delta,player.position,_weapon_link_clear(player.position,point))
+	if reward.is_empty():
+		return
+	cash += int(reward["cash"])
+	var grade: int = int(reward["grade"])
+	if grade>=0 and collected_boxes.size()<Loot.MAX_SESSION:
+		collected_boxes.append(mini(Loot.GRADES.size()-1,grade+floori(float(campaign_stage)/2.0)))
+	if reward["id"]=="supply":
+		player.resupply(2)
+		player.grenades = mini(player.grenade_capacity(),player.grenades+1)
+	gear_notice = "CONTRATO CONCLUÍDO · +$%d" % int(reward["cash"])
+	gear_notice_left = 3.0
+	sound.play_at("cash",player.position,-9)
+
+func _begin_field_contract() -> bool:
+	if not is_instance_valid(field_contracts) or field_contracts.active>=0 or field_objectives.active>=0 or field_objectives.can_extract() or player.health<=0.0:
+		return false
+	var index: int = field_contracts.nearest(player.position)
+	if index<0:
+		return false
+	var point: Vector2 = field_contracts.entries[index]["at"]
+	if not _weapon_link_clear(player.position,point) or not field_contracts.begin(index):
+		return false
+	# Bounded optional pressure uses the existing ambient budget. It never
+	# advances the primary kill quota and is not a prerequisite for extraction.
+	var id: String = str(field_contracts.entries[index]["id"])
+	if id!="supply":
+		for i in range(2 if id=="relay" else 3):
+			var before := ambient_spawned
+			spawn_enemy(InfectedRoles.ambient_kind(campaign_stage,ambient_spawned),false,true)
+			if ambient_spawned==before:
+				break
+	gear_notice = str(FieldContracts.DATA[id]["name"]).to_upper()+" · PERMANEÇA PRÓXIMO"
+	gear_notice_left = 3.0
+	return true
 
 func _advance_field_mission(delta: float) -> void:
 	# Sector is now a geographic lighting/spawn hint, not a progression lock.
@@ -1270,6 +1320,8 @@ func interact() -> bool:
 			var close: bool = player.position.distance_to(site)<=80.0
 			if close and (player.position.distance_to(site)<20.0 or get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(player.position,site,1)).is_empty()):
 				if field_objectives.begin(player.position):
+					if is_instance_valid(field_contracts):
+						field_contracts.cancel()
 					sector_spawned = 0
 					sector_kills = 0
 					spawn_timer = 0.12
@@ -1280,7 +1332,7 @@ func interact() -> bool:
 		if level.request_nearby_door(player.position):
 			sound.play_at("door_open",player.position,-10)
 			return true
-		return false
+		return _begin_field_contract()
 	if mission_mode=="operation" and operation.arm(player.position,sector):
 		sector_clear = true
 		if sector<2:
@@ -2187,6 +2239,8 @@ func finish(won: bool) -> void:
 		var key_delta := Loot.keys(Profile.read(profile_path))-Loot.keys(previous)
 		if key_delta>0:
 			result_text.text += "\nCHAVES DE RECUPERAÇÃO · +%d" % key_delta
+	if is_instance_valid(field_contracts) and field_contracts.completed_count>0:
+		result_text.text += "\nCONTRATOS OPCIONAIS · %d/%d" % [field_contracts.completed_count,field_contracts.entries.size()]
 	if not collected_boxes.is_empty():
 		result_text.text += "\n%d CAIXA(S) %s" % [collected_boxes.size(),"GUARDADA(S) · ABRA NO MENU" if won and saved else "NÃO GUARDADA(S)"]
 	if not recovered.is_empty():
@@ -2621,6 +2675,11 @@ func _update_hud() -> void:
 	if is_instance_valid(field_objectives):
 		stats.text = "CAP %02d · %d/3 OBJETIVOS · $%d · %d ABATES" % [campaign_stage+1,field_objectives.completed(),cash,kills]
 		objective.text = field_objectives.instruction(player.position,sector_kills)
+		if is_instance_valid(field_contracts) and field_objectives.active<0 and not field_objectives.can_extract():
+			if field_contracts.active>=0:
+				objective.text += "\nCONTRATO OPCIONAL · %ds" % ceili(field_contracts.remaining)
+			elif field_contracts.nearest(player.position)>=0:
+				objective.text += "\nCONTRATO PRÓXIMO · INTERAJA"
 		if field_objectives.can_extract() and is_instance_valid(vip):
 			objective.text = "LIBERE O SOBREVIVENTE" if not vip.released else "ESCOLTE O VIP · VIDA %d%%" % ceili(vip.health)
 	hud_cash.text = "$ %d" % cash

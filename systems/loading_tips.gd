@@ -44,7 +44,9 @@ const TIPS := [
 	"Cause dano real com cada família de armas para desenvolver sua maestria.",
 	"Maestrias concedem bônus permanentes e peças ao atingir novos níveis; consulte o Dossiê.",
 	"Marque equipamentos favoritos para protegê-los contra reciclagem.",
-	"Conclua chefes e capítulos inéditos para obter chaves de cofres selados."
+	"Conclua chefes e capítulos inéditos para obter chaves de cofres selados.",
+	"Marcadores azuis no radar indicam contratos opcionais de exploração.",
+	"Permaneça próximo ao terminal para concluir o contrato. A extração não depende de contratos."
 ]
 static var last_index := -1
 

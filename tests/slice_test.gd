@@ -2751,7 +2751,43 @@ func _run() -> void:
 			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(field_scene_036.level.world_entry,site_036).is_empty():
 				fail("distributed objective accessible")
 				return
+		var contracts_0983 = field_scene_036.field_contracts
+		if not is_instance_valid(contracts_0983) or contracts_0983.entries.size()<1 or contracts_0983.entries.size()>3:
+			fail("bounded optional contracts generated")
+			return
+		for entry_0983 in contracts_0983.entries:
+			var point_0983: Vector2 = entry_0983["at"]
+			if not field_scene_036.level.spawn_cell_clear(point_0983) or field_scene_036.level.path_between(field_scene_036.level.world_entry,point_0983).is_empty():
+				fail("optional contract reachable")
+				return
+			for main_site_0983 in goals_036.sites:
+				if point_0983.distance_to(main_site_0983)<230.0:
+					fail("optional contract overlaps primary objective")
+					return
 		if stage_036==0:
+			# Validate reward integration without altering main mission counters.
+			var contract_point_0983: Vector2 = contracts_0983.entries[0]["at"]
+			field_scene_036.player.position = contract_point_0983
+			await physics_frame
+			var before_cash_0983: int = field_scene_036.cash
+			if not field_scene_036._begin_field_contract() or contracts_0983.active!=0:
+				fail("optional contract activation")
+				return
+			field_scene_036.player.position = contract_point_0983+Vector2(120,0)
+			field_scene_036._advance_field_contract(5.0)
+			if contracts_0983.active>=0 or field_scene_036.cash!=before_cash_0983:
+				fail("leaving contract cancels without reward")
+				return
+			field_scene_036.player.position = contract_point_0983
+			await physics_frame
+			if not field_scene_036._begin_field_contract():
+				fail("cancelled contract can be retried")
+				return
+			field_scene_036._advance_field_contract(3.1)
+			if contracts_0983.completed_count!=1 or field_scene_036.cash!=before_cash_0983+25 or goals_036.completed()!=0 or field_scene_036.sector_kills!=0 or field_scene_036._begin_field_contract():
+				fail("optional contract one-time reward and independent progression")
+				return
+			print("PASS 0.98.3 reachable optional contracts, cancellation and one-time rewards")
 			# Trigger a bounded real exploration pack in a fresh campaign.
 			field_scene_036.player.position = goals_036.sites[0]
 			await physics_frame

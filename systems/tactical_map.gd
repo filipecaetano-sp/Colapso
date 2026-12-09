@@ -79,6 +79,10 @@ func _draw() -> void:
 			if is_instance_valid(enemy) and not enemy.dead:
 				var elite: bool = not enemy.elite_trait.is_empty()
 				_marker(enemy.position,r,Color("#ffc46b") if elite else Color("#ff343c"),4.0 if elite else 3.0)
+		if is_instance_valid(mission.field_contracts):
+			for contract in mission.field_contracts.entries:
+				if not contract["done"]:
+					_marker(contract["at"],r,Color("#75cde5"),4.0)
 		var goal: Vector2 = mission._feedback_goal()
 		if goal.is_finite():
 			_marker(goal,r,Color("#79ee88"),4.0,true)
