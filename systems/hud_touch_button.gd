@@ -90,7 +90,7 @@ func _draw() -> void:
 	var supply := symbol in ["buy_ammo","buy_grenade","buy_premium","crates"]
 	if custom_art_symbol!=symbol:
 		custom_art_symbol = symbol
-		var id: String = str({"reload":"hud_reload","grenade":"hud_grenade","knife":"hud_knife","ability":"hud_ability","action":"hud_action","crates":"hud_crates","pause":"hud_pause","previous":"hud_previous","next":"hud_next","buy_grenade":"hud_grenade","buy_ammo":"","buy_premium":""}.get(symbol,""))
+		var id: String = str({"reload":"hud_reload","grenade":"hud_grenade","knife":"hud_knife","ability":"hud_ability","class_tactical":"","class_support":"","action":"hud_action","crates":"hud_crates","pause":"hud_pause","previous":"hud_previous","next":"hud_next","buy_grenade":"hud_grenade","buy_ammo":"","buy_premium":""}.get(symbol,""))
 		custom_art = Atlas.modern(id) if not id.is_empty() else null
 	var box := Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0)
 	if custom_art!=null:
@@ -125,6 +125,10 @@ func _draw() -> void:
 				draw_arc(c,r-4,0.0,TAU,32,Color("#9bdcf4"),1.5,true)
 			"knife":
 				draw_texture_rect(KNIFE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+			"class_tactical":
+				draw_colored_polygon(PackedVector2Array([c+Vector2(2,-s),c+Vector2(-s,3),c+Vector2(-2,3),c+Vector2(-3,s),c+Vector2(s,-4),c+Vector2(3,-4)]),tint)
+			"class_support":
+				draw_polyline(PackedVector2Array([c+Vector2(0,-s),c+Vector2(s,-s*0.55),c+Vector2(s*0.8,s*0.3),c+Vector2(0,s),c+Vector2(-s*0.8,s*0.3),c+Vector2(-s,-s*0.55),c+Vector2(0,-s)]),tint,3.0,true)
 			"ability":
 				draw_polyline(PackedVector2Array([c+Vector2(-s,0),c+Vector2(-s*0.55,0),c+Vector2(-s*0.2,-s),c+Vector2(s*0.15,s),c+Vector2(s*0.5,0),c+Vector2(s,0)]),tint,3,true)
 			"action","crates":

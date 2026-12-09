@@ -1,8 +1,9 @@
 extends RefCounted
 const IDS := ["assault","medic","heavy"]
 const MAX_RANK := 5
-const SKILLS := ["passive","active","mastery","handling","logistics","resilience","specialist"]
-const REQUIREMENTS := {"mastery":{"passive":2},"handling":{"passive":1},"logistics":{"active":1},"resilience":{"mastery":1},"specialist":{"active":3,"mastery":2}}
+const Abilities = preload("res://systems/class_abilities.gd")
+const SKILLS := ["passive","active","mastery","handling","logistics","resilience","specialist","tactical","support"]
+const REQUIREMENTS := {"mastery":{"passive":2},"handling":{"passive":1},"logistics":{"active":1},"resilience":{"mastery":1},"specialist":{"active":3,"mastery":2},"tactical":{"active":1},"support":{"active":2,"mastery":1,"tactical":1}}
 const SPECIALIZATIONS := {
 	"assault":{
 		"handling":["Controle de fogo","−4% dispersão por nível."],
@@ -21,10 +22,15 @@ const SPECIALIZATIONS := {
 		"specialist":["Fortaleza","Fortificação reduz mais 2 pontos percentuais do dano restante por nível."]}
 }
 static func skill_name(id: String,skill: String) -> String:
+	if skill in Abilities.SLOTS:
+		return str(Abilities.spec(valid(id),skill)["name"])
 	if skill in ["passive","active","mastery"]:
 		return str(DATA[valid(id)]["ability" if skill=="active" else skill])
 	return str(SPECIALIZATIONS[valid(id)][skill][0])
 static func skill_description(id: String,skill: String) -> String:
+	if skill in Abilities.SLOTS:
+		var spec: Dictionary = Abilities.spec(valid(id),skill)
+		return "%s · %d energia · %ds recarga." % [spec["description"],int(spec["cost"]),int(spec["cooldown"])]
 	if skill in ["passive","active","mastery"]:
 		return str(DATA[valid(id)][skill+"_description"])
 	return str(SPECIALIZATIONS[valid(id)][skill][1])

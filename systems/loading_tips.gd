@@ -37,7 +37,10 @@ const TIPS := [
 	"Torres têm munição e duração limitadas; mantenha os infectados afastados.",
 	"Armaduras Hazmat resistem melhor aos projéteis corrosivos.",
 	"Armaduras Bastião resistem melhor a explosões, mas reduzem a mobilidade.",
-	"Calibre as resistências especiais das armaduras no arsenal."
+	"Calibre as resistências especiais das armaduras no arsenal.",
+	"Cada habilidade consome energia; ela regenera após uma breve pausa.",
+	"Desbloqueie as habilidades tática e de suporte na tela de treinamento.",
+	"Use o pulso do Médico para desacelerar infectados e a concussão do Pesado para abrir espaço."
 ]
 static var last_index := -1
 

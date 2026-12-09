@@ -23,6 +23,13 @@ var resilience_rank := 0
 var specialist_rank := 0
 var ability_cooldown := 0.0
 var ability_left := 0.0
+const Abilities = preload("res://systems/class_abilities.gd")
+var ability_energy := Abilities.MAX_ENERGY
+var energy_regen_delay := 0.0
+var secondary_ranks := {"tactical":0,"support":0}
+var secondary_cooldowns := {"tactical":0.0,"support":0.0}
+var secondary_left := {"tactical":0.0,"support":0.0}
+var cached_focus_rank := 0
 var health := 100.0
 signal damaged(amount: float)
 const BASE_MOVE_SPEED := 200.0
@@ -75,10 +82,23 @@ func configure_class(data: Dictionary) -> void:
 		art.configure_identity(class_id,armor_ranks)
 	ability_left = 0.0
 	ability_cooldown = 0.0
+	ability_energy = Abilities.MAX_ENERGY
+	energy_regen_delay = 0.0
+	for slot in Abilities.SLOTS:
+		secondary_ranks[slot] = Classes.rank(data,class_id,slot)
+		secondary_cooldowns[slot] = 0.0
+		secondary_left[slot] = 0.0
 	cached_specs.clear()
 
+func can_activate_ability() -> bool:
+	return health>0.0 and ability_energy>=Abilities.PRIMARY_COST and ability_cooldown<=0.0 and ability_left<=0.0 and (class_id!="medic" or health<100.0)
+
+func _spend_energy(cost: float) -> void:
+	ability_energy = maxf(0.0,ability_energy-cost)
+	energy_regen_delay = Abilities.REGEN_DELAY
+
 func activate_ability() -> bool:
-	if health<=0.0 or ability_cooldown>0.0 or ability_left>0.0:
+	if not can_activate_ability():
 		return false
 	match class_id:
 		"medic":
@@ -92,9 +112,53 @@ func activate_ability() -> bool:
 	ability_cooldown = float(Classes.DATA[class_id]["cooldown"])*(1.0-0.05*mastery_rank if class_id=="medic" else 1.0)
 	if class_id in ["assault","medic"]:
 		ability_cooldown *= 1.0-0.03*specialist_rank
+	_spend_energy(Abilities.PRIMARY_COST)
 	art.ability_glow = 0.9
 	art.queue_redraw()
 	return true
+
+func can_activate_secondary(slot: String) -> bool:
+	if slot not in Abilities.SLOTS or health<=0.0 or int(secondary_ranks[slot])<=0:
+		return false
+	var spec: Dictionary = Abilities.spec(class_id,slot)
+	return ability_energy>=float(spec["cost"]) and float(secondary_cooldowns[slot])<=0.0 and float(secondary_left[slot])<=0.0 and (spec["effect"]!="regen" or health<100.0)
+
+func activate_secondary(slot: String,area_validated: bool=false) -> bool:
+	if not can_activate_secondary(slot):
+		return false
+	var spec: Dictionary = Abilities.spec(class_id,slot)
+	if spec["effect"] in ["slow","shock"] and not area_validated:
+		return false
+	_spend_energy(float(spec["cost"]))
+	secondary_cooldowns[slot] = float(spec["cooldown"])
+	secondary_left[slot] = Abilities.duration(class_id,slot,int(secondary_ranks[slot]))
+	art.ability_glow = 0.9
+	art.queue_redraw()
+	return true
+
+func active_secondary_rank(slot: String) -> int:
+	return int(secondary_ranks.get(slot,0)) if float(secondary_left.get(slot,0.0))>0.0 else 0
+
+func advance_abilities(delta: float) -> void:
+	var step := maxf(0.0,delta)
+	var regen_time := maxf(0.0,step-energy_regen_delay)
+	energy_regen_delay = maxf(0.0,energy_regen_delay-step)
+	ability_energy = minf(Abilities.MAX_ENERGY,ability_energy+regen_time*Abilities.REGEN)
+	ability_cooldown = maxf(0.0,ability_cooldown-step)
+	ability_left = maxf(0.0,ability_left-step)
+	if class_id=="medic" and active_secondary_rank("tactical")>0 and health>0.0:
+		var healing_time := minf(step,float(secondary_left["tactical"]))
+		health = minf(100.0,health+healing_time*Abilities.heal_rate(int(secondary_ranks["tactical"])))
+	for slot in Abilities.SLOTS:
+		secondary_cooldowns[slot] = maxf(0.0,float(secondary_cooldowns[slot])-step)
+		secondary_left[slot] = maxf(0.0,float(secondary_left[slot])-step)
+
+func movement_ability_factor() -> float:
+	if class_id=="assault" and active_secondary_rank("tactical")>0:
+		return 1.20+0.03*active_secondary_rank("tactical")
+	if class_id=="heavy" and active_secondary_rank("support")>0:
+		return 0.82
+	return 1.0
 
 func slot_protection(slot: String,kind: String="physical") -> float:
 	if not equipment.get(slot,false):
@@ -112,6 +176,8 @@ func damage_reduction(kind: String="physical") -> float:
 		armor += 0.03*passive_rank+0.02*mastery_rank
 		if ability_left>0.0:
 			armor = 1.0-(1.0-armor)*(0.55-0.02*specialist_rank)
+	if class_id=="heavy" and key in ["physical","blast"] and active_secondary_rank("support")>0:
+		armor = 1.0-(1.0-armor)*(0.80-0.025*active_secondary_rank("support"))
 	return clampf(armor,0.0,0.85)
 
 func configure_weaponry(data: Dictionary) -> void:
@@ -211,8 +277,10 @@ func resupply(multiplier: int) -> void:
 func weapon_spec(index: int=-1) -> Dictionary:
 	var i := weapon if index<0 else clampi(index,0,Weapons.DATA.size()-1)
 	var rapid := class_id=="assault" and ability_left>0.0
-	if cached_specs.size()!=Weapons.DATA.size() or cached_rapid_fire!=rapid:
+	var focus_rank := active_secondary_rank("support") if class_id=="assault" else 0
+	if cached_specs.size()!=Weapons.DATA.size() or cached_rapid_fire!=rapid or cached_focus_rank!=focus_rank:
 		cached_rapid_fire = rapid
+		cached_focus_rank = focus_rank
 		cached_specs.clear()
 		for j in range(Weapons.DATA.size()):
 			var spec := Weapons.effective(j,weapon_tiers[j],weapon_ranks[j])
@@ -225,6 +293,11 @@ func weapon_spec(index: int=-1) -> Dictionary:
 				spec["spread"] *= 1.0-0.04*handling_rank
 				if rapid:
 					spec["interval"] *= 0.70
+				if focus_rank>0:
+					spec["spread"] *= 0.80-0.03*focus_rank
+					# Avoid multiplying both fire-rate boosts.
+					if not rapid:
+						spec["interval"] *= 0.95-0.01*focus_rank
 			elif class_id=="medic":
 				spec["reload"] *= (1.0-0.03*passive_rank)*(1.0-0.02*handling_rank)
 			elif class_id=="heavy":
@@ -359,11 +432,10 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	if health<=0.0:
 		mark_downed()
 		return
-	ability_cooldown = maxf(0.0,ability_cooldown-delta)
-	ability_left = maxf(0.0,ability_left-delta)
+	advance_abilities(delta)
 	hit_guard = maxf(0.0,hit_guard-delta)
 	cooldown = maxf(0.0,cooldown-delta)
-	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)*(1.0+equipped_mobility)*(1.0+0.03*mastery_rank if class_id=="assault" else 1.0)+kick
+	velocity = movement.limit_length()*speed*(1.06 if equipment["boots"] else 1.0)*(1.0+equipped_mobility)*(1.0+0.03*mastery_rank if class_id=="assault" else 1.0)*movement_ability_factor()+kick
 	kick = kick.move_toward(Vector2.ZERO,delta*520.0)
 	move_and_slide()
 	if aim.length_squared()>0.025:
@@ -378,7 +450,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			reload_duration = 0.0
 			art.end_reload()
 	art.reload_pose = clampf(1.0-reload_left/maxf(0.01,reload_duration),0.0,1.0) if reload_left>0.0 else 0.0
-	if ability_left>0.0:
+	if ability_left>0.0 or active_secondary_rank("tactical")>0 or active_secondary_rank("support")>0:
 		art.ability_glow = maxf(art.ability_glow,0.50)
 	art.update_art(delta,get_real_velocity()/maxf(speed,1.0),facing)
 func consume_shot() -> bool:

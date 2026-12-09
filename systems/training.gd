@@ -4,6 +4,7 @@ const UI = preload("res://systems/ui_theme.gd")
 const Branding = preload("res://systems/branding.gd")
 const Atlas = preload("res://systems/ui_atlas.gd")
 const Classes = preload("res://systems/classes.gd")
+const Abilities = preload("res://systems/class_abilities.gd")
 var profile_path := Profile.PATH
 var cards: HBoxContainer
 var balance: Label
@@ -80,7 +81,7 @@ func _refresh() -> void:
 		_label(col,str(spec["name"]).to_upper(),28,spec["color"])
 		var desc := _label(col,str(spec["description"]),18,Color.WHITE)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_label(col,"Recarga: %ds" % int(spec["cooldown"]),16,Color("#b5c1d0"))
+		_label(col,"Recarga: %ds · 30 energia" % int(spec["cooldown"]),16,Color("#b5c1d0"))
 		var pick := _button(col,"SELECIONADA" if data["class_id"]==id else "SELECIONAR",_select.bind(id))
 		pick.disabled = data["class_id"]==id
 		if not pick.disabled:
@@ -91,6 +92,8 @@ func _refresh() -> void:
 			var skill_row := HBoxContainer.new()
 			col.add_child(skill_row)
 			var skill_art: String = str({"passive":"skill_armor","active":"skill_heal" if id=="medic" else ("skill_blast" if id=="heavy" else "skill_ammo"),"mastery":"rank_gold","handling":"skill_aim","logistics":"skill_grenade" if id=="heavy" else ("skill_heal" if id=="medic" else "skill_ammo"),"resilience":"skill_armor","specialist":"rank_skull"}.get(skill,"skill_aim"))
+			if skill in Abilities.SLOTS:
+				skill_art = str(Abilities.spec(id,skill)["art"])
 			if Atlas.modern(skill_art)!=null:
 				Atlas.picture(skill_row,skill_art,Vector2(38,38))
 			var skill_title := _label(skill_row,Classes.skill_name(id,skill),18,spec["color"] if unlocked else UI.MUTED)

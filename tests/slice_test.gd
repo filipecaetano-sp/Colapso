@@ -1196,6 +1196,52 @@ func _run() -> void:
 	if trainee.ability_left!=0.0 or trainee.ability_cooldown!=0.0:
 		fail("ability timer expiry")
 		return
+	# New class abilities must preserve all original skills and share energy.
+	var ability_rules_0979 = preload("res://systems/class_abilities.gd")
+	if classes.SKILLS.size()!=9 or classes.can_train({"xp":5000},"assault","support"):
+		fail("new skill prerequisites")
+		return
+	trainee.configure_class({"class_id":"assault","skill_assault_tactical":2,"skill_assault_support":3})
+	if not trainee.activate_secondary("tactical") or not is_equal_approx(trainee.ability_energy,75.0) or trainee.movement_ability_factor()<=1.2 or trainee.activate_secondary("tactical"):
+		fail("sprint energy, speed and cooldown")
+		return
+	var spread_before_0979: float = trainee.weapon_spec()["spread"]
+	if not trainee.activate_secondary("support") or trainee.weapon_spec()["spread"]>=spread_before_0979 or not is_equal_approx(trainee.ability_energy,35.0):
+		fail("focus shared energy and weapon cache invalidation")
+		return
+	if not trainee.activate_ability() or trainee.ability_energy!=5.0:
+		fail("primary shares secondary energy pool")
+		return
+	trainee.advance_abilities(1.0)
+	if trainee.ability_energy!=5.0:
+		fail("energy regeneration delay")
+		return
+	trainee.advance_abilities(2.0)
+	if not is_equal_approx(trainee.ability_energy,11.0):
+		fail("energy regeneration accounts for partial delay")
+		return
+	trainee.advance_abilities(60.0)
+	if trainee.ability_energy!=ability_rules_0979.MAX_ENERGY or trainee.movement_ability_factor()!=1.0 or not is_equal_approx(float(trainee.weapon_spec()["spread"]),spread_before_0979):
+		fail("ability expiry and capped regeneration")
+		return
+	trainee.configure_class({"class_id":"medic","skill_medic_tactical":2,"skill_medic_support":2})
+	trainee.health = 50.0
+	if not trainee.activate_secondary("tactical"):
+		fail("continuous treatment activation")
+		return
+	trainee.advance_abilities(8.0)
+	if not is_equal_approx(trainee.health,75.0):
+		fail("continuous treatment stops at duration")
+		return
+	if trainee.activate_secondary("support"):
+		fail("area ability requires validated target")
+		return
+	trainee.configure_class({"class_id":"heavy","skill_heavy_support":3})
+	var before_barrier_0979: float = trainee.damage_reduction("blast")
+	if not trainee.activate_secondary("support") or trainee.damage_reduction("blast")<=before_barrier_0979 or trainee.movement_ability_factor()>=1.0:
+		fail("kinetic barrier mitigation and mobility tradeoff")
+		return
+	print("PASS 0.97.9 three class abilities, shared energy, independent cooldown and timed effects")
 	class_arena.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(training_path)
@@ -2286,7 +2332,7 @@ func _run() -> void:
 		fail("training reset refunds exactly spent points")
 		return
 	DirAccess.remove_absolute(advanced_path)
-	print("PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds")
+	print("PASS 0.29 nine skills per class, prerequisites, combat effects and point refunds")
 	var signatures_030 := {}
 	for stage_030 in range(4):
 		var chapter_030 = load("res://scenes/campaign_%d.tscn" % (stage_030+1)).instantiate()
@@ -2766,7 +2812,7 @@ func _run() -> void:
 	hud_scene_048.set_physics_process(false)
 	await process_frame
 	var bounds_048: Rect2 = hud_scene_048.get_viewport().get_visible_rect()
-	if hud_scene_048.hud_actions.size()!=14 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
+	if hud_scene_048.hud_actions.size()!=16 or hud_scene_048.weapon_panel.get_global_rect().position.y<bounds_048.size.y-120.0 or hud_scene_048.tactical_map.get_global_rect().position.x>30.0:
 		fail("reference HUD placement: %d actions / weapon %s / radar %s / viewport %s" % [hud_scene_048.hud_actions.size(),hud_scene_048.weapon_panel.get_global_rect(),hud_scene_048.tactical_map.get_global_rect(),bounds_048])
 		return
 	for i_051 in range(hud_scene_048.hud_actions.size()):

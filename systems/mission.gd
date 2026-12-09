@@ -363,6 +363,10 @@ const Profile = preload("res://systems/profile.gd")
 const Graphics = preload("res://systems/graphics.gd")
 var graphics_tier := 3
 const Classes = preload("res://systems/classes.gd")
+const Abilities = preload("res://systems/class_abilities.gd")
+var secondary_buttons: Dictionary = {}
+var energy_bar: ProgressBar
+var energy_label: Label
 const LIGHT_TEXTURE = preload("res://assets/art/light.svg")
 const QUOTAS := [24,36,48]
 const MAX_ENEMIES := Horde.MAX_ACTIVE
@@ -907,6 +911,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B: buy_deploy_turret()
 			KEY_E: interact()
 			KEY_F: _ability()
+			KEY_C: _secondary_ability("tactical")
+			KEY_X: _secondary_ability("support")
 			KEY_V: melee()
 			KEY_ESCAPE: toggle_pause()
 const InfectedRoles = preload("res://systems/infected_roles.gd")
@@ -2021,6 +2027,47 @@ func _ability() -> void:
 	fx.emit(player.position,Vector2.ZERO,10,Classes.DATA[player.class_id]["color"],55.0,0.35)
 	_update_hud()
 
+func _secondary_ability(slot: String) -> bool:
+	if state!="active" or not player.can_activate_secondary(slot):
+		return false
+	var spec: Dictionary = Abilities.spec(player.class_id,slot)
+	var rank: int = int(player.secondary_ranks[slot])
+	var effect: String = str(spec["effect"])
+	var exposed: Array = []
+	var radius: float = 0.0
+	if effect in ["slow","shock"]:
+		radius = Abilities.radius(player.class_id,slot,rank)
+		for enemy in enemies:
+			if is_instance_valid(enemy) and not enemy.dead and player.position.distance_squared_to(enemy.position)<=radius*radius and _weapon_link_clear(player.position,enemy.position):
+				exposed.append(enemy)
+		if exposed.is_empty():
+			gear_notice = "HABILIDADE · SEM ALVO EXPOSTO"
+			gear_notice_left = 1.5
+			_update_hud()
+			return false
+	if not player.activate_secondary(slot,not exposed.is_empty()):
+		return false
+	var tint: Color = Classes.DATA[player.class_id]["color"]
+	if effect in ["slow","shock"]:
+		for enemy in exposed:
+			if not is_instance_valid(enemy) or enemy.dead:
+				continue
+			if effect=="slow":
+				enemy.apply_element("frost",mini(3,1+ceili(float(rank)/2.0)))
+				fx.emit(enemy.position,Vector2.ZERO,4,Color("#8bdcff"),70.0,0.24)
+			else:
+				var direction: Vector2 = player.position.direction_to(enemy.position)
+				_damage(enemy,Abilities.shock_damage(rank),direction*210.0)
+		if tactical_gear.pulses.size()>=6:
+			tactical_gear.pulses.pop_front()
+		tactical_gear.pulses.append({"at":player.position,"radius":radius,"color":tint,"life":0.48})
+		tactical_gear.queue_redraw()
+	gear_notice = str(spec["name"]).to_upper()+" · ATIVADO"
+	gear_notice_left = 2.0
+	fx.emit(player.position,Vector2.ZERO,10,tint,55.0,0.35)
+	_update_hud()
+	return true
+
 func _reload() -> void:
 	if state=="active" and player.reload():
 		_update_hud()
@@ -2174,6 +2221,17 @@ func _build_hud() -> void:
 	health_bar.add_theme_stylebox_override("fill",health_fill)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
+	energy_label = _hud_label(col,"ENERGIA",12,Color("#9fdce9"))
+	energy_bar = ProgressBar.new()
+	energy_bar.max_value = Abilities.MAX_ENERGY
+	energy_bar.show_percentage = false
+	energy_bar.custom_minimum_size = Vector2(174,4)
+	var energy_fill := StyleBoxFlat.new()
+	energy_fill.bg_color = Color("#58b8cf")
+	energy_fill.set_corner_radius_all(3)
+	energy_bar.add_theme_stylebox_override("fill",energy_fill)
+	energy_bar.add_theme_stylebox_override("background",bar_bg)
+	col.add_child(energy_bar)
 	hud_vest = _hud_icon_label(col,ModernAtlas.modern_or("hud_shield",VEST_ICON),"",14,Color("#a6dafa"))
 	gear_label = _hud_label(col,"",12,Color("#a6c5dc"))
 	hud_time = _hud_label(col,"00:00",22,Color.WHITE)
@@ -2287,6 +2345,8 @@ func _build_hud() -> void:
 	grenade_button = _hud_action(canvas,"grenade","Granada",Vector2(-302,-205),Vector2(76,76),Control.PRESET_BOTTOM_RIGHT,grenade)
 	interact_button = _hud_action(canvas,"action","Interagir",Vector2(20,-294),Vector2(72,72),Control.PRESET_BOTTOM_LEFT,interact)
 	ability_button = _hud_action(canvas,"ability","Habilidade",Vector2(244,-205),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_ability)
+	secondary_buttons["tactical"] = _hud_action(canvas,"class_tactical","Habilidade tática",Vector2(244,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_secondary_ability.bind("tactical"))
+	secondary_buttons["support"] = _hud_action(canvas,"class_support","Habilidade de suporte",Vector2(332,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,_secondary_ability.bind("support"))
 	if is_instance_valid(field_objectives):
 		knife_button = _hud_action(canvas,"knife","Faca",Vector2(145,-287),Vector2(76,76),Control.PRESET_BOTTOM_LEFT,melee)
 	ammo_buy_button = _hud_action(canvas,"buy_ammo","Comprar munição",Vector2(209,-92),Vector2(72,72),Control.PRESET_CENTER_BOTTOM,buy_ammo)
@@ -2513,6 +2573,8 @@ func _update_hud() -> void:
 	health_label.text = "%d / 100" % ceili(player.health)
 	health_bar.modulate = Color("#e78779") if player.health<=25.0 else Color.WHITE
 	health_bar.value = player.health
+	energy_bar.value = player.ability_energy
+	energy_label.text = "ENERGIA %d / %d" % [floori(player.ability_energy),int(Abilities.MAX_ENERGY)]
 	objective.text = ("SIGA UMA PASSAGEM LIBERADA" if sector<2 else "ALCANCE A EXTRAÇÃO") if sector_clear else "Elimine infectados  %d / %d" % [sector_kills,QUOTAS[sector]]
 	if mission_mode=="endless":
 		stats.text = "SOBREVIVÊNCIA · ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
@@ -2602,7 +2664,18 @@ func _update_hud() -> void:
 	if gear_panel.visible:
 		gear_panel.get_node("Notice").text = gear_notice
 	ability_button.tooltip_text = "%.1fs ATIVO" % player.ability_left if player.ability_left>0.0 else ("%ds" % ceili(player.ability_cooldown) if player.ability_cooldown>0.0 else str(Classes.DATA[player.class_id]["ability"]).to_upper())
-	ability_button.disabled = player.ability_cooldown>0.0 or player.ability_left>0.0 or (player.class_id=="medic" and player.health>=100.0)
+	ability_button.disabled = not player.can_activate_ability()
 	ability_button.set("counter",str(ceili(player.ability_cooldown)) if player.ability_cooldown>0.0 else "")
-	ability_button.set("progress",0.0)
+	ability_button.set("progress",player.ability_energy/Abilities.MAX_ENERGY)
 	ability_button.queue_redraw()
+	for slot in Abilities.SLOTS:
+		var button: Button = secondary_buttons[slot]
+		var spec: Dictionary = Abilities.spec(player.class_id,slot)
+		var rank: int = int(player.secondary_ranks[slot])
+		var remaining: float = float(player.secondary_cooldowns[slot])
+		button.disabled = not player.can_activate_secondary(slot)
+		button.tooltip_text = "%s · %d energia%s" % [spec["name"],int(spec["cost"])," · TREINAMENTO NECESSÁRIO" if rank<=0 else ""]
+		button.set("counter","—" if rank<=0 else (str(ceili(remaining)) if remaining>0.0 else str(spec["short"])))
+		button.set("selected",float(player.secondary_left[slot])>0.0)
+		button.set("progress",clampf(1.0-remaining/float(spec["cooldown"]),0.0,1.0) if rank>0 else 0.0)
+		button.queue_redraw()
