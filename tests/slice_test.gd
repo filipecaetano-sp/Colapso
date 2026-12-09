@@ -1655,6 +1655,10 @@ func _run() -> void:
 		fail("dossier missing nine infected, five elites, two bosses or planned entries")
 		return
 	print("PASS 0.97.5 dossier threat and elite catalog")
+	dossier_093.show_section(4)
+	if dossier_093.section!=4 or dossier_093.list.get_child_count()!=30:
+		fail("mastery dossier all tracks and progress meters")
+		return
 	dossier_093.show_section(3)
 	if dossier_093.catalog_grid==null or dossier_093.catalog_grid.get_child_count()!=atlas_093.catalog_ids().size() or dossier_093.skin_grid==null or dossier_093.skin_grid.get_child_count()!=10:
 		fail("complete visual catalog")
@@ -2127,7 +2131,11 @@ func _run() -> void:
 		fail("turret placement and atomic debit")
 		return
 	var turret_health_before_0977: float = targets[0].health
+	var mastery_turret_before_0980: float = float(range_scene.player.mastery_usage.get("turret",0.0))
 	tactical_0977.advance(0.05)
+	if float(range_scene.player.mastery_usage.get("turret",0.0))<=mastery_turret_before_0980:
+		fail("actual turret damage credited to turret mastery")
+		return
 	if int(tactical_0977.turrets[0]["ammo"])!=35 or targets[0].health>=turret_health_before_0977:
 		fail("turret live shot and ammunition debit")
 		return
@@ -2139,7 +2147,7 @@ func _run() -> void:
 	range_scene.player.grenades = 1
 	range_scene.cycle_grenade_type()
 	range_scene.cycle_grenade_type()
-	if not range_scene.grenade() or range_scene.player.grenades!=0 or targets[0].frost_slow<=0.0:
+	if not range_scene.grenade() or range_scene.player.grenades!=0 or targets[0].frost_slow<=0.0 or float(range_scene.player.mastery_usage.get("grenade",0.0))<=0.0:
 		fail("cryo grenade charge and exposed enemy slow")
 		return
 	if range_scene.grenade():
@@ -3388,6 +3396,38 @@ func _run() -> void:
 	armor_player_0978.queue_free()
 	DirAccess.remove_absolute(armor_path_0978)
 	print("PASS 0.97.8 legacy armor migration, specialization debit and typed damage")
+	var mastery_0980 = preload("res://systems/masteries.gd")
+	for gun_0980 in range(Weapons.DATA.size()):
+		if mastery_0980.weapon_track(gun_0980) not in mastery_0980.WEAPON_TRACKS:
+			fail("every weapon belongs to a mastery category")
+			return
+	var mastery_path_0980 := "user://mastery_0980.cfg"
+	DirAccess.remove_absolute(mastery_path_0980)
+	var usage_0980 := {}
+	mastery_0980.credit(usage_0980,"pistol",500.0)
+	mastery_0980.credit(usage_0980,"armor",100.0)
+	mastery_0980.credit(usage_0980,"pistol",-500.0)
+	mastery_0980.credit(usage_0980,"invalid",9999.0)
+	if Profile.record(false,0,0,mastery_path_0980,[],[],0,0,0,0,-1,0.0,100.0,[],usage_0980)!=OK:
+		fail("mastery bank on finished failed run")
+		return
+	var data_0980 := Profile.read(mastery_path_0980)
+	if mastery_0980.rank(data_0980,"pistol")!=1 or mastery_0980.rank(data_0980,"armor")!=1 or data_0980["parts"]!=4 or data_0980.has("mastery_invalid"):
+		fail("mastery persistence and milestone rewards")
+		return
+	if Profile.record(false,0,0,mastery_path_0980)!=OK or Profile.read(mastery_path_0980)["parts"]!=4:
+		fail("no duplicate mastery rewards without new levels")
+		return
+	var mastered_0980 := Weapons.effective(0)
+	mastery_0980.apply_weapon(mastered_0980,data_0980,0)
+	if not is_equal_approx(float(mastered_0980["reload"]),float(Weapons.DATA[0]["reload"])*0.98):
+		fail("weapon mastery bonus")
+		return
+	if mastery_0980.career_rank(1)!="Recruta" or mastery_0980.career_rank(100)!="Comandante":
+		fail("career rank milestones")
+		return
+	DirAccess.remove_absolute(mastery_path_0980)
+	print("PASS 0.98.0 fourteen mastery tracks, banked progress and one-time rewards")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

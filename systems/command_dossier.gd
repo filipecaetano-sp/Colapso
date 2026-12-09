@@ -4,6 +4,7 @@ const Atlas = preload("res://systems/ui_atlas.gd")
 const Branding = preload("res://systems/branding.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
+const Masteries = preload("res://systems/masteries.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const InfectedRoles = preload("res://systems/infected_roles.gd")
 const EliteTraits = preload("res://systems/elite_traits.gd")
@@ -40,9 +41,9 @@ func _ready() -> void:
 	label(top,"DADOS LOCAIS · OFFLINE",16,UI.MUTED)
 	var strip := HBoxContainer.new()
 	page.add_child(strip)
-	for i in range(4):
+	for i in range(5):
 		var tab := Button.new()
-		tab.text = ["CARREIRA","MARCOS","AMEAÇAS / FUTURO","CATÁLOGO VISUAL"][i]
+		tab.text = ["CARREIRA","MARCOS","AMEAÇAS / FUTURO","CATÁLOGO VISUAL","MAESTRIAS"][i]
 		tab.custom_minimum_size = Vector2(0,48)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		strip.add_child(tab)
@@ -84,7 +85,7 @@ func card(title: String,description: String,art_id: String,value: String) -> voi
 	label(row,value,21)
 
 func show_section(index: int) -> void:
-	section = clampi(index,0,3)
+	section = clampi(index,0,4)
 	catalog_grid = null
 	skin_grid = null
 	for child in list.get_children():
@@ -100,7 +101,7 @@ func show_section(index: int) -> void:
 	for i in range(Campaign.STAGES.size()):
 		stars += int(data["campaign_stars_"+str(i)])
 	if section==0:
-		card("OPERADOR / "+str(Classes.DATA[data["class_id"]]["name"]).to_upper(),"Experiência permanente registrada no aparelho.","operator_portrait","NÍVEL %d  ·  %d XP" % [Classes.level(int(data["xp"])),data["xp"]])
+		card("OPERADOR / "+str(Classes.DATA[data["class_id"]]["name"]).to_upper(),"Patente: "+Masteries.career_rank(Classes.level(int(data["xp"])))+" · Experiência permanente registrada no aparelho.","operator_portrait","NÍVEL %d  ·  %d XP" % [Classes.level(int(data["xp"])),data["xp"]])
 		card("OPERAÇÕES","Partidas registradas e extrações bem-sucedidas.","result_extraction","%d / %d" % [data["wins"],data["runs"]])
 		card("COMBATE","Total de eliminações e chefes registrados.","hud_boss","%d ABATES · %d CHEFES" % [data["kills"],int(data["boss_kills"])+int(data["survival_bosses"])])
 		card("CAMPANHA","Estrelas conquistadas nos capítulos existentes.","campaign_city","%d / 15" % stars)
@@ -125,9 +126,23 @@ func show_section(index: int) -> void:
 		card("ENERGIA E HABILIDADES","Cada classe possui três habilidades ativas. Desbloqueie as adicionais em Treinamento. A energia é regenerável e compartilhada entre as habilidades.","skill_ammo","DISPONÍVEL")
 		card("ARMADURAS ESPECIALIZADAS","Variações de peso, proteção física, química, explosiva e térmica. A resistência térmica está preparada para futuras ameaças.","mod_chip","DISPONÍVEL")
 		card("TORRE AUTOMÁTICA","Instalação por $90 durante a missão. Até duas torres; 36 disparos, 24 segundos ou até ser destruída por contato.","mod_chip","DISPONÍVEL")
-		card("RECONHECIMENTOS","Emblemas e recompensas de carreira em planejamento.","rank_emblem","PLANEJADO")
+		card("RECONHECIMENTOS","Patentes por nível de carreira e peças por evolução de maestria.","rank_emblem","DISPONÍVEL")
 		card("TEMPORADAS","Referência visual para conteúdo futuro exclusivamente local, sem serviço online.","future_season","PLANEJADO")
 
+	elif section==4:
+		label(list,"MAESTRIAS · PROGRESSÃO POR UTILIZAÇÃO",24,UI.GOLD)
+		label(list,"Dano efetivo ou vida preservada. Bônus e 2 peças por novo nível; salvos ao encerrar a partida.",16,UI.MUTED)
+		for track in Masteries.TRACKS:
+			var rank: int = Masteries.rank(data,track)
+			var points: float = Masteries.points(data,track)
+			var next: float = Masteries.next_threshold(data,track)
+			card(str(Masteries.NAMES[track]).to_upper(),Masteries.bonus_text(track,rank),"rank_emblem","%d/5 · %d/%d" % [rank,roundi(minf(points,next)),roundi(next)])
+			var meter := ProgressBar.new()
+			meter.max_value = next
+			meter.value = minf(points,next)
+			meter.show_percentage = false
+			meter.custom_minimum_size.y = 8
+			list.add_child(meter)
 	else:
 		_build_catalog()
 

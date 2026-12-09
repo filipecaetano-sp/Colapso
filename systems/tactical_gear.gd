@@ -1,4 +1,5 @@
 extends Node2D
+const Masteries = preload("res://systems/masteries.gd")
 # Run-only consumables; all kill and loot accounting stays in Mission.
 const GRENADE_TYPES := ["frag","fire","cryo"]
 const GRENADES := {
@@ -31,7 +32,7 @@ func grenade_effect(at: Vector2,id: String) -> void:
 	if not GRENADES.has(id):
 		return
 	if id=="frag":
-		mission.pending_blasts.append(at)
+		mission.pending_grenade_blasts.append(at)
 		return
 	var spec: Dictionary = GRENADES[id]
 	var radius: float = float(spec["radius"])
@@ -45,8 +46,8 @@ func grenade_effect(at: Vector2,id: String) -> void:
 		if distance<=radius and mission._weapon_link_clear(at,enemy.position):
 			var factor := lerpf(1.0,0.55,clampf(distance/radius,0.0,1.0))
 			var heading: Vector2 = at.direction_to(enemy.position)
-			hits[enemy] = {"damage":float(spec["damage"])*factor,"force":heading*55.0,"at":enemy.position,"direction":heading}
-	mission._resolve_weapon_hits(hits,{"element":spec["element"],"element_rank":spec["rank"]})
+			hits[enemy] = {"damage":float(spec["damage"])*factor*Masteries.damage_factor(mission.player.mastery_profile,"grenade"),"force":heading*55.0,"at":enemy.position,"direction":heading}
+	mission._resolve_weapon_hits(hits,{"element":spec["element"],"element_rank":spec["rank"]},"grenade")
 	if pulses.size()>=6:
 		pulses.pop_front()
 	pulses.append({"at":at,"radius":radius,"color":tint,"life":0.48})
@@ -130,7 +131,7 @@ func advance(delta: float) -> void:
 				turret["ammo"] = int(turret["ammo"])-1
 				turret["cooldown"] = TURRET_INTERVAL
 				mission.fx.trace(at,hit["position"],1.5,Color("#ffe3a1"))
-				mission._damage(collider,TURRET_DAMAGE,direction*90.0)
+				mission._damage(collider,TURRET_DAMAGE*Masteries.damage_factor(mission.player.mastery_profile,"turret"),direction*90.0,false,"turret")
 				mission.sound.play_at("smg",at,-15.0)
 	queue_redraw()
 

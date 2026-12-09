@@ -40,7 +40,9 @@ const TIPS := [
 	"Calibre as resistências especiais das armaduras no arsenal.",
 	"Cada habilidade consome energia; ela regenera após uma breve pausa.",
 	"Desbloqueie as habilidades tática e de suporte na tela de treinamento.",
-	"Use o pulso do Médico para desacelerar infectados e a concussão do Pesado para abrir espaço."
+	"Use o pulso do Médico para desacelerar infectados e a concussão do Pesado para abrir espaço.",
+	"Cause dano real com cada família de armas para desenvolver sua maestria.",
+	"Maestrias concedem bônus permanentes e peças ao atingir novos níveis; consulte o Dossiê."
 ]
 static var last_index := -1
 

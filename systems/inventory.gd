@@ -6,6 +6,7 @@ const Atlas = preload("res://systems/ui_atlas.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Items = preload("res://systems/items.gd")
 const ArmorModels = preload("res://systems/armor_models.gd")
+const Masteries = preload("res://systems/masteries.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg"),preload("res://assets/art/gloves_armor.svg"),preload("res://assets/art/pants_armor.svg")]
 var profile_path := Profile.PATH
@@ -133,6 +134,7 @@ func _refresh() -> void:
 		Weapons.apply_loadout(spec,data,i)
 		var item := Items.selected(data,"weapon_"+str(i))
 		Items.apply_weapon(spec,item)
+		Masteries.apply_weapon(spec,data,i)
 		var card := _panel(arsenal)
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -144,6 +146,9 @@ func _refresh() -> void:
 		_label(info,Weapons.category(i)+" · "+Weapons.TIERS[tier]+"  •  Aprimoramento %d/%d" % [rank,Weapons.MAX_UPGRADE],16,Color("#c2cbb9"))
 		_label(info,"Dano %.1f × %d  |  %.1f tiros/s  |  Recarga %.2fs" % [spec["damage"],spec["pellets"],1.0/float(spec["interval"]),spec["reload"]],16)
 		_label(info,"DPS sustentado ideal: %.1f · 250 px: %.1f" % [Weapons.sustained_dps(spec),Weapons.sustained_dps(spec,Weapons.centered_hit_fraction(spec,250.0))],15,UI.MUTED)
+		var mastery_track := Masteries.weapon_track(i)
+		var mastery_rank := Masteries.rank(data,mastery_track)
+		_label(info,"MAESTRIA %d/5 · %s" % [mastery_rank,Masteries.bonus_text(mastery_track,mastery_rank)],14,UI.GOLD)
 		var role := Weapons.role_text(spec)
 		if role!="":
 			_label(info,role,14,UI.GOLD)
@@ -192,7 +197,7 @@ func _refresh() -> void:
 		_label(info,"%s · Reforço +%d" % [Weapons.TIERS[armor_tier],armor_rank],16,Color("#b2c3a5"))
 		for kind in ArmorModels.DAMAGE_TYPES:
 			var calibration: int = int(data.get(ArmorModels.calibration_key(slot,kind),0))
-			var protection: float = Profile.armor_slot_resistance(slot,armor_rank,armor_tier,armor_item,kind,calibration) if data["owned_"+slot] else 0.0
+			var protection: float = Profile.armor_slot_resistance(slot,armor_rank,armor_tier,armor_item,kind,calibration)*Masteries.armor_factor(data) if data["owned_"+slot] else 0.0
 			_label(info,"%s %.1f%%" % [ArmorModels.LABELS[kind],protection*100.0],14,UI.MUTED)
 		if ArmorModels.model(armor_item)!="standard":
 			_label(info,"Mobilidade %+.1f%% · Manuseio %+.1f%%" % [float(model_spec["mobility"])*100.0,float(model_spec["handling"])*100.0],14,UI.GOLD)

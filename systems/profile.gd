@@ -6,6 +6,7 @@ const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
 const ArmorModels = preload("res://systems/armor_models.gd")
+const Masteries = preload("res://systems/masteries.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -18,6 +19,9 @@ static func read(path: String = PATH) -> Dictionary:
 	var data := {}
 	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave","boss_kills","survival_bosses"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
+	for track in Masteries.TRACKS:
+		var key := "mastery_"+str(track)
+		data[key] = Masteries.clean_points(cfg.get_value("masteries",key,0.0))
 	for slot in SLOTS:
 		data["owned_"+slot] = bool(cfg.get_value("equipment","owned_"+slot,false))
 		data["equip_"+slot] = data["owned_"+slot] and bool(cfg.get_value("equipment","equip_"+slot,true))
@@ -93,13 +97,15 @@ static func reset_training(id: String,path: String=PATH) -> Error:
 		data["skill_"+id+"_"+skill] = 0
 	return _save(data,path)
 
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[]) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[],mastery_usage: Dictionary={}) -> Error:
 	var data := read(path)
 	data["runs"] += 1
 	data["wins"] += int(won)
 	data["kills"] += maxi(0,kills)
 	data["cash"] += maxi(0,cash)
 	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
+	# Bank usage and milestone rewards in the same save as the run.
+	data["parts"] += Masteries.bank(data,mastery_usage)
 	if won and Campaign.unlocked(data,campaign_stage):
 		var stars_key := "campaign_stars_"+str(campaign_stage)
 		var time_key := "campaign_time_"+str(campaign_stage)
@@ -361,6 +367,8 @@ static func _save(data: Dictionary,path: String) -> Error:
 			section = "loot"
 		if key.begins_with("item_"):
 			section = "items"
+		if key.begins_with("mastery_"):
+			section = "masteries"
 		cfg.set_value(section,key,data[key])
 	return cfg.save(path)
 static func protection(gear: Dictionary) -> float:

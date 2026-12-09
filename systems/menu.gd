@@ -3,6 +3,7 @@ const Profile = preload("res://systems/profile.gd")
 const Graphics = preload("res://systems/graphics.gd")
 var graphics_button: Button
 const Classes = preload("res://systems/classes.gd")
+const Masteries = preload("res://systems/masteries.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const Loot = preload("res://systems/loot.gd")
@@ -186,6 +187,7 @@ func _build_operator(parent: Control) -> void:
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",10)
 	operator_row.add_child(details)
+	_label(details,Masteries.career_rank(Classes.level(int(career["xp"]))).to_upper(),15,UI.GOLD)
 	_label(details,"NÍVEL %d  ·  %d XP" % [Classes.level(int(career["xp"])),career["xp"]],15,UI.TEXT)
 	var xp := ProgressBar.new()
 	xp.max_value = Classes.XP_PER_POINT

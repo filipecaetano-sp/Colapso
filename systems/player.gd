@@ -8,6 +8,9 @@ const RunRules = preload("res://systems/run_rules.gd")
 var weapon_items: Array[Dictionary] = []
 var armor_items: Dictionary = {}
 const ArmorModels = preload("res://systems/armor_models.gd")
+const Masteries = preload("res://systems/masteries.gd")
+var mastery_profile: Dictionary = {}
+var mastery_usage: Dictionary = {}
 var armor_calibrations: Dictionary = {}
 var armor_resistance_cache: Dictionary = {}
 var equipped_mobility := 0.0
@@ -58,6 +61,8 @@ var equipment: Dictionary = {"helmet":false,"vest":false,"boots":false}
 var armor_ranks: Dictionary = {"helmet":0,"vest":0,"boots":0}
 
 func configure_armor(data: Dictionary) -> void:
+	for track in Masteries.TRACKS:
+		mastery_profile["mastery_"+str(track)] = Masteries.points(data,track)
 	for slot in Profile.SLOTS:
 		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
 		armor_tiers[slot] = Items.armor_tier(data,slot)
@@ -165,12 +170,12 @@ func slot_protection(slot: String,kind: String="physical") -> float:
 		return 0.0
 	var item: Dictionary = armor_items.get(slot,{})
 	var calibration: int = int(armor_calibrations.get(ArmorModels.calibration_key(slot,kind),0))
-	return Profile.armor_slot_resistance(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)),item,kind,calibration)
+	return Profile.armor_slot_resistance(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)),item,kind,calibration)*Masteries.armor_factor(mastery_profile)
 
-func damage_reduction(kind: String="physical") -> float:
+func damage_reduction(kind: String="physical",include_equipment: bool=true) -> float:
 	# Cache only equipment contributions; class buffs still evaluated live.
 	var key := kind if kind in ArmorModels.DAMAGE_TYPES else "physical"
-	var armor: float = float(armor_resistance_cache.get(key,0.0))
+	var armor: float = float(armor_resistance_cache.get(key,0.0)) if include_equipment else 0.0
 	armor += 0.01*resilience_rank
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank
@@ -181,6 +186,9 @@ func damage_reduction(kind: String="physical") -> float:
 	return clampf(armor,0.0,0.85)
 
 func configure_weaponry(data: Dictionary) -> void:
+	for track in Masteries.TRACKS:
+		mastery_profile["mastery_"+str(track)] = Masteries.points(data,track)
+	_refresh_armor_traits()
 	reload_left = 0.0
 	reload_duration = 0.0
 	art.clear_weapon_animation()
@@ -287,6 +295,7 @@ func weapon_spec(index: int=-1) -> Dictionary:
 			for id in weapon_loadouts[j]:
 				Weapons.apply_mod(spec,id,int(weapon_loadouts[j][id]))
 			Items.apply_weapon(spec,weapon_items[j])
+			Masteries.apply_weapon(spec,mastery_profile,j)
 			spec["reload"] *= 1.0-equipped_handling
 			if class_id=="assault":
 				spec["damage"] *= 1.0+0.04*passive_rank
@@ -370,7 +379,9 @@ func take_damage(amount: float) -> void:
 func take_typed_damage(amount: float,kind: String) -> void:
 	if hit_guard<=0.0 and amount>0.0 and health>0.0:
 		var before := health
+		var unarmored_loss := minf(before,amount*(1.0-damage_reduction(kind,false)))
 		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction(kind)))
+		Masteries.credit(mastery_usage,"armor",maxf(0.0,unarmored_loss-(before-health)))
 		hit_guard = 0.16
 		art.hurt = 0.16
 		art.react_to_hit(-facing*75.0)

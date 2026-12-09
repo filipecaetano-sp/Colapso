@@ -364,6 +364,8 @@ const Graphics = preload("res://systems/graphics.gd")
 var graphics_tier := 3
 const Classes = preload("res://systems/classes.gd")
 const Abilities = preload("res://systems/class_abilities.gd")
+const Masteries = preload("res://systems/masteries.gd")
+var pending_grenade_blasts: Array[Vector2] = []
 var secondary_buttons: Dictionary = {}
 var energy_bar: ProgressBar
 var energy_label: Label
@@ -1329,7 +1331,7 @@ func melee() -> bool:
 			candidates.append(target)
 	candidates.sort_custom(func(a,b): return a.position.distance_squared_to(player.position)<b.position.distance_squared_to(player.position))
 	for i in range(mini(2,candidates.size())):
-		_damage(candidates[i],RunRules.KNIFE_DAMAGE,player.facing*100.0)
+		_damage(candidates[i],RunRules.KNIFE_DAMAGE*Masteries.damage_factor(player.mastery_profile,"knife"),player.facing*100.0,false,"knife")
 	queue_redraw()
 	return true
 
@@ -1402,13 +1404,13 @@ func _extend_electric_hits(hits: Dictionary,spec: Dictionary) -> void:
 		_weapon_trace(source.position,nearest.position,spec)
 		source = nearest
 
-func _resolve_weapon_hits(hits: Dictionary,spec: Dictionary) -> void:
+func _resolve_weapon_hits(hits: Dictionary,spec: Dictionary,track: String="",premium: bool=false) -> void:
 	for target in hits:
 		if not is_instance_valid(target):
 			continue
 		var entry: Dictionary = hits[target]
 		if enemies.has(target):
-			_damage(target,float(entry["damage"]),entry["force"])
+			_damage(target,float(entry["damage"]),entry["force"],false,track,premium)
 			feedback_layer.notify_hit(target.dead)
 			if not target.dead and spec.has("element"):
 				target.apply_element(str(spec["element"]),int(spec["element_rank"]))
@@ -1448,7 +1450,7 @@ func _player_projectile_impact(at: Vector2,direction: Vector2,spec: Dictionary,d
 		hits[body] = {"damage":float(spec["damage"])*damage_scale*factor,"force":heading*float(spec["impact_force"])*factor,"at":body.position,"direction":heading}
 	fx.blast(at)
 	sound.play_at("explosion",at,-8)
-	_resolve_weapon_hits(hits,spec)
+	_resolve_weapon_hits(hits,spec,str(spec.get("mastery_track","")),bool(spec.get("mastery_premium",false)))
 
 func _advance_player_projectiles(delta: float) -> void:
 	for i in range(player_projectiles.size()-1,-1,-1):
@@ -1485,12 +1487,16 @@ func shoot() -> bool:
 	var premium := int(premium_rounds.get(player.weapon,0))>0
 	if premium:
 		premium_rounds[player.weapon] = int(premium_rounds[player.weapon])-1
-	var damage_scale := PREMIUM_MULTIPLIER if premium else 1.0
+	var damage_scale := PREMIUM_MULTIPLIER*Masteries.premium_factor(player.mastery_profile) if premium else 1.0
+	var mastery_track := Masteries.weapon_track(player.weapon)
 	var origin: Vector2 = player.position
 	var visual_muzzle: Vector2 = origin+player.facing*float(spec["muzzle"])
 	if spec.get("mode","direct")=="projectile":
 		var direction: Vector2 = player.facing.rotated(rng.randf_range(-float(spec["spread"]),float(spec["spread"])))
-		player_projectiles.append({"at":origin,"direction":direction,"remaining":float(spec["range"]),"spec":spec.duplicate(),"damage_scale":damage_scale})
+		var projectile_spec := spec.duplicate()
+		projectile_spec["mastery_track"] = mastery_track
+		projectile_spec["mastery_premium"] = premium
+		player_projectiles.append({"at":origin,"direction":direction,"remaining":float(spec["range"]),"spec":projectile_spec,"damage_scale":damage_scale})
 		_weapon_muzzle_feedback(origin,visual_muzzle,spec)
 		return true
 	var hits: Dictionary = {}
@@ -1530,7 +1536,7 @@ func shoot() -> bool:
 		_weapon_trace(trace_start,end,spec)
 	if spec.get("mode","direct")=="chain":
 		_extend_electric_hits(hits,spec)
-	_resolve_weapon_hits(hits,spec)
+	_resolve_weapon_hits(hits,spec,mastery_track,premium)
 	_weapon_muzzle_feedback(origin,visual_muzzle,spec)
 	return true
 
@@ -1543,12 +1549,18 @@ func _weapon_muzzle_feedback(origin: Vector2,visual_muzzle: Vector2,spec: Dictio
 	glow.position = safe_muzzle-origin
 	flash_left = 0.08
 	sound.play_at(str(spec["sound"]),player.position,-5)
-func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=false) -> void:
+func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=false,track: String="",premium: bool=false) -> void:
 	if not is_instance_valid(enemy) or enemy.dead:
 		return
 	var pos: Vector2 = enemy.position
 	var effective_damage := EliteTraits.direct_damage(enemy.elite_trait,damage,periodic)
+	var health_before: float = maxf(0.0,enemy.health)
 	var killed: bool = enemy.hit(effective_damage,force)
+	if state=="active" and not periodic:
+		var actual := maxf(0.0,health_before-maxf(0.0,enemy.health))
+		Masteries.credit(player.mastery_usage,track,actual)
+		if premium:
+			Masteries.credit(player.mastery_usage,"premium",actual)
 	if not periodic or killed:
 		fx.blood(pos,killed,force)
 	if killed:
@@ -1664,9 +1676,10 @@ func _hit_prop(body: Object,amount: float,force: Vector2=Vector2.ZERO) -> void:
 func _process_blasts() -> void:
 	# Bounded queue, so chained barrels cannot recurse indefinitely.
 	var count := 0
-	while not pending_blasts.is_empty() and count<12:
+	while (not pending_blasts.is_empty() or not pending_grenade_blasts.is_empty()) and count<12:
 		count += 1
-		var at: Vector2 = pending_blasts.pop_front()
+		var from_grenade := not pending_grenade_blasts.is_empty()
+		var at: Vector2 = pending_grenade_blasts.pop_front() if from_grenade else pending_blasts.pop_front()
 		fx.blast(at)
 		sound.play_at("explosion",at,-5)
 		# Previously defeated bodies are visual only, with no score or loot.
@@ -1682,7 +1695,7 @@ func _process_blasts() -> void:
 				var cover: Dictionary = get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,enemy.position,1))
 				if cover.is_empty():
 					var force_scale := lerpf(1.0,0.25,clampf(at.distance_to(enemy.position)/155.0,0.0,1.0))
-					_damage(enemy,125.0,at.direction_to(enemy.position)*220.0*force_scale)
+					_damage(enemy,125.0*(Masteries.damage_factor(player.mastery_profile,"grenade") if from_grenade else 1.0),at.direction_to(enemy.position)*220.0*force_scale,false,"grenade" if from_grenade else "")
 		# Snapshot exposure before changing cover, so damage order cannot
 		# make one explosion pass through a barrier it just destroyed.
 		var exposed: Array[Object] = []
@@ -2149,6 +2162,7 @@ func finish(won: bool) -> void:
 	state = "finished"
 	tactical_gear.clear()
 	player_projectiles.clear()
+	pending_grenade_blasts.clear()
 	decline_revive.hide()
 	controls.reset()
 	controls.enabled = false
@@ -2158,8 +2172,17 @@ func finish(won: bool) -> void:
 	sound.set_paused(true)
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
+	if saved:
+		var mastery_reward := Masteries.bank(previous,player.mastery_usage)
+		var gained := 0.0
+		for track in Masteries.TRACKS:
+			gained += Masteries.clean_points(player.mastery_usage.get(track,0.0),Masteries.MAX_RUN_POINTS)
+		if gained>0.0:
+			result_text.text += "\nMAESTRIAS · +%d PTS" % roundi(gained)
+		if mastery_reward>0:
+			result_text.text += "\nNOVOS NÍVEIS DE MAESTRIA · +%d PEÇAS" % mastery_reward
 	if not collected_boxes.is_empty():
 		result_text.text += "\n%d CAIXA(S) %s" % [collected_boxes.size(),"GUARDADA(S) · ABRA NO MENU" if won and saved else "NÃO GUARDADA(S)"]
 	if not recovered.is_empty():
