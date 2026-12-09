@@ -107,7 +107,7 @@ static func behavior_offset(role: String,kind: String,slot: int,at: Vector2,dest
 	if role=="interceptor":
 		return (target_velocity*0.55).limit_length(110.0)
 	if role=="stalker":
-		return approach_offset("walker",slot,at,destination)*0.60
+		return approach_offset("walker" if kind=="regenerator" else kind,slot,at,destination)*0.60
 	if role=="ranged":
 		return (at-destination).normalized().orthogonal()*(80.0 if posmod(slot,2)==0 else -80.0)
 	if role=="vanguard" or role=="charger" or role=="hazard":

@@ -31,3 +31,8 @@ No direct APK runtime comparison, no recovered proprietary logic. Current nine r
 - Five elite affixes, bounded active count, deterministic encounter slots, no stacking equivalent innate traits, resistances, marker/minimap/Dossier.
 - Expanded squad roles, attack reservations, ambient composition and boss phase reinforcements; added a telegraphed fixed-area Herald attack and corrected boss health ceiling and target locking.
 - Pending: native unique role assets and sounds, more boss families, robots/armed enemies and device balance validation. No claim of literal SAS4 AI. Tests authored; not run. No compilation; [skip ci].
+
+## Increment 0.97.2 — session 1 continuation
+- Ranged infected retreat during cooldown using existing collision-safe local checks; additional sound cues for special roles; preserve original Predator stalker offset.
+- Third boss family Sentinel: heavy original variant, cross-shaped committed area attack with safe diagonal gaps, stage 2 final encounter, rotating survival boss waves (5 Herald, 10 Sentinel, 15 Warden, repeat), tailored reinforcements. Uses approved Primordial atlas with tint; not a new custom sprite.
+- Tests authored for rotation, attack geometry and health ceiling. Full compile/device validation deferred as requested. Next session: new arsenal families and projectile mechanics; unique enemy artwork and robot/armed enemy assets remain pending.

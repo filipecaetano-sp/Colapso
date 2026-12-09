@@ -14,7 +14,7 @@ static func multiplier(id: String,key: String) -> float:
 	return float(DATA[id].get(key,1.0)) if DATA.has(id) else 1.0
 
 static func choose(kind: String,progress: int,slot: int,active: int) -> String:
-	if progress<2 or active>=MAX_ACTIVE or kind in ["warden","herald","bloater"]:
+	if progress<2 or active>=MAX_ACTIVE or kind in ["warden","herald","sentinel","bloater"]:
 		return ""
 	var interval := maxi(7,12-progress)
 	if posmod(slot,interval)!=interval-1:

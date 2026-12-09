@@ -118,6 +118,7 @@ func show_section(index: int) -> void:
 			var trait: Dictionary = EliteTraits.DATA[trait_id]
 			card(str(trait["name"]).to_upper(),str(trait["description"]),"hud_boss","ELITE")
 		card("ARAUTO","Em fases avançadas, marca uma área de impacto. Saia do círculo antes da detonação.","hud_boss","CHEFE")
+		card("SENTINELA","Chefe pesado. Em fases avançadas, anuncia quatro faixas de impacto; esquive pelas diagonais.","hud_boss","CHEFE")
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("EQUIPAMENTOS AVANÇADOS","Arte de referência para expansões de inventário; sem itens compráveis fictícios.","mod_chip","PLANEJADO")

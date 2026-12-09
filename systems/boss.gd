@@ -9,10 +9,10 @@ var max_health := BASE_HEALTH
 var special_damage_scale := 1.0
 
 func display_name() -> String:
-	return "ARAUTO" if variant=="herald" else TITLE
+	return "SENTINELA" if variant=="sentinel" else ("ARAUTO" if variant=="herald" else TITLE)
 
 func pulse_radius() -> float:
-	return 170.0 if variant=="herald" else PULSE_RADIUS
+	return 185.0 if variant=="sentinel" else (170.0 if variant=="herald" else PULSE_RADIUS)
 var phase := 1
 var special_timer := 2.5
 var warning_left := 0.0
@@ -24,6 +24,8 @@ var locked_aim := Vector2.RIGHT
 var anchor_point := Vector2.ZERO
 var marked_point := Vector2.ZERO
 const MARK_RADIUS := 95.0
+const CROSS_RANGE := 340.0
+const CROSS_HALF_WIDTH := 35.0
 signal shockwave(at: Vector2)
 
 func configure_actor_art() -> void:
@@ -31,11 +33,13 @@ func configure_actor_art() -> void:
 	art.herald_skin = variant=="herald"
 	art.elite_directional_visual = true
 	art.predator_visual = variant=="herald"
+	if variant=="sentinel":
+		art.self_modulate = Color(0.76,0.88,1.0)
 
 func _ready() -> void:
 	kind = "brute"
 	super._ready()
-	max_health = 760.0 if variant=="herald" else BASE_HEALTH
+	max_health = 1050.0 if variant=="sentinel" else (760.0 if variant=="herald" else BASE_HEALTH)
 	health = max_health
 	health_ceiling = max_health
 	speed = 62.0
@@ -56,7 +60,7 @@ func begin_special(pattern: String) -> void:
 	if locked_aim.length_squared()<0.01:
 		locked_aim = Vector2.RIGHT
 	marked_point = target.global_position
-	warning_total = 1.25 if pattern=="marked" else (1.15 if pattern=="pulse" or pattern=="nova" else 0.85)
+	warning_total = 1.25 if pattern in ["marked","cross"] else (1.15 if pattern=="pulse" or pattern=="nova" else 0.85)
 	warning_left = warning_total
 	velocity = Vector2.ZERO
 	windup = 0.0
@@ -68,7 +72,7 @@ func advance(delta: float) -> void:
 	if dead or not is_instance_valid(target):
 		return
 	phase = phase_for_health()
-	speed = [62.0,74.0,88.0][phase-1]
+	speed = [52.0,65.0,76.0][phase-1] if variant=="sentinel" else [62.0,74.0,88.0][phase-1]
 	if warning_left>0.0:
 		warning_left = maxf(0.0,warning_left-delta)
 		velocity = Vector2.ZERO
@@ -92,15 +96,27 @@ func advance(delta: float) -> void:
 			var pattern := "pulse" if distance<160.0 or (phase>=2 and attack_index%2==0) else "fan"
 			if variant=="herald" and attack_index%2==1:
 				pattern = "marked" if phase>=2 and attack_index%4==3 else "nova"
+			elif variant=="sentinel":
+				pattern = "cross" if phase>=2 or distance>=160.0 else "pulse"
 			begin_special(pattern)
 			return
 	super.advance(delta)
+
+static func cross_contact(diff: Vector2,heading: Vector2) -> bool:
+	if heading.length_squared()<0.01:
+		return false
+	var local := diff.rotated(-heading.angle()).abs()
+	return (local.x<=CROSS_RANGE and local.y<=CROSS_HALF_WIDTH) or (local.y<=CROSS_RANGE and local.x<=CROSS_HALF_WIDTH)
 
 func _resolve_special() -> void:
 	if special=="pulse":
 		shockwave.emit(anchor_point)
 		if target.global_position.distance_to(anchor_point)<=pulse_radius() and _clear_attack():
 			target.take_damage((28.0 if phase<3 else 35.0)*special_damage_scale)
+	elif special=="cross":
+		shockwave.emit(anchor_point)
+		if cross_contact(target.global_position-anchor_point,locked_aim) and _clear_attack():
+			target.take_damage((26.0+float(phase)*3.0)*special_damage_scale)
 	elif special=="marked":
 		shockwave.emit(marked_point)
 		if target.global_position.distance_to(marked_point)<=MARK_RADIUS and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(marked_point,target.global_position,1)).is_empty():
@@ -146,6 +162,14 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO,pulse_radius(),Color(0.85,0.14,0.10,0.10+progress*0.16))
 		draw_arc(Vector2.ZERO,pulse_radius(),0.0,TAU,64,tint,3.0,true)
 		draw_arc(Vector2.ZERO,pulse_radius()*progress,0.0,TAU,48,tint,2.0,true)
+	elif special=="cross":
+		# Draw the exact committed four lanes; diagonal gaps are safe.
+		for i in range(4):
+			var axis := locked_aim.rotated(PI*0.5*float(i))
+			var normal := axis.orthogonal()*CROSS_HALF_WIDTH
+			draw_colored_polygon(PackedVector2Array([-normal,normal,axis*CROSS_RANGE+normal,axis*CROSS_RANGE-normal]),Color(0.85,0.18,0.12,0.10+progress*0.16))
+			draw_line(-normal,axis*CROSS_RANGE-normal,tint,2.0,true)
+			draw_line(normal,axis*CROSS_RANGE+normal,tint,2.0,true)
 	elif special=="marked":
 		var local_mark := to_local(marked_point)
 		draw_circle(local_mark,MARK_RADIUS,Color(0.85,0.18,0.12,0.12+progress*0.18))

@@ -936,7 +936,7 @@ func _spawn_horde_pack(intensity: int) -> void:
 		if mission_mode=="operation":
 			kind = Operation.kind_for_slot(sector,sector_spawned)
 		elif mission_mode=="endless" and director.is_boss_wave() and sector_spawned==_quota()-1:
-			kind = "herald"
+			kind = InfectedRoles.survival_boss(director.wave)
 		var previous := sector_spawned
 		spawn_enemy(kind)
 		if sector_spawned==previous:
@@ -1081,7 +1081,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 	var role := ""
 	if kind.is_empty() and is_instance_valid(field_objectives):
 		role = RunRules.boss_role(field_objectives.completed(),sector_spawned,_quota())
-		kind = ("herald" if role=="final" and campaign_stage%2==1 else "warden") if not role.is_empty() else RunRules.enemy_kind(rng,campaign_stage,field_objectives.completed())
+		kind = InfectedRoles.campaign_boss(campaign_stage,role) if not role.is_empty() else RunRules.enemy_kind(rng,campaign_stage,field_objectives.completed())
 	if kind.is_empty():
 		var roll: float = rng.randf()
 		if sector>=2 and roll<0.055:
@@ -1105,7 +1105,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 	var production_roster := not legacy_test or not OS.has_feature("editor")
 	if production_roster:
 		kind = live_monster_kind(kind)
-	var is_boss := kind in ["warden","herald"]
+	var is_boss := kind in InfectedRoles.BOSSES
 	var enemy: CharacterBody2D = Boss.new() if is_boss else Enemy.new()
 	if is_boss:
 		enemy.variant = kind
@@ -1455,7 +1455,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 				player.resupply(2)
 			elif mission_mode=="endless":
 				survival_bosses += 1
-				gear_notice = "ARAUTO ABATIDO · CONCLUA A ONDA"
+				gear_notice = str(enemy.display_name())+" ABATIDO · CONCLUA A ONDA"
 				player.resupply(2)
 			else:
 				boss_defeated += 1

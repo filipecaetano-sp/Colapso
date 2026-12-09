@@ -1,6 +1,7 @@
 extends RefCounted
 # Independent gameplay roles, original approved visual families.
 const LIVE := ["predator","brute","runner","spitter","charger","shielded","bloater","regenerator","frostguard"]
+const BOSSES := ["warden","herald","sentinel"]
 const SPECIALS := ["runner","spitter","charger","shielded","bloater","regenerator","frostguard"]
 const DATA := {
 	"predator":["Predador","Perseguidor móvel. Mantenha espaço para recarregar.",Color.WHITE,"predator"],
@@ -14,7 +15,7 @@ const DATA := {
 	"frostguard":["Crioprotegido","Resiste parcialmente à lentidão criogênica.",Color(0.61,0.86,1.0),"brute"]
 }
 static func resolve(requested: String) -> String:
-	return requested if requested in LIVE or requested in ["warden","herald"] else "predator"
+	return requested if requested in LIVE or requested in BOSSES else "predator"
 
 static func visual_family(role: String) -> String:
 	return str(DATA.get(role,DATA["predator"])[3])
@@ -36,4 +37,18 @@ static func reinforcement_kind(boss: String,phase: int,pending: int) -> String:
 		return "brute"
 	if boss=="herald":
 		return "spitter" if pending%2==0 else "runner"
+	if boss=="sentinel":
+		return "charger" if pending%2==0 else "shielded"
 	return "shielded" if pending%2==0 else "predator"
+
+# Warden remains the first authored operation boss; survival rotates
+# distinct families after its initial Herald encounter.
+static func campaign_boss(stage: int,role: String) -> String:
+	if role!="final":
+		return "warden"
+	if stage==2:
+		return "sentinel"
+	return "herald" if stage%2==1 else "warden"
+
+static func survival_boss(wave: int) -> String:
+	return ["herald","sentinel","warden"][posmod(maxi(0,floori(float(wave)/5.0)-1),3)]

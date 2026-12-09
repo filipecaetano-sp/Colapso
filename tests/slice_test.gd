@@ -3160,6 +3160,21 @@ func _run() -> void:
 		fail("expanded horde role and boss reinforcement composition")
 		return
 	print("PASS 0.97.1 elite traits, resistance, cap and mixed horde roles")
+	var boss_0972 = preload("res://systems/boss.gd")
+	if not boss_0972.cross_contact(Vector2(300,20),Vector2.RIGHT) or boss_0972.cross_contact(Vector2(100,100),Vector2.RIGHT) or boss_0972.cross_contact(Vector2(400,0),Vector2.RIGHT):
+		fail("sentinel cross threat matches committed lanes")
+		return
+	if roles_0970.survival_boss(5)!="herald" or roles_0970.survival_boss(10)!="sentinel" or roles_0970.survival_boss(15)!="warden" or roles_0970.campaign_boss(2,"final")!="sentinel":
+		fail("boss family rotation")
+		return
+	var sentinel_0972 = boss_0972.new()
+	sentinel_0972.variant = "sentinel"
+	root.add_child(sentinel_0972)
+	if sentinel_0972.display_name()!="SENTINELA" or not sentinel_0972.art.uses_primordial_atlas() or not is_equal_approx(sentinel_0972.health,sentinel_0972.health_ceiling):
+		fail("sentinel native art and health ceiling")
+		return
+	sentinel_0972.queue_free()
+	print("PASS 0.97.2 third boss family and exact cross attack geometry")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

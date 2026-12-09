@@ -468,7 +468,17 @@ func advance(delta: float) -> void:
 			direction = blended
 	var stop_distance: float = 235.0 if kind=="spitter" and visible else (43.0 if kind=="brute" else 34.0)
 	var pace := Horde.pursuit_speed_factor(behavior_role,diff.length())
-	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following*pace if should_pursue(diff.length(),stop_distance,visible) else Vector2.ZERO
+	# Ranged threats back away while recharging, using the existing
+	# collision-safe local motion check. Never retreat through solid cover.
+	var retreating := false
+	if approved_role_visual and kind=="spitter" and visible and attack_timer>0.0 and diff.length()>1.0 and diff.length()<150.0:
+		var retreat := -diff.normalized()
+		if _recovery_clear(retreat):
+			direction = retreat
+			retreating = true
+			following = 1.0
+			pace = 0.75
+	var desired: Vector2 = direction*speed*(1.0-frost_slow)*following*pace if retreating or should_pursue(diff.length(),stop_distance,visible) else Vector2.ZERO
 	if direction==Vector2.ZERO:
 		velocity = Vector2.ZERO
 	else:
@@ -491,8 +501,8 @@ func advance(delta: float) -> void:
 	else:
 		stuck = 0.0
 	previous_position = global_position
-	if is_directional_fighter():
-		var step_distance := PREDATOR_STEP_DISTANCE if kind=="predator" else PRIMORDIAL_STEP_DISTANCE
+	if is_directional_fighter() or approved_role_visual:
+		var step_distance := PREDATOR_STEP_DISTANCE if art.kind=="predator" else PRIMORDIAL_STEP_DISTANCE
 		primordial_step_progress += global_position.distance_to(before_move)
 		if primordial_step_progress>=step_distance:
 			primordial_step_progress = fposmod(primordial_step_progress,step_distance)
@@ -515,6 +525,8 @@ func advance(delta: float) -> void:
 			if approved_role_visual and kind in ["spitter","charger"]:
 				art.set_primordial_warning(attack_aim,attack_distance(),0.94 if kind=="spitter" else 0.88)
 			art.begin_attack(windup,attack_aim)
+			if approved_role_visual:
+				primordial_cue.emit(global_position,"windup",0,attack_aim)
 # Reuse query parameters, never cache the actual collision result.
 var attack_ray_query := PhysicsRayQueryParameters2D.create(Vector2.ZERO,Vector2.ZERO,1)
 func _clear_attack() -> bool:
