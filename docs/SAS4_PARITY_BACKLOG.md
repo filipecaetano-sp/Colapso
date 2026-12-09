@@ -112,3 +112,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.7 — Session 10E: dedicated server foundation
 0.99.6 CI passed. Headless Linux server using authoritative combat simulation, two to four remote operators (no host avatar), automatic ready countdown, result lifecycle, independent dedicated endpoint UI, protocol 5, asset-free source package and example service. Default local-only, private testing only, no Internet deployment/authentication/persistent rewards. CI adds real three-process test. Next secure accounts and matchmaking before public hosting. ART-28.
+
+## 0.99.8 — Session 10F: private identities and multi-room matchmaking
+0.99.7 CI passed. Protocol 6; provisioned accounts, mutual HMAC proof, single active identity, separate mission-based rooms and targeted snapshots, four-room/16-client software cap. Tests for identity and room isolation plus four clients. Public accounts, encrypted transport, hosting and persistent economy remain pending. ART-29. CI/device validation pending.

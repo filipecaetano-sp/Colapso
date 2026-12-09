@@ -5,7 +5,7 @@ out="${1:-$root/build/dedicated}"
 mkdir -p "$out/systems" "$out/scenes"
 version="$(sed -n 's/^config\/version="\([^"]*\)"$/\1/p' "$root/project.godot")"
 test -n "$version"
-for name in coop_state coop_combat coop_codec coop_link multiplayer_lobby; do
+for name in coop_state coop_combat coop_codec coop_link server_identity server_rooms multiplayer_lobby; do
   cp "$root/systems/$name.gd" "$out/systems/"
 done
 cp "$root/scenes/dedicated_server.tscn" "$out/scenes/"

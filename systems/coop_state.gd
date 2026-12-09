@@ -1,7 +1,7 @@
 extends RefCounted
 # Host-authoritative movement model. Never accepts client positions or currency.
 const Combat = preload("res://systems/coop_combat.gd")
-const PROTOCOL := 5
+const PROTOCOL := 6
 var combat := Combat.new()
 const MAX_PLAYERS := 4
 const SPEED := 200.0

@@ -4,6 +4,18 @@ extends Control
 const NetState = preload("res://systems/coop_state.gd")
 const Codec = preload("res://systems/coop_codec.gd")
 const Link = preload("res://systems/coop_link.gd")
+const Identity = preload("res://systems/server_identity.gd")
+const MatchRooms = preload("res://systems/server_rooms.gd")
+var identity := Identity.new()
+var match_rooms := MatchRooms.new()
+var account_name: LineEdit
+var account_key: LineEdit
+var auth_nonce := PackedByteArray()
+var auth_name := ""
+var auth_mission := ""
+var auth_expected := PackedByteArray()
+var auth_confirmed := false
+var display_names: Dictionary = {}
 const PORT := 24560
 const MAX_PLAYERS := 4
 const DEDICATED_PORT := 24561
@@ -78,7 +90,7 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",26)
 	rows.add_child(heading)
 	var description := Label.new()
-	description.text = "LAN ou servidor dedicado de teste · 2–4 operadores\nServidor público e contas ainda indisponíveis."
+	description.text = "LAN ou servidor dedicado privado · 2–4 por sala\nAcesso dedicado mediante credencial de teste."
 	rows.add_child(description)
 	address = LineEdit.new()
 	address.placeholder_text = "IP do anfitrião LAN ou servidor dedicado"
@@ -96,6 +108,19 @@ func _ready() -> void:
 	server_port.value = DEDICATED_PORT
 	server_port.custom_minimum_size.x = 160
 	endpoint.add_child(server_port)
+	var credentials := HBoxContainer.new()
+	rows.add_child(credentials)
+	account_name = LineEdit.new()
+	account_name.placeholder_text = "Conta de teste"
+	account_name.max_length = 24
+	account_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	credentials.add_child(account_name)
+	account_key = LineEdit.new()
+	account_key.placeholder_text = "Chave de acesso (64 hex)"
+	account_key.secret = true
+	account_key.max_length = 64
+	account_key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	credentials.add_child(account_key)
 	mission_picker = OptionButton.new()
 	mission_picker.add_item("SOBREVIVÊNCIA · 3 ONDAS")
 	mission_picker.add_item("OPERAÇÃO SINAL · DEFESA E EXTRAÇÃO")
@@ -154,9 +179,13 @@ func _start_dedicated() -> void:
 		push_error("Invalid or unsafe dedicated configuration")
 		get_tree().quit(2)
 		return
+	if not identity.load_accounts(OS.get_environment("COLAPSO_SERVER_ACCOUNTS")):
+		push_error("Dedicated account file missing or invalid")
+		get_tree().quit(2)
+		return
 	var candidate := ENetMultiplayerPeer.new()
 	candidate.set_bind_ip(bind)
-	var result := candidate.create_server(port,MAX_PLAYERS)
+	var result := candidate.create_server(port,MatchRooms.MAX_CLIENTS)
 	if result!=OK:
 		push_error("Dedicated listen failed: "+str(result))
 		get_tree().quit(2)
@@ -187,6 +216,11 @@ func _join() -> void:
 	_connect_to(PORT,false)
 
 func _join_dedicated() -> void:
+	if not Identity.valid_name(account_name.text.strip_edges()) or not Identity.valid_key(account_key.text):
+		_refresh("Informe a conta e a chave de teste fornecidas pelo administrador.")
+		return
+	auth_name = account_name.text.strip_edges()
+	auth_mission = NetState.Combat.MODES[mission_picker.selected]
 	_connect_to(int(server_port.value),true)
 
 func _connect_to(port: int,server_only: bool) -> void:
@@ -213,32 +247,124 @@ func _connect_to(port: int,server_only: bool) -> void:
 
 func _connected() -> void:
 	_refresh("Validando versão e protocolo…")
-	_hello.rpc_id(1,NetState.PROTOCOL,str(ProjectSettings.get_setting("application/config/version")),dedicated_remote)
+	_hello.rpc_id(1,NetState.PROTOCOL,str(ProjectSettings.get_setting("application/config/version")),dedicated_remote,auth_name if dedicated_remote else "",auth_mission if dedicated_remote else "")
 
 func _peer_joined(id: int) -> void:
 	if not multiplayer.is_server() or peer == null:
 		return
-	if room_active or members.size()+pending.size()>=MAX_PLAYERS:
+	if (dedicated and match_rooms.assignments.size()+pending.size()>=MatchRooms.MAX_CLIENTS) or (not dedicated and (room_active or members.size()+pending.size()>=MAX_PLAYERS)):
 		peer.disconnect_peer(id)
 		return
 	pending[id] = Time.get_ticks_msec()+6000
 
 @rpc("any_peer","call_remote","reliable")
-func _hello(protocol: int,version: String,server_only: bool) -> void:
+func _hello(protocol: int,version: String,server_only: bool,account: String,mission: String) -> void:
 	if not multiplayer.is_server() or peer==null:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if not pending.has(sender):
 		return
-	pending.erase(sender)
-	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or room_active or server_only!=dedicated:
-		peer.disconnect_peer(sender)
+	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or (room_active and not dedicated) or server_only!=dedicated:
+		_reject_peer(sender)
 		return
+	if dedicated:
+		if mission not in NetState.Combat.MODES:
+			_reject_peer(sender)
+			return
+		var nonce := identity.begin(sender,account,mission,Time.get_ticks_msec())
+		if nonce.is_empty():
+			_reject_peer(sender)
+			return
+		_auth_challenge.rpc_id(sender,nonce)
+		return
+	pending.erase(sender)
 	members[sender] = false
 	start_deadline = 0
 	_publish()
 
+func _reject_peer(id: int) -> void:
+	pending.erase(id)
+	identity.remove(id)
+	if peer!=null:
+		peer.disconnect_peer(id)
+
+@rpc("authority","call_remote","reliable")
+func _auth_challenge(nonce: PackedByteArray) -> void:
+	if not dedicated_remote or not connecting or nonce.size()!=32 or not auth_nonce.is_empty() or not Identity.valid_key(account_key.text):
+		return
+	auth_nonce = nonce
+	var key := account_key.text.hex_decode()
+	var id := multiplayer.get_unique_id()
+	auth_expected = Identity.proof(key,nonce,auth_name,id,auth_mission,NetState.PROTOCOL,"server")
+	var response := Identity.proof(key,nonce,auth_name,id,auth_mission,NetState.PROTOCOL,"client")
+	account_key.clear()
+	_auth_response.rpc_id(1,response)
+
+@rpc("any_peer","call_remote","reliable")
+func _auth_response(response: PackedByteArray) -> void:
+	if not dedicated or peer==null or not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not pending.has(id):
+		return
+	var verified := identity.verify(id,response,Time.get_ticks_msec(),NetState.PROTOCOL)
+	if verified.is_empty():
+		_reject_peer(id)
+		return
+	var room_id := match_rooms.join(id,verified["mission"],Time.get_ticks_msec())
+	if room_id==0:
+		_reject_peer(id)
+		return
+	pending.erase(id)
+	_auth_accepted.rpc_id(id,verified["proof"])
+	_dedicated_publish(room_id)
+
+@rpc("authority","call_remote","reliable")
+func _auth_accepted(proof: PackedByteArray) -> void:
+	if not dedicated_remote or not connecting or auth_expected.size()!=32 or proof.size()!=32:
+		return
+	if not Crypto.new().constant_time_compare(auth_expected,proof):
+		_failed()
+		return
+	auth_confirmed = true
+	auth_expected.clear()
+	auth_nonce.clear()
+
+func _dedicated_publish(room_id: int) -> void:
+	var group: Dictionary = match_rooms.rooms.get(room_id,{})
+	if group.is_empty():
+		return
+	var names := {}
+	for id in group["members"]:
+		names[id] = identity.sessions.get(id,"operador")
+	for id in group["members"]:
+		_receive_roster.rpc_id(id,group["members"],true,group["mission"],int(group["deadline"])>0,names)
+
+func _dedicated_stop(room_id: int) -> void:
+	var group: Dictionary = match_rooms.rooms.get(room_id,{})
+	if group.is_empty() or not group["active"]:
+		return
+	for id in group["members"]:
+		_end_room.rpc_id(id,group["generation"])
+	print("COLAPSO DEDICATED MATCH END room=%d session=%d result=%d" % [room_id,group["generation"],group["state"].combat.result])
+	match_rooms.stop(room_id,Time.get_ticks_msec())
+	_dedicated_publish(room_id)
+
+func _dedicated_leave(id: int) -> void:
+	identity.remove(id)
+	pending.erase(id)
+	ready_cooldown.erase(id)
+	var room_id := match_rooms.remove(id)
+	var group: Dictionary = match_rooms.rooms.get(room_id,{})
+	if not group.is_empty() and group["active"] and group["members"].size()<2:
+		_dedicated_stop(room_id)
+	else:
+		_dedicated_publish(room_id)
+
 func _peer_left(id: int) -> void:
+	if dedicated:
+		_dedicated_leave(id)
+		return
 	if multiplayer.is_server() and peer != null:
 		pending.erase(id)
 		ready_cooldown.erase(id)
@@ -273,17 +399,29 @@ func _request_ready(value: bool) -> void:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	var now := Time.get_ticks_msec()
+	if dedicated:
+		if now-int(ready_cooldown.get(sender,-1000))>=200 and match_rooms.ready(sender,value):
+			ready_cooldown[sender] = now
+			_dedicated_publish(int(match_rooms.assignments[sender]))
+		return
 	if members.has(sender) and now-int(ready_cooldown.get(sender,-1000))>=200:
 		ready_cooldown[sender] = now
 		members[sender] = value
 		_publish()
 
 func _publish() -> void:
-	_receive_roster.rpc(members,dedicated,dedicated_mission,start_deadline>0)
+	_receive_roster.rpc(members,dedicated,dedicated_mission,start_deadline>0,{})
 	_refresh("Lobby ativo · marque pronto para iniciar o combate.")
 
 @rpc("authority","call_remote","reliable")
-func _receive_roster(snapshot: Dictionary,server_only: bool,mission: String,starting: bool) -> void:
+func _receive_roster(snapshot: Dictionary,server_only: bool,mission: String,starting: bool,names: Dictionary) -> void:
+	if server_only and not auth_confirmed:
+		return
+	if names.size()>MAX_PLAYERS:
+		return
+	for id in names:
+		if not snapshot.has(id) or not names[id] is String or not Identity.valid_name(names[id]):
+			return
 	if snapshot.size()>MAX_PLAYERS or snapshot.has(1)==server_only or server_only!=dedicated_remote or not snapshot.has(multiplayer.get_unique_id()) or mission not in NetState.Combat.MODES:
 		return
 	for id in snapshot:
@@ -291,6 +429,7 @@ func _receive_roster(snapshot: Dictionary,server_only: bool,mission: String,star
 			return
 	connecting = false
 	members = snapshot.duplicate()
+	display_names = names.duplicate()
 	if server_only:
 		mission_picker.select(NetState.Combat.MODES.find(mission))
 	_refresh("Servidor dedicado · início automático em 3s." if starting else ("Servidor dedicado · confirme pronto." if server_only else "Lobby ativo · marque pronto para iniciar o combate."))
@@ -301,12 +440,14 @@ func _refresh(message: String) -> void:
 	status.text = message
 	var lines: PackedStringArray = ["ESQUADRÃO  ·  %d / %d" % [members.size(),MAX_PLAYERS]]
 	for id in members:
-		lines.append("%s  |  %s" % ["ANFITRIÃO" if id == 1 else "OPERADOR "+str(id),"PRONTO" if members[id] else "AGUARDANDO"])
+		lines.append("%s  |  %s" % ["ANFITRIÃO" if id == 1 else str(display_names.get(id,"OPERADOR "+str(id))),"PRONTO" if members[id] else "AGUARDANDO"])
 	roster.text = "\n".join(lines)
 	host_button.disabled = peer != null
 	join_button.disabled = peer != null
 	online_button.disabled = peer != null
 	server_port.editable = peer == null
+	account_name.editable = peer == null
+	account_key.editable = peer == null
 	address.editable = peer == null
 	ready_button.disabled = peer == null or connecting or not members.has(multiplayer.get_unique_id())
 	leave_button.disabled = peer == null
@@ -408,6 +549,13 @@ func _clear_room() -> void:
 
 @rpc("any_peer","call_remote","unreliable_ordered")
 func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool,interact: bool) -> void:
+	if dedicated:
+		var id := multiplayer.get_remote_sender_id()
+		if match_rooms.accepts(id,generation):
+			var group := match_rooms.group_for(id)
+			if group["state"].accept(id,number,direction,aim,fire,reload,interact):
+				group["seen"][id] = Time.get_ticks_msec()
+		return
 	if not room_active or not multiplayer.is_server() or generation!=session_id:
 		return
 	var sender := multiplayer.get_remote_sender_id()
@@ -427,6 +575,15 @@ func _state_packet(generation: int,number: int,packet: PackedByteArray) -> void:
 
 @rpc("any_peer","call_remote","unreliable")
 func _ping(generation: int,stamp: int) -> void:
+	if dedicated:
+		var sender := multiplayer.get_remote_sender_id()
+		var tick := Time.get_ticks_msec()
+		if stamp>=0 and match_rooms.accepts(sender,generation):
+			var group := match_rooms.group_for(sender)
+			if tick-int(group["ping"].get(sender,-1000))>=500:
+				group["ping"][sender] = tick
+				_pong.rpc_id(sender,generation,stamp)
+		return
 	if not room_active or not multiplayer.is_server() or generation!=session_id:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -443,6 +600,15 @@ func _pong(generation: int,stamp: int) -> void:
 
 @rpc("any_peer","call_remote","reliable")
 func _reload_request(generation: int) -> void:
+	if dedicated:
+		var sender := multiplayer.get_remote_sender_id()
+		var tick := Time.get_ticks_msec()
+		if match_rooms.accepts(sender,generation):
+			var group := match_rooms.group_for(sender)
+			if group["state"].combat.result==0 and tick-int(group["reload"].get(sender,-1000))>=250:
+				group["reload"][sender] = tick
+				group["state"].combat.begin_reload(sender)
+		return
 	if not room_active or not multiplayer.is_server() or generation!=session_id or net_state.combat.result!=0:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -452,8 +618,52 @@ func _reload_request(generation: int) -> void:
 	reload_rate[id] = now
 	net_state.combat.begin_reload(id)
 
+func _dedicated_tick(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for id in pending.keys():
+		if now>int(pending[id]):
+			_reject_peer(id)
+	for room_id in match_rooms.rooms.keys():
+		if not match_rooms.rooms.has(room_id):
+			continue
+		var group: Dictionary = match_rooms.rooms[room_id]
+		if not group["active"]:
+			if MatchRooms.can_start(group):
+				if int(group["deadline"])==0:
+					group["deadline"] = now+MatchRooms.START_MS
+					_dedicated_publish(room_id)
+				elif now>=int(group["deadline"]) and match_rooms.start(room_id,now):
+					print("COLAPSO DEDICATED MATCH players=%d room=%d session=%d mission=%s" % [group["members"].size(),room_id,group["generation"],group["mission"]])
+					for id in group["members"]:
+						_begin_room.rpc_id(id,group["generation"],group["state"].snapshot(),group["state"].combat.snapshot())
+			continue
+		for id in group["seen"].keys():
+			if now-int(group["seen"][id])>Link.PEER_TIMEOUT_MS:
+				_dedicated_leave(id)
+				peer.disconnect_peer(id)
+		if not match_rooms.rooms.has(room_id) or not group["active"]:
+			continue
+		group["state"].step(delta)
+		if group["state"].combat.result!=0:
+			if int(group["result_deadline"])==0:
+				group["result_deadline"] = now+MatchRooms.RESULT_MS
+			elif now>=int(group["result_deadline"]):
+				_dedicated_stop(room_id)
+				continue
+		group["clock"] = float(group["clock"])+delta
+		if float(group["clock"])>=NetState.SNAPSHOT_PERIOD:
+			group["clock"] = fmod(float(group["clock"]),NetState.SNAPSHOT_PERIOD)
+			group["seq"] += 1
+			var packet := Codec.encode(group["state"].snapshot(),group["state"].combat.snapshot())
+			if not packet.is_empty():
+				for id in group["members"]:
+					_state_packet.rpc_id(id,group["generation"],group["seq"],packet)
+
 func _physics_process(delta: float) -> void:
 	if peer==null:
+		return
+	if dedicated:
+		_dedicated_tick(delta)
 		return
 	if multiplayer.is_server():
 		for id in pending.keys():
@@ -546,6 +756,12 @@ func _close_peer() -> void:
 		old_peer.close()
 	connecting = false
 	dedicated_remote = false
+	auth_confirmed = false
+	auth_nonce.clear()
+	auth_expected.clear()
+	auth_name = ""
+	auth_mission = ""
+	display_names.clear()
 	session_id = 0
 	pending.clear()
 	ready_cooldown.clear()

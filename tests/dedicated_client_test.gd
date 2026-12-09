@@ -20,6 +20,9 @@ func _run() -> void:
 	root.add_child(lobby)
 	lobby.address.text = "127.0.0.1"
 	lobby.server_port.value = 24561
+	lobby.account_name.text = OS.get_environment("COLAPSO_TEST_ACCOUNT")
+	lobby.account_key.text = OS.get_environment("COLAPSO_TEST_KEY")
+	lobby.mission_picker.select(1 if OS.get_environment("COLAPSO_TEST_MISSION")=="relay" else 0)
 	started = Time.get_ticks_msec()
 	lobby._join_dedicated()
 	process_frame.connect(_tick)
@@ -29,7 +32,7 @@ func _tick() -> void:
 		_fail("timeout phase "+str(phase))
 		return
 	if phase==0 and not lobby.connecting and lobby.members.size()==2:
-		if lobby.members.has(1) or not lobby.dedicated_remote:
+		if lobby.members.has(1) or not lobby.dedicated_remote or not lobby.auth_confirmed or lobby.display_names.size()!=2:
 			_fail("server counted as operator")
 			return
 		lobby._toggle_ready()
@@ -38,6 +41,9 @@ func _tick() -> void:
 		own_id = lobby.multiplayer.get_unique_id()
 		if lobby.room.targets.size()!=2 or lobby.room.targets.has(1) or not lobby.room.targets.has(own_id):
 			_fail("incorrect dedicated roster")
+			return
+		if lobby.room.combat_data.get("mode","")!=OS.get_environment("COLAPSO_TEST_MISSION"):
+			_fail("wrong mission / room isolation")
 			return
 		initial = lobby.room.targets[own_id][0]
 		match_seen = now

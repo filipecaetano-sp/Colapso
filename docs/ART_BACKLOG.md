@@ -41,6 +41,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-28 | Servidor dedicado | Entrada de servidor, estados de espera e conexão online, aviso de sala experimental | PENDENTE | UI funcional, sem alegar serviço público ativo |
 
+| ART-29 | Contas e matchmaking | Campos de acesso privado, seleção de missão, identidade na sala, estados de espera e erros | PARCIAL | interface provisória, sem inscrição pública |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.
