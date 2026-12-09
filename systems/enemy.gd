@@ -543,7 +543,7 @@ func hit(amount: float,force: Vector2 = Vector2.ZERO) -> bool:
 	art.hurt = 0.12
 	art.react_to_hit(force)
 	impact_meter += maxf(0.0,amount)
-	var resistance := (34.0 if kind in ["brute","bloater"] else 20.0)*EliteTraits.multiplier(elite_trait,"stagger")
+	var resistance: float = (34.0 if kind in ["brute","bloater"] else 20.0)*EliteTraits.multiplier(elite_trait,"stagger")
 	if impact_meter>=resistance:
 		impact_meter = 0.0
 		stagger = 0.12 if kind in ["brute","bloater"] else 0.19

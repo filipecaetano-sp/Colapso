@@ -115,8 +115,8 @@ func show_section(index: int) -> void:
 			var info: Array = InfectedRoles.DATA[role]
 			card(str(info[0]).to_upper(),str(info[1]),"hud_boss","INFECTADO")
 		for trait_id in EliteTraits.ORDER:
-			var trait: Dictionary = EliteTraits.DATA[trait_id]
-			card(str(trait["name"]).to_upper(),str(trait["description"]),"hud_boss","ELITE")
+			var trait_data: Dictionary = EliteTraits.DATA[trait_id]
+			card(str(trait_data["name"]).to_upper(),str(trait_data["description"]),"hud_boss","ELITE")
 		card("ARAUTO","Em fases avançadas, marca uma área de impacto. Saia do círculo antes da detonação.","hud_boss","CHEFE")
 		card("SENTINELA","Chefe pesado. Em fases avançadas, anuncia quatro faixas de impacto; esquive pelas diagonais.","hud_boss","CHEFE")
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")

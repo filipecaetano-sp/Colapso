@@ -187,8 +187,10 @@ jobs:
           export COLAPSO_REQUIRE_SURVIVOR=1
           export COLAPSO_REQUIRE_OPERATOR=1
           # Fail immediately on invalid scripts rather than waiting for a timed-out SceneTree.
-          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd tests/slice_test.gd tests/renderer_benchmark.gd; do
-            godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
+          for script in systems/controls.gd systems/mission.gd systems/environment.gd systems/enemy.gd systems/actor_art.gd systems/sound.gd systems/horde.gd systems/run_rules.gd systems/multiplayer_lobby.gd systems/infected_roles.gd systems/elite_traits.gd systems/boss.gd systems/weapons.gd systems/profile.gd systems/player.gd systems/loot.gd systems/inventory.gd systems/workshop.gd systems/command_dossier.gd systems/fx.gd systems/tactical_map.gd tests/slice_test.gd tests/balance_test.gd tests/renderer_benchmark.gd; do
+            echo "Checking $script" | tee -a /tmp/godot-parse.log
+            timeout 30 godot --headless --path . --script "res://$script" --check-only 2>&1 | tee -a /tmp/godot-parse.log
+            if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
           done
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-parse.log; then exit 1; fi
           timeout 150 godot --headless --path . --script res://tests/slice_test.gd 2>&1 | tee /tmp/godot-slice.log

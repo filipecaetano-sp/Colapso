@@ -1604,6 +1604,11 @@ func _run() -> void:
 		if dossier_093.section!=tab_093 or dossier_093.list.get_child_count()<4:
 			fail("dossier navigation")
 			return
+	dossier_093.show_section(2)
+	if dossier_093.list.get_child_count()<21:
+		fail("dossier missing nine infected, five elites, two bosses or planned entries")
+		return
+	print("PASS 0.97.5 dossier threat and elite catalog")
 	dossier_093.show_section(3)
 	if dossier_093.catalog_grid==null or dossier_093.catalog_grid.get_child_count()!=atlas_093.catalog_ids().size() or dossier_093.skin_grid==null or dossier_093.skin_grid.get_child_count()!=10:
 		fail("complete visual catalog")

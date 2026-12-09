@@ -7,6 +7,8 @@ on:
       - '.github/validation/**'
       - 'systems/actor_art.gd'
       - 'systems/enemy.gd'
+      - 'systems/infected_roles.gd'
+      - 'systems/elite_traits.gd'
       - 'systems/horde.gd'
       - 'systems/weapons.gd'
       - 'systems/ui_atlas.gd'
@@ -57,7 +59,7 @@ jobs:
           set -euo pipefail
           sandbox="$(mktemp -d)"
           mkdir -p "$sandbox/systems" "$sandbox/assets/art/infected01" "$sandbox/assets/art/infected02" "$sandbox/assets/art/primordial01" "$sandbox/assets/art/predador02"
-          cp systems/{actor_art,enemy,weapons,horde,ui_atlas}.gd "$sandbox/systems/"
+          cp systems/{actor_art,enemy,weapons,horde,ui_atlas,infected_roles,elite_traits,boss}.gd "$sandbox/systems/"
           cp assets/art/*.svg "$sandbox/assets/art/"
           cp assets/art/infected01/civilian.png "$sandbox/assets/art/infected01/"
           cp assets/art/infected02/infectada02_runner.png "$sandbox/assets/art/infected02/"
@@ -69,6 +71,10 @@ jobs:
           printf 'config_version=5\n[application]\nconfig/name="COLAPSO Monster Preflight"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n' > "$sandbox/project.godot"
           timeout 120 godot --headless --editor --import --path "$sandbox" 2>&1 | tee /tmp/monster-import.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/monster-import.log; then exit 1; fi
+          for script in infected_roles elite_traits enemy boss; do
+            timeout 30 godot --headless --path "$sandbox" --script "res://systems/$script.gd" --check-only 2>&1 | tee -a /tmp/monster-parse.log
+          done
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/monster-parse.log; then exit 1; fi
           timeout 90 godot --headless --path "$sandbox" --script res://monster_smoke.gd 2>&1 | tee /tmp/monster-smoke.log
           grep -F "PASS monster preflight: actual textures, real attack contact, dodge, recovery and interruption" /tmp/monster-smoke.log
           grep -F "PASS 0.61.2 predator real damage, committed direction, dodge, recovery and death" /tmp/monster-smoke.log
