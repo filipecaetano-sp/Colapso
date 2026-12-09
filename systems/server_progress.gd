@@ -1,13 +1,14 @@
 extends RefCounted
 # Single-writer private-server persistent data; never loads local player saves.
 const Identity = preload("res://systems/server_identity.gd")
+const Clans = preload("res://systems/server_clans.gd")
 const MAX_VALUE := 1000000000
 const MAX_PROFILES := 1024
 const MAX_LINKS := 32
 const MAX_LEDGER := 1024
 const COUNTERS := ["xp","credits","wins","losses","team_kills"]
 var path := ""
-var data: Dictionary = {"schema":1,"profiles":{},"ledger":[]}
+var data: Dictionary = {"schema":2,"profiles":{},"ledger":[],"clans":{}}
 var allowed: Dictionary = {}
 static func fresh() -> Dictionary:
 	return {"xp":0,"credits":0,"wins":0,"losses":0,"team_kills":0,"ranked":false,"friends":[],"incoming":[]}
@@ -30,7 +31,7 @@ static func valid_links(values: Variant,owner: String) -> bool:
 		seen[name] = true
 	return true
 static func valid_data(value: Variant) -> bool:
-	if not value is Dictionary or value.get("schema",0)!=1 or not value.get("profiles") is Dictionary or not value.get("ledger") is Array:
+	if not value is Dictionary or value.get("schema",0)!=2 or not value.get("profiles") is Dictionary or not value.get("ledger") is Array:
 		return false
 	var profiles: Dictionary = value["profiles"]
 	if profiles.size()>MAX_PROFILES or value["ledger"].size()>MAX_LEDGER:
@@ -57,18 +58,21 @@ static func valid_data(value: Variant) -> bool:
 		for other in item["incoming"]:
 			if not profiles.has(other) or item["friends"].has(other):
 				return false
-	return true
+	return Clans.valid(value.get("clans"),profiles)
 func open_store(filename: String,accounts: Array) -> bool:
 	if filename.is_empty() or accounts.is_empty() or accounts.size()>256:
 		return false
 	path = filename
 	allowed.clear()
-	data = {"schema":1,"profiles":{},"ledger":[]}
+	data = {"schema":2,"profiles":{},"ledger":[],"clans":{}}
 	if FileAccess.file_exists(path):
 		var file := FileAccess.open(path,FileAccess.READ)
 		if file==null or file.get_length()>2097152:
 			return false
 		var parsed = JSON.parse_string(file.get_as_text())
+		if parsed is Dictionary and parsed.get("schema",0)==1 and not parsed.has("clans"):
+			parsed["schema"] = 2
+			parsed["clans"] = {}
 		if not valid_data(parsed):
 			return false
 		data = parsed
@@ -115,6 +119,8 @@ func settle(match_id: String,names: Array,result: int,kills: int,mission: String
 		if result==1:
 			row["xp"] = mini(MAX_VALUE,int(row["xp"])+100+mini(kills,72)*2+(40 if mission=="relay" else 0))
 			row["credits"] = mini(MAX_VALUE,int(row["credits"])+50+kills)
+	if result==1:
+		Clans.award(next["clans"],names,kills,mission)
 	next["ledger"].append(match_id)
 	if next["ledger"].size()>MAX_LEDGER:
 		next["ledger"].pop_front()
@@ -124,6 +130,8 @@ func action(owner: String,verb: String,target: String) -> bool:
 		return false
 	var next := data.duplicate(true)
 	var mine: Dictionary = next["profiles"][owner]
+	if verb.begins_with("clan_"):
+		return Clans.action(next["clans"],allowed,owner,verb,target) and _commit(next)
 	if verb=="rank_on" or verb=="rank_off":
 		mine["ranked"] = verb=="rank_on"
 		return _commit(next)
@@ -166,4 +174,4 @@ func view(owner: String) -> Dictionary:
 	ranking.sort_custom(func(a,b): return a["name"]<b["name"] if a["xp"]==b["xp"] else a["xp"]>b["xp"])
 	if ranking.size()>20:
 		ranking.resize(20)
-	return {"profile":mine,"ranking":ranking}
+	return {"profile":mine,"ranking":ranking,"clans":Clans.view(data["clans"],owner)}

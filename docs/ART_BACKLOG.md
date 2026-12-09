@@ -45,6 +45,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-30 | Progressão online | Perfil, estatísticas, ranking, lista de amigos, convites e estados de privacidade | PARCIAL | diálogo provisório, clãs e design definitivo pendentes |
 
+| ART-31 | Clãs | Brasões, hierarquia, convites, membros e ranking coletivo | PARCIAL | protótipo textual funcional; arte e UX final pendentes |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.

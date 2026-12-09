@@ -118,3 +118,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.9 — 10G.1 persistent online profile and social foundation
 Server-only match settlement, bounded persisted recent ledger, XP/credits/win/loss/team kills, private-by-default ranking, consent-based friends and independent UI. Dedicated test requires external progress file. No clans or online shop yet, no public access. Tests authored; CI pending. ART-30. Next 10G.2 clan/social and persistence hardening.
+
+## 1.0.0 — 10G.2 clans and schema migration (development)
+Prior 0.99.8/0.99.9 CI passed. Private clans, leadership permissions, consent-based invites, collective score, opt-in leaderboard, profile-preserving schema migration and tests. Protocol 8. No public release, encrypted transport, production DB, clan chat or wars yet. ART-31 pending. Next 10H security, load and hosting preparation.

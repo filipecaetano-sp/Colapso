@@ -7,6 +7,9 @@ const Link = preload("res://systems/coop_link.gd")
 const Identity = preload("res://systems/server_identity.gd")
 const MatchRooms = preload("res://systems/server_rooms.gd")
 const Progress = preload("res://systems/server_progress.gd")
+const Clans = preload("res://systems/server_clans.gd")
+var clan_action_picker: OptionButton
+const CLAN_ACTIONS := ["clan_create","clan_invite","clan_accept","clan_decline","clan_revoke","clan_promote","clan_demote","clan_transfer","clan_kick","clan_leave","clan_disband","clan_rank_on","clan_rank_off"]
 var progression := Progress.new()
 var progress_view: Dictionary = {}
 var progress_button: Button
@@ -145,7 +148,7 @@ func _ready() -> void:
 	roster = Label.new()
 	roster.custom_minimum_size.y = 120
 	rows.add_child(roster)
-	progress_button = _button(rows,"PERFIL ONLINE / RANKING / AMIGOS",_show_progress)
+	progress_button = _button(rows,"PERFIL ONLINE / RANKING / AMIGOS / CLÃS",_show_progress)
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size.y = 54
@@ -358,7 +361,7 @@ func _build_progress_dialog() -> void:
 	progress_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(progress_text)
 	friend_target = LineEdit.new()
-	friend_target.placeholder_text = "Nome da conta de teste"
+	friend_target.placeholder_text = "Nome da conta ou tag do clã (3–12 caracteres)"
 	friend_target.max_length = 24
 	rows.add_child(friend_target)
 	var commands := HBoxContainer.new()
@@ -372,6 +375,17 @@ func _build_progress_dialog() -> void:
 	_button(ranking_actions,"ENTRAR NO RANKING",_social.bind("rank_on"))
 	_button(ranking_actions,"SAIR DO RANKING",_social.bind("rank_off"))
 	_button(ranking_actions,"ATUALIZAR",_social.bind("refresh"))
+	var clan_actions := HBoxContainer.new()
+	rows.add_child(clan_actions)
+	clan_action_picker = OptionButton.new()
+	clan_action_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for caption in ["Criar clã (tag)","Convidar jogador","Aceitar convite (tag)","Recusar convite (tag)","Revogar convite","Promover oficial","Rebaixar oficial","Transferir liderança","Expulsar membro","Sair do clã","Dissolver clã (confirmar tag)","Publicar ranking do clã","Ocultar ranking do clã"]:
+		clan_action_picker.add_item(caption)
+	clan_actions.add_child(clan_action_picker)
+	_button(clan_actions,"EXECUTAR",_clan_action)
+func _clan_action() -> void:
+	if clan_action_picker.selected>=0 and clan_action_picker.selected<CLAN_ACTIONS.size():
+		_social(CLAN_ACTIONS[clan_action_picker.selected])
 func _show_progress() -> void:
 	if not auth_confirmed or peer==null:
 		return
@@ -393,6 +407,23 @@ func _render_progress() -> void:
 	for entry in progress_view.get("ranking",[]):
 		lines.append("%d. %s · %d XP · %d vitórias" % [number,entry["name"],int(entry["xp"]),int(entry["wins"])])
 		number += 1
+	var clans: Dictionary = progress_view.get("clans",{})
+	var mine: Dictionary = clans.get("clan",{})
+	lines.append("")
+	lines.append("CLÃ: "+str(mine.get("tag","sem clã")))
+	if not mine.is_empty():
+		lines.append("%d pontos · %d vitórias coletivas · %s" % [int(mine["score"]),int(mine["wins"]),"ranking público" if mine["ranked"] else "ranking privado"])
+		for name in mine["members"]:
+			lines.append("%s — %s" % [name,{"leader":"Líder","officer":"Oficial","member":"Membro"}[mine["members"][name]]])
+		if mine.has("outgoing"):
+			lines.append("Convites enviados: "+", ".join(PackedStringArray(mine["outgoing"])))
+	lines.append("Convites de clãs: "+", ".join(PackedStringArray(clans.get("invites",[]))))
+	lines.append("")
+	lines.append("RANKING DE CLÃS · TOP 20")
+	number = 1
+	for entry in clans.get("ranking",[]):
+		lines.append("%d. %s · %d pontos · %d vitórias" % [number,entry["tag"],int(entry["score"]),int(entry["wins"])])
+		number += 1
 	progress_text.text = "\n".join(lines)
 func _send_progress(id: int) -> void:
 	if identity.sessions.has(id):
@@ -410,6 +441,8 @@ func _receive_progress(view: Dictionary) -> void:
 	for entry in view["ranking"]:
 		if not entry is Dictionary or not entry.get("name") is String or not Identity.valid_name(entry["name"]) or not Progress.valid_counter(entry.get("xp",-1)) or not Progress.valid_counter(entry.get("wins",-1)):
 			return
+	if not Clans.valid_view(view.get("clans"),auth_name):
+		return
 	progress_view = view.duplicate(true)
 	_render_progress()
 @rpc("any_peer","call_remote","reliable")
@@ -419,17 +452,26 @@ func _social_request(verb: String,target: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var now := Time.get_ticks_msec()
 	var group := match_rooms.group_for(id)
-	if not identity.sessions.has(id) or group.is_empty() or group["active"] or now-int(social_rate.get(id,-1000))<500 or verb.length()>16 or target.length()>24:
+	if not identity.sessions.has(id) or group.is_empty() or group["active"] or now-int(social_rate.get(id,-1000))<500 or verb.length()>24 or target.length()>24:
 		return
 	social_rate[id] = now
 	var name: String = identity.sessions[id]
 	if verb=="refresh":
 		_send_progress(id)
+	elif _social_target_busy(verb,target):
+		_social_notice.rpc_id(id,"Jogador em partida. Tente depois.")
 	elif progression.action(name,verb,target):
 		for other in identity.sessions:
 			_send_progress(other)
 	else:
 		_social_notice.rpc_id(id,"Solicitação não aplicada.")
+func _social_target_busy(verb: String,target: String) -> bool:
+	if verb not in ["clan_kick","clan_transfer","clan_promote","clan_demote"]:
+		return false
+	for id in identity.sessions:
+		if identity.sessions[id]==target:
+			return bool(match_rooms.group_for(id).get("active",false))
+	return false
 @rpc("authority","call_remote","reliable")
 func _social_notice(message: String) -> void:
 	if dedicated_remote and auth_confirmed and message.length()<=100 and is_instance_valid(progress_text):

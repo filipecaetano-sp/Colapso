@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="COLAPSO"
-config/version="0.99.9"
+config/version="1.0.0"
 config/icon="res://assets/art/branding/icon.png"
 boot_splash/image="res://assets/art/branding/wallpaper.png"
 boot_splash/use_filter=true
