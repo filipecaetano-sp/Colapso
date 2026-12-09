@@ -1,4 +1,0 @@
-# P0 — 0.96.8
-Production: conservative whole-road culling with 256 world units of padding; preserve original polyline joins and order.
-Laboratory: split base road and map floor into 384-unit canvas tiles (bounded by map extent), preserve original UV origin and period, normal/specular resources, lighting shader, ordering and collision. Disabled by default. Benchmark compares same scene and camera, records sampled image differences and captures candidate. This is an experiment, not a validated production optimization. No changes to the Ultra settings. Tests of bounds, UV phase, creation and reference restoration added.
-CI 0.96.6 still running, 0.96.7 pending at time of commit. Results must be reviewed before claiming an improvement.
