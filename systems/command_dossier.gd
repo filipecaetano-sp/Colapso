@@ -127,6 +127,7 @@ func show_section(index: int) -> void:
 		card("ARMADURAS ESPECIALIZADAS","Variações de peso, proteção física, química, explosiva e térmica. A resistência térmica está preparada para futuras ameaças.","mod_chip","DISPONÍVEL")
 		card("TORRE AUTOMÁTICA","Instalação por $90 durante a missão. Até duas torres; 36 disparos, 24 segundos ou até ser destruída por contato.","mod_chip","DISPONÍVEL")
 		card("RECONHECIMENTOS","Patentes por nível de carreira e peças por evolução de maestria.","rank_emblem","DISPONÍVEL")
+		card("COFRES SELADOS","Chaves obtidas por primeiras conclusões, chefes extraídos e ondas de chefe concluídas. Abra cofres no depósito, sem compras reais.","crate_basic","DISPONÍVEL")
 		card("TEMPORADAS","Referência visual para conteúdo futuro exclusivamente local, sem serviço online.","future_season","PLANEJADO")
 
 	elif section==4:

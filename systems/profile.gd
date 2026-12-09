@@ -31,6 +31,7 @@ static func read(path: String = PATH) -> Dictionary:
 			var calibration_key: String = ArmorModels.calibration_key(slot,kind)
 			data[calibration_key] = clampi(int(cfg.get_value("equipment",calibration_key,0)),0,ArmorModels.MAX_CALIBRATION) if data["owned_"+slot] else 0
 	data["box_nonce"] = maxi(0,int(cfg.get_value("loot","box_nonce",0)))
+	data["box_keys"] = clampi(int(cfg.get_value("loot","box_keys",0)),0,Loot.KEY_CAP)
 	for i in range(Loot.GRADES.size()):
 		var key := "box_grade_"+str(i)
 		data[key] = clampi(int(cfg.get_value("loot",key,0)),0,Loot.MAX_BANK)
@@ -106,11 +107,13 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
 	# Bank usage and milestone rewards in the same save as the run.
 	data["parts"] += Masteries.bank(data,mastery_usage)
+	var first_clear := false
 	if won and Campaign.unlocked(data,campaign_stage):
 		var stars_key := "campaign_stars_"+str(campaign_stage)
 		var time_key := "campaign_time_"+str(campaign_stage)
 		var spec: Dictionary = Campaign.STAGES[campaign_stage]
 		if int(data[stars_key])==0:
+			first_clear = true
 			data["cash"] += int(spec["cash"])
 			data["xp"] += int(spec["xp"])
 			data["parts"] += int(spec["parts"])
@@ -125,6 +128,7 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 		data["parts"] += 5
 	var banked_elites := clampi(survival_elites,0,maxi(0,floori(float(completed_waves)/5.0)))
 	data["survival_bosses"] += banked_elites
+	data["box_keys"] = mini(Loot.KEY_CAP,Loot.keys(data)+Loot.earned_keys(first_clear,won,bosses,banked_elites))
 	data["parts"] += 3*banked_elites+Balance.wave_parts(completed_waves)
 	data["xp"] += 100*banked_elites
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
@@ -248,17 +252,13 @@ static func toggle_mod(index: int,id: String,path: String=PATH) -> Error:
 	data["weapon_mod_selected_"+str(index)] = selected[0] if not selected.is_empty() else ""
 	return _save(data,path)
 
-static func open_box(grade: int,path: String=PATH) -> Dictionary:
-	if grade<0 or grade>=Loot.GRADES.size():
-		return {}
-	var data := read(path)
-	var key := "box_grade_"+str(grade)
-	if int(data[key])<=0 or data["item_inventory"].size()>=Items.LIMIT:
-		return {}
+static func _grant_box(data: Dictionary,grade: int,origin: String="standard") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	# Stable opening across save retries; no external service or paid currency.
-	rng.seed = int(data["box_nonce"])*7919+grade*1031+1723
-	var reward := Loot.roll(grade,rng)
+	var salt := 0 if origin=="standard" else (Loot.SPECIAL_IDS.find(origin)+1)*9973
+	# Preserve the original seed for ordinary boxes; special requests use a separate stream.
+	rng.seed = int(data["box_nonce"])*7919+grade*1031+1723+salt
+	var forced := "" if origin=="standard" else str(Loot.SPECIAL[origin]["type"])
+	var reward := Loot.roll(grade,rng,forced)
 	var tier := int(reward["tier"])
 	if reward["type"]=="weapon":
 		var index := int(reward["index"])
@@ -273,14 +273,52 @@ static func open_box(grade: int,path: String=PATH) -> Dictionary:
 		data[item_key] = maxi(int(data[item_key]),tier)
 		reward["name"] = LABELS[slot]
 	var item := Items.make(reward,int(data["box_nonce"])+1,grade,rng)
+	item["origin"] = origin
 	data["item_inventory"].append(item)
 	reward["item"] = item
 	reward["parts"] = 0
-	data[key] -= 1
 	data["box_nonce"] += 1
+	return reward
+
+static func open_boxes(grade: int,requested: int,path: String=PATH) -> Array[Dictionary]:
+	var rewards: Array[Dictionary] = []
+	if grade<0 or grade>=Loot.GRADES.size() or requested<1 or requested>5:
+		return rewards
+	var data := read(path)
+	var key := "box_grade_"+str(grade)
+	var count := mini(requested,mini(int(data[key]),Items.LIMIT-data["item_inventory"].size()))
+	if count<=0:
+		return rewards
+	for i in range(count):
+		rewards.append(_grant_box(data,grade))
+	data[key] -= count
+	if _save(data,path)!=OK:
+		rewards.clear()
+	return rewards
+
+static func open_box(grade: int,path: String=PATH) -> Dictionary:
+	var rewards := open_boxes(grade,1,path)
+	return rewards[0] if not rewards.is_empty() else {}
+
+static func open_special(id: String,path: String=PATH) -> Dictionary:
+	var data := read(path)
+	if not Loot.can_open_special(data,id):
+		return {}
+	var spec: Dictionary = Loot.SPECIAL[id]
+	var reward := _grant_box(data,int(spec["grade"]),id)
+	data["box_keys"] -= int(spec["cost"])
 	if _save(data,path)!=OK:
 		return {}
 	return reward
+
+static func set_favorite(id: int,enabled: bool,path: String=PATH) -> Error:
+	var data := read(path)
+	for item in data["item_inventory"]:
+		if int(item["id"])==id:
+			item["favorite"] = enabled
+			return _save(data,path)
+	return ERR_INVALID_PARAMETER
+
 static func select_item(id: int,path: String=PATH) -> Error:
 	var data := read(path)
 	for item in data["item_inventory"]:
@@ -293,18 +331,34 @@ static func select_item(id: int,path: String=PATH) -> Error:
 			return _save(data,path)
 	return ERR_INVALID_PARAMETER
 
-static func salvage_item(id: int,path: String=PATH) -> Error:
+static func salvage_items(ids: Array,path: String=PATH) -> Error:
+	if ids.is_empty() or ids.size()>Items.LIMIT:
+		return ERR_INVALID_PARAMETER
 	var data := read(path)
-	for i in range(data["item_inventory"].size()):
-		var item: Dictionary = data["item_inventory"][i]
-		if int(item["id"])!=id:
-			continue
-		if int(data["item_selected"].get(Items.category(item),0))==id:
-			return ERR_UNAVAILABLE
-		data["parts"] += Items.salvage_value(item)
-		data["item_inventory"].remove_at(i)
-		return _save(data,path)
-	return ERR_INVALID_PARAMETER
+	var wanted := {}
+	for id in ids:
+		if not id is int or id<=0 or wanted.has(id):
+			return ERR_INVALID_PARAMETER
+		wanted[id] = true
+	var parts := 0
+	var remaining: Array[Dictionary] = []
+	var found := 0
+	for item in data["item_inventory"]:
+		if wanted.has(int(item["id"])):
+			if Items.protected_item(data,item):
+				return ERR_UNAVAILABLE
+			parts += Items.salvage_value(item)
+			found += 1
+		else:
+			remaining.append(item)
+	if found!=wanted.size():
+		return ERR_INVALID_PARAMETER
+	data["parts"] += parts
+	data["item_inventory"] = remaining
+	return _save(data,path)
+
+static func salvage_item(id: int,path: String=PATH) -> Error:
+	return salvage_items([id],path)
 
 static func armor_protection(slot: String,rank: int=0,tier: int=0) -> float:
 	if slot not in SLOTS:

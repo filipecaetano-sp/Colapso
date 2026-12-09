@@ -7,6 +7,7 @@ const UI = preload("res://systems/ui_theme.gd")
 const Branding = preload("res://systems/branding.gd")
 const Atlas = preload("res://systems/ui_atlas.gd")
 const BOX = preload("res://assets/art/recovery_box.svg")
+const SEALED_BOX = preload("res://assets/art/recovery_sealed.svg")
 var profile_path := Profile.PATH
 var grid: GridContainer
 var result: Label
@@ -78,7 +79,7 @@ func _refresh() -> void:
 		grid.remove_child(child)
 		child.queue_free()
 	var data := Profile.read(profile_path)
-	balance.text = "%d CAIXAS · %d/%d ITENS" % [Loot.count(data),data["item_inventory"].size(),Items.LIMIT]
+	balance.text = "%d CAIXAS · %d CHAVES · %d/%d ITENS" % [Loot.count(data),Loot.keys(data),data["item_inventory"].size(),Items.LIMIT]
 	for grade in range(Loot.GRADES.size()):
 		var quantity: int = data["box_grade_"+str(grade)]
 		var panel := PanelContainer.new()
@@ -106,8 +107,52 @@ func _refresh() -> void:
 		button.custom_minimum_size.y = 44
 		column.add_child(button)
 		button.pressed.connect(_open.bind(grade))
+		var batch := Button.new()
+		var possible := mini(5,mini(quantity,Items.LIMIT-data["item_inventory"].size()))
+		batch.text = "ABRIR %d" % possible if possible>=2 else "ABRIR EM LOTE"
+		batch.disabled = possible<2
+		batch.custom_minimum_size.y = 40
+		column.add_child(batch)
+		batch.pressed.connect(_open_batch.bind(grade,possible))
+	for id in Loot.SPECIAL_IDS:
+		var spec: Dictionary = Loot.SPECIAL[id]
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.add_theme_stylebox_override("panel",UI.frame(Color("#222b32"),UI.GOLD,8))
+		grid.add_child(panel)
+		var col := VBoxContainer.new()
+		panel.add_child(col)
+		_label(col,str(spec["name"]).to_upper(),18,UI.GOLD)
+		var art := TextureRect.new()
+		art.texture = SEALED_BOX
+		art.custom_minimum_size = Vector2(160,72)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.modulate = Color("#9fc3e5") if id=="arsenal" else (Color("#a8c99a") if id=="armor" else Color("#e5b96f"))
+		col.add_child(art)
+		var detail := _label(col,str(spec["description"]),15,UI.MUTED)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var unlock := Button.new()
+		unlock.text = "ABRIR · %d CHAVES" % int(spec["cost"])
+		unlock.disabled = not Loot.can_open_special(data,id)
+		unlock.custom_minimum_size.y = 44
+		col.add_child(unlock)
+		unlock.pressed.connect(_special.bind(id))
+
+func _open_batch(grade: int,count: int) -> void:
+	var rewards := Profile.open_boxes(grade,count,profile_path)
+	if rewards.is_empty():
+		result.text = "Nenhuma caixa aberta. Verifique o espaço."
+		return
+	_show_reward(rewards.back(),rewards.size())
+
+func _special(id: String) -> void:
+	_show_reward(Profile.open_special(id,profile_path))
+
 func _open(grade: int) -> void:
-	var reward := Profile.open_box(grade,profile_path)
+	_show_reward(Profile.open_box(grade,profile_path))
+
+func _show_reward(reward: Dictionary,count: int=1) -> void:
 	if reward.is_empty():
 		result.text = "Não foi possível abrir a caixa."
 		return
@@ -115,5 +160,5 @@ func _open(grade: int) -> void:
 	reveal.texture = Weapons.preview_texture(int(reward["index"])) if reward["type"]=="weapon" else Atlas.modern_or("armor_"+str(reward["item"].get("slot","vest")),BOX)
 	reveal.modulate = Color.WHITE
 	result.add_theme_color_override("font_color",Weapons.COLORS[tier])
-	result.text = str(reward["name"])+" · "+Weapons.TIERS[tier]+" · "+Items.description(reward["item"])+" · NA COLEÇÃO"
+	result.text = ("%d ITENS RECEBIDOS · ÚLTIMO: " % count if count>1 else "")+str(reward["name"])+" · "+Weapons.TIERS[tier]+" · "+Items.description(reward["item"])+" · NA COLEÇÃO"
 	_refresh()

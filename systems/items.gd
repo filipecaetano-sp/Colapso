@@ -1,5 +1,5 @@
 extends RefCounted
-const LIMIT := 96
+const LIMIT := 192
 const ArmorModels = preload("res://systems/armor_models.gd")
 const WEAPON_TRAITS := ["damage","reload","accuracy"]
 const ARMOR_TRAITS := ["protection","mobility","handling","blast_resist","chemical_resist","thermal_resist"]
@@ -32,6 +32,9 @@ static func normalize(raw: Variant,weapon_count: int) -> Array[Dictionary]:
 			continue
 		seen[id] = true
 		var normalized := {"id":id,"type":kind,"index":index,"slot":slot,"tier":clampi(int(entry.get("tier",1)),1,4),"grade":clampi(int(entry.get("grade",1)),1,10),"trait":trait_id}
+		normalized["favorite"] = bool(entry.get("favorite",false))
+		var origin := str(entry.get("origin","standard"))
+		normalized["origin"] = origin if origin in ["standard","arsenal","armor","elite"] else "standard"
 		if kind=="armor":
 			normalized["model"] = ArmorModels.normalized_model(entry.get("model","standard"))
 		result.append(normalized)
@@ -42,6 +45,8 @@ static func make(reward: Dictionary,id: int,box_grade: int,rng: RandomNumberGene
 	var trait_ids: Array = WEAPON_TRAITS if kind=="weapon" else ARMOR_TRAITS
 	var grade := clampi(box_grade+1+rng.randi_range(0,3),1,10)
 	var item := {"id":id,"type":kind,"index":int(reward.get("index",-1)),"slot":str(reward.get("slot","")),"tier":int(reward["tier"]),"grade":grade,"trait":trait_ids[rng.randi_range(0,trait_ids.size()-1)]}
+	item["favorite"] = false
+	item["origin"] = "standard"
 	if kind=="armor":
 		item["model"] = ArmorModels.choose_model(id,box_grade)
 	return item
@@ -92,3 +97,6 @@ static func apply_weapon(spec: Dictionary,item: Dictionary) -> void:
 
 static func salvage_value(item: Dictionary) -> int:
 	return 1+int(item["tier"])+floori(float(item["grade"])/3.0)
+
+static func protected_item(data: Dictionary,item: Dictionary) -> bool:
+	return bool(item.get("favorite",false)) or int(data.get("item_selected",{}).get(category(item),0))==int(item.get("id",0))

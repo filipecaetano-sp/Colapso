@@ -42,7 +42,9 @@ const TIPS := [
 	"Desbloqueie as habilidades tática e de suporte na tela de treinamento.",
 	"Use o pulso do Médico para desacelerar infectados e a concussão do Pesado para abrir espaço.",
 	"Cause dano real com cada família de armas para desenvolver sua maestria.",
-	"Maestrias concedem bônus permanentes e peças ao atingir novos níveis; consulte o Dossiê."
+	"Maestrias concedem bônus permanentes e peças ao atingir novos níveis; consulte o Dossiê.",
+	"Marque equipamentos favoritos para protegê-los contra reciclagem.",
+	"Conclua chefes e capítulos inéditos para obter chaves de cofres selados."
 ]
 static var last_index := -1
 

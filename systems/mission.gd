@@ -2183,6 +2183,10 @@ func finish(won: bool) -> void:
 			result_text.text += "\nMAESTRIAS · +%d PTS" % roundi(gained)
 		if mastery_reward>0:
 			result_text.text += "\nNOVOS NÍVEIS DE MAESTRIA · +%d PEÇAS" % mastery_reward
+	if saved:
+		var key_delta := Loot.keys(Profile.read(profile_path))-Loot.keys(previous)
+		if key_delta>0:
+			result_text.text += "\nCHAVES DE RECUPERAÇÃO · +%d" % key_delta
 	if not collected_boxes.is_empty():
 		result_text.text += "\n%d CAIXA(S) %s" % [collected_boxes.size(),"GUARDADA(S) · ABRA NO MENU" if won and saved else "NÃO GUARDADA(S)"]
 	if not recovered.is_empty():

@@ -2289,6 +2289,40 @@ func _run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(items_path)
 	print("PASS 0.28 individual item variants, equip, salvage and gameplay effects")
+	var sealed_path_0981 := "user://sealed_0981.cfg"
+	DirAccess.remove_absolute(sealed_path_0981)
+	if not Profile.open_special("elite",sealed_path_0981).is_empty() or Profile.record(true,0,0,sealed_path_0981,[],[],0,10,1,2,-1,0.0,100.0,[7,7,7])!=OK:
+		fail("special keys earned only through progression")
+		return
+	if loot_rules.keys(Profile.read(sealed_path_0981))!=3:
+		fail("boss and completed survival key accounting")
+		return
+	var sealed_0981 := Profile.open_special("elite",sealed_path_0981)
+	if sealed_0981.is_empty() or sealed_0981["tier"]!=4 or int(sealed_0981["item"]["grade"])<8 or loot_rules.keys(Profile.read(sealed_path_0981))!=0 or not Profile.open_special("elite",sealed_path_0981).is_empty():
+		fail("elite box guarantee and single key debit")
+		return
+	var batch_0981 := Profile.open_boxes(7,5,sealed_path_0981)
+	if batch_0981.size()!=3 or loot_rules.count(Profile.read(sealed_path_0981))!=0:
+		fail("bounded atomic ordinary batch opening")
+		return
+	var favorite_id_0981: int = int(sealed_0981["item"]["id"])
+	var disposable_id_0981: int = int(batch_0981[0]["item"]["id"])
+	var parts_before_0981: int = Profile.read(sealed_path_0981)["parts"]
+	if Profile.set_favorite(favorite_id_0981,true,sealed_path_0981)!=OK or Profile.salvage_item(favorite_id_0981,sealed_path_0981)==OK or Profile.salvage_items([favorite_id_0981,disposable_id_0981],sealed_path_0981)==OK:
+		fail("favorite protection in individual and bulk salvage")
+		return
+	var protected_0981 := Profile.read(sealed_path_0981)
+	if protected_0981["item_inventory"].size()!=4 or protected_0981["parts"]!=parts_before_0981 or not protected_0981["item_inventory"][0]["favorite"] or protected_0981["item_inventory"][0]["origin"]!="elite":
+		fail("favorite persistence, origin and atomic rejection")
+		return
+	if Profile.salvage_items([disposable_id_0981,disposable_id_0981],sealed_path_0981)==OK or Profile.salvage_items([disposable_id_0981,99999],sealed_path_0981)==OK:
+		fail("duplicate or unknown salvage IDs rejected")
+		return
+	if Profile.salvage_items([disposable_id_0981,int(batch_0981[1]["item"]["id"])],sealed_path_0981)!=OK or Profile.read(sealed_path_0981)["item_inventory"].size()!=2:
+		fail("valid bulk salvage")
+		return
+	DirAccess.remove_absolute(sealed_path_0981)
+	print("PASS 0.98.1 earned keys, sealed rewards, batch opening and protected atomic salvage")
 	var advanced_path := "user://training_029_test.cfg"
 	if FileAccess.file_exists(advanced_path):
 		DirAccess.remove_absolute(advanced_path)
