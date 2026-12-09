@@ -217,6 +217,8 @@ jobs:
           grep -F "PASS 0.23 unique class kits, armor ranks and infected silhouettes" /tmp/godot-slice.log
           grep -F "PASS 0.24 destructible cover, material damage, navigation and debris budgets" /tmp/godot-slice.log
           grep -F "PASS 0.26 eight weapons, new caches, limited penetration and cover" /tmp/godot-slice.log
+          grep -F "PASS 0.97.4 projectile collision, electric chain and two saved primary slots" /tmp/godot-slice.log
+          grep -F "PASS 0.97.4 cycling reach and penetration modules" /tmp/godot-slice.log
           grep -F "PASS 0.27 eight box grades, five armor slots and three simultaneous modules" /tmp/godot-slice.log
           grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log
           grep -F "PASS 0.29 seven skills per class, prerequisites, combat effects and point refunds" /tmp/godot-slice.log
@@ -304,7 +306,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout 60 godot --headless --path . --script res://tests/balance_test.gd 2>&1 | tee /tmp/godot-balance.log
-          grep -F "PASS 0.26 balance 9600 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
+          grep -F "PASS 0.26 balance 15360 configurations; 120 waves; 16000 seeded spawns" /tmp/godot-balance.log
           test -s build/balance.json
           if grep -E "SCRIPT ERROR|Parse Error|BALANCE FAILED" /tmp/godot-balance.log; then exit 1; fi
       - name: Measure CPU simulation with 8, 32 and 64 infectados

@@ -306,7 +306,8 @@ func _draw() -> void:
 		var alpha := clampf(float(t["time"])/0.075,0.0,1.0)
 		var width := float(t["width"])
 		var tint: Color = t.get("tint",Color(1,0.89,0.63))
-		draw_line(t["a"],t["b"],Color(tint.darkened(0.20),alpha*0.22),width+2.0,true)
+		var halo := Color(0.95,0.58,0.22) if tint==Color(1,0.89,0.63) else tint.darkened(0.20)
+		draw_line(t["a"],t["b"],Color(halo,alpha*0.22),width+2.0,true)
 		draw_line(t["a"],t["b"],Color(tint,alpha*0.8),width,true)
 	for b in blasts:
 		var phase: float = 1.0-float(b["time"])/0.55

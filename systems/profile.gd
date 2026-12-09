@@ -27,6 +27,7 @@ static func read(path: String = PATH) -> Dictionary:
 		var key := "box_grade_"+str(i)
 		data[key] = clampi(int(cfg.get_value("loot",key,0)),0,Loot.MAX_BANK)
 	data["weapon_start"] = clampi(int(cfg.get_value("weapons","weapon_start",0)),0,Weapons.DATA.size()-1)
+	data["weapon_secondary"] = clampi(int(cfg.get_value("weapons","weapon_secondary",0)),0,Weapons.DATA.size()-1)
 	for i in range(Weapons.DATA.size()):
 		data["weapon_tier_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_tier_"+str(i),0)),0,4)
 		data["weapon_rank_"+str(i)] = clampi(int(cfg.get_value("weapons","weapon_rank_"+str(i),0)),0,Weapons.MAX_UPGRADE)
@@ -61,6 +62,9 @@ static func read(path: String = PATH) -> Dictionary:
 				data["item_selected"].erase(category)
 	for item in data["item_inventory"]:
 		data["box_nonce"] = maxi(int(data["box_nonce"]),int(item["id"]))
+	var secondary: int = data["weapon_secondary"]
+	if secondary==data["weapon_start"] or (secondary>0 and Items.weapon_tier(data,secondary)<=0):
+		data["weapon_secondary"] = 0
 	return data
 static func select_class(id: String,path: String=PATH) -> Error:
 	if id not in Classes.IDS:
@@ -161,7 +165,19 @@ static func set_start_weapon(index: int,path: String=PATH) -> Error:
 	if not Weapons.unlocked(index,data):
 		return ERR_UNAVAILABLE
 	data["weapon_start"] = index
+	if data["weapon_secondary"]==index:
+		data["weapon_secondary"] = 0
 	return _save(data,path)
+
+static func set_secondary_weapon(index: int,path: String=PATH) -> Error:
+	if index<0 or index>=Weapons.DATA.size():
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	if index>0 and (index==data["weapon_start"] or Items.weapon_tier(data,index)<=0):
+		return ERR_UNAVAILABLE
+	data["weapon_secondary"] = index
+	return _save(data,path)
+
 static func upgrade_weapon(index: int,path: String=PATH) -> Error:
 	if index<0 or index>=Weapons.DATA.size():
 		return ERR_INVALID_PARAMETER

@@ -2050,6 +2050,26 @@ func _run() -> void:
 	if not is_equal_approx(targets[0].health,500.0-pulse_damage) or not is_equal_approx(targets[1].health,500.0-pulse_damage*0.7) or not is_equal_approx(targets[2].health,500.0-pulse_damage*0.49) or targets[3].health!=500.0:
 		fail("penetration diminishing damage and target cap")
 		return
+	var chain_spec_0974 := Weapons.effective(13)
+	var chain_hits_0974 := {}
+	chain_hits_0974[targets[0]] = {"damage":36.0,"force":Vector2.RIGHT,"at":targets[0].position,"direction":Vector2.RIGHT}
+	range_scene._extend_electric_hits(chain_hits_0974,chain_spec_0974)
+	if chain_hits_0974.size()!=3 or chain_hits_0974.has(targets[3]) or not is_equal_approx(float(chain_hits_0974[targets[1]]["damage"]),36.0*0.58):
+		fail("electric chain unique targets, falloff and hop cap")
+		return
+	range_scene.player.grant_run_weapon(14,1)
+	range_scene.player.select_weapon(14)
+	range_scene.player.cooldown = 0.0
+	var original_health_0974: float = targets[0].health
+	if not range_scene.shoot() or range_scene.player_projectiles.size()!=1 or targets[0].health!=original_health_0974:
+		fail("impact projectile launches without instantaneous damage")
+		return
+	range_scene._advance_player_projectiles(0.4)
+	if not range_scene.player_projectiles.is_empty() or targets[0].health>=original_health_0974:
+		fail("swept projectile resolves collision")
+		return
+	targets[0].health = original_health_0974
+	range_scene.player.select_weapon(7)
 	range_scene.level._prop(Rect2(270,610,20,60),"barricade")
 	await physics_frame
 	var shielded_before: float = targets[1].health
@@ -2058,6 +2078,16 @@ func _run() -> void:
 	if targets[1].health!=shielded_before:
 		fail("cover stops piercing shots even when destroyed")
 		return
+	if Profile.set_secondary_weapon(7,armory_path)==OK or Profile.set_secondary_weapon(15,armory_path)==OK or Profile.set_secondary_weapon(6,armory_path)!=OK:
+		fail("secondary weapon locked or duplicate selection")
+		return
+	var loadout_0974 := Profile.read(armory_path)
+	range_scene.player.configure_weaponry(loadout_0974)
+	range_scene.player.begin_campaign_run(loadout_0974)
+	if range_scene.player.available_weapons.count(true)!=3 or not range_scene.player.available_weapons[6] or not range_scene.player.available_weapons[7] or range_scene.player.weapon!=0:
+		fail("campaign pistol plus two persistent selections")
+		return
+	print("PASS 0.97.4 projectile collision, electric chain and two saved primary slots")
 	range_scene.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(armory_path)
@@ -3196,6 +3226,14 @@ func _run() -> void:
 		fail("compatible intrinsic element upgrade")
 		return
 	print("PASS 0.97.3 sixteen weapons and intrinsic element compatibility")
+	var mods_0974 := Weapons.effective(3)
+	Weapons.apply_mod(mods_0974,"cycling",3)
+	Weapons.apply_mod(mods_0974,"reach",3)
+	Weapons.apply_mod(mods_0974,"piercing",3)
+	if not is_equal_approx(float(mods_0974["interval"]),float(Weapons.DATA[3]["interval"])*0.88) or not is_equal_approx(float(mods_0974["range"]),float(Weapons.DATA[3]["range"])*1.18) or mods_0974["penetration"]!=3 or Weapons.mod_compatible(14,"piercing"):
+		fail("extended weapon modifier contracts")
+		return
+	print("PASS 0.97.4 cycling reach and penetration modules")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

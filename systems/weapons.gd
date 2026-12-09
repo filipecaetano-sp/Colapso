@@ -44,6 +44,8 @@ static func mod_compatible(index: int,id: String) -> bool:
 	if index<0 or index>=DATA.size():
 		return false
 	var innate := str(DATA[index].get("element",""))
+	if id=="piercing":
+		return DATA[index].get("mode","direct")=="direct" and int(DATA[index]["pellets"])==1
 	return id not in ["fire","frost"] or innate.is_empty() or id==innate
 
 static func role_text(spec: Dictionary) -> String:
@@ -68,13 +70,16 @@ const TIERS := ["Comum","Incomum","Raro","Épico","Lendário"]
 const COLORS := [Color("#d0d3c5"),Color("#85c38c"),Color("#82b7ec"),Color("#c39ae9"),Color("#e7ba69")]
 const MAX_UPGRADE := 5
 const MOD_MAX := 3
-const MOD_IDS := ["stability","loader","power","fire","frost"]
+const MOD_IDS := ["stability","loader","power","fire","frost","cycling","reach","piercing"]
 const MOD_DATA := {
 	"stability":{"name":"Estabilizador","description":"-10% dispersão e -8% recuo por nível"},
 	"loader":{"name":"Recarga rápida","description":"-8% tempo de recarga por nível"},
 	"power":{"name":"Módulo de impacto","description":"+5% dano e +4% recuo por nível"},
 	"fire":{"name":"Munição incendiária","description":"Queima por 3s: 5/7/9 DPS. Não acumula intensidade."},
-	"frost":{"name":"Munição criogênica","description":"Reduz velocidade em 12/18/24% por 2s. Resistências aplicáveis."}
+	"frost":{"name":"Munição criogênica","description":"Reduz velocidade em 12/18/24% por 2s. Resistências aplicáveis."},
+	"cycling":{"name":"Ciclo acelerado","description":"-4% intervalo entre disparos por nível."},
+	"reach":{"name":"Calibragem de alcance","description":"+6% de alcance por nível."},
+	"piercing":{"name":"Penetração reforçada","description":"Retém mais dano após atravessar infectados; até 3 alvos. Não atravessa paredes."}
 }
 static func mod_rank(data: Dictionary,index: int,id: String) -> int:
 	if id not in MOD_IDS:
@@ -121,6 +126,15 @@ static func apply_mod(spec: Dictionary,id: String,rank: int) -> void:
 			spec["damage"] *= 1.0+0.05*rank
 			spec["recoil"] *= 1.0+0.04*rank
 			spec["kick"] *= 1.0+0.04*rank
+		"cycling":
+			spec["interval"] *= 1.0-0.04*rank
+		"reach":
+			spec["range"] *= 1.0+0.06*rank
+		"piercing":
+			if spec.get("mode","direct")=="direct" and int(spec["pellets"])==1:
+				var original := int(spec.get("penetration",1))
+				spec["penetration"] = mini(3,original+1+int(rank>=3))
+				spec["retention"] = minf(0.85,float(spec.get("retention",0.42))+0.07*rank)
 		"fire","frost":
 			var innate := str(spec.get("element",""))
 			if innate.is_empty() or innate==id:

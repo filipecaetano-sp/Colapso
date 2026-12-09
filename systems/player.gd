@@ -143,7 +143,7 @@ func configure_weaponry(data: Dictionary) -> void:
 	art.weapon = weapon
 	art.weapon_tier = weapon_tiers[weapon]
 
-# One deliberately equipped permanent gun may join the starter pistol.
+# Two deliberately equipped permanent guns may join the starter pistol.
 # Other owned weapons stay in the collection, not in the temporary inventory.
 func begin_campaign_run(data: Dictionary) -> void:
 	reload_left = 0.0
@@ -151,8 +151,10 @@ func begin_campaign_run(data: Dictionary) -> void:
 	art.clear_weapon_animation()
 	var chosen := clampi(int(data.get("weapon_start",0)),0,Weapons.DATA.size()-1)
 	var permanent := chosen>0 and Items.weapon_tier(data,chosen)>0
+	var second := clampi(int(data.get("weapon_secondary",0)),0,Weapons.DATA.size()-1)
+	var second_permanent := second>0 and second!=chosen and Items.weapon_tier(data,second)>0
 	for i in range(Weapons.DATA.size()):
-		var allowed := i==0 or (permanent and i==chosen)
+		var allowed := i==0 or (permanent and i==chosen) or (second_permanent and i==second)
 		available_weapons[i] = allowed
 		magazines[i] = int(Weapons.DATA[i]["capacity"]) if allowed else 0
 		reserves[i] = RunRules.PISTOL_RESERVE if i==0 else (int(Weapons.DATA[i]["capacity"])*2 if allowed else 0)

@@ -12,6 +12,10 @@ var body: HBoxContainer
 var balance: Label
 var feedback: Label
 var selected := 0
+var category_filter := ""
+var owned_filter := false
+var category_picker: OptionButton
+var category_names: Array[String] = [""]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.build()
@@ -36,6 +40,23 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	balance = _label(top,"",20,Color("#d6be82"))
 	feedback = _label(page,"Recupere armas e peças nas missões.",17,Color("#b8c1b1"))
+	var filters := HBoxContainer.new()
+	page.add_child(filters)
+	_label(filters,"CATEGORIA",16,UI.MUTED)
+	category_picker = OptionButton.new()
+	category_picker.custom_minimum_size = Vector2(210,40)
+	category_picker.add_item("Todas")
+	for i in range(Weapons.DATA.size()):
+		var category := Weapons.category(i)
+		if category not in category_names:
+			category_names.append(category)
+			category_picker.add_item(category)
+	filters.add_child(category_picker)
+	category_picker.item_selected.connect(_select_category)
+	var owned_toggle := CheckButton.new()
+	owned_toggle.text = "Só adquiridas"
+	filters.add_child(owned_toggle)
+	owned_toggle.toggled.connect(_filter_owned)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -94,8 +115,16 @@ func _refresh() -> void:
 	arsenal.add_theme_constant_override("separation",10)
 	body.add_child(arsenal)
 	_label(arsenal,"ARMAS · CAIXAS RARAS LIBERAM EQUIPAMENTO PERMANENTE",19,Color("#aabca4"))
+	var primary: int = data["weapon_start"]
+	var secondary: int = data["weapon_secondary"]
+	var loadout_label := _label(arsenal,"PISTOLA FIXA · PRINCIPAL 1: %s · PRINCIPAL 2: %s" % [str(Weapons.DATA[primary]["name"]) if primary>0 else "Vazia",str(Weapons.DATA[secondary]["name"]) if secondary>0 else "Vazia"],16,UI.GOLD)
+	loadout_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var visible_count := 0
 	for i in range(Weapons.DATA.size()):
 		var tier: int = Items.weapon_tier(data,i)
+		if (not category_filter.is_empty() and Weapons.category(i)!=category_filter) or (owned_filter and i>0 and tier<=0):
+			continue
+		visible_count += 1
 		var platform_tier: int = data["weapon_tier_"+str(i)]
 		var rank: int = data["weapon_rank_"+str(i)]
 		var spec := Weapons.effective(i,tier,rank)
@@ -126,13 +155,19 @@ func _refresh() -> void:
 		card.add_child(actions)
 		var chosen: bool = data["weapon_start"]==i
 		var owned := i==0 or tier>0
-		var equip := _button(actions,"CAIXA RARA NECESSÁRIA" if not owned else ("INICIAL EQUIPADA" if chosen else "EQUIPAR"),Vector2(205,40))
+		var equip := _button(actions,"NÃO ADQUIRIDA" if not owned else ("PRINCIPAL 1" if chosen else ("LIBERAR SLOT 1" if i==0 else "EQUIPAR 1")),Vector2(205,40))
 		equip.disabled = chosen or not owned
 		equip.pressed.connect(_equip_weapon.bind(i))
 		var cost := Weapons.upgrade_cost(rank)
 		var upgrade := _button(actions,"MÁXIMO" if rank>=Weapons.MAX_UPGRADE else "+1  ·  $%d / %d peças" % [cost["cash"],cost["parts"]],Vector2(205,40))
 		upgrade.disabled = not owned or rank>=Weapons.MAX_UPGRADE or data["cash"]<cost["cash"] or data["parts"]<cost["parts"]
 		upgrade.pressed.connect(_upgrade.bind(i))
+		if i>0 and owned:
+			var second := _button(card,"REMOVER DO SLOT 2" if secondary==i else "EQUIPAR NO SLOT 2",Vector2(205,40))
+			second.disabled = chosen
+			second.pressed.connect(_equip_secondary.bind(0 if secondary==i else i))
+	if visible_count==0:
+		_label(arsenal,"Nenhuma arma corresponde aos filtros.",18,UI.MUTED)
 	var equipment := VBoxContainer.new()
 	equipment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	equipment.add_theme_constant_override("separation",10)
@@ -168,8 +203,17 @@ func _refresh() -> void:
 func _upgrade_armor(slot: String) -> void:
 	feedback.text = "Armadura reforçada." if Profile.upgrade_armor(slot,profile_path)==OK else "Melhoria indisponível."
 	_refresh()
+func _select_category(index: int) -> void:
+	category_filter = category_names[index]
+	_refresh()
+func _filter_owned(enabled: bool) -> void:
+	owned_filter = enabled
+	_refresh()
+func _equip_secondary(index: int) -> void:
+	feedback.text = "Segundo espaço atualizado." if Profile.set_secondary_weapon(index,profile_path)==OK else "Equipamento indisponível."
+	_refresh()
 func _equip_weapon(index: int) -> void:
-	feedback.text = "Arma inicial atualizada." if Profile.set_start_weapon(index,profile_path)==OK else "Não foi possível salvar."
+	feedback.text = "Primeiro espaço atualizado." if Profile.set_start_weapon(index,profile_path)==OK else "Não foi possível salvar."
 	_refresh()
 func _upgrade(index: int) -> void:
 	feedback.text = "Aprimoramento permanente concluído." if Profile.upgrade_weapon(index,profile_path)==OK else "Recursos insuficientes ou falha ao salvar."
