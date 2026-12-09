@@ -8,6 +8,10 @@ const Identity = preload("res://systems/server_identity.gd")
 const MatchRooms = preload("res://systems/server_rooms.gd")
 const Progress = preload("res://systems/server_progress.gd")
 const Clans = preload("res://systems/server_clans.gd")
+const Guard = preload("res://systems/server_guard.gd")
+var guard := Guard.new()
+var secure_transport := false
+var security_clock := 0
 var clan_action_picker: OptionButton
 const CLAN_ACTIONS := ["clan_create","clan_invite","clan_accept","clan_decline","clan_revoke","clan_promote","clan_demote","clan_transfer","clan_kick","clan_leave","clan_disband","clan_rank_on","clan_rank_off"]
 var progression := Progress.new()
@@ -40,7 +44,7 @@ var result_deadline := 0
 var online_button: Button
 var server_port: SpinBox
 var members: Dictionary = {}
-var peer: ENetMultiplayerPeer
+var peer: MultiplayerPeer
 var status: Label
 var roster: Label
 var address: LineEdit
@@ -104,7 +108,7 @@ func _ready() -> void:
 	description.text = "LAN ou servidor dedicado privado · 2–4 por sala\nAcesso dedicado mediante credencial de teste."
 	rows.add_child(description)
 	address = LineEdit.new()
-	address.placeholder_text = "IP do anfitrião LAN ou servidor dedicado"
+	address.placeholder_text = "IP LAN ou wss://servidor (TLS)"
 	address.max_length = 253
 	address.custom_minimum_size.y = 48
 	rows.add_child(address)
@@ -200,9 +204,34 @@ func _start_dedicated() -> void:
 		push_error("Dedicated progress store missing, corrupt or unwritable")
 		get_tree().quit(2)
 		return
-	var candidate := ENetMultiplayerPeer.new()
-	candidate.set_bind_ip(bind)
-	var result := candidate.create_server(port,MatchRooms.MAX_CLIENTS)
+	var transport := OS.get_environment("COLAPSO_SERVER_TRANSPORT")
+	if transport.is_empty():
+		transport = "enet"
+	var candidate: MultiplayerPeer
+	var result: Error
+	if transport=="wss":
+		var cert := X509Certificate.new()
+		var key := CryptoKey.new()
+		if cert.load(OS.get_environment("COLAPSO_TLS_CERT"))!=OK or key.load(OS.get_environment("COLAPSO_TLS_KEY"))!=OK:
+			push_error("Dedicated TLS credentials missing or invalid")
+			get_tree().quit(2)
+			return
+		var socket := WebSocketMultiplayerPeer.new()
+		socket.inbound_buffer_size = 65536
+		socket.outbound_buffer_size = 65536
+		socket.max_queued_packets = 128
+		result = socket.create_server(port,bind,TLSOptions.server(key,cert))
+		candidate = socket
+		secure_transport = true
+	elif transport=="enet":
+		var enet := ENetMultiplayerPeer.new()
+		enet.set_bind_ip(bind)
+		result = enet.create_server(port,MatchRooms.MAX_CLIENTS)
+		candidate = enet
+	else:
+		push_error("Unknown dedicated transport")
+		get_tree().quit(2)
+		return
 	if result!=OK:
 		push_error("Dedicated listen failed: "+str(result))
 		get_tree().quit(2)
@@ -210,7 +239,7 @@ func _start_dedicated() -> void:
 	peer = candidate
 	multiplayer.multiplayer_peer = peer
 	members.clear()
-	print("COLAPSO DEDICATED LISTENING port=%d protocol=%d mission=%s" % [port,NetState.PROTOCOL,dedicated_mission])
+	print("COLAPSO DEDICATED LISTENING port=%d protocol=%d transport=%s" % [port,NetState.PROTOCOL,transport])
 
 func _host() -> void:
 	if peer != null:
@@ -244,11 +273,41 @@ func _connect_to(port: int,server_only: bool) -> void:
 	if peer != null:
 		return
 	var ip := address.text.strip_edges()
-	if not ip.is_valid_ip_address():
-		_refresh("Informe um endereço IP válido do anfitrião.")
-		return
-	var candidate := ENetMultiplayerPeer.new()
-	var result := candidate.create_client(ip,port)
+	var candidate: MultiplayerPeer
+	var result: Error
+	if server_only and ip.begins_with("wss://"):
+		# Accept only an explicit host, no credentials, path, port or query.
+		var hostname := ip.trim_prefix("wss://")
+		if hostname.is_empty() or hostname.length()>253 or hostname.contains(":") or hostname.contains("/") or hostname.contains("@") or hostname.contains("?") or hostname.contains("#"):
+			_refresh("Informe wss:// seguido apenas do domínio; ajuste a porta no campo abaixo.")
+			return
+		for c in hostname:
+			if not c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-":
+				_refresh("Domínio inválido.")
+				return
+		var tls := TLSOptions.client()
+		# Only CI/headless clients may supply a temporary private trust root.
+		if DisplayServer.get_name()=="headless" and not OS.get_environment("COLAPSO_TEST_CA").is_empty():
+			var cert := X509Certificate.new()
+			if cert.load(OS.get_environment("COLAPSO_TEST_CA"))!=OK:
+				_refresh("Certificado de teste inválido.")
+				return
+			tls = TLSOptions.client(cert)
+		var socket := WebSocketMultiplayerPeer.new()
+		socket.inbound_buffer_size = 65536
+		socket.outbound_buffer_size = 65536
+		socket.max_queued_packets = 128
+		result = socket.create_client("wss://%s:%d" % [hostname,port],tls)
+		candidate = socket
+		secure_transport = true
+	else:
+		if not ip.is_valid_ip_address():
+			_refresh("Informe um IP válido ou domínio wss:// para servidor dedicado.")
+			return
+		var enet := ENetMultiplayerPeer.new()
+		result = enet.create_client(ip,port)
+		candidate = enet
+		secure_transport = false
 	if result != OK:
 		_refresh("Falha ao iniciar conexão (%d)." % result)
 		return
@@ -269,6 +328,9 @@ func _connected() -> void:
 func _peer_joined(id: int) -> void:
 	if not multiplayer.is_server() or peer == null:
 		return
+	if dedicated and not guard.admit(id,_remote_address(id),Time.get_ticks_msec()):
+		peer.disconnect_peer(id)
+		return
 	if (dedicated and match_rooms.assignments.size()+pending.size()>=MatchRooms.MAX_CLIENTS) or (not dedicated and (room_active or members.size()+pending.size()>=MAX_PLAYERS)):
 		peer.disconnect_peer(id)
 		return
@@ -279,7 +341,7 @@ func _hello(protocol: int,version: String,server_only: bool,account: String,miss
 	if not multiplayer.is_server() or peer==null:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if not pending.has(sender):
+	if not _budget(sender,"hello") or not pending.has(sender):
 		return
 	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or (room_active and not dedicated) or server_only!=dedicated:
 		_reject_peer(sender)
@@ -299,7 +361,26 @@ func _hello(protocol: int,version: String,server_only: bool,account: String,miss
 	start_deadline = 0
 	_publish()
 
+func _remote_address(id: int) -> String:
+	if peer is ENetMultiplayerPeer:
+		var remote := (peer as ENetMultiplayerPeer).get_peer(id)
+		return remote.get_remote_address() if remote!=null else ""
+	if peer is WebSocketMultiplayerPeer:
+		var remote := (peer as WebSocketMultiplayerPeer).get_peer(id)
+		return remote.get_connected_host() if remote!=null else ""
+	return ""
+func _budget(id: int,kind: String) -> bool:
+	if not dedicated:
+		return true
+	if guard.charge(id,kind,Time.get_ticks_msec()):
+		return true
+	if guard.should_drop(id):
+		_dedicated_leave(id)
+		if peer!=null:
+			peer.disconnect_peer(id)
+	return false
 func _reject_peer(id: int) -> void:
+	guard.remove(id)
 	pending.erase(id)
 	identity.remove(id)
 	if peer!=null:
@@ -322,7 +403,7 @@ func _auth_response(response: PackedByteArray) -> void:
 	if not dedicated or peer==null or not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if not pending.has(id):
+	if not _budget(id,"proof") or not pending.has(id):
 		return
 	var verified := identity.verify(id,response,Time.get_ticks_msec(),NetState.PROTOCOL)
 	if verified.is_empty():
@@ -452,7 +533,7 @@ func _social_request(verb: String,target: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var now := Time.get_ticks_msec()
 	var group := match_rooms.group_for(id)
-	if not identity.sessions.has(id) or group.is_empty() or group["active"] or now-int(social_rate.get(id,-1000))<500 or verb.length()>24 or target.length()>24:
+	if not _budget(id,"social") or not identity.sessions.has(id) or group.is_empty() or group["active"] or now-int(social_rate.get(id,-1000))<500 or verb.length()>24 or target.length()>24:
 		return
 	social_rate[id] = now
 	var name: String = identity.sessions[id]
@@ -516,6 +597,7 @@ func _dedicated_stop(room_id: int) -> void:
 	_dedicated_publish(room_id)
 
 func _dedicated_leave(id: int) -> void:
+	guard.remove(id)
 	identity.remove(id)
 	social_rate.erase(id)
 	pending.erase(id)
@@ -566,6 +648,8 @@ func _request_ready(value: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	var now := Time.get_ticks_msec()
 	if dedicated:
+		if not _budget(sender,"ready"):
+			return
 		if now-int(ready_cooldown.get(sender,-1000))>=200 and match_rooms.ready(sender,value):
 			ready_cooldown[sender] = now
 			_dedicated_publish(int(match_rooms.assignments[sender]))
@@ -720,7 +804,7 @@ func _clear_room() -> void:
 func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool,interact: bool) -> void:
 	if dedicated:
 		var id := multiplayer.get_remote_sender_id()
-		if match_rooms.accepts(id,generation):
+		if _budget(id,"input") and match_rooms.accepts(id,generation):
 			var group := match_rooms.group_for(id)
 			if group["state"].accept(id,number,direction,aim,fire,reload,interact):
 				group["seen"][id] = Time.get_ticks_msec()
@@ -747,7 +831,7 @@ func _ping(generation: int,stamp: int) -> void:
 	if dedicated:
 		var sender := multiplayer.get_remote_sender_id()
 		var tick := Time.get_ticks_msec()
-		if stamp>=0 and match_rooms.accepts(sender,generation):
+		if _budget(sender,"ping") and stamp>=0 and match_rooms.accepts(sender,generation):
 			var group := match_rooms.group_for(sender)
 			if tick-int(group["ping"].get(sender,-1000))>=500:
 				group["ping"][sender] = tick
@@ -772,7 +856,7 @@ func _reload_request(generation: int) -> void:
 	if dedicated:
 		var sender := multiplayer.get_remote_sender_id()
 		var tick := Time.get_ticks_msec()
-		if match_rooms.accepts(sender,generation):
+		if _budget(sender,"reload") and match_rooms.accepts(sender,generation):
 			var group := match_rooms.group_for(sender)
 			if group["state"].combat.result==0 and tick-int(group["reload"].get(sender,-1000))>=250:
 				group["reload"][sender] = tick
@@ -789,6 +873,14 @@ func _reload_request(generation: int) -> void:
 
 func _dedicated_tick(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	if now-security_clock>=1000:
+		security_clock = now
+		guard.prune(now)
+		for id in match_rooms.assignments.keys():
+			var group := match_rooms.group_for(id)
+			if not group.get("active",false) and guard.idle(id,now):
+				_dedicated_leave(id)
+				peer.disconnect_peer(id)
 	for id in pending.keys():
 		if now>int(pending[id]):
 			_reject_peer(id)
@@ -929,6 +1021,7 @@ func _close_peer() -> void:
 		old_peer.close()
 	connecting = false
 	dedicated_remote = false
+	secure_transport = false
 	auth_confirmed = false
 	auth_nonce.clear()
 	auth_expected.clear()

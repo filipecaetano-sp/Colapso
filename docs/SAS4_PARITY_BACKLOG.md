@@ -121,3 +121,6 @@ Server-only match settlement, bounded persisted recent ledger, XP/credits/win/lo
 
 ## 1.0.0 — 10G.2 clans and schema migration (development)
 Prior 0.99.8/0.99.9 CI passed. Private clans, leadership permissions, consent-based invites, collective score, opt-in leaderboard, profile-preserving schema migration and tests. Protocol 8. No public release, encrypted transport, production DB, clan chat or wars yet. ART-31 pending. Next 10H security, load and hosting preparation.
+
+## 1.0.1 — 10H.1 security hardening
+1.0.0 CI passed. Optional WSS/TLS, strict trust, rate limits, idle cleanup and Linux single-writer guard, no public ingress. ENet private unchanged; WSS/TCP performance not measured. New deterministic and encrypted real-client CI tests pending. ART-32. Next 10H.2 load and negative TLS validation.

@@ -18,8 +18,8 @@ func _fail(reason: String) -> void:
 func _run() -> void:
 	lobby = load("res://scenes/multiplayer.tscn").instantiate()
 	root.add_child(lobby)
-	lobby.address.text = "127.0.0.1"
-	lobby.server_port.value = 24561
+	lobby.address.text = "wss://localhost" if OS.get_environment("COLAPSO_TEST_WSS")=="1" else "127.0.0.1"
+	lobby.server_port.value = 24562 if OS.get_environment("COLAPSO_TEST_WSS")=="1" else 24561
 	lobby.account_name.text = OS.get_environment("COLAPSO_TEST_ACCOUNT")
 	lobby.account_key.text = OS.get_environment("COLAPSO_TEST_KEY")
 	lobby.mission_picker.select(1 if OS.get_environment("COLAPSO_TEST_MISSION")=="relay" else 0)
