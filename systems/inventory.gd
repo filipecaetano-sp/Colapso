@@ -5,6 +5,7 @@ const Branding = preload("res://systems/branding.gd")
 const Atlas = preload("res://systems/ui_atlas.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Items = preload("res://systems/items.gd")
+const ArmorModels = preload("res://systems/armor_models.gd")
 const ICONS = [preload("res://assets/art/pistol.svg"),preload("res://assets/art/smg.svg"),preload("res://assets/art/shotgun.svg")]
 const ARMOR_ICONS = [preload("res://assets/art/helmet_armor.svg"),preload("res://assets/art/vest_armor.svg"),preload("res://assets/art/boot_armor.svg"),preload("res://assets/art/gloves_armor.svg"),preload("res://assets/art/pants_armor.svg")]
 var profile_path := Profile.PATH
@@ -184,10 +185,17 @@ func _refresh() -> void:
 		row.add_child(info)
 		var armor_tier := Items.armor_tier(data,slot)
 		var armor_item := Items.selected(data,"armor_"+slot)
-		var extra := Items.bonus(armor_item) if armor_item.get("trait","")=="protection" else 0.0
-		_label(info,str(Profile.LABELS[slot]),18,Weapons.COLORS[armor_tier])
+		var model_spec: Dictionary = ArmorModels.spec(armor_item)
+		var heading := _label(info,str(Profile.LABELS[slot])+" · "+str(model_spec["name"]),18,Weapons.COLORS[armor_tier])
+		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var armor_rank: int = data["armor_rank_"+slot]
-		_label(info,"%s · Proteção %.1f%% · +%d" % [Weapons.TIERS[armor_tier],Profile.armor_protection(slot,armor_rank,armor_tier)*(1.0+extra)*100.0,armor_rank],16,Color("#b2c3a5"))
+		_label(info,"%s · Reforço +%d" % [Weapons.TIERS[armor_tier],armor_rank],16,Color("#b2c3a5"))
+		for kind in ArmorModels.DAMAGE_TYPES:
+			var calibration: int = int(data.get(ArmorModels.calibration_key(slot,kind),0))
+			var protection: float = Profile.armor_slot_resistance(slot,armor_rank,armor_tier,armor_item,kind,calibration) if data["owned_"+slot] else 0.0
+			_label(info,"%s %.1f%%" % [ArmorModels.LABELS[kind],protection*100.0],14,UI.MUTED)
+		if ArmorModels.model(armor_item)!="standard":
+			_label(info,"Mobilidade %+.1f%% · Manuseio %+.1f%%" % [float(model_spec["mobility"])*100.0,float(model_spec["handling"])*100.0],14,UI.GOLD)
 		if not armor_item.is_empty():
 			_label(info,Items.description(armor_item),14,UI.GOLD)
 		var toggle := CheckButton.new()
@@ -200,6 +208,16 @@ func _refresh() -> void:
 		var enhance := _button(card,"MÁXIMO" if armor_rank>=Profile.ARMOR_MAX_RANK else "+1 · $%d / %d peças" % [armor_cost["cash"],armor_cost["parts"]],Vector2(205,42))
 		enhance.disabled = not data["owned_"+slot] or armor_rank>=Profile.ARMOR_MAX_RANK or data["cash"]<armor_cost["cash"] or data["parts"]<armor_cost["parts"]
 		enhance.pressed.connect(_upgrade_armor.bind(slot))
+		if data["owned_"+slot]:
+			for kind in ArmorModels.SPECIALIZATIONS:
+				var calibration: int = int(data.get(ArmorModels.calibration_key(slot,kind),0))
+				var price: Dictionary = ArmorModels.cost(calibration)
+				var tune := _button(card,"%s %d/3 · %s" % [ArmorModels.LABELS[kind],calibration,"MÁXIMO" if calibration>=ArmorModels.MAX_CALIBRATION else "$%d / %d peças" % [price["cash"],price["parts"]]],Vector2(205,40))
+				tune.disabled = calibration>=ArmorModels.MAX_CALIBRATION or data["cash"]<price["cash"] or data["parts"]<price["parts"]
+				tune.pressed.connect(_calibrate.bind(slot,kind))
+func _calibrate(slot: String,kind: String) -> void:
+	feedback.text = "Calibração especializada salva." if Profile.calibrate_armor(slot,kind,profile_path)==OK else "Recursos insuficientes ou melhoria indisponível."
+	_refresh()
 func _upgrade_armor(slot: String) -> void:
 	feedback.text = "Armadura reforçada." if Profile.upgrade_armor(slot,profile_path)==OK else "Melhoria indisponível."
 	_refresh()

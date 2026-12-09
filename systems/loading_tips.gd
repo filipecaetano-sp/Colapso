@@ -34,7 +34,10 @@ const TIPS := [
 	"Alterne granadas de fragmentação, fogo e gelo no seletor do HUD.",
 	"Granadas criogênicas reduzem a velocidade dos infectados; cobertura bloqueia o efeito.",
 	"Instale uma torre automática em local livre para auxiliar no combate.",
-	"Torres têm munição e duração limitadas; mantenha os infectados afastados."
+	"Torres têm munição e duração limitadas; mantenha os infectados afastados.",
+	"Armaduras Hazmat resistem melhor aos projéteis corrosivos.",
+	"Armaduras Bastião resistem melhor a explosões, mas reduzem a mobilidade.",
+	"Calibre as resistências especiais das armaduras no arsenal."
 ]
 static var last_index := -1
 

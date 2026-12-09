@@ -1,10 +1,10 @@
 extends Node2D
 const LIMIT := 32
 var shots: Array[Dictionary] = []
-func launch(origin: Vector2,direction: Vector2,damage: float) -> void:
+func launch(origin: Vector2,direction: Vector2,damage: float,kind: String="physical") -> void:
 	if shots.size()>=LIMIT or direction.length_squared()<0.01:
 		return
-	shots.append({"at":origin,"velocity":direction.normalized()*290.0,"damage":damage,"life":1.65})
+	shots.append({"at":origin,"velocity":direction.normalized()*290.0,"damage":damage,"kind":kind,"life":1.65})
 	queue_redraw()
 func advance(delta: float,player) -> void:
 	for i in range(shots.size()-1,-1,-1):
@@ -18,7 +18,7 @@ func advance(delta: float,player) -> void:
 		var travel_end: Vector2 = end if hit.is_empty() else hit["position"]
 		var nearest := Geometry2D.get_closest_point_to_segment(player.global_position,start,travel_end)
 		if nearest.distance_to(player.global_position)<=17.0:
-			player.take_damage(float(shot["damage"]))
+			player.take_typed_damage(float(shot["damage"]),str(shot.get("kind","physical")))
 			shots.remove_at(i)
 			continue
 		if not hit.is_empty():

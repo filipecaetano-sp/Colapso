@@ -7,6 +7,9 @@ const Items = preload("res://systems/items.gd")
 const RunRules = preload("res://systems/run_rules.gd")
 var weapon_items: Array[Dictionary] = []
 var armor_items: Dictionary = {}
+const ArmorModels = preload("res://systems/armor_models.gd")
+var armor_calibrations: Dictionary = {}
+var armor_resistance_cache: Dictionary = {}
 var equipped_mobility := 0.0
 var equipped_handling := 0.0
 var art
@@ -52,6 +55,9 @@ func configure_armor(data: Dictionary) -> void:
 		armor_ranks[slot] = clampi(int(data.get("armor_rank_"+slot,0)),0,Profile.ARMOR_MAX_RANK)
 		armor_tiers[slot] = Items.armor_tier(data,slot)
 		armor_items[slot] = Items.selected(data,"armor_"+slot).duplicate()
+		for kind in ArmorModels.SPECIALIZATIONS:
+			var key: String = ArmorModels.calibration_key(slot,kind)
+			armor_calibrations[key] = clampi(int(data.get(key,0)),0,ArmorModels.MAX_CALIBRATION)
 	_refresh_armor_traits()
 	if is_instance_valid(art):
 		art.configure_identity(class_id,armor_ranks)
@@ -90,17 +96,17 @@ func activate_ability() -> bool:
 	art.queue_redraw()
 	return true
 
-func slot_protection(slot: String) -> float:
+func slot_protection(slot: String,kind: String="physical") -> float:
 	if not equipment.get(slot,false):
 		return 0.0
 	var item: Dictionary = armor_items.get(slot,{})
-	var extra := Items.bonus(item) if item.get("trait","")=="protection" else 0.0
-	return Profile.armor_protection(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)))*(1.0+extra)
+	var calibration: int = int(armor_calibrations.get(ArmorModels.calibration_key(slot,kind),0))
+	return Profile.armor_slot_resistance(slot,int(armor_ranks.get(slot,0)),int(armor_tiers.get(slot,0)),item,kind,calibration)
 
-func damage_reduction() -> float:
-	var armor := 0.0
-	for slot in Profile.SLOTS:
-		armor += slot_protection(slot)
+func damage_reduction(kind: String="physical") -> float:
+	# Cache only equipment contributions; class buffs still evaluated live.
+	var key := kind if kind in ArmorModels.DAMAGE_TYPES else "physical"
+	var armor: float = float(armor_resistance_cache.get(key,0.0))
 	armor += 0.01*resilience_rank
 	if class_id=="heavy":
 		armor += 0.03*passive_rank+0.02*mastery_rank
@@ -254,12 +260,21 @@ func _refresh_armor_traits() -> void:
 		if not equipment.get(slot,false):
 			continue
 		var item: Dictionary = armor_items.get(slot,{})
+		var model_spec: Dictionary = ArmorModels.spec(item)
+		equipped_mobility += float(model_spec["mobility"])
+		equipped_handling += float(model_spec["handling"])
 		if item.get("trait","")=="mobility":
 			equipped_mobility += Items.bonus(item)
 		elif item.get("trait","")=="handling":
 			equipped_handling += Items.bonus(item)
-	equipped_mobility = minf(equipped_mobility,0.10)
-	equipped_handling = minf(equipped_handling,0.10)
+	equipped_mobility = clampf(equipped_mobility,-0.16,0.10)
+	equipped_handling = clampf(equipped_handling,-0.10,0.10)
+	armor_resistance_cache.clear()
+	for kind in ArmorModels.DAMAGE_TYPES:
+		var total := 0.0
+		for slot in Profile.SLOTS:
+			total += slot_protection(slot,kind)
+		armor_resistance_cache[kind] = total
 	cached_specs.clear()
 
 func _ready() -> void:
@@ -277,9 +292,12 @@ func _ready() -> void:
 	art.equipment = equipment.duplicate()
 	configure_weaponry({})
 func take_damage(amount: float) -> void:
+	take_typed_damage(amount,"physical")
+
+func take_typed_damage(amount: float,kind: String) -> void:
 	if hit_guard<=0.0 and amount>0.0 and health>0.0:
 		var before := health
-		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction()))
+		health = maxf(0.0,health-maxf(0.0,amount)*(1.0-damage_reduction(kind)))
 		hit_guard = 0.16
 		art.hurt = 0.16
 		art.react_to_hit(-facing*75.0)

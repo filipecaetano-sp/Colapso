@@ -122,6 +122,7 @@ func show_section(index: int) -> void:
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("GRANADAS TÁTICAS","Alterne fragmentação, fogo e gelo no HUD. Todos os tipos usam a mesma reserva de granadas.","hud_grenade","DISPONÍVEL")
+		card("ARMADURAS ESPECIALIZADAS","Variações de peso, proteção física, química, explosiva e térmica. A resistência térmica está preparada para futuras ameaças.","mod_chip","DISPONÍVEL")
 		card("TORRE AUTOMÁTICA","Instalação por $90 durante a missão. Até duas torres; 36 disparos, 24 segundos ou até ser destruída por contato.","mod_chip","DISPONÍVEL")
 		card("RECONHECIMENTOS","Emblemas e recompensas de carreira em planejamento.","rank_emblem","PLANEJADO")
 		card("TEMPORADAS","Referência visual para conteúdo futuro exclusivamente local, sem serviço online.","future_season","PLANEJADO")

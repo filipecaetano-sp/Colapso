@@ -1,8 +1,9 @@
 extends RefCounted
 const LIMIT := 96
+const ArmorModels = preload("res://systems/armor_models.gd")
 const WEAPON_TRAITS := ["damage","reload","accuracy"]
-const ARMOR_TRAITS := ["protection","mobility","handling"]
-const TRAIT_LABELS := {"damage":"Impacto","reload":"Recarga","accuracy":"Precisão","protection":"Blindagem","mobility":"Mobilidade","handling":"Manuseio"}
+const ARMOR_TRAITS := ["protection","mobility","handling","blast_resist","chemical_resist","thermal_resist"]
+const TRAIT_LABELS := {"damage":"Impacto","reload":"Recarga","accuracy":"Precisão","protection":"Blindagem","mobility":"Mobilidade","handling":"Manuseio","blast_resist":"Resistência explosiva","chemical_resist":"Resistência química","thermal_resist":"Resistência térmica"}
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 
 static func category(item: Dictionary) -> String:
@@ -30,14 +31,20 @@ static func normalize(raw: Variant,weapon_count: int) -> Array[Dictionary]:
 		if kind=="armor" and (slot not in SLOTS or trait_id not in ARMOR_TRAITS):
 			continue
 		seen[id] = true
-		result.append({"id":id,"type":kind,"index":index,"slot":slot,"tier":clampi(int(entry.get("tier",1)),1,4),"grade":clampi(int(entry.get("grade",1)),1,10),"trait":trait_id})
+		var normalized := {"id":id,"type":kind,"index":index,"slot":slot,"tier":clampi(int(entry.get("tier",1)),1,4),"grade":clampi(int(entry.get("grade",1)),1,10),"trait":trait_id}
+		if kind=="armor":
+			normalized["model"] = ArmorModels.normalized_model(entry.get("model","standard"))
+		result.append(normalized)
 	return result
 
 static func make(reward: Dictionary,id: int,box_grade: int,rng: RandomNumberGenerator) -> Dictionary:
 	var kind := str(reward["type"])
 	var trait_ids: Array = WEAPON_TRAITS if kind=="weapon" else ARMOR_TRAITS
 	var grade := clampi(box_grade+1+rng.randi_range(0,3),1,10)
-	return {"id":id,"type":kind,"index":int(reward.get("index",-1)),"slot":str(reward.get("slot","")),"tier":int(reward["tier"]),"grade":grade,"trait":trait_ids[rng.randi_range(0,trait_ids.size()-1)]}
+	var item := {"id":id,"type":kind,"index":int(reward.get("index",-1)),"slot":str(reward.get("slot","")),"tier":int(reward["tier"]),"grade":grade,"trait":trait_ids[rng.randi_range(0,trait_ids.size()-1)]}
+	if kind=="armor":
+		item["model"] = ArmorModels.choose_model(id,box_grade)
+	return item
 
 static func selected(data: Dictionary,key: String) -> Dictionary:
 	var choices = data.get("item_selected",{})
@@ -73,7 +80,8 @@ static func description(item: Dictionary) -> String:
 	if item.is_empty():
 		return "Configuração padrão"
 	var sign_text := "−" if item["trait"] in ["reload","accuracy","handling"] else "+"
-	return "G%d/10 · %s %s%.1f%%" % [item["grade"],TRAIT_LABELS.get(item["trait"],""),sign_text,bonus(item)*100.0]
+	var multiplier := 2.0 if item.get("trait","") in ["blast_resist","chemical_resist","thermal_resist"] else 1.0
+	return "G%d/10 · %s %s%.1f%%" % [item["grade"],TRAIT_LABELS.get(item["trait"],""),sign_text,bonus(item)*100.0*multiplier]
 
 static func apply_weapon(spec: Dictionary,item: Dictionary) -> void:
 	var value := bonus(item)

@@ -1144,7 +1144,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 	add_child(enemy)
 	if not spatial_ambient_reference and is_instance_valid(spatial_ambient):
 		enemy.art.material = spatial_ambient.material
-	enemy.spit.connect(projectiles.launch)
+	enemy.spit.connect(projectiles.launch.bind("blast" if is_boss else "chemical"))
 	if not is_boss and kind in LIVE_MONSTERS:
 		enemy.primordial_cue.connect(_primordial_cue.bind(InfectedRoles.visual_family(kind)=="predator"))
 		enemy.breach_hit.connect(_hit_prop)
@@ -1596,7 +1596,7 @@ func _damage(enemy,damage: float,force: Vector2 = Vector2.ZERO,periodic: bool=fa
 			fx.blast(pos)
 			sound.play_at("explosion",pos,-11)
 			if player.position.distance_to(pos)<105.0 and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(pos,player.position,1)).is_empty():
-				player.take_damage(18.0)
+				player.take_typed_damage(18.0,"blast")
 		_roll_cash_drop(pos,"boss" if defeated_boss else enemy.kind)
 func grenade() -> bool:
 	if state!="active" or player.grenades<=0:
@@ -2580,7 +2580,7 @@ func _update_hud() -> void:
 		knife_button.set("progress",1.0-knife_left/RunRules.KNIFE_COOLDOWN if knife_left>0.0 else 0.0)
 		knife_button.queue_redraw()
 	hud_vest.text = "COLETE %d%%" % roundi(player.slot_protection("vest")*100.0) if player.equipment.get("vest",false) else "SEM COLETE"
-	gear_label.text = "PROTEÇÃO TOTAL %d%%" % roundi(player.damage_reduction()*100.0)
+	gear_label.text = "FÍS %d%% · EXP %d%% · QUÍ %d%%" % [roundi(player.damage_reduction()*100.0),roundi(player.damage_reduction("blast")*100.0),roundi(player.damage_reduction("chemical")*100.0)]
 	var offer := ammo_offer()
 	ammo_buy_button.disabled = int(offer["count"])<=0 or cash<int(offer["price"])
 	ammo_buy_label.text = "MUNIÇÃO %d · $%d" % [offer["count"],offer["price"]] if int(offer["count"])>0 else "MUNIÇÃO CHEIA"

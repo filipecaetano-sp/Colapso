@@ -5,6 +5,7 @@ const Campaign = preload("res://systems/campaign.gd")
 const Balance = preload("res://systems/balance.gd")
 const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
+const ArmorModels = preload("res://systems/armor_models.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -22,6 +23,9 @@ static func read(path: String = PATH) -> Dictionary:
 		data["equip_"+slot] = data["owned_"+slot] and bool(cfg.get_value("equipment","equip_"+slot,true))
 		data["armor_rank_"+slot] = clampi(int(cfg.get_value("equipment","armor_rank_"+slot,0)),0,ARMOR_MAX_RANK) if data["owned_"+slot] else 0
 		data["armor_tier_"+slot] = clampi(int(cfg.get_value("equipment","armor_tier_"+slot,0)),0,4) if data["owned_"+slot] else 0
+		for kind in ArmorModels.SPECIALIZATIONS:
+			var calibration_key: String = ArmorModels.calibration_key(slot,kind)
+			data[calibration_key] = clampi(int(cfg.get_value("equipment",calibration_key,0)),0,ArmorModels.MAX_CALIBRATION) if data["owned_"+slot] else 0
 	data["box_nonce"] = maxi(0,int(cfg.get_value("loot","box_nonce",0)))
 	for i in range(Loot.GRADES.size()):
 		var key := "box_grade_"+str(i)
@@ -300,6 +304,25 @@ static func armor_protection(slot: String,rank: int=0,tier: int=0) -> float:
 	if slot not in SLOTS:
 		return 0.0
 	return (float(PROTECTION[slot])+float(ARMOR_STEP[slot])*clampi(rank,0,ARMOR_MAX_RANK))*(1.0+0.08*clampi(tier,0,4))
+static func armor_slot_resistance(slot: String,rank: int,tier: int,item: Dictionary,kind: String,calibration: int=0) -> float:
+	return ArmorModels.resistance(armor_protection(slot,rank,tier),item,kind,Items.bonus(item),calibration)
+
+static func calibrate_armor(slot: String,kind: String,path: String=PATH) -> Error:
+	if slot not in SLOTS or kind not in ArmorModels.SPECIALIZATIONS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	var key: String = ArmorModels.calibration_key(slot,kind)
+	var rank: int = data[key]
+	if not data["owned_"+slot] or rank>=ArmorModels.MAX_CALIBRATION:
+		return ERR_UNAVAILABLE
+	var cost: Dictionary = ArmorModels.cost(rank)
+	if data["cash"]<cost["cash"] or data["parts"]<cost["parts"]:
+		return ERR_UNAVAILABLE
+	data["cash"] -= cost["cash"]
+	data["parts"] -= cost["parts"]
+	data[key] = rank+1
+	return _save(data,path)
+
 static func armor_cost(rank: int) -> Dictionary:
 	var next_rank := clampi(rank,0,ARMOR_MAX_RANK)+1
 	return {"cash":80*next_rank,"parts":3*next_rank}
@@ -329,7 +352,7 @@ static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Erro
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:
-		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") or key.begins_with("armor_tier_") else "career")
+		var section := "weapons" if key.begins_with("weapon_") else ("equipment" if key.begins_with("owned_") or key.begins_with("equip_") or key.begins_with("armor_rank_") or key.begins_with("armor_tier_") or key.begins_with("armor_calibration_") else "career")
 		if key=="class_id" or key.begins_with("skill_"):
 			section = "training"
 		if key.begins_with("campaign_"):

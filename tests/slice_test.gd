@@ -3302,6 +3302,46 @@ func _run() -> void:
 		fail("extended weapon modifier contracts")
 		return
 	print("PASS 0.97.4 cycling reach and penetration modules")
+	var armor_model_0978 = preload("res://systems/armor_models.gd")
+	var armor_items_0978 = preload("res://systems/items.gd")
+	var legacy_0978: Array[Dictionary] = armor_items_0978.normalize([{"id":1,"type":"armor","slot":"vest","tier":1,"grade":5,"trait":"protection"}],Weapons.DATA.size())
+	if legacy_0978.size()!=1 or legacy_0978[0]["model"]!="standard" or not is_equal_approx(armor_model_0978.resistance(0.2,legacy_0978[0],"physical",0.05),0.21):
+		fail("legacy armor model migration preserves protection")
+		return
+	var sealed_0978 := {"model":"sealed","trait":"chemical_resist","grade":10}
+	if armor_model_0978.resistance(0.2,sealed_0978,"chemical",0.1,3)<=armor_model_0978.resistance(0.2,sealed_0978,"physical",0.1) or armor_model_0978.spec({"model":"siege"})["mobility"]>=0.0:
+		fail("armor specialized resistance and weight tradeoff")
+		return
+	var armor_path_0978 := "user://armor_specialization_0978.cfg"
+	DirAccess.remove_absolute(armor_path_0978)
+	if Profile.calibrate_armor("vest","chemical",armor_path_0978)==OK or Profile.record(true,100,500,armor_path_0978,["vest"])!=OK:
+		fail("armor calibration requires owned gear")
+		return
+	var before_0978 := Profile.read(armor_path_0978)
+	if Profile.calibrate_armor("vest","chemical",armor_path_0978)!=OK:
+		fail("armor calibration acquisition")
+		return
+	var after_0978 := Profile.read(armor_path_0978)
+	if after_0978["armor_calibration_vest_chemical"]!=1 or after_0978["cash"]!=before_0978["cash"]-100 or after_0978["parts"]!=before_0978["parts"]-4:
+		fail("armor calibration persistence and exact cost")
+		return
+	var armor_player_0978 = preload("res://systems/player.gd").new()
+	root.add_child(armor_player_0978)
+	armor_player_0978.configure_armor(after_0978)
+	armor_player_0978.set_equipment("vest",true)
+	var physical_0978: float = armor_player_0978.damage_reduction()
+	var chemical_0978: float = armor_player_0978.damage_reduction("chemical")
+	armor_player_0978.take_typed_damage(20.0,"chemical")
+	if chemical_0978<=physical_0978 or not is_equal_approx(armor_player_0978.health,100.0-20.0*(1.0-chemical_0978)):
+		fail("typed chemical damage uses calibrated armor")
+		return
+	armor_player_0978.set_equipment("vest",false)
+	if not is_zero_approx(armor_player_0978.damage_reduction("chemical")):
+		fail("unequipped armor loses resistance immediately")
+		return
+	armor_player_0978.queue_free()
+	DirAccess.remove_absolute(armor_path_0978)
+	print("PASS 0.97.8 legacy armor migration, specialization debit and typed damage")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

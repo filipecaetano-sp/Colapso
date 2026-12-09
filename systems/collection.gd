@@ -1,6 +1,7 @@
 extends Control
 const Profile = preload("res://systems/profile.gd")
 const Items = preload("res://systems/items.gd")
+const ArmorModels = preload("res://systems/armor_models.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Branding = preload("res://systems/branding.gd")
@@ -116,11 +117,13 @@ func _refresh() -> void:
 		grid.add_child(panel)
 		var col := VBoxContainer.new()
 		panel.add_child(col)
-		var name_text := str(Weapons.DATA[int(item["index"])]["name"]) if item["type"]=="weapon" else str(Profile.LABELS[item["slot"]])
+		var name_text := str(Weapons.DATA[int(item["index"])]["name"]) if item["type"]=="weapon" else str(Profile.LABELS[item["slot"]])+" · "+str(ArmorModels.spec(item)["name"])
 		var heading := _label(col,name_text,18,Weapons.COLORS[tier])
 		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var art := TextureRect.new()
 		art.texture = Weapons.preview_texture(int(item["index"])) if item["type"]=="weapon" else Atlas.modern_or("armor_"+str(item["slot"]),ARMOR_ART[item["slot"]])
+		if item["type"]=="armor":
+			art.modulate = ArmorModels.spec(item)["color"]
 		art.custom_minimum_size = Vector2(120,76)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

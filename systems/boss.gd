@@ -108,19 +108,25 @@ static func cross_contact(diff: Vector2,heading: Vector2) -> bool:
 	var local := diff.rotated(-heading.angle()).abs()
 	return (local.x<=CROSS_RANGE and local.y<=CROSS_HALF_WIDTH) or (local.y<=CROSS_RANGE and local.x<=CROSS_HALF_WIDTH)
 
+func _special_damage(amount: float) -> void:
+	if target.has_method("take_typed_damage"):
+		target.take_typed_damage(amount,"blast")
+	else:
+		target.take_damage(amount)
+
 func _resolve_special() -> void:
 	if special=="pulse":
 		shockwave.emit(anchor_point)
 		if target.global_position.distance_to(anchor_point)<=pulse_radius() and _clear_attack():
-			target.take_damage((28.0 if phase<3 else 35.0)*special_damage_scale)
+			_special_damage((28.0 if phase<3 else 35.0)*special_damage_scale)
 	elif special=="cross":
 		shockwave.emit(anchor_point)
 		if cross_contact(target.global_position-anchor_point,locked_aim) and _clear_attack():
-			target.take_damage((26.0+float(phase)*3.0)*special_damage_scale)
+			_special_damage((26.0+float(phase)*3.0)*special_damage_scale)
 	elif special=="marked":
 		shockwave.emit(marked_point)
 		if target.global_position.distance_to(marked_point)<=MARK_RADIUS and get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(marked_point,target.global_position,1)).is_empty():
-			target.take_damage((22.0 if phase<3 else 29.0)*special_damage_scale)
+			_special_damage((22.0 if phase<3 else 29.0)*special_damage_scale)
 	elif special=="nova":
 		var total := 6+phase*2
 		for i in range(total):
