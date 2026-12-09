@@ -7,6 +7,7 @@ const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
 const ArmorModels = preload("res://systems/armor_models.gd")
 const Masteries = preload("res://systems/masteries.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
 const PATH := "user://colapso_2d.cfg"
 const SLOTS := ["helmet","vest","boots","gloves","pants"]
 const LABELS := {"helmet":"Capacete tático","vest":"Colete reforçado","boots":"Botas de combate","gloves":"Luvas blindadas","pants":"Calça tática"}
@@ -19,6 +20,10 @@ static func read(path: String = PATH) -> Dictionary:
 	var data := {}
 	for key in ["runs","wins","kills","cash","xp","parts","tokens","best_wave","boss_kills","survival_bosses"]:
 		data[key] = maxi(0,int(cfg.get_value("career",key,0)))
+	data["difficulty_id"] = Difficulty.valid(cfg.get_value("career","difficulty_id","normal"))
+	for id in Difficulty.IDS:
+		var record_key := "best_wave_"+str(id)
+		data[record_key] = maxi(0,int(cfg.get_value("career",record_key,data["best_wave"] if id=="normal" else 0)))
 	for track in Masteries.TRACKS:
 		var key := "mastery_"+str(track)
 		data[key] = Masteries.clean_points(cfg.get_value("masteries",key,0.0))
@@ -61,6 +66,9 @@ static func read(path: String = PATH) -> Dictionary:
 		var time_key := "campaign_time_"+str(i)
 		data[stars_key] = clampi(int(cfg.get_value("campaign",stars_key,0)),0,3)
 		data[time_key] = maxf(0.0,float(cfg.get_value("campaign",time_key,0.0)))
+		for id in Difficulty.IDS:
+			var difficulty_key := "campaign_"+str(id)+"_stars_"+str(i)
+			data[difficulty_key] = clampi(int(cfg.get_value("campaign",difficulty_key,data[stars_key] if id=="normal" else 0)),0,3)
 	data["item_inventory"] = Items.normalize(cfg.get_value("items","item_inventory",[]),Weapons.DATA.size())
 	data["item_selected"] = {}
 	var choices = cfg.get_value("items","item_selected",{})
@@ -98,13 +106,18 @@ static func reset_training(id: String,path: String=PATH) -> Error:
 		data["skill_"+id+"_"+skill] = 0
 	return _save(data,path)
 
-static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[],mastery_usage: Dictionary={}) -> Error:
+static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Array = [],weapon_loot: Array = [],tokens: int=0,completed_waves: int=0,bosses: int=0,survival_elites: int=0,campaign_stage: int=-1,mission_seconds: float=0.0,remaining_health: float=0.0,boxes: Array=[],mastery_usage: Dictionary={},difficulty_id: String="normal") -> Error:
 	var data := read(path)
+	var run_difficulty := Difficulty.valid(difficulty_id)
 	data["runs"] += 1
 	data["wins"] += int(won)
 	data["kills"] += maxi(0,kills)
 	data["cash"] += maxi(0,cash)
-	data["xp"] += maxi(0,kills)*5+(100 if won else 0)
+	var base_xp := maxi(0,kills)*5+(100 if won else 0)
+	data["xp"] += base_xp
+	var bonus_eligible := won or completed_waves>0
+	data["cash"] += Difficulty.bonus(run_difficulty,cash,bonus_eligible)
+	data["xp"] += Difficulty.bonus(run_difficulty,base_xp,bonus_eligible)
 	# Bank usage and milestone rewards in the same save as the run.
 	data["parts"] += Masteries.bank(data,mastery_usage)
 	var first_clear := false
@@ -118,6 +131,8 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 			data["xp"] += int(spec["xp"])
 			data["parts"] += int(spec["parts"])
 		data[stars_key] = maxi(int(data[stars_key]),Campaign.stars(campaign_stage,mission_seconds,remaining_health))
+		var difficulty_key := "campaign_"+run_difficulty+"_stars_"+str(campaign_stage)
+		data[difficulty_key] = maxi(int(data[difficulty_key]),Campaign.stars(campaign_stage,mission_seconds,remaining_health))
 		if mission_seconds>0.0 and (float(data[time_key])<=0.0 or mission_seconds<float(data[time_key])):
 			data[time_key] = mission_seconds
 	if won and bosses>0:
@@ -133,6 +148,8 @@ static func record(won: bool,kills: int,cash: int,path: String = PATH,loot: Arra
 	data["xp"] += 100*banked_elites
 	data["tokens"] += clampi(tokens,0,maxi(0,floori(float(completed_waves)/3.0)))
 	data["best_wave"] = maxi(int(data["best_wave"]),maxi(0,completed_waves))
+	var record_key := "best_wave_"+run_difficulty
+	data[record_key] = maxi(int(data[record_key]),maxi(0,completed_waves))
 	if won:
 		for grade in boxes.slice(0,Loot.MAX_SESSION):
 			if grade is int and grade>=0 and grade<Loot.GRADES.size():
@@ -409,6 +426,13 @@ static func set_equipped(slot: String,enabled: bool,path: String = PATH) -> Erro
 		return ERR_UNAVAILABLE
 	data["equip_"+slot] = enabled
 	return _save(data,path)
+static func set_difficulty(id: String,path: String=PATH) -> Error:
+	if id not in Difficulty.IDS:
+		return ERR_INVALID_PARAMETER
+	var data := read(path)
+	data["difficulty_id"] = id
+	return _save(data,path)
+
 static func _save(data: Dictionary,path: String) -> Error:
 	var cfg := ConfigFile.new()
 	for key in data:

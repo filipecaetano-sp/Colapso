@@ -5,6 +5,7 @@ const Branding = preload("res://systems/branding.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Masteries = preload("res://systems/masteries.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
 const Campaign = preload("res://systems/campaign.gd")
 const InfectedRoles = preload("res://systems/infected_roles.gd")
 const EliteTraits = preload("res://systems/elite_traits.gd")
@@ -106,6 +107,11 @@ func show_section(index: int) -> void:
 		card("COMBATE","Total de eliminações e chefes registrados.","hud_boss","%d ABATES · %d CHEFES" % [data["kills"],int(data["boss_kills"])+int(data["survival_bosses"])])
 		card("CAMPANHA","Estrelas conquistadas nos capítulos existentes.","campaign_city","%d / %d" % [stars,Campaign.max_stars()])
 		card("SOBREVIVÊNCIA","Maior onda registrada.","survival","ONDA %d" % data["best_wave"])
+		for id in Difficulty.IDS:
+			var total: int = 0
+			for i in range(Campaign.STAGES.size()):
+				total += int(data.get("campaign_"+str(id)+"_stars_"+str(i),0))
+			card(Difficulty.title(id).to_upper(),Difficulty.description(id),"medal_survival","ONDA %d · %d/%d ESTRELAS" % [data["best_wave_"+str(id)],total,Campaign.max_stars()])
 	elif section==1:
 		card("PRIMEIRA EXTRAÇÃO","Conclua uma operação. Marco de referência, sem recompensa extra fictícia.","medal_extraction","%d / 1" % mini(int(data["wins"]),1))
 		card("VETERANO","Registre 100 abates.","medal_hunter","%d / 100" % mini(int(data["kills"]),100))
@@ -120,7 +126,7 @@ func show_section(index: int) -> void:
 			card(str(trait_data["name"]).to_upper(),str(trait_data["description"]),"hud_boss","ELITE")
 		card("ARAUTO","Em fases avançadas, marca uma área de impacto. Saia do círculo antes da detonação.","hud_boss","CHEFE")
 		card("SENTINELA","Chefe pesado. Em fases avançadas, anuncia quatro faixas de impacto; esquive pelas diagonais.","hud_boss","CHEFE")
-		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
+		card("ONDAS ESPECIAIS","No Difícil e Pesadelo, ondas elegíveis alternam Couraçados, Investida e Frenesi. Ondas de chefe não acumulam modificadores.","future_event_horde","DISPONÍVEL")
 		card("INSTALAÇÕES EXTERNAS","Pátios, postos de apoio, triagem e depósitos variáveis nos quatro mapas abertos. Cobertura física e rotas preservadas.","icon_target","DISPONÍVEL")
 		card("CONTRATOS DE CAMPO","Até três pontos opcionais por mapa aberto. Suprimentos, inteligência e contenção, com recompensas e posições variáveis.","icon_target","DISPONÍVEL")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")

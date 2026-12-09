@@ -6,6 +6,7 @@ const Classes = preload("res://systems/classes.gd")
 const Masteries = preload("res://systems/masteries.gd")
 const Weapons = preload("res://systems/weapons.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
 const Loot = preload("res://systems/loot.gd")
 const Items = preload("res://systems/items.gd")
 const UI = preload("res://systems/ui_theme.gd")
@@ -264,7 +265,20 @@ func _build_operations(parent: Control) -> void:
 	chapter.size_flags_horizontal = Control.SIZE_FILL
 	chapter.add_theme_font_size_override("font_size",14)
 	UI.primary(chapter)
-	_label(header,"COMANDO TÁTICO / OPERAÇÕES",14,UI.MUTED)
+	var difficulty_picker := OptionButton.new()
+	for id in Difficulty.IDS:
+		difficulty_picker.add_item(Difficulty.title(id))
+	difficulty_picker.select(Difficulty.IDS.find(career["difficulty_id"]))
+	difficulty_picker.custom_minimum_size = Vector2(145,34)
+	difficulty_picker.tooltip_text = Difficulty.description(career["difficulty_id"])
+	header.add_child(difficulty_picker)
+	difficulty_picker.item_selected.connect(func(index: int):
+		var id: String = Difficulty.IDS[index]
+		if Profile.set_difficulty(id,profile_path)==OK:
+			career["difficulty_id"] = id
+			difficulty_picker.tooltip_text = Difficulty.description(id)
+		else:
+			difficulty_picker.select(Difficulty.IDS.find(career["difficulty_id"])))
 	var hero := _panel(right,Color("#a25950"))
 	var hero_panel := hero.get_parent() as PanelContainer
 	hero_panel.size_flags_vertical = Control.SIZE_FILL

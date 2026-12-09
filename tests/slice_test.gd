@@ -1620,6 +1620,38 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(campaign_path)
 	print("PASS 0.98.6 two new regions, terminal holds, timed extraction and preserved unlocks")
+	var difficulty_0987 = preload("res://systems/difficulty.gd")
+	var difficulty_path_0987 := "user://difficulty_0987.cfg"
+	DirAccess.remove_absolute(difficulty_path_0987)
+	if Profile.read(difficulty_path_0987)["difficulty_id"]!="normal" or Profile.set_difficulty("invalid",difficulty_path_0987)==OK or Profile.set_difficulty("hard",difficulty_path_0987)!=OK:
+		fail("difficulty default and validated setting")
+		return
+	if Profile.record(false,10,100,difficulty_path_0987,[],[],0,0,0,0,-1,0.0,100.0,[],{},"hard")!=OK:
+		fail("difficulty loss save")
+		return
+	var loss_0987 := Profile.read(difficulty_path_0987)
+	if loss_0987["cash"]!=100 or loss_0987["xp"]!=50 or loss_0987["difficulty_id"]!="hard":
+		fail("no difficulty premium on uncompleted run")
+		return
+	if Profile.record(true,10,100,difficulty_path_0987,[],[],0,0,0,0,0,300.0,85.0,[],{},"hard")!=OK:
+		fail("difficulty extraction save")
+		return
+	var win_0987 := Profile.read(difficulty_path_0987)
+	if win_0987["cash"]!=300 or win_0987["xp"]!=330 or win_0987["campaign_hard_stars_0"]!=3 or win_0987["campaign_normal_stars_0"]!=0 or win_0987["campaign_stars_0"]!=3:
+		fail("difficulty reward and isolated campaign records")
+		return
+	if Profile.record(false,0,0,difficulty_path_0987,[],[],0,6,0,0,-1,0.0,100.0,[],{},"nightmare")!=OK:
+		fail("difficulty survival record save")
+		return
+	var record_0987 := Profile.read(difficulty_path_0987)
+	if record_0987["best_wave_nightmare"]!=6 or record_0987["best_wave_hard"]!=0 or record_0987["best_wave"]!=6:
+		fail("difficulty independent survival records")
+		return
+	if difficulty_0987.wave_modifier("hard",6)!="armored" or difficulty_0987.wave_modifier("nightmare",9)!="rush" or difficulty_0987.wave_modifier("nightmare",12)!="frenzy" or not difficulty_0987.wave_modifier("nightmare",15).is_empty():
+		fail("difficulty wave modifier rotation")
+		return
+	DirAccess.remove_absolute(difficulty_path_0987)
+	print("PASS 0.98.7 difficulty choice, reward eligibility, independent records and modifiers")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

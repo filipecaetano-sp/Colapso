@@ -311,6 +311,8 @@ const Devices = preload("res://systems/objective_devices.gd")
 var devices
 const VIP = preload("res://systems/vip.gd")
 const Director = preload("res://systems/survival_director.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
+var difficulty_id := "normal"
 @export var mission_mode := "extraction"
 var vip
 var director
@@ -458,6 +460,8 @@ func _ready() -> void:
 	rng.randomize()
 	loot_rng.randomize()
 	cash_rng.randomize()
+	var career := Profile.read(profile_path)
+	difficulty_id = Difficulty.valid(career.get("difficulty_id","normal"))
 	graphics_tier = Graphics.read(profile_path)
 	_configure_mobile_viewport()
 	runtime_visual_tier = graphics_tier
@@ -477,6 +481,7 @@ func _ready() -> void:
 	if level.open_campaign:
 		field_objectives = FieldObjectives.new()
 		field_objectives.z_index = -1
+		field_objectives.difficulty_id = difficulty_id
 		field_objectives.configure(level,campaign_stage)
 		add_child(field_objectives)
 		field_contracts = FieldContracts.new()
@@ -489,6 +494,7 @@ func _ready() -> void:
 		add_child(operation)
 	if mission_mode=="endless":
 		director = Director.new()
+		director.difficulty_id = difficulty_id
 		for i in range(2):
 			level.open_door(i)
 	fx = FX.new()
@@ -511,7 +517,6 @@ func _ready() -> void:
 		vip.player = player
 		vip.z_index = 2
 		add_child(vip)
-	var career := Profile.read(profile_path)
 	operator_level = Classes.level(int(career["xp"]))
 	player.configure_class(career)
 	player.configure_armor(career)
@@ -1017,7 +1022,8 @@ func _spawn_horde_pack(intensity: int) -> void:
 		spawn_enemy(kind)
 		if sector_spawned==previous:
 			break
-	spawn_timer = 0.25 if sector_spawned==before else Horde.pack_interval(intensity,pressure_value,enemies.size())
+	var cadence: float = director.spawn_interval_factor() if mission_mode=="endless" else Difficulty.scale(difficulty_id,"interval")
+	spawn_timer = 0.25 if sector_spawned==before else maxf(0.12,Horde.pack_interval(intensity,pressure_value,enemies.size())*cadence)
  
 func _pick_horde_entry(candidates: Array,minimum: float=Horde.MIN_SPAWN_DISTANCE,concealed_only: bool=false) -> Vector2:
 	# Rank before expensive route queries. Avoid occupied and blocked
@@ -1234,6 +1240,13 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 		if is_boss:
 			enemy.max_health = enemy.health
 			enemy.special_damage_scale = director.damage_multiplier()
+	elif difficulty_id!="normal":
+		enemy.health *= Difficulty.scale(difficulty_id,"health")
+		enemy.damage *= Difficulty.scale(difficulty_id,"damage")
+		enemy.health_ceiling = enemy.health
+		if is_boss:
+			enemy.max_health = enemy.health
+			enemy.special_damage_scale = Difficulty.scale(difficulty_id,"damage")
 	enemies.append(enemy)
 	if reinforcement:
 		boss_reinforcement_spawned += 1
@@ -1303,6 +1316,10 @@ func _advance_endless(delta: float) -> void:
 		_spawn_horde_pack(mini(4,director.wave-1))
 	if sector_kills>=_quota() and enemies.is_empty():
 		director.next_wave(player.health,elapsed)
+		var wave_modifier: String = director.modifier()
+		if not wave_modifier.is_empty():
+			gear_notice = "ONDA ESPECIAL · "+str(Difficulty.MOD_DATA[wave_modifier]["name"]).to_upper()
+			gear_notice_left = 4.0
 		earned_tokens = director.tokens()
 		sector_spawned = 0
 		sector_kills = 0
@@ -2232,7 +2249,7 @@ func finish(won: bool) -> void:
 	sound.set_paused(true)
 	var previous := Profile.read(profile_path)
 	var first_clear: bool = won and Campaign.unlocked(previous,campaign_stage) and int(previous.get("campaign_stars_"+str(campaign_stage),0))==0
-	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage)==OK
+	var saved: bool = Profile.record(won,kills,cash,profile_path,recovered,recovered_weapons,earned_tokens,director.completed if mission_mode=="endless" else 0,boss_defeated,survival_bosses,campaign_stage,elapsed,player.health,collected_boxes,player.mastery_usage,difficulty_id)==OK
 	result_text.text = ("EXTRAÇÃO CONCLUÍDA" if won else "MISSÃO FALHOU")+"\n%d ABATES   •   $ %d" % [kills,cash]+("" if saved else "\nFalha ao salvar")
 	if saved:
 		var mastery_reward := Masteries.bank(previous,player.mastery_usage)
@@ -2270,6 +2287,12 @@ func finish(won: bool) -> void:
 		var banked := mini(survival_bosses,director.boss_reward())
 		if banked>0:
 			result_text.text += "\n%d ARAUTO(S) · +%d PEÇAS · +%d XP" % [banked,3*banked,100*banked]
+	var bonus_eligible: bool = won or (mission_mode=="endless" and director.completed>0)
+	var extra_cash := Difficulty.bonus(difficulty_id,cash,bonus_eligible)
+	var extra_xp := Difficulty.bonus(difficulty_id,kills*5+(100 if won else 0),bonus_eligible)
+	result_text.text += "\nDIFICULDADE · "+Difficulty.title(difficulty_id).to_upper()
+	if saved and (extra_cash>0 or extra_xp>0):
+		result_text.text += "\nBÔNUS · +$%d · +%d XP" % [extra_cash,extra_xp]
 	action.text = "JOGAR NOVAMENTE"
 	result_text.add_theme_color_override("font_color",Color("#efc17e") if won else Color("#ffaaa3"))
 	UI.primary(action)
@@ -2695,6 +2718,10 @@ func _update_hud() -> void:
 	hud_time.text = "%02d:%02d" % [floori(elapsed/60.0),int(elapsed)%60]
 	if not is_instance_valid(field_objectives):
 		stats.text = "%d ABATES · Nv.%d" % [kills,operator_level] if mission_mode!="endless" else "ONDA %d · %d TOKENS" % [director.wave,earned_tokens]
+	if difficulty_id!="normal":
+		stats.text += " · "+Difficulty.title(difficulty_id).to_upper()
+		if mission_mode=="endless" and not director.modifier().is_empty():
+			objective.text += "\nONDA ESPECIAL · "+str(Difficulty.MOD_DATA[director.modifier()]["name"]).to_upper()
 	weapon_label.text = "%s +%d" % [Weapons.DATA[player.weapon]["name"],player.weapon_ranks[player.weapon]]
 	var equipped_mod := str(player.weapon_spec().get("element",""))
 	if equipped_mod in ["fire","frost"]:

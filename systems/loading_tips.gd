@@ -50,7 +50,9 @@ const TIPS := [
 	"Instalações externas mudam de posição e oferecem cobertura durante a exploração.",
 	"Use os pátios e postos de apoio para interromper a linha de visão dos infectados.",
 	"No porto e na ferrovia, permaneça junto ao terminal após derrotar os infectados.",
-	"Na ferrovia, alcance a extração em até 150 segundos após liberar a via."
+	"Na ferrovia, alcance a extração em até 150 segundos após liberar a via.",
+	"Escolha a dificuldade antes de iniciar uma missão; o nível fica fixo até o fim da partida.",
+	"No Difícil e Pesadelo, algumas ondas especiais aumentam a resistência, a cadência ou o dano dos infectados."
 ]
 static var last_index := -1
 

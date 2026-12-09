@@ -17,6 +17,8 @@ const HOLD_RADIUS := 110.0
 const DISPATCH_WINDOW := 150.0
 var hold_left := 0.0
 const SAMPLE_WINDOW := 180.0
+const Difficulty = preload("res://systems/difficulty.gd")
+var difficulty_id := "normal"
 var stage := 0
 var sites: Array[Vector2] = []
 var done: Array[bool] = [false,false,false]
@@ -81,7 +83,7 @@ func begin(at: Vector2) -> bool:
 	return true
 
 func quota() -> int:
-	return int(QUOTAS[stage][active]) if active>=0 else 0
+	return Difficulty.quota(difficulty_id,int(QUOTAS[stage][active])) if active>=0 else 0
 
 func required_hold() -> float:
 	if active<0 or not HOLD_SECONDS.has(stage):

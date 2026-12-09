@@ -4,6 +4,7 @@ const Balance = preload("res://systems/balance.gd")
 const Director = preload("res://systems/survival_director.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 func _fail(reason: String) -> void:
@@ -72,6 +73,32 @@ func _run() -> void:
 	if director.pressure>=1.0 or director.damage_taken!=0.0:
 		_fail("healing must not hide received damage")
 		return
+	var difficulty_rows: Array = []
+	for wave in range(1,121):
+		var baseline := Director.new()
+		baseline.wave = wave
+		var previous_hp := 0.0
+		var previous_damage := 0.0
+		var previous_quota := 0
+		for id in Difficulty.IDS:
+			var tuned := Director.new()
+			tuned.wave = wave
+			tuned.difficulty_id = id
+			if tuned.health_multiplier()<previous_hp or tuned.damage_multiplier()<previous_damage or tuned.quota()<previous_quota or tuned.quota()>180 or tuned.interval()<=0.0:
+				_fail("difficulty scaling monotonicity and caps")
+				return
+			if id=="normal" and (tuned.quota()!=baseline.quota() or not is_equal_approx(tuned.health_multiplier(),Balance.health_scale(wave)) or not tuned.modifier().is_empty()):
+				_fail("normal difficulty baseline unchanged")
+				return
+			if tuned.is_boss_wave() and not tuned.modifier().is_empty():
+				_fail("boss wave cannot stack modifier")
+				return
+			previous_hp = tuned.health_multiplier()
+			previous_damage = tuned.damage_multiplier()
+			previous_quota = tuned.quota()
+			if wave in [1,6,9,12,15,120]:
+				difficulty_rows.append({"wave":wave,"difficulty":id,"health":previous_hp,"damage":previous_damage,"quota":previous_quota,"modifier":tuned.modifier()})
+	print("PASS 0.98.7 difficulty matrix: 360 wave configurations, normal baseline and caps")
 	var economy := []
 	for completed in [0,1,2,5,10,20,40]:
 		economy.append({"completed_waves":completed,"parts":Balance.wave_parts(completed),"boss_bonus_parts":floori(float(completed)/5.0)*3,"tokens":floori(float(completed)/3.0)})
@@ -87,7 +114,7 @@ func _run() -> void:
 		var mod := Weapons.mod_cost(rank)
 		costs["module_max_cash"] += int(mod["cash"])
 		costs["module_max_parts"] += int(mod["parts"])
-	var report := {"model":"60Hz ideal auto-reload DPS; geometric spread estimate, not actual gameplay hit rate; seeded wave sampling","weapon_configurations":configs,"weapons":rows,"waves":waves,"economy":economy,"upgrade_costs":costs}
+	var report := {"model":"60Hz ideal auto-reload DPS; geometric spread estimate, not actual gameplay hit rate; seeded wave sampling","weapon_configurations":configs,"weapons":rows,"waves":waves,"economy":economy,"difficulty":difficulty_rows,"upgrade_costs":costs}
 	DirAccess.make_dir_recursive_absolute("res://build")
 	var file := FileAccess.open("res://build/balance.json",FileAccess.WRITE)
 	if file==null:

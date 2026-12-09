@@ -1,6 +1,7 @@
 extends Control
 const Campaign = preload("res://systems/campaign.gd")
 const Profile = preload("res://systems/profile.gd")
+const Difficulty = preload("res://systems/difficulty.gd")
 const UI = preload("res://systems/ui_theme.gd")
 const Branding = preload("res://systems/branding.gd")
 const Atlas = preload("res://systems/ui_atlas.gd")
@@ -27,6 +28,13 @@ func _ready() -> void:
 	var heading := _label(top,"CAMPANHA / SETORES",28,Color.WHITE)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var data := Profile.read()
+	var picker := OptionButton.new()
+	for id in Difficulty.IDS:
+		picker.add_item(Difficulty.title(id))
+	picker.select(Difficulty.IDS.find(data["difficulty_id"]))
+	picker.custom_minimum_size = Vector2(145,42)
+	picker.tooltip_text = Difficulty.description(data["difficulty_id"])
+	top.add_child(picker)
 	var total := 0
 	for i in range(Campaign.STAGES.size()):
 		total += int(data["campaign_stars_"+str(i)])
@@ -37,7 +45,17 @@ func _ready() -> void:
 	progress.show_percentage = false
 	progress.custom_minimum_size.y = 9
 	page.add_child(progress)
-	_label(page,"Conclua cada capítulo para abrir o próximo. Repita para melhorar seu resultado.",18,Color("#a9b7c5"))
+	var difficulty_note := _label(page,Difficulty.description(data["difficulty_id"]),16,Color("#a9b7c5"))
+	difficulty_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picker.item_selected.connect(func(index: int):
+		var id: String = Difficulty.IDS[index]
+		if Profile.set_difficulty(id)==OK:
+			data["difficulty_id"] = id
+			difficulty_note.text = Difficulty.description(id)
+			picker.tooltip_text = difficulty_note.text
+		else:
+			picker.select(Difficulty.IDS.find(data["difficulty_id"])))
+	_label(page,"Conclua cada capítulo para abrir o próximo. Estrelas gerais preservadas.",18,Color("#a9b7c5"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
