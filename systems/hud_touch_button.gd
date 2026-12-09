@@ -1,4 +1,7 @@
 extends Button
+const Atlas = preload("res://systems/ui_atlas.gd")
+var custom_art: Texture2D
+var custom_art_symbol := ""
 const BUTTON_SKIN = preload("res://assets/art/hud/button.png")
 const SUPPLY_SKIN = preload("res://assets/art/hud/supply_button.svg")
 const AMMO_ICON = preload("res://assets/art/hud/ammo.svg")
@@ -84,7 +87,17 @@ func _draw() -> void:
 		edge.a = 0.4
 	var opacity := lerpf(0.80+0.20*visual_press,0.38,visual_disabled)
 	var supply := symbol in ["buy_ammo","buy_grenade","buy_premium","crates"]
-	draw_texture_rect(SUPPLY_SKIN if supply else BUTTON_SKIN,Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0),false,Color(1,1,1,opacity))
+	if custom_art_symbol!=symbol:
+		custom_art_symbol = symbol
+		var id: String = str({"reload":"hud_reload","grenade":"hud_grenade","knife":"hud_knife","ability":"hud_ability","action":"hud_action","crates":"hud_crates","pause":"hud_pause","previous":"hud_previous","next":"hud_next","buy_grenade":"hud_grenade","buy_ammo":"hud_ammo","buy_premium":"hud_ammo"}.get(symbol,""))
+		custom_art = Atlas.modern(id) if not id.is_empty() else null
+	var box := Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2.0)
+	if custom_art!=null:
+		var scale_ratio := minf(box.size.x/custom_art.get_width(),box.size.y/custom_art.get_height())
+		var drawn_size := custom_art.get_size()*scale_ratio
+		draw_texture_rect(custom_art,Rect2(c-drawn_size*0.5,drawn_size),false,Color(1,1,1,opacity))
+	else:
+		draw_texture_rect(SUPPLY_SKIN if supply else BUTTON_SKIN,box,false,Color(1,1,1,opacity))
 	if visual_press>0.01 and not disabled:
 		draw_arc(c,r-2,0,TAU,40,Color(edge,visual_press),2,true)
 	if selected:
@@ -92,29 +105,30 @@ func _draw() -> void:
 	if progress>0.0:
 		draw_arc(c,r-3,-PI*0.5,-PI*0.5+TAU*clampf(progress,0.0,1.0),48,Color("#b3e7ff"),3,true)
 	var s := r*0.54
-	match symbol:
-		"reload":
-			draw_arc(c,s,0.1,5.5,30,tint,3,true)
-			draw_colored_polygon(PackedVector2Array([c+Vector2(s,-s*0.8),c+Vector2(s*1.05,0),c+Vector2(s*0.4,-s*0.35)]),tint)
-			for x in [-5,5]:
-				draw_line(c+Vector2(x,-5),c+Vector2(x,8),tint,4,true)
-		"grenade","buy_grenade","buy_ammo","buy_premium":
-			var art := AMMO_ICON if symbol in ["buy_ammo","buy_premium"] else GRENADE_ICON
-			draw_texture_rect(art,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,Color("#f7c94d")*tint if symbol=="buy_premium" else tint)
-			if supply:
-				draw_string(ThemeDB.fallback_font,c+Vector2(-5,-s-2),"+",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b5f3ff"))
-		"knife":
-			draw_texture_rect(KNIFE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
-		"ability":
-			draw_polyline(PackedVector2Array([c+Vector2(-s,0),c+Vector2(-s*0.55,0),c+Vector2(-s*0.2,-s),c+Vector2(s*0.15,s),c+Vector2(s*0.5,0),c+Vector2(s,0)]),tint,3,true)
-		"action","crates":
-			draw_texture_rect(MASK_ICON if symbol=="action" else CRATE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
-		"pause":
-			for y in [-7,0,7]:
-				draw_line(c+Vector2(-s,y),c+Vector2(s,y),tint,3,true)
-		"previous","next":
-			var sign_x := -1.0 if symbol=="previous" else 1.0
-			draw_polyline(PackedVector2Array([c+Vector2(-sign_x*s*0.4,-s*0.7),c+Vector2(sign_x*s*0.45,0),c+Vector2(-sign_x*s*0.4,s*0.7)]),tint,5,true)
+	if custom_art==null:
+		match symbol:
+			"reload":
+				draw_arc(c,s,0.1,5.5,30,tint,3,true)
+				draw_colored_polygon(PackedVector2Array([c+Vector2(s,-s*0.8),c+Vector2(s*1.05,0),c+Vector2(s*0.4,-s*0.35)]),tint)
+				for x in [-5,5]:
+					draw_line(c+Vector2(x,-5),c+Vector2(x,8),tint,4,true)
+			"grenade","buy_grenade","buy_ammo","buy_premium":
+				var art := AMMO_ICON if symbol in ["buy_ammo","buy_premium"] else GRENADE_ICON
+				draw_texture_rect(art,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,Color("#f7c94d")*tint if symbol=="buy_premium" else tint)
+				if supply:
+					draw_string(ThemeDB.fallback_font,c+Vector2(-5,-s-2),"+",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#b5f3ff"))
+			"knife":
+				draw_texture_rect(KNIFE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+			"ability":
+				draw_polyline(PackedVector2Array([c+Vector2(-s,0),c+Vector2(-s*0.55,0),c+Vector2(-s*0.2,-s),c+Vector2(s*0.15,s),c+Vector2(s*0.5,0),c+Vector2(s,0)]),tint,3,true)
+			"action","crates":
+				draw_texture_rect(MASK_ICON if symbol=="action" else CRATE_ICON,Rect2(c-Vector2.ONE*s,Vector2.ONE*s*2.0),false,tint)
+			"pause":
+				for y in [-7,0,7]:
+					draw_line(c+Vector2(-s,y),c+Vector2(s,y),tint,3,true)
+			"previous","next":
+				var sign_x := -1.0 if symbol=="previous" else 1.0
+				draw_polyline(PackedVector2Array([c+Vector2(-sign_x*s*0.4,-s*0.7),c+Vector2(sign_x*s*0.45,0),c+Vector2(-sign_x*s*0.4,s*0.7)]),tint,5,true)
 	if counter!="":
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(counter,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x

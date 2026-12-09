@@ -88,7 +88,14 @@ func _refresh() -> void:
 		for skill in Classes.SKILLS:
 			var rank := Classes.rank(data,id,skill)
 			var unlocked := Classes.prerequisites(data,id,skill)
-			_label(col,Classes.skill_name(id,skill),20,spec["color"] if unlocked else UI.MUTED)
+			var skill_row := HBoxContainer.new()
+			col.add_child(skill_row)
+			var skill_index: int = Classes.SKILLS.find(skill)
+			if Atlas.modern("skill_aim")!=null:
+				Atlas.picture(skill_row,["skill_aim","skill_armor","skill_speed","skill_heal"][clampi(skill_index,0,3)],Vector2(38,38))
+			var skill_title := _label(skill_row,Classes.skill_name(id,skill),18,spec["color"] if unlocked else UI.MUTED)
+			skill_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			skill_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var detail := _label(col,Classes.skill_description(id,skill),16,Color("#c1cbd7"))
 			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			if not unlocked:

@@ -1,0 +1,3 @@
+# Modern interface art integration
+
+Approved layout: left rail, central campaign and single-column mission list, right operator and utility panel. Package: `colapso_ui_pack.zip` at repository root. Verified importer extracts 210 PNGs to `assets/art/ui_modern/`. Dynamic text, counters, progress, touch geometry, radar and save state remain runtime code. Full source sheets are preserved separately; no full composite screenshot is used as a button. Catalog includes previous atlas entries plus new named art. Extra weapon/gear/FX icons stay discoverable until real systems exist; not all 210 are active in gameplay. No change in world graphics quality. Do not publish the new art as fully installed before package is uploaded and verified.

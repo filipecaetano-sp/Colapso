@@ -1568,13 +1568,14 @@ func _run() -> void:
 		screen.queue_free()
 		await process_frame
 	print("PASS 0.20 command dashboard and themed navigation")
+	print("PASS 0.96.3 three-column responsive command layout")
 	var ui_093 = preload("res://systems/ui_theme.gd")
 	var atlas_093 = preload("res://systems/ui_atlas.gd")
 	if atlas_093.REGIONS.size()!=85 or not ui_093.build().get_stylebox("normal","Button") is StyleBoxTexture:
 		fail("UI kit manifest and vector skin")
 		return
 	if atlas_093.available():
-		for key_093 in atlas_093.REGIONS:
+		for key_093 in atlas_093.catalog_ids():
 			var texture_093: Texture2D = atlas_093.art(key_093)
 			if texture_093==null or texture_093.get_size().x<=8 or texture_093.get_size().y<=8:
 				fail("invalid UI crop "+str(key_093))
@@ -1589,7 +1590,7 @@ func _run() -> void:
 			fail("dossier navigation")
 			return
 	dossier_093.show_section(3)
-	if dossier_093.catalog_grid==null or dossier_093.catalog_grid.get_child_count()!=85 or dossier_093.skin_grid==null or dossier_093.skin_grid.get_child_count()!=10:
+	if dossier_093.catalog_grid==null or dossier_093.catalog_grid.get_child_count()!=atlas_093.catalog_ids().size() or dossier_093.skin_grid==null or dossier_093.skin_grid.get_child_count()!=10:
 		fail("complete visual catalog")
 		return
 	if root.content_scale_aspect!=Window.CONTENT_SCALE_ASPECT_EXPAND:

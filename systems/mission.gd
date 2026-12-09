@@ -44,6 +44,7 @@ var box_drops: Array[Dictionary] = []
 var collected_boxes: Array[int] = []
 var operator_level := 1
 const UI = preload("res://systems/ui_theme.gd")
+const ModernAtlas = preload("res://systems/ui_atlas.gd")
 const Feedback = preload("res://systems/combat_feedback.gd")
 var feedback_layer
 var objective_panel: PanelContainer
@@ -1963,6 +1964,8 @@ func finish(won: bool) -> void:
 		if banked>0:
 			result_text.text += "\n%d ARAUTO(S) · +%d PEÇAS · +%d XP" % [banked,3*banked,100*banked]
 	action.text = "JOGAR NOVAMENTE"
+	result_text.add_theme_color_override("font_color",Color("#efc17e") if won else Color("#ffaaa3"))
+	UI.primary(action)
 	overlay.show()
 func _build_hud() -> void:
 	var canvas := CanvasLayer.new()
@@ -1979,8 +1982,10 @@ func _build_hud() -> void:
 	# Reference-driven compact HUD. Real live values only.
 	var bar_bg := StyleBoxFlat.new()
 	bar_bg.bg_color = Color("#24272c")
+	bar_bg.set_corner_radius_all(4)
 	var health_fill := StyleBoxFlat.new()
 	health_fill.bg_color = Color("#b33b42")
+	health_fill.set_corner_radius_all(4)
 	var top := PanelContainer.new()
 	player_panel = top
 	canvas.add_child(top)
@@ -1990,7 +1995,7 @@ func _build_hud() -> void:
 	var col := VBoxContainer.new()
 	top.add_child(col)
 	col.add_theme_constant_override("separation",2)
-	health_label = _hud_icon_label(col,HEALTH_ICON,"",16,Color("#eeeeea"))
+	health_label = _hud_icon_label(col,ModernAtlas.modern_or("hud_health",HEALTH_ICON),"",16,Color("#eeeeea"))
 	health_bar = ProgressBar.new()
 	health_bar.max_value = 100
 	health_bar.show_percentage = false
@@ -1998,12 +2003,12 @@ func _build_hud() -> void:
 	health_bar.add_theme_stylebox_override("fill",health_fill)
 	health_bar.add_theme_stylebox_override("background",bar_bg)
 	col.add_child(health_bar)
-	hud_vest = _hud_icon_label(col,VEST_ICON,"",14,Color("#a6dafa"))
+	hud_vest = _hud_icon_label(col,ModernAtlas.modern_or("hud_shield",VEST_ICON),"",14,Color("#a6dafa"))
 	gear_label = _hud_label(col,"",12,Color("#a6c5dc"))
 	hud_time = _hud_label(col,"00:00",22,Color.WHITE)
 	stats = _hud_label(col,"",13,Color("#c1c1be"))
 	objective_panel = PanelContainer.new()
-	objective_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.035,0.038,0.48),Color(0.55,0.20,0.21,0.7),5.0))
+	objective_panel.add_theme_stylebox_override("panel",UI.frame(Color(0.04,0.05,0.06,0.72),Color(0.52,0.42,0.31,0.8),5.0))
 	canvas.add_child(objective_panel)
 	objective_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	objective_panel.offset_left = -260
@@ -2034,13 +2039,13 @@ func _build_hud() -> void:
 	resources.offset_right = -75
 	resources.offset_top = 12
 	var resource_frame := PanelContainer.new()
-	resource_frame.add_theme_stylebox_override("panel",_hud_frame(STATUS_FRAME,8))
+	resource_frame.add_theme_stylebox_override("panel",UI.skin("panel",8.0))
 	resources.add_child(resource_frame)
 	var resource_col := VBoxContainer.new()
 	resource_col.add_theme_constant_override("separation",2)
 	resource_frame.add_child(resource_col)
-	hud_cash = _hud_icon_label(resource_col,CASH_ICON,"",21,Color("#e6e6df"))
-	hud_boxes = _hud_icon_label(resource_col,CRATE_ICON,"",13,Color("#5cdbef"))
+	hud_cash = _hud_icon_label(resource_col,ModernAtlas.modern_or("currency_credit",CASH_ICON),"",21,Color("#e6e6df"))
+	hud_boxes = _hud_icon_label(resource_col,ModernAtlas.modern_or("crate_basic",CRATE_ICON),"",13,Color("#5cdbef"))
 	hud_cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hud_boxes.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_ignore_hud_input(resources)
@@ -2062,7 +2067,7 @@ func _build_hud() -> void:
 	boss_panel.add_child(boss_health)
 	boss_panel.hide()
 	weapon_panel = PanelContainer.new()
-	weapon_panel.add_theme_stylebox_override("panel",_hud_frame(WEAPON_FRAME,8))
+	weapon_panel.add_theme_stylebox_override("panel",UI.skin("panel",8.0))
 	canvas.add_child(weapon_panel)
 	weapon_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	weapon_panel.offset_left = -116

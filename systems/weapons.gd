@@ -1,4 +1,5 @@
 extends RefCounted
+const ModernAtlas = preload("res://systems/ui_atlas.gd")
 const DATA = [
 	{"name":"Pistola","damage":26.0,"capacity":12,"interval":0.28,"reload":1.15,"range":650.0,"pellets":1,"spread":0.035,"reserve":96,"sound":"pistol","impact_force":155.0,"recoil":3.8,"kick":14.0,"muzzle":32.0,"trace_width":1.6,"pose":"handgun","preview":"pistol","reload_sound":"reload","family":0},
 	{"name":"Submetralhadora","damage":15.0,"capacity":30,"interval":0.09,"reload":1.65,"range":540.0,"pellets":1,"spread":0.11,"reserve":180,"sound":"smg","impact_force":95.0,"recoil":2.6,"kick":9.0,"muzzle":38.0,"trace_width":1.3,"pose":"rifle","preview":"smg","reload_sound":"reload_smg","family":1},
@@ -15,6 +16,9 @@ const FALLBACK_PREVIEWS := [preload("res://assets/art/pistol.svg"),preload("res:
 static func preview_texture(index: int) -> Texture2D:
 	var spec: Dictionary = DATA[clampi(index,0,DATA.size()-1)]
 	var id := str(spec["preview"])
+	var modern := ModernAtlas.modern("weapon_"+("pulse" if id=="rail" else id))
+	if modern!=null:
+		return modern
 	if ORIGINAL_PREVIEWS.has(id):
 		return ORIGINAL_PREVIEWS[id]
 	var path := "res://assets/art/generated/preview_%s.png" % id

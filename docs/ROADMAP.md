@@ -654,3 +654,9 @@ A 0.46.0 foi aprovada na build #101 (136.423.858 bytes), mas o teste manual rela
 
 ## 0.96.2 — reparo do script de diagnóstico
 - Run 48187773142 falhou na análise sintática do próprio teste, não no código da hitbox: `raw_hit` usava inferência sobre uma referência de cena dinâmica. Tipado explicitamente como Dictionary. Monster preflight 48187773256 aprovado. Os 92 marcadores de sucesso exigidos no workflow continuam presentes no teste. Nenhum teste removido ou ignorado; novo build necessário.
+
+
+## 0.96.3 — interface aprovada, primeira integração
+- Layout com trilho de navegação à esquerda, campanha/missões em coluna central, operador/recursos/ações/utilitários à direita. Novos estados de controles e painéis arredondados, sem textos rasterizados. Mantidos seis modos, perfil, progresso, qualidade gráfica e lógica twin-stick.
+- Registry modern com prioridade a PNGs individuais, fallback para atlas/skins anteriores. Arte conectada ao menu, HUD, controles, arsenal, equipamento, oficina, treinamento, depósito, lobby e catálogo; mapa continua mostrando marcadores reais, não radar ilustrativo. Armas futuras, drones, minas, efeitos estáticos e mockups com valores gravados ficam no catálogo; não ativar recursos fictícios nem substituir animações funcionais por imagens estáticas.
+- Pacote externo colapso_ui_pack.zip preparado com 210 recortes nativos e manifesto de 13 fontes. GitHub connector não transfere os arquivos PNG do ambiente local; envio do ZIP à raiz do repositório ainda necessário. CI valida SHA-256 do ZIP, cada PNG, resolução, canal alfa e nomes permitidos antes de importar. Sem ZIP mantém fallback; não declarar integração binária concluída. Fontes completas preservadas separadamente. Build e inspeção visual Android pendentes.

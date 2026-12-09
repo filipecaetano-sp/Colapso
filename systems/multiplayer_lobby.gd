@@ -2,6 +2,7 @@ extends Control
 # Local/direct ENet transport prototype. This scene never starts offline gameplay
 # with a live peer, and never writes campaign or economy data.
 const UI = preload("res://systems/ui_theme.gd")
+const Atlas = preload("res://systems/ui_atlas.gd")
 const Branding = preload("res://systems/branding.gd")
 const PORT := 24560
 const MAX_PLAYERS := 4
@@ -44,6 +45,9 @@ func _ready() -> void:
 	rows.add_child(actions)
 	host_button = _button(actions,"CRIAR LOBBY LAN",_host)
 	join_button = _button(actions,"ENTRAR POR IP",_join)
+	Atlas.icon(host_button,"radio",26)
+	Atlas.icon(join_button,"icon_vip",26)
+	UI.primary(host_button)
 	roster = Label.new()
 	roster.custom_minimum_size.y = 120
 	rows.add_child(roster)
@@ -55,6 +59,8 @@ func _ready() -> void:
 	rows.add_child(commands)
 	ready_button = _button(commands,"ALTERAR PRONTO",_toggle_ready)
 	leave_button = _button(commands,"DESCONECTAR",_disconnect)
+	Atlas.icon(ready_button,"icon_confirm",24)
+	Atlas.icon(leave_button,"icon_exit",24)
 	_button(commands,"VOLTAR",_back)
 	multiplayer.peer_connected.connect(_peer_joined)
 	multiplayer.peer_disconnected.connect(_peer_left)

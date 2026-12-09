@@ -101,7 +101,14 @@ func _refresh() -> void:
 		col.custom_minimum_size.x = 290
 		col.add_theme_constant_override("separation",13)
 		panel.add_child(col)
-		_label(col,str(mod["name"]),23,Color("#d6e1e9"))
+		var mod_row := HBoxContainer.new()
+		col.add_child(mod_row)
+		if Atlas.modern("mod_chip")!=null:
+			var mod_icon: String = str({"stability":"skill_aim","loader":"skill_ammo","power":"mod_chip","fire":"skill_fire","frost":"skill_frost"}.get(id,"mod_chip"))
+			Atlas.picture(mod_row,mod_icon,Vector2(52,52))
+		var mod_title := _label(mod_row,str(mod["name"]),20,Color("#d6e1e9"))
+		mod_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mod_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var desc := _label(col,str(mod["description"]),18,Color("#aebcc8"))
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_label(col,"NÍVEL %d/%d" % [rank,Weapons.MOD_MAX],19,Color("#cbbd92"))

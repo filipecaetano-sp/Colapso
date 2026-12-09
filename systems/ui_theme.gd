@@ -1,7 +1,7 @@
 extends RefCounted
-const INK := Color("#10151b")
-const SURFACE := Color("#202830")
-const EDGE := Color("#4e5b65")
+const INK := Color("#0d1116")
+const SURFACE := Color("#151b21")
+const EDGE := Color("#3e4952")
 const TEXT := Color("#e3e7e6")
 const MUTED := Color("#a9b6bf")
 const ALERT := Color("#b64d44")
@@ -12,8 +12,13 @@ const Atlas = preload("res://systems/ui_atlas.gd")
 static func skin(id: String,padding: float=9.0) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = load(KIT+id+".svg") as Texture2D
+	# The approved orange primary asset is an isolated, text-free image.
+	# Rounded neutral controls retain nine-slice vector geometry.
+	if id=="primary_normal":
+		style.texture = Atlas.modern_or(id,style.texture)
+	var tex_size := style.texture.get_size()
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
-		style.set_texture_margin(side,24.0 if side==SIDE_LEFT or side==SIDE_RIGHT else 14.0)
+		style.set_texture_margin(side,minf(24.0,tex_size.x*0.20) if side==SIDE_LEFT or side==SIDE_RIGHT else minf(14.0,tex_size.y*0.24))
 		style.set_content_margin(side,padding)
 	return style
 static func frame(fill: Color=SURFACE,edge: Color=EDGE,padding: float=12.0) -> StyleBoxFlat:
@@ -21,8 +26,8 @@ static func frame(fill: Color=SURFACE,edge: Color=EDGE,padding: float=12.0) -> S
 	style.bg_color = fill
 	style.border_color = edge
 	style.set_border_width_all(1)
-	style.border_width_bottom = 3
-	style.set_corner_radius_all(3)
+	style.border_width_bottom = 1
+	style.set_corner_radius_all(9)
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		style.set_content_margin(side,padding)
 	return style
@@ -43,6 +48,15 @@ static func build() -> Theme:
 	focus.set_border_width_all(2)
 	theme.set_stylebox("focus","Button",focus)
 	theme.set_stylebox("panel","PanelContainer",skin("panel",12.0))
+	theme.set_stylebox("panel","PopupPanel",skin("panel",12.0))
+	theme.set_stylebox("normal","LineEdit",skin("button_normal",10.0))
+	theme.set_stylebox("focus","LineEdit",focus)
+	for state in ["normal","hover","pressed","disabled"]:
+		theme.set_stylebox(state,"OptionButton",skin("button_"+state,9.0))
+	for pair in [["checked","checkbox_on"],["unchecked","checkbox_off"]]:
+		var check := Atlas.modern(str(pair[1]))
+		if check!=null:
+			theme.set_icon(str(pair[0]),"CheckBox",check)
 	theme.set_stylebox("background","ProgressBar",skin("progress_bg",0.0))
 	theme.set_stylebox("fill","ProgressBar",skin("progress_fill",0.0))
 	return theme

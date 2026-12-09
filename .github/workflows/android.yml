@@ -11,6 +11,7 @@ on:
       - 'assets/**'
       - 'shaders/**'
       - 'tools/**'
+      - 'colapso_ui_pack.zip'
   workflow_dispatch:
 permissions:
   contents: write
@@ -167,6 +168,7 @@ jobs:
           grep -F 'PASS 0.95.5 all 352 guarded directional frame bounds preserve alpha' /tmp/godot-sprite-bounds.log
           /usr/bin/python3 .github/validation/prepare_operator.py assets/art/operator01/a_wide_high_resolution_game_asset_sprite_sheet_on.png assets/art/operator_runtime/operator.png | tee /tmp/operator-runtime.log
           sha256sum assets/art/operator_runtime/operator.png > /tmp/operator-atlas.sha256
+          /usr/bin/python3 -u tools/import_modern_ui.py
           /usr/bin/python3 -u tools/verify_ui_kit.py | tee /tmp/godot-ui-kit.log
           grep -F "PASS 0.93 UI manifest and vector skins" /tmp/godot-ui-kit.log
           grep -F "PASS 0.93 approved UI atlas 85 nonoverlapping regions" /tmp/godot-ui-kit.log
@@ -204,6 +206,7 @@ jobs:
           grep -F "PASS 0.18 mastery, elemental modules, regeneration and resistance" /tmp/godot-slice.log
           grep -F "PASS 0.19 campaign progression, rewards and chapter routes" /tmp/godot-slice.log
           grep -F "PASS 0.20 command dashboard and themed navigation" /tmp/godot-slice.log
+          grep -F "PASS 0.96.3 three-column responsive command layout" /tmp/godot-slice.log
           grep -F "PASS 0.93 shared UI skins, atlas regions and offline dossier" /tmp/godot-slice.log
           grep -F "PASS 0.94 complete asset catalog and expanded display" /tmp/godot-slice.log
           grep -F "PASS 0.21 contextual HUD, feedback and bounded blast effects" /tmp/godot-slice.log

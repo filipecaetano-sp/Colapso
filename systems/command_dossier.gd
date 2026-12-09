@@ -144,11 +144,11 @@ func _catalog_tile(grid: GridContainer,id: String,texture: Texture2D) -> void:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _build_catalog() -> void:
-	label(list,"BIBLIOTECA DE ARTE · %d RECORTES" % Atlas.REGIONS.size(),24,UI.GOLD)
+	label(list,"BIBLIOTECA DE ARTE · %d RECORTES" % Atlas.catalog_ids().size(),24,UI.GOLD)
 	var explanation := label(list,"Acervo de interface atual e conceitos reservados. A arte não representa desbloqueio, item comprável ou recurso jogável.",16,UI.MUTED)
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	catalog_grid = _catalog_grid()
-	for id in Atlas.REGIONS:
+	for id in Atlas.catalog_ids():
 		_catalog_tile(catalog_grid,str(id),Atlas.art(str(id)))
 	label(list,"ESTILOS VETORIAIS · %d" % SKINS.size(),24,UI.GOLD)
 	skin_grid = _catalog_grid()

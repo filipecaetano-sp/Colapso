@@ -1,4 +1,6 @@
 extends Control
+const Atlas = preload("res://systems/ui_atlas.gd")
+var frame_art: Texture2D
 const RADAR_SKIN = preload("res://assets/art/hud/stick.png")
 var level
 var player
@@ -14,6 +16,7 @@ var mission
 var tick := 0.0
 const WORLD_RADIUS := 760.0
 func _ready() -> void:
+	frame_art = Atlas.modern_or("hud_stick",RADAR_SKIN)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(174,174)
 func update_map(delta: float,sector: int,complete: bool) -> void:
@@ -51,10 +54,10 @@ func _draw() -> void:
 		return
 	var c := size*0.5
 	var r := minf(size.x,size.y)*0.5-8
-	draw_texture_rect(RADAR_SKIN,Rect2(c-Vector2.ONE*(r+5),Vector2.ONE*(r+5)*2.0),false,Color(1,1,1,0.79))
-	draw_circle(c,r-5,Color(0.09,0.015,0.023,0.78),true,-1,true)
+	draw_texture_rect(frame_art if frame_art!=null else RADAR_SKIN,Rect2(c-Vector2.ONE*(r+5),Vector2.ONE*(r+5)*2.0),false,Color(1,1,1,0.79))
+	draw_circle(c,r-5,Color(0.025,0.035,0.04,0.86),true,-1,true)
 	for fraction in [0.33,0.66,1.0]:
-		draw_arc(c,r*fraction,0,TAU,64,Color(0.9,0.22,0.25,0.24),1,true)
+		draw_arc(c,r*fraction,0,TAU,64,Color(0.88,0.61,0.32,0.24),1,true)
 	# Broad phase only: the exact circle clipping below remains authoritative.
 	var radar_bounds := Rect2(player.position-Vector2.ONE*WORLD_RADIUS,Vector2.ONE*WORLD_RADIUS*2.0)
 	for wall in level.walls:
@@ -63,7 +66,7 @@ func _draw() -> void:
 			continue
 		var corners := [rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
 		for i in range(4):
-			_line(_project(corners[i],r),_project(corners[(i+1)%4],r),r-3,Color("#85373c"))
+			_line(_project(corners[i],r),_project(corners[(i+1)%4],r),r-3,Color("#69747b"))
 	for wall in level.angled_walls:
 		var a: Vector2 = wall["a"]
 		var b: Vector2 = wall["b"]
@@ -83,7 +86,7 @@ func _draw() -> void:
 	if is_instance_valid(boss) and not boss.dead:
 		_marker(boss.position,r,Color("#ff985e"),5.0,true)
 	draw_colored_polygon(PackedVector2Array([c+player.facing*9,c+player.facing.rotated(2.45)*6,c+player.facing.rotated(-2.45)*6]),Color("#f5f5e8"))
-	draw_arc(c,r,0,TAU,64,Color("#dc5b5f"),2,true)
+	draw_arc(c,r,0,TAU,64,Color("#d69355"),2,true)
 	var life := clampf(player.health/100.0,0.0,1.0)
 	for i in range(20):
 		var start := PI*0.66+float(i)*PI*1.08/20.0

@@ -3,6 +3,9 @@ const RADIUS := 66.0
 const VISUAL_RADIUS := 95.0
 const STICK_SKIN = preload("res://assets/art/hud/stick.png")
 const THUMB_SKIN = preload("res://assets/art/hud/thumb.png")
+const Atlas = preload("res://systems/ui_atlas.gd")
+var stick_art: Texture2D
+var thumb_art: Texture2D
 const DEADZONE := 0.075
 const FIRE_ON := 0.72
 const FIRE_OFF := 0.60
@@ -36,6 +39,8 @@ func _process(delta: float) -> void:
 	if old_move!=display_movement or old_aim!=display_aim:
 		queue_redraw()
 func _ready() -> void:
+	stick_art = Atlas.modern_or("hud_stick",STICK_SKIN)
+	thumb_art = Atlas.modern_or("hud_thumb",THUMB_SKIN)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func _notification(what: int) -> void:
@@ -116,9 +121,9 @@ func _draw() -> void:
 		var origin: Vector2 = (left_origin if side==0 else right_origin) if active else stick_center(side)
 		var offset: Vector2 = (display_movement if side==0 else display_aim)*RADIUS
 		var radius := VISUAL_RADIUS
-		draw_texture_rect(STICK_SKIN,Rect2(origin-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false,Color(1,1,1,0.86 if active else 0.66))
+		draw_texture_rect(stick_art if stick_art!=null else STICK_SKIN,Rect2(origin-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false,Color(1,1,1,0.86 if active else 0.66))
 		var thumb := origin+offset
-		draw_texture_rect(THUMB_SKIN,Rect2(thumb-Vector2.ONE*35,Vector2.ONE*70),false,Color(1,1,1,0.98 if active else 0.85))
+		draw_texture_rect(thumb_art if thumb_art!=null else THUMB_SKIN,Rect2(thumb-Vector2.ONE*35,Vector2.ONE*70),false,Color(1,1,1,0.98 if active else 0.85))
 		if side==1:
 			draw_arc(origin,RADIUS*FIRE_ON,0,TAU,48,Color(1.0,0.40,0.30,0.85) if aiming else Color(0.78,0.83,0.85,0.44),2.0,true)
 			draw_arc(thumb,15.0,0,TAU,32,Color(0.9,0.92,0.92,0.8),1.5,true)

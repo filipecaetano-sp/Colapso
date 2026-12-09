@@ -143,7 +143,7 @@ func _refresh() -> void:
 		var card := _panel(equipment)
 		var row := HBoxContainer.new()
 		card.add_child(row)
-		_icon(row,ARMOR_ICONS[i],Vector2(72,70))
+		_icon(row,Atlas.modern_or(["armor_helmet","armor_vest","armor_boots","armor_gloves","armor_pants"][i],ARMOR_ICONS[i]),Vector2(72,70))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)

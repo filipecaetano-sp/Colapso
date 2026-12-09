@@ -91,11 +91,48 @@ const REGIONS := {
 	"future_season": Rect2(1380,1842,119,96)
 }
 static var _regions: Dictionary = {}
+const MODERN_PATH := "res://assets/art/ui_modern/"
+static var _modern: Dictionary = {}
+static var _catalog_ids: Array[String] = []
+static var _modern_checked: bool = false
 
 static func available() -> bool:
 	return ResourceLoader.exists(PATH,"Texture2D")
 
+# Load only requested crops, never complete source sheets. All old assets
+# remain an offline-safe fallback until the separately verified pack exists.
+static func modern(id: String) -> Texture2D:
+	if _modern.has(id):
+		return _modern[id] as Texture2D
+	var path := MODERN_PATH+id+".png"
+	var result: Texture2D = null
+	if ResourceLoader.exists(path,"Texture2D"):
+		result = ResourceLoader.load(path,"Texture2D") as Texture2D
+	_modern[id] = result
+	return result
+
+static func modern_or(id: String,fallback: Texture2D) -> Texture2D:
+	var texture := modern(id)
+	return texture if texture!=null else fallback
+
+static func catalog_ids() -> Array[String]:
+	if not _modern_checked:
+		_modern_checked = true
+		for id in REGIONS:
+			_catalog_ids.append(str(id))
+		if FileAccess.file_exists(MODERN_PATH+"manifest.json"):
+			var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(MODERN_PATH+"manifest.json"))
+			if raw is Dictionary and raw.get("assets") is Dictionary:
+				for id in raw["assets"]:
+					if not _catalog_ids.has(str(id)):
+						_catalog_ids.append(str(id))
+		_catalog_ids.sort()
+	return _catalog_ids.duplicate()
+
 static func art(id: String) -> Texture2D:
+	var new_texture := modern(id)
+	if new_texture!=null:
+		return new_texture
 	if not REGIONS.has(id) or not available():
 		return null
 	if _regions.has(id):
