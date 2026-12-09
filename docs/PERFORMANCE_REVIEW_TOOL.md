@@ -1,0 +1,4 @@
+# Performance review tool
+Run the adjacent performance_review.mjs with the two renderer isolation JSON files from the GitHub Actions artifact. No dependencies beyond Node.js. Run with --self-test to exercise the decision rules. It uses the mean of the two bracketing reference frames, checks baseline drift, mean gain and p95, candidate activation and sampled visual differences. A candidate is never an automatic production approval. Hardware validation and actual visual review remain mandatory.
+Tested the review functions with nine synthetic cases and both actual 0.96.6 renderer reports extracted from job 148194136981. The ground-culling timing was inconclusive in both renderers despite reducing 97 submitted candidates to 43. Diagnostic hidden-layer tests are never classified as deployable optimizations.
+The 0.96.8 workflow was running and 0.96.9 queued when this was added. This docs-only change does not trigger the existing Android workflow and preserves both runs.
