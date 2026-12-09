@@ -1,0 +1,49 @@
+# COLAPSO — Roadmap oficial do recomeço (2026-12-09)
+
+## Decisões irrevogáveis para a primeira versão
+- Nome COLAPSO. Recomeço do zero após a limpeza da main. Não reutilizar nenhum código, asset, mapa, sistema, arquivo ou save legado. Não copiar conteúdo proprietário de SAS Zombie Assault 4.
+- Referência de experiência: SAS 4, twin-stick top-down militar. Identidade original terrestre, sombria, semirrealista, pós-apocalíptica.
+- Godot 4.6, GDScript, física 2D, arte 2.5D pré-renderizada em Blender, câmera ortográfica superior inclinada. Projeção e escala únicas para cenário, atores, colisão, sombras e pivôs. Testar OpenGL Compatibility e Mobile Vulkan na mesma cena antes de alterar o padrão.
+- Android horizontal, tela cheia e áreas seguras; offline; sem anúncios, compras, login ou multiplayer na primeira versão.
+- Usuário só dispõe de celular e ChatGPT Plus; não exigir modelagem, programação, recortes ou operação de editor. Desenvolvimento, testes, produção artística automatizada e publicação via GitHub Actions, dentro das cotas gratuitas disponíveis. Não prometer qualidade AAA nem FPS sem medir.
+- Qualidade acima de quantidade. Um mapa aprovado antes de qualquer expansão. Nenhum avanço de escopo para esconder problemas de arte, controles, física ou desempenho.
+- APK Gradle, assinatura consistente, validação de manifesto, instalação e abertura obrigatórias. ID novo com armazenamento separado do legado. Guardar fontes e proveniência de arte/áudio. Não publicar candidatos como se fossem aprovados.
+- Meta de 60 FPS (16,67 ms), teste com 64–100 inimigos quando existirem e estabilidade térmica de 30 minutos no dispositivo; metas condicionadas às medições.
+
+## História
+O Projeto Gênesis desenvolvia armas biológicas. O agente fictício GEN-X escapou e provocou o Grande Colapso. A Divisão Ômega investiga a origem da catástrofe, resgata sobreviventes e encontra evidências da Diretoria Atlas. Slogan: O mundo caiu. A missão continua. Primeira campanha Protocolo Zero.
+
+## Primeira missão: Quarentena
+Um hospital urbano após o Colapso. Chegar ao estacionamento; investigar recepção e corredores; restabelecer energia de emergência; encontrar pesquisador; recuperar documentos; enfrentar horda durante fuga; derrotar chefe e extrair. Recepção, estacionamento/ambulâncias, enfermarias, centro cirúrgico, laboratório, farmácia e saída de emergência. Arquitetura autoral interligada, caminhos alternativos, distribuição variável de eventos e loot sem salas aleatórias genéricas.
+
+Escopo da primeira versão jogável: 1 operador; faca, pistola, fuzil e espingarda; 3 infectados com silhuetas, animações e comportamentos distintos; 1 chefe; granada, barris, portas, caixas, objetos destrutíveis; munição, dinheiro, vida e armas. Missão de 8–15 minutos como alvo. Menu, pausa, carregamento, HUD twin-stick, recarga, granadas, troca, interação, configurações e resultado. Sem multiplayer.
+
+## Sequência e gates
+| Etapa | Entrega | Critério de aprovação |
+|---|---|---|
+| 00 | Limpeza integral | Concluído: 341 arquivos removidos, árvore vazia no commit 819be4f |
+| 01 | Fundação Godot | 0.0.1: projeto novo, importação sem erros e Gradle reproduzível; CI pendente |
+| 02 | Pipeline artístico | 0.0.1: script de renderização original, projeção e manifesto espacial; revisão visual pendente |
+| 03 | Protótipo de ambiente | 0.0.1: recepção experimental com colisões; revisar captura e APK |
+| 04 | Personagem, câmera e movimentação | Primeiro movimento/mira no laboratório; refinar após teste físico |
+| 05 | Animações direcionais | 8 direções, respiração, passos, corrida, strafe, marcha ré, disparo, recarga, faca, reação, queda/morte; sem saltos de pivô ou escala |
+| 06 | Física e interação | Formas coerentes, massa/atrito/impulso, portas, caixas e cobertura; testes de cantos e obstáculos |
+| 07 | Combate | Quatro armas, cadências, munição, recarga, dispersão, recuo, impacto, hitscan/projéteis, sem atravessar cobertura |
+| 08 | IA dos infectados | Três famílias realmente distintas, navegação, ataques, antecipação, hordas sem spawn visível injusto, chefe |
+| 09 | Hospital completo | Layout autoral, salas interligadas, rotas e objetivos, materiais/props específicos |
+| 10 | Iluminação e materiais | Bake consistente, luzes interativas, sombras de contato, oclusão, sem excesso de escurecimento |
+| 11 | Áudio e ambiente | Foley licenciado/original, espacialização, variações de armas, ambiência contextual |
+| 12 | UI/UX definitiva | HUD discreto, controles configuráveis, áreas seguras, telas de menu/pausa/resultado, multi-touch |
+| 13 | Quarentena jogável | Sequência completa com vitória, derrota, reinício, narrativa integrada e recompensas |
+| 14 | Otimização Android | Perfil CPU/GPU, memória, carregamento, 30 min térmico, 60 FPS alvo, comparar renderizadores |
+| 15 | Aprovação do usuário | APK instalado no celular, combate, exploração e aparência satisfatórios |
+| 16 | Expansão | Somente depois da aprovação: novos mapas, classes, progressão, multiplayer |
+
+## Padrão artístico e físico
+Modelos originais com materiais, bevels, iluminação e escala compartilhados; renderização ortográfica em oito direções inicialmente; separar chão, objetos, oclusores e atores em futuras etapas. A 0.0.1 usa cenário estático completo como prova de perspectiva, sem oclusão dinâmica, e poses estáticas de operador; não tratar como arte definitiva. Refinar modelo articulado, animações, atlas, pivôs e sombreamento antes de produzir os demais mapas. O manifesto espacial deve ser gerado da mesma geometria que o render, sem colisões invisíveis arbitrárias. Usar física localizada para grandes hordas.
+
+## Referências técnicas
+Godot 4.6: https://docs.godotengine.org/en/4.6/tutorials/editor/command_line_tutorial.html
+Godot Gradle: https://docs.godotengine.org/en/stable/tutorials/export/android_gradle_build.html
+Blender background: https://docs.blender.org/manual/en/4.0/advanced/command_line/arguments.html
+Nenhum arquivo de jogos terceiros utilizado.

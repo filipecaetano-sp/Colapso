@@ -1,0 +1,7 @@
+.godot/
+android/
+build/
+art/generated/
+*.keystore
+*.blend1
+__pycache__/

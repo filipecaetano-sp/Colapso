@@ -1,0 +1,24 @@
+"""Static verification of Gradle output, including launcher alias and unique providers."""
+import re, subprocess, sys, zipfile
+from pathlib import Path
+apk=Path(sys.argv[1])
+aapt=sys.argv[2]
+assert apk.is_file() and apk.stat().st_size>1_000_000
+badging=subprocess.check_output([aapt,"dump","badging",str(apk)],text=True)
+assert "name='com.filipecaetano.colapso.rebuild' versionCode='1' versionName='0.0.1'" in badging
+assert "sdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging
+manifest=subprocess.check_output([aapt,"dump","xmltree",str(apk),"AndroidManifest.xml"],text=True)
+assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest
+authorities=re.findall(r'android:authorities[^=]*="([^"]+)"',manifest)
+assert len(authorities)==len(set(authorities)),authorities
+assert "com.filipecaetano.colapso.rebuild.fileprovider" in authorities
+with zipfile.ZipFile(apk) as z:
+    assert z.testzip() is None
+    names=set(z.namelist())
+    assert len(names)==len(z.namelist())
+    for abi in ("arm64-v8a","x86_64"):
+        assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") and "godot" in n for n in names),abi
+    assert any("reception" in n and n.endswith(".ctex") for n in names), "missing rendered environment"
+    assert all(any(f"operator_{i}.png" in n and n.endswith(".ctex") for n in names) for i in range(8)), "missing operator textures"
+    assert "assets/art/generated/reception.json" in names
+print("PASS Android package, CRC, unique provider authorities, launcher, native ABIs and generated art")
