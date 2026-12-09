@@ -31,6 +31,7 @@ var snapshot_seq := 0
 var last_snapshot_seq := -1
 var room_active := false
 var ready_cooldown: Dictionary = {}
+var mission_picker: OptionButton
 
 func _ready() -> void:
 	theme = UI.build()
@@ -50,13 +51,18 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",26)
 	rows.add_child(heading)
 	var description := Label.new()
-	description.text = "LAN · até 4 participantes · mesma versão do jogo\nArena cooperativa experimental · 3 ondas · sem recompensas persistentes."
+	description.text = "LAN · até 4 participantes · mesma versão do jogo\nMissões cooperativas experimentais · sem recompensas persistentes."
 	rows.add_child(description)
 	address = LineEdit.new()
 	address.placeholder_text = "IP do anfitrião (mesma rede Wi-Fi)"
 	address.max_length = 253
 	address.custom_minimum_size.y = 48
 	rows.add_child(address)
+	mission_picker = OptionButton.new()
+	mission_picker.add_item("SOBREVIVÊNCIA · 3 ONDAS")
+	mission_picker.add_item("OPERAÇÃO SINAL · DEFESA E EXTRAÇÃO")
+	mission_picker.custom_minimum_size.y = 48
+	rows.add_child(mission_picker)
 	var actions := HBoxContainer.new()
 	rows.add_child(actions)
 	host_button = _button(actions,"CRIAR LOBBY LAN",_host)
@@ -224,6 +230,7 @@ func _refresh(message: String) -> void:
 	ready_button.disabled = peer == null or connecting or not members.has(multiplayer.get_unique_id())
 	leave_button.disabled = peer == null
 	start_button.disabled = not _can_start()
+	mission_picker.disabled = peer!=null and (not multiplayer.is_server() or room_active)
 
 func _can_start() -> bool:
 	if peer==null or not multiplayer.is_server() or room_active or members.size()<2 or not pending.is_empty():
@@ -238,7 +245,7 @@ func _start_room() -> void:
 		return
 	session_id += 1
 	peer.refuse_new_connections = true
-	net_state.reset(members.keys())
+	net_state.reset(members.keys(),NetState.Combat.MODES[mission_picker.selected])
 	_enter_room(session_id,net_state.snapshot())
 	room.apply_combat(net_state.combat.snapshot())
 	_begin_room.rpc(session_id,net_state.snapshot(),net_state.combat.snapshot())
@@ -297,10 +304,10 @@ func _clear_room() -> void:
 		lobby_view.show()
 
 @rpc("any_peer","call_remote","unreliable_ordered")
-func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool) -> void:
+func _input_packet(generation: int,number: int,direction: Vector2,aim: Vector2,fire: bool,reload: bool,interact: bool) -> void:
 	if not room_active or not multiplayer.is_server() or generation!=session_id:
 		return
-	net_state.accept(multiplayer.get_remote_sender_id(),number,direction,aim,fire,reload)
+	net_state.accept(multiplayer.get_remote_sender_id(),number,direction,aim,fire,reload,interact)
 
 @rpc("authority","call_remote","unreliable_ordered")
 func _state_packet(generation: int,number: int,snapshot: Dictionary,combat_snapshot: Dictionary) -> void:
@@ -329,10 +336,11 @@ func _physics_process(delta: float) -> void:
 		var aim: Vector2 = room.aim_direction()
 		var fire: bool = room.firing()
 		var reload: bool = room.take_reload()
+		var interact: bool = room.interacting()
 		if multiplayer.is_server():
-			net_state.accept(1,sequence,direction,aim,fire,reload)
+			net_state.accept(1,sequence,direction,aim,fire,reload,interact)
 		else:
-			_input_packet.rpc_id(1,session_id,sequence,direction,aim,fire,reload)
+			_input_packet.rpc_id(1,session_id,sequence,direction,aim,fire,reload,interact)
 	if multiplayer.is_server():
 		net_state.step(delta)
 		snapshot_clock += delta

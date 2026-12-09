@@ -9,6 +9,8 @@ var enemy_art: Dictionary = {}
 var shot_seen: Dictionary = {}
 var traces: Dictionary = {}
 var reload_queued := false
+var interact_button: Button
+var objective_label: Label
 var arena_origin := Vector2.ZERO
 var arena_scale := 1.0
 signal leave_requested
@@ -40,11 +42,24 @@ func _ready() -> void:
 	reload_button.custom_minimum_size = Vector2(155,48)
 	header.add_child(reload_button)
 	reload_button.pressed.connect(func(): reload_queued = true)
+	interact_button = Button.new()
+	interact_button.text = "REANIMAR"
+	interact_button.custom_minimum_size = Vector2(145,48)
+	header.add_child(interact_button)
 	leave = Button.new()
 	leave.text = "ENCERRAR SALA" if local_id==1 else "SAIR"
 	leave.custom_minimum_size = Vector2(170,48)
 	header.add_child(leave)
 	leave.pressed.connect(func(): leave_requested.emit())
+	objective_label = Label.new()
+	objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective_label.add_theme_font_size_override("font_size",18)
+	add_child(objective_label)
+	objective_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	objective_label.offset_top = 67
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func interacting() -> bool:
+	return is_instance_valid(interact_button) and (interact_button.button_pressed or Input.is_physical_key_pressed(KEY_E))
 func movement() -> Vector2:
 	if not is_instance_valid(controls):
 		return Vector2.ZERO
@@ -137,6 +152,12 @@ func _update_combat_view(delta: float) -> void:
 		status.text += " · ABATIDO"
 	if snapshot_age>0.8:
 		status.text += " · REDE"
+	objective_label.text = "ABATES DA ONDA · %d restantes para gerar" % maxi(0,int(combat_data["quota"])-int(combat_data["spawned"]))
+	if combat_data["mode"]=="relay":
+		objective_label.text = ("EXTRAÇÃO · TODOS OS SOBREVIVENTES NA ÁREA · %.1f/5s" % float(combat_data["extracted"])) if bool(combat_data["extracting"]) else ("DEFENDA O SINALIZADOR · %.1f/8s · elimine a horda" % float(combat_data["held"]))
+	if int(combat_data["result"])!=0:
+		objective_label.text = "Retorne ao lobby para iniciar outra partida."
+	interact_button.disabled = int(stats[0])<=0 or int(combat_data["result"])!=0
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#141d23"))
 	var scale_value := maxf(0.05,minf((size.x-60.0)/State.WORLD.size.x,(size.y-180.0)/State.WORLD.size.y))
@@ -148,13 +169,26 @@ func _draw() -> void:
 		draw_line(origin+Vector2(x*scale_value,0),origin+Vector2(x*scale_value,extent.y),Color("#35464c"),1.0)
 	for y in range(0,451,75):
 		draw_line(origin+Vector2(0,y*scale_value),origin+Vector2(extent.x,y*scale_value),Color("#35464c"),1.0)
+	if not combat_data.is_empty() and combat_data["mode"]=="relay" and int(combat_data["result"])==0:
+		var point: Vector2 = Combat.EXIT if bool(combat_data["extracting"]) else Combat.RELAYS[int(combat_data["wave"])-1]
+		var center := origin+point*scale_value
+		var radius := Combat.HOLD_RADIUS*scale_value
+		var tint := Color("#82ce99") if bool(combat_data["extracting"]) else Color("#e5bd72")
+		draw_circle(center,radius,Color(tint,0.12))
+		draw_arc(center,radius,0,TAU,48,tint,2.0,true)
+		var progress := float(combat_data["extracted"])/Combat.EXTRACT_SECONDS if bool(combat_data["extracting"]) else float(combat_data["held"])/Combat.HOLD_SECONDS
+		draw_arc(center,radius+5,-PI*0.5,-PI*0.5+TAU*progress,48,tint,4.0,true)
+		draw_string(ThemeDB.fallback_font,center+Vector2(-35,-radius-8),"EXTRAÇÃO" if bool(combat_data["extracting"]) else "SINAL "+str(combat_data["wave"]),HORIZONTAL_ALIGNMENT_LEFT,-1,14,tint)
 	for id in displayed:
 		var at: Vector2 = origin+Vector2(displayed[id])*scale_value
-		var stats: Array = combat_data.get("stats",{}).get(id,[100,12,96,0.0,targets[id][1],0])
+		var stats: Array = combat_data.get("stats",{}).get(id,[100,12,96,0.0,targets[id][1],0,0,0.0])
 		var facing: Vector2 = stats[4]
 		var tint := Color("#a7e3bb") if id==local_id else Color("#8fc5ef")
 		if int(stats[0])<=0:
-			tint = Color("#777777")
+			tint = Color("#d98a77") if int(stats[6])<Combat.REVIVE_LIMIT else Color("#777777")
+			if int(stats[6])<Combat.REVIVE_LIMIT:
+				draw_arc(at,Combat.REVIVE_RADIUS*scale_value,0,TAU,32,Color(tint,0.5),1.5,true)
+				draw_arc(at,27*scale_value,-PI*0.5,-PI*0.5+TAU*float(stats[7])/Combat.REVIVE_SECONDS,32,tint,3.0,true)
 		draw_circle(at,22.0*scale_value,Color(tint,0.35))
 		draw_rect(Rect2(at+Vector2(-20,-27)*scale_value,Vector2(40*scale_value,4)),Color("#222222"))
 		draw_rect(Rect2(at+Vector2(-20,-27)*scale_value,Vector2(40*scale_value*float(stats[0])/100.0,4)),tint)

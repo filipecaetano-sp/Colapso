@@ -103,3 +103,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.4 — Session 10B: authoritative LAN combat arena
 10A CI still running when work began. User explicitly chose to continue LAN/co-op first and implement dedicated online later. Added pure combat state, finite three waves, 16 concurrent enemy cap, two approved visual families, server-controlled aim/hit/ammunition/reload/health/damage and result, client HUD and traces, protocol 2. Reuses existing training arena and art; not full campaign parity. No persistent rewards or Internet hosting. Added deterministic and two-process remote shooting tests. CI and device validation pending. Next: 10C objectives and revival.
+
+## 0.99.5 — Session 10C: LAN shared objectives and revival
+0.99.4 CI passed 48388157855; 0.99.3 failed and superseded. Host-selectable survival and Operation Signal, three relay zones plus team extraction, authoritative hold-to-revive, one revive per operator, stale input and range checks, 40 HP, adjusted remaining wave quota on departure, all-down loss precedence. Protocol 3, bounded snapshot fields, HUD feedback; existing simple arena, no campaign integration, internet hosting or persistent economy. New deterministic tests authored; CI and device validation pending. ART-26 pending. Next 10D stability, then online dedicated architecture.

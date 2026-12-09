@@ -329,6 +329,7 @@ jobs:
           set -euo pipefail
           timeout 30 godot --headless --path . --script res://tests/coop_combat_test.gd 2>&1 | tee /tmp/coop-combat.log
           grep -F "PASS 0.99.4 authoritative combat, ammo, cadence, damage, defeat and victory" /tmp/coop-combat.log
+          grep -F "PASS 0.99.5 shared relay objectives, squad scaling, bounded revive and extraction" /tmp/coop-combat.log
           if grep -E "SCRIPT ERROR|Parse Error|COOP COMBAT FAILED" /tmp/coop-combat.log; then exit 1; fi
           timeout 30 godot --headless --path . --script res://tests/coop_network_test.gd -- host > /tmp/coop-host.log 2>&1 &
           server_pid=$!

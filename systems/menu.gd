@@ -321,7 +321,7 @@ func _build_operations(parent: Control) -> void:
 	multiplayer_button = _button(actions,"MULTIPLAYER · LAN",_start.bind("multiplayer"),Vector2(194,54))
 	multiplayer_button.add_theme_font_size_override("font_size",16)
 	Atlas.icon(multiplayer_button,"radio",24)
-	multiplayer_button.tooltip_text = "Arena LAN cooperativa experimental; partidas de três ondas, sem progresso persistente."
+	multiplayer_button.tooltip_text = "LAN cooperativa experimental: sobrevivência e operação de defesa/extração."
 	Atlas.icon(primary_button,"icon_play")
 	UI.primary(primary_button)
 	_label(right,"// MISSÕES LIVRES",17,UI.MUTED)

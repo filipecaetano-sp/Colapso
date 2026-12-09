@@ -8,6 +8,20 @@ const RELOAD := 1.25
 const RANGE := 430.0
 const ENEMY_RADIUS := 19.0
 const WAVES := 3
+const MODES := ["survival","relay"]
+const REVIVE_RADIUS := 65.0
+const REVIVE_SECONDS := 3.0
+const REVIVE_HP := 40
+const REVIVE_LIMIT := 1
+const HOLD_SECONDS := 8.0
+const HOLD_RADIUS := 95.0
+const EXTRACT_SECONDS := 5.0
+const RELAYS := [Vector2(180,225),Vector2(450,115),Vector2(720,225)]
+const EXIT := Vector2(450,350)
+var mode := "survival"
+var held := 0.0
+var extracting := false
+var extracted := 0.0
 const WORLD := Rect2(0,0,900,450)
 const ENTRY := [Vector2(55,55),Vector2(845,395),Vector2(845,55),Vector2(55,395)]
 var enemies: Dictionary = {}
@@ -20,11 +34,15 @@ var next_id := 1
 var spawn_left := 0.6
 var rest := 0.0
 var result := 0
-func reset(ids: Array) -> void:
+func reset(ids: Array,mission: String="survival") -> void:
+	mode = mission if mission in MODES else "survival"
+	held = 0.0
+	extracting = false
+	extracted = 0.0
 	enemies.clear()
 	weapons.clear()
 	for id in ids:
-		weapons[id] = {"hp":100,"mag":MAG,"reserve":RESERVE,"cooldown":0.0,"reload":0.0,"aim":Vector2.DOWN,"fire":false,"shot":0}
+		weapons[id] = {"hp":100,"mag":MAG,"reserve":RESERVE,"cooldown":0.0,"reload":0.0,"aim":Vector2.DOWN,"fire":false,"shot":0,"revives":0,"revive_progress":0.0,"interact":false}
 	wave = 1
 	kills = 0
 	spawned = 0
@@ -37,15 +55,18 @@ static func wave_quota(count: int,index: int) -> int:
 	return clampi(4+clampi(count,1,4)*2+index*2,1,24)
 func remove(id: int) -> void:
 	weapons.erase(id)
+	# Recalculate only the unspawned quota. Never discard existing enemies.
+	quota = maxi(spawned,wave_quota(weapons.size(),wave))
 func living(id: int) -> bool:
 	return weapons.has(id) and int(weapons[id]["hp"])>0
-func input(id: int,aim: Vector2,fire: bool,reload: bool) -> void:
+func input(id: int,aim: Vector2,fire: bool,reload: bool,interact: bool=false) -> void:
 	if not living(id) or not aim.is_finite() or result!=0:
 		return
 	var item: Dictionary = weapons[id]
 	if aim.length_squared()>0.001:
 		item["aim"] = aim.normalized()
-	item["fire"] = fire and aim.length_squared()>0.001
+	item["interact"] = interact
+	item["fire"] = fire and not interact and aim.length_squared()>0.001
 	if reload:
 		begin_reload(id)
 func begin_reload(id: int) -> void:
@@ -83,6 +104,49 @@ func _shoot(id: int,point: Vector2) -> void:
 		if int(enemies[hit]["hp"])<=0:
 			enemies.erase(hit)
 			kills += 1
+func _revive_step(dt: float,players: Dictionary,clock: float,timeout: float) -> void:
+	for target in weapons:
+		var down: Dictionary = weapons[target]
+		if living(target) or int(down["revives"])>=REVIVE_LIMIT or not players.has(target):
+			down["revive_progress"] = 0.0
+			continue
+		var point: Vector2 = players[target]["position"]
+		var helper := false
+		for id in weapons:
+			if id==target or not living(id) or not players.has(id):
+				continue
+			if clock-float(players[id]["received"])<=timeout and bool(weapons[id]["interact"]) and point.distance_squared_to(players[id]["position"])<=REVIVE_RADIUS*REVIVE_RADIUS:
+				helper = true
+				break
+		down["revive_progress"] = minf(REVIVE_SECONDS,float(down["revive_progress"])+dt) if helper else 0.0
+		if float(down["revive_progress"])>=REVIVE_SECONDS-0.00001:
+			down["hp"] = REVIVE_HP
+			down["revives"] += 1
+			down["revive_progress"] = 0.0
+			down["fire"] = false
+			down["interact"] = false
+			down["reload"] = 0.0
+			players[target]["direction"] = Vector2.ZERO
+			players[target]["received"] = -100.0
+func objective_point() -> Vector2:
+	return EXIT if extracting else RELAYS[clampi(wave-1,0,RELAYS.size()-1)]
+func _hold_step(dt: float,players: Dictionary) -> void:
+	if mode!="relay":
+		return
+	var point := objective_point()
+	var living_count := 0
+	var nearby := 0
+	for id in weapons:
+		if living(id) and players.has(id):
+			living_count += 1
+			if point.distance_squared_to(players[id]["position"])<=HOLD_RADIUS*HOLD_RADIUS:
+				nearby += 1
+	if extracting:
+		extracted = minf(EXTRACT_SECONDS,extracted+dt) if living_count>0 and nearby==living_count else 0.0
+		if extracted>=EXTRACT_SECONDS-0.00001:
+			result = 1
+	elif nearby>0:
+		held = minf(HOLD_SECONDS,held+dt)
 func step(delta: float,players: Dictionary,clock: float,timeout: float) -> void:
 	if result!=0 or weapons.is_empty():
 		return
@@ -108,9 +172,14 @@ func step(delta: float,players: Dictionary,clock: float,timeout: float) -> void:
 	if alive==0:
 		result = -1
 		return
+	_revive_step(dt,players,clock,timeout)
+	if extracting:
+		_hold_step(dt,players)
+		return
 	if rest>0.0:
 		rest = maxf(0.0,rest-dt)
 		return
+	_hold_step(dt,players)
 	spawn_left -= dt
 	if spawn_left<=0.0 and spawned<quota and enemies.size()<CAP:
 		var kind := int(spawned%3==2)
@@ -136,11 +205,24 @@ func step(delta: float,players: Dictionary,clock: float,timeout: float) -> void:
 		elif float(enemy["attack"])<=0.0:
 			weapons[target]["hp"] = maxi(0,int(weapons[target]["hp"])-8)
 			enemy["attack"] = 0.85
-	if spawned>=quota and enemies.is_empty():
+	# All-down is a loss even if the last enemy died this tick.
+	var any_alive := false
+	for id in weapons:
+		if living(id):
+			any_alive = true
+			break
+	if not any_alive:
+		result = -1
+		return
+	if spawned>=quota and enemies.is_empty() and (mode!="relay" or held>=HOLD_SECONDS-0.00001):
 		if wave>=WAVES:
-			result = 1
+			if mode=="relay":
+				extracting = true
+			else:
+				result = 1
 		else:
 			wave += 1
+			held = 0.0
 			spawned = 0
 			quota = wave_quota(weapons.size(),wave)
 			rest = 3.0
@@ -156,10 +238,10 @@ func snapshot() -> Dictionary:
 	var stats := {}
 	for id in weapons:
 		var w: Dictionary = weapons[id]
-		stats[id] = [w["hp"],w["mag"],w["reserve"],w["reload"],w["aim"],w["shot"]]
-	return {"enemies":actors,"stats":stats,"wave":wave,"kills":kills,"result":result,"rest":rest}
+		stats[id] = [w["hp"],w["mag"],w["reserve"],w["reload"],w["aim"],w["shot"],w["revives"],w["revive_progress"]]
+	return {"enemies":actors,"stats":stats,"wave":wave,"kills":kills,"result":result,"rest":rest,"mode":mode,"held":held,"extracting":extracting,"extracted":extracted,"quota":quota,"spawned":spawned}
 static func valid_snapshot(data: Dictionary) -> bool:
-	for key in ["enemies","stats","wave","kills","result","rest"]:
+	for key in ["enemies","stats","wave","kills","result","rest","mode","held","extracting","extracted","quota","spawned"]:
 		if not data.has(key):
 			return false
 	if not data["enemies"] is Dictionary or not data["stats"] is Dictionary or data["enemies"].size()>CAP or data["stats"].size()>4:
@@ -168,16 +250,24 @@ static func valid_snapshot(data: Dictionary) -> bool:
 		return false
 	if not data["rest"] is float or not is_finite(data["rest"]) or data["rest"]<0.0 or data["rest"]>3.0:
 		return false
+	if not data["mode"] is String or data["mode"] not in MODES or not data["extracting"] is bool:
+		return false
+	if not data["held"] is float or not is_finite(data["held"]) or data["held"]<0.0 or data["held"]>HOLD_SECONDS or not data["extracted"] is float or not is_finite(data["extracted"]) or data["extracted"]<0.0 or data["extracted"]>EXTRACT_SECONDS:
+		return false
+	if not data["quota"] is int or not data["spawned"] is int or data["quota"]<1 or data["quota"]>24 or data["spawned"]<0 or data["spawned"]>data["quota"]:
+		return false
 	for id in data["enemies"]:
 		var e = data["enemies"][id]
 		if not id is int or id<=0 or not e is Array or e.size()!=3 or not e[0] is Vector2 or not e[0].is_finite() or not WORLD.has_point(e[0]) or not e[1] is int or e[1]<=0 or e[1]>45 or not e[2] is int or e[2] not in [0,1]:
 			return false
 	for id in data["stats"]:
 		var w = data["stats"][id]
-		if not id is int or id<=0 or not w is Array or w.size()!=6:
+		if not id is int or id<=0 or not w is Array or w.size()!=8:
 			return false
 		if not w[0] is int or w[0]<0 or w[0]>100 or not w[1] is int or w[1]<0 or w[1]>MAG or not w[2] is int or w[2]<0 or w[2]>RESERVE:
 			return false
 		if not w[3] is float or not is_finite(w[3]) or w[3]<0.0 or w[3]>RELOAD or not w[4] is Vector2 or not w[4].is_finite() or w[4].length_squared()>1.01 or not w[5] is int or w[5]<0:
+			return false
+		if not w[6] is int or w[6]<0 or w[6]>REVIVE_LIMIT or not w[7] is float or not is_finite(w[7]) or w[7]<0.0 or w[7]>REVIVE_SECONDS:
 			return false
 	return true

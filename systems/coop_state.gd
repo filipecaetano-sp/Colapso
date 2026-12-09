@@ -1,7 +1,7 @@
 extends RefCounted
 # Host-authoritative movement model. Never accepts client positions or currency.
 const Combat = preload("res://systems/coop_combat.gd")
-const PROTOCOL := 2
+const PROTOCOL := 3
 var combat := Combat.new()
 const MAX_PLAYERS := 4
 const SPEED := 200.0
@@ -13,7 +13,7 @@ const INSET := 25.0
 const SPAWNS := [Vector2(320,180),Vector2(580,180),Vector2(320,300),Vector2(580,300)]
 var players: Dictionary = {}
 var clock := 0.0
-func reset(ids: Array) -> void:
+func reset(ids: Array,mission: String="survival") -> void:
 	players.clear()
 	combat.reset([])
 	clock = 0.0
@@ -25,11 +25,11 @@ func reset(ids: Array) -> void:
 		var id := int(ordered[i])
 		if id>0 and not players.has(id):
 			players[id] = {"position":SPAWNS[i],"direction":Vector2.ZERO,"facing":Vector2.DOWN,"seq":-1,"received":-1.0,"accepted":-1.0}
-	combat.reset(players.keys())
+	combat.reset(players.keys(),mission)
 func remove(id: int) -> void:
 	players.erase(id)
 	combat.remove(id)
-func accept(id: int,sequence: int,direction: Vector2,aim: Vector2=Vector2.ZERO,fire: bool=false,reload: bool=false) -> bool:
+func accept(id: int,sequence: int,direction: Vector2,aim: Vector2=Vector2.ZERO,fire: bool=false,reload: bool=false,interact: bool=false) -> bool:
 	if not players.has(id) or not direction.is_finite() or not aim.is_finite() or sequence<0 or sequence>2147483647:
 		return false
 	var item: Dictionary = players[id]
@@ -39,7 +39,7 @@ func accept(id: int,sequence: int,direction: Vector2,aim: Vector2=Vector2.ZERO,f
 	item["received"] = clock
 	item["accepted"] = clock
 	item["direction"] = direction.limit_length()
-	combat.input(id,aim,fire,reload)
+	combat.input(id,aim,fire,reload,interact)
 	return true
 func step(delta: float) -> void:
 	var dt := clampf(delta,0.0,0.1)

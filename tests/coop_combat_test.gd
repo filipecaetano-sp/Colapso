@@ -70,4 +70,84 @@ func _run() -> void:
 		_fail("three wave victory")
 		return
 	print("PASS 0.99.4 authoritative combat, ammo, cadence, damage, defeat and victory")
+	sim.reset([1,2,3,4],"relay")
+	sim.combat.spawn_left = 100.0
+	if sim.combat.quota!=14:
+		_fail("four player quota")
+		return
+	sim.remove(4)
+	if sim.combat.quota!=12:
+		_fail("disconnect quota adjustment")
+		return
+	sim.combat.weapons[2]["hp"] = 0
+	sim.players[1]["position"] = sim.players[2]["position"]+Vector2(100,0)
+	var seq := 0
+	for i in range(35):
+		seq += 1
+		sim.accept(1,seq,Vector2.ZERO,Vector2.ZERO,false,false,true)
+		sim.step(0.1)
+	if sim.combat.weapons[2]["hp"]!=0:
+		_fail("distant revive")
+		return
+	sim.players[1]["position"] = sim.players[2]["position"]
+	for i in range(15):
+		seq += 1
+		sim.accept(1,seq,Vector2.ZERO,Vector2.ZERO,false,false,true)
+		sim.step(0.1)
+	if float(sim.combat.weapons[2]["revive_progress"])<1.4:
+		_fail("revive progress")
+		return
+	for i in range(5):
+		sim.step(0.1)
+	if float(sim.combat.weapons[2]["revive_progress"])!=0.0:
+		_fail("stale revive input")
+		return
+	for i in range(31):
+		seq += 1
+		sim.accept(1,seq,Vector2.ZERO,Vector2.ZERO,false,false,true)
+		sim.step(0.1)
+	if sim.combat.weapons[2]["hp"]!=40 or sim.combat.weapons[2]["revives"]!=1:
+		_fail("revive completion")
+		return
+	sim.combat.weapons[2]["hp"] = 0
+	for i in range(35):
+		seq += 1
+		sim.accept(1,seq,Vector2.ZERO,Vector2.ZERO,false,false,true)
+		sim.step(0.1)
+	if sim.combat.weapons[2]["hp"]!=0:
+		_fail("revive limit")
+		return
+	sim.reset([1,2],"relay")
+	for wave in range(1,4):
+		sim.combat.rest = 0.0
+		sim.combat.spawn_left = 100.0
+		sim.combat.spawned = sim.combat.quota
+		sim.combat.enemies.clear()
+		sim.players[1]["position"] = Vector2(850,400)
+		sim.players[2]["position"] = Vector2(850,400)
+		sim.step(0.1)
+		if sim.combat.wave!=wave or sim.combat.extracting:
+			_fail("relay requires objective")
+			return
+		sim.players[1]["position"] = Combat.RELAYS[wave-1]
+		for i in range(81):
+			sim.step(0.1)
+			if sim.combat.wave!=wave or sim.combat.extracting:
+				break
+	if not sim.combat.extracting or sim.combat.result!=0:
+		_fail("relay extraction stage")
+		return
+	sim.players[1]["position"] = Combat.EXIT
+	for i in range(51):
+		sim.step(0.1)
+	if sim.combat.result!=0:
+		_fail("extraction requires whole living team")
+		return
+	sim.players[2]["position"] = Combat.EXIT
+	for i in range(51):
+		sim.step(0.1)
+	if sim.combat.result!=1 or not Combat.valid_snapshot(sim.combat.snapshot()):
+		_fail("shared extraction victory")
+		return
+	print("PASS 0.99.5 shared relay objectives, squad scaling, bounded revive and extraction")
 	quit()
