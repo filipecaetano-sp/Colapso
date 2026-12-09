@@ -17,4 +17,4 @@ with zipfile.ZipFile(apk) as z:
         for p in set(paths):
             assert "assets/"+p[6:] in names,(key,p)
     assert "assets/colapso_ui_pack.zip" not in names
-print(f"PASS 0.96.4 {apk.name}: 210 compiled UI textures and corrected manifest packaged")
+print(f"PASS {apk.name}: 210 compiled UI textures and corrected manifest packaged")

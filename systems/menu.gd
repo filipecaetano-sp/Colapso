@@ -53,7 +53,7 @@ func _ready() -> void:
 func _build_rail(parent: Control) -> void:
 	var rail := VBoxContainer.new()
 	rail.custom_minimum_size.x = 76
-	rail.add_theme_constant_override("separation",6)
+	rail.add_theme_constant_override("separation",5)
 	parent.add_child(rail)
 	var mark := TextureRect.new()
 	mark.texture = Atlas.modern_or("logo",Branding.texture(Branding.LOGO))
@@ -66,17 +66,20 @@ func _build_rail(parent: Control) -> void:
 	for route in routes:
 		var id: String = str(route[2])
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(64,47)
+		button.custom_minimum_size = Vector2(76,55)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = str(route[0])
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.add_theme_font_size_override("font_size",11)
+		var captions := {"home":"INÍCIO","campaign":"MISSÕES","inventory":"ARSENAL","recovery":"ESTOQUE","workshop":"OFICINA","training":"TREINO","dossier":"DOSSIÊ","collection":"COLEÇÃO"}
+		button.text = str(captions.get(id,route[0]))
 		rail.add_child(button)
 		var art := Atlas.art(str(route[1]))
 		if art!=null:
-			Atlas.icon(button,str(route[1]),30)
+			Atlas.icon(button,str(route[1]),25)
 		else:
-			button.text = str(route[0]).left(3).to_upper()
-			button.add_theme_font_size_override("font_size",12)
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		if id=="home":
 			UI.primary(button)
 			button.pressed.connect(func(): primary_button.grab_focus())

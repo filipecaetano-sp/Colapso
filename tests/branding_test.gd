@@ -1,6 +1,7 @@
 extends SceneTree
 const Branding = preload("res://systems/branding.gd")
 const Loader = preload("res://systems/scene_loader.gd")
+const Tips = preload("res://systems/loading_tips.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -18,6 +19,28 @@ func _run() -> void:
 		return
 	await scene_changed
 	await process_frame
+	await process_frame
+	var last := ""
+	for i in range(80):
+		var hint := Tips.next_tip()
+		if hint.is_empty() or hint==last or not Tips.TIPS.has(hint):
+			push_error("FAIL loading tip pool")
+			quit(1)
+			return
+		last = hint
+	var menu = current_scene
+	var button: Button = menu.primary_button
+	if not button.has_meta("_colapso_motion_wired"):
+		push_error("FAIL menu button motion hook")
+		quit(1)
+		return
+	button.button_down.emit()
+	if not button.has_meta("_colapso_motion_tween"):
+		push_error("FAIL menu press feedback")
+		quit(1)
+		return
+	button.button_up.emit()
+	print("PASS 0.96.5 menu animation hooks and non-repeating loading tips")
 	var previous := current_scene
 	if Loader.go(self,"res://scenes/nonexistent.tscn"):
 		push_error("FAIL invalid route accepted")

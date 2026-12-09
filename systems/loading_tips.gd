@@ -1,0 +1,43 @@
+extends RefCounted
+# Offline pool: avoid consecutive repetition even between scene changes.
+const TIPS := [
+	"Use o controle esquerdo para movimentar o operador.",
+	"Use a região interna do controle direito para mirar sem disparar.",
+	"Empurre o controle direito até a região externa para mirar e atirar.",
+	"Recarregue a arma em segurança, antes que uma horda se aproxime.",
+	"Troque de arma quando precisar adaptar sua estratégia.",
+	"Na campanha, use a faca para economizar munição quando for seguro.",
+	"Reserve granadas para grupos de infectados e situações de emergência.",
+	"Use o botão de ação para interagir com os objetivos da operação.",
+	"Não espere ficar cercado para procurar uma rota de fuga.",
+	"Mantenha distância dos infectados e evite becos sem saída.",
+	"Observe o cenário antes de entrar em uma área desconhecida.",
+	"Use os obstáculos do cenário para reduzir as rotas de aproximação.",
+	"Priorize os inimigos mais próximos quando estiver sob pressão.",
+	"Não persiga recompensas se isso colocar sua sobrevivência em risco.",
+	"Observe sua vida e seu colete durante o combate.",
+	"Gerencie sua munição: disparos desnecessários podem custar caro.",
+	"Explore o arsenal para escolher seus equipamentos antes da missão.",
+	"Consulte o treinamento para aproveitar os pontos do operador.",
+	"Visite a oficina para conferir as melhorias disponíveis.",
+	"Confira o estoque de recompensas entre as operações.",
+	"Na extração, localize os sinais e planeje a rota até a saída.",
+	"No resgate, proteja o sobrevivente durante a escolta.",
+	"Na rede elétrica, recupere os pontos de energia sem se deixar cercar.",
+	"Na missão da vacina, reúna os dados antes de retornar à entrada.",
+	"Em sobrevivência, mantenha espaço para recuar entre as ondas.",
+	"Na campanha, concluir a missão com boa saúde pode render mais estrelas.",
+	"Na campanha, o tempo da operação também influencia suas estrelas.",
+	"Se uma rota estiver bloqueada por infectados, procure outro caminho.",
+	"Consulte a tela de controles no menu para rever os comandos.",
+	"Antes da missão, confira sua arma inicial e seus equipamentos."
+]
+static var last_index := -1
+
+static func next_tip() -> String:
+	var count := TIPS.size()
+	var index := randi_range(0,count-1) if last_index < 0 else randi_range(0,count-2)
+	if last_index >= 0 and index >= last_index:
+		index += 1
+	last_index = index
+	return TIPS[index]
