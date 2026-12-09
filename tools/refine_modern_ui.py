@@ -66,8 +66,22 @@ def refine(root=ROOT):
         im=Image.open(p).convert("RGBA")
         original=im.copy()
         mask=im.getchannel("A")
-        if key in ["logo","icon_dossier","icon_book","icon_settings","hud_fire","weapon_shotgun","tab_inactive","concept_minimap"]:
+        if key in ["logo","hud_fire","weapon_shotgun","concept_minimap"]:
             mask=keep_main(im)
+        elif key in ["icon_dossier","icon_book","icon_settings","tab_inactive"]:
+            # These icons contain intentionally disconnected strokes.
+            # Remove only the known adjacent divider, not glyph components.
+            m=Image.new("L",im.size,255)
+            draw=ImageDraw.Draw(m)
+            if key=="icon_dossier":
+                draw.rectangle((0,43,im.width-1,im.height-1),fill=0)
+            elif key=="icon_book":
+                draw.rectangle((0,56,im.width-1,im.height-1),fill=0)
+            elif key=="icon_settings":
+                draw.rectangle((0,47,im.width-1,im.height-1),fill=0)
+            else:
+                draw.rectangle((0,0,3,im.height-1),fill=0)
+            mask=ImageChops.multiply(mask,m)
         elif key=="hud_stick":
             mask=ImageChops.multiply(mask,ellipse(im.size,(26,12,253,242)))
         elif key=="effect_glass":
