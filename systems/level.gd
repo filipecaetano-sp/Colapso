@@ -355,6 +355,10 @@ var ground_culling_reference := false
 var ground_commands_considered := 0
 var ground_commands_submitted := 0
 var ground_partition_lab := false
+var ground_overdraw_lab := false
+var ground_overdraw_active := false
+var ground_overdraw_saved_area := 0.0
+var ground_opacity_cache: Dictionary = {}
 var ground_partition_layer: Node2D
 var ground_partition_tiles: Array[Node2D] = []
 const GROUND_TILE_SIZE := 384
@@ -369,10 +373,51 @@ func _install_ground_cache() -> void:
 
 func _draw_cached_ground() -> void:
 	ground_draw_rebuilds += 1
+	ground_overdraw_active = false
+	ground_overdraw_saved_area = 0.0
 	if not ground_partition_lab:
-		_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT),Color.WHITE,ground_layer)
+		if ground_overdraw_lab and not world_plan.is_empty() and _ground_floor_is_opaque():
+			# Retain a two-world-unit overlap at the border to avoid raster
+			# edge gaps. Preserve UV phase, material and original draw order.
+			var source := Rect2(0,0,WIDTH,HEIGHT)
+			var cover := Rect2(40,40,WIDTH-80,HEIGHT-80).grow(-2.0)
+			for part in ground_uncovered_rects(source,cover):
+				_draw_partition_surface(ground_layer,Rect2(Vector2.ZERO,Vector2(WIDTH,HEIGHT)),source,road_texture,Color.WHITE,part)
+			ground_overdraw_active = true
+			ground_overdraw_saved_area = cover.get_area()
+		else:
+			_draw_surface(road_texture,Rect2(0,0,WIDTH,HEIGHT),Color.WHITE,ground_layer)
 	if not world_plan.is_empty():
 		_draw_global_ground(ground_layer)
+
+func set_ground_overdraw_lab(enabled: bool) -> void:
+	if ground_overdraw_lab!=enabled:
+		ground_overdraw_lab = enabled
+		_invalidate_ground()
+
+func _ground_floor_is_opaque() -> bool:
+	var tex: Texture2D = pavement_texture if campaign_stage==0 else environment_materials[world_plan["floor"]]
+	if ground_opacity_cache.has(tex):
+		return bool(ground_opacity_cache[tex])
+	var image := tex.get_image()
+	var opaque := false
+	if image!=null and not image.is_empty():
+		if not image.is_compressed() or image.decompress()==OK:
+			opaque = image.detect_alpha()==Image.ALPHA_NONE
+	ground_opacity_cache[tex] = opaque
+	return opaque
+
+# Subtract an axis-aligned opaque rectangle without overlapping strips.
+static func ground_uncovered_rects(source: Rect2,cover: Rect2) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	var cut := source.intersection(cover)
+	if not cut.has_area():
+		result.append(source)
+		return result
+	for rect in [Rect2(source.position,Vector2(source.size.x,cut.position.y-source.position.y)),Rect2(Vector2(source.position.x,cut.end.y),Vector2(source.size.x,source.end.y-cut.end.y)),Rect2(Vector2(source.position.x,cut.position.y),Vector2(cut.position.x-source.position.x,cut.size.y)),Rect2(Vector2(cut.end.x,cut.position.y),Vector2(source.end.x-cut.end.x,cut.size.y))]:
+		if rect.has_area():
+			result.append(rect)
+	return result
 
 # Laboratory only: split the two largest lit ground surfaces into
 # independent canvas items. Keep UV origin and layer ordering unchanged.
@@ -418,8 +463,10 @@ func _refresh_ground_partition() -> void:
 static func ground_tile_uv(point: Vector2,origin: Vector2,period: Vector2) -> Vector2:
 	return (point-origin)/period
 
-func _draw_partition_surface(tile: Node2D,bounds: Rect2,source: Rect2,tex: Texture2D,tint: Color) -> void:
+func _draw_partition_surface(tile: Node2D,bounds: Rect2,source: Rect2,tex: Texture2D,tint: Color,clip: Rect2=Rect2()) -> void:
 	var part := bounds.intersection(source)
+	if clip.has_area():
+		part = part.intersection(clip)
 	if not part.has_area():
 		return
 	var period := _surface_repeat_size(tex)

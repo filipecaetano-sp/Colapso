@@ -3807,6 +3807,29 @@ func _run() -> void:
 		fail("ground partition lab restores reference")
 		return
 	print("PASS 0.96.8 ground partition UV, conservative bounds and fallback")
+	var source_0969 := Rect2(0,0,3600,2640)
+	var cover_0969 := Rect2(42,42,3516,2556)
+	var strips_0969: Array[Rect2] = perf_088.level.ground_uncovered_rects(source_0969,cover_0969)
+	var area_0969 := 0.0
+	for i in range(strips_0969.size()):
+		var strip_0969 := strips_0969[i]
+		if not source_0969.encloses(strip_0969) or strip_0969.intersects(cover_0969):
+			fail("opaque ground subtraction bounds")
+			return
+		for j in range(i):
+			if strip_0969.intersects(strips_0969[j]):
+				fail("opaque ground subtraction overlap")
+				return
+		area_0969 += strip_0969.get_area()
+	if strips_0969.size()!=4 or not is_equal_approx(area_0969+cover_0969.get_area(),source_0969.get_area()):
+		fail("opaque ground subtraction preserves coverage")
+		return
+	if perf_088.level.ground_overdraw_lab:
+		fail("ground overdraw experiment must be disabled in production")
+		return
+	perf_088.level.set_ground_overdraw_lab(true)
+	perf_088.level.set_ground_overdraw_lab(false)
+	print("PASS 0.96.9 opaque ground subtraction and default safety")
 	var nav_088: int = perf_088.level.nav_revision
 	var prop_count_088: int = perf_088.level.props.size()
 	var wall_count_088: int = perf_088.level.walls.size()

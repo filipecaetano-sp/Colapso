@@ -82,7 +82,7 @@ func _run() -> void:
 	var partition_image: Image
 	var original_fixtures: bool = scene.environment_system.visible
 	var original_fixed: bool = scene.spatial_ambient.fixed_active
-	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","compact_light_footprints","partitioned_ground_lab","without_world_and_child_occluders","baseline_after"]:
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","compact_light_footprints","partitioned_ground_lab","opaque_ground_overdraw_lab","without_world_and_child_occluders","baseline_after"]:
 		for i in range(lights.size()):
 			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
 			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
@@ -101,23 +101,28 @@ func _run() -> void:
 		scene.level.ground_layer.visible = original_ground and scenario!="without_ground_layer"
 		scene.level.set_ground_culling_reference(original_ground_reference or scenario=="without_ground_culling")
 		scene.level.set_ground_partition_lab(scenario=="partitioned_ground_lab")
+		scene.level.set_ground_overdraw_lab(scenario=="opaque_ground_overdraw_lab")
 		scene.environment_system.visible = original_fixtures and scenario!="without_fixture_art"
 		var measured: Dictionary = await _measure_static(rid)
 		measured["scenario"] = scenario
 		measured["ground_partition_lab"] = scene.level.ground_partition_lab
+		measured["ground_overdraw_active"] = scene.level.ground_overdraw_active
+		measured["ground_overdraw_saved_world_area"] = scene.level.ground_overdraw_saved_area
 		if scenario=="baseline_before":
 			baseline_image = root.get_texture().get_image()
-		elif scenario=="partitioned_ground_lab":
+		elif scenario in ["partitioned_ground_lab","opaque_ground_overdraw_lab"]:
 			partition_image = root.get_texture().get_image()
 			measured["visual_diff_sample"] = _image_difference(baseline_image,partition_image)
 			if not partition_image.is_empty():
-				partition_image.save_png("res://build/ground_partition_"+requested+".png")
+				partition_image.save_png("res://build/"+scenario+"_"+requested+".png")
 		measured["ground_commands_considered"] = scene.level.ground_commands_considered
 		measured["ground_commands_submitted"] = scene.level.ground_commands_submitted
 		measured["compact_lights"] = compact_textures.size() if scenario=="compact_light_footprints" else 0
 		measured["light_source_pixels"] = compact_source_pixels
 		measured["light_compact_pixels"] = compact_result_pixels
 		if scenario in ["baseline_before","compact_light_footprints","baseline_after"]:
+			if scenario!="baseline_before":
+				measured["visual_diff_sample"] = _image_difference(baseline_image,root.get_texture().get_image())
 			var frame := root.get_texture().get_image()
 			if not frame.is_empty():
 				frame.save_png("res://build/light_footprint_"+requested+"_"+scenario+".png")
