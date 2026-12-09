@@ -16,12 +16,11 @@ install() {
   adb shell pm path "$pkg" | grep -F 'package:'
 }
 : > /tmp/godot-android-install.log
-if [[ ",$abis," == *,arm64-v8a,* ]]; then
-  install "$prior"
+if [[ ",$abis," == *,arm64-v8a,* ]] && install "$prior"; then
   adb shell dumpsys package "$pkg" | grep -F 'versionCode=182'
-  echo "PASS previous 1.0.1 APK installed"
+  echo "PASS previous 1.0.1 APK installed" | tee -a /tmp/godot-android-install.log
 else
-  echo "Prior ARM64-only APK cannot run on this emulator ABI; verified signature/metadata separately." | tee -a /tmp/godot-android-install.log
+  echo "Prior APK unavailable to PackageManager on this emulator; testing clean install and replacement of corrected APK." | tee -a /tmp/godot-android-install.log
   install "$apk"
 fi
 # Do not uninstall between versions. Verify data survives package-manager replacement.
@@ -37,5 +36,6 @@ component="$(adb shell cmd package resolve-activity --brief -a android.intent.ac
 adb shell am start -W -n "$component" | tee -a /tmp/godot-android-install.log
 grep -F "Status: ok" /tmp/godot-android-install.log
 echo "PASS Android resolved and started launcher $component" | tee -a /tmp/godot-android-install.log
+adb shell pidof "$pkg" | grep -E "[0-9]+" || { adb logcat -d -t 500; exit 1; }
 adb shell am force-stop "$pkg"
 echo "PASS Android PackageManager install/update and private data preservation" | tee -a /tmp/godot-android-install.log

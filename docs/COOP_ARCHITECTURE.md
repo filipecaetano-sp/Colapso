@@ -41,3 +41,6 @@ Owner confirmed LAN cooperative development continues before dedicated internet 
 
 ## 1.0.3 — Launcher package correction
 1.0.2 failed strict new launcher check; explicit Android app-library launcher export flags, binary manifest diagnostics and actual Android launcher resolution/start gate. Preserved original package identity, signing and three primary architectures. CI pending. No change to network protocol or saves. Reference https://docs.godotengine.org/en/4.6/classes/class_editorexportplatformandroid.html.
+
+## 1.0.4 — Android Gradle export and manifest correction
+1.0.3 actual manifest has valid exported activity-alias; strict badging-only check was false negative. Duplicate provider authority found between FileProvider and AndroidX InitializationProvider. Use official Gradle build template rather than direct APK rewriting, with actual binary manifest checks for enabled/exported MAIN/LAUNCHER aliases and unique provider authorities, regression fixtures, real PackageManager install and launch. Preserve signing and ID. CI pending; physical root cause not yet proven. References: https://docs.godotengine.org/en/4.6/tutorials/editor/command_line_tutorial.html and https://docs.godotengine.org/en/4.6/tutorials/export/exporting_for_android.html.

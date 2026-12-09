@@ -539,7 +539,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1"
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
           if [ ! -s "$HOME/.android/debug.keystore" ]; then
@@ -552,6 +552,15 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Validate Android manifest checker and install official Gradle template
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 tools/test_android_manifest_check.py
+          godot --headless --editor --path . --install-android-build-template --quit 2>&1 | tee /tmp/godot-gradle-template.log
+          test -f android/build/gradlew
+          test -f android/build/src/main/AndroidManifest.xml
+          chmod +x android/build/gradlew
       - name: Export and verify debug APK
         shell: bash
         run: |
@@ -746,6 +755,7 @@ jobs:
             /tmp/godot-export.log
             /tmp/godot-signature.log
             /tmp/godot-prior-signature.log
+            /tmp/godot-gradle-template.log
             /tmp/godot-zipalign.log
           if-no-files-found: warn
           retention-days: 14
