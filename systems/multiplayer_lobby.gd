@@ -1,15 +1,21 @@
 extends Control
 # Local/direct ENet transport prototype. This scene never starts offline gameplay
 # with a live peer, and never writes campaign or economy data.
-const UI = preload("res://systems/ui_theme.gd")
-const Atlas = preload("res://systems/ui_atlas.gd")
-const Branding = preload("res://systems/branding.gd")
 const NetState = preload("res://systems/coop_state.gd")
-const Room = preload("res://systems/coop_room.gd")
 const Codec = preload("res://systems/coop_codec.gd")
 const Link = preload("res://systems/coop_link.gd")
 const PORT := 24560
 const MAX_PLAYERS := 4
+const DEDICATED_PORT := 24561
+const START_DELAY_MS := 3000
+const RESULT_DELAY_MS := 12000
+@export var dedicated := false
+var dedicated_remote := false
+var dedicated_mission := "survival"
+var start_deadline := 0
+var result_deadline := 0
+var online_button: Button
+var server_port: SpinBox
 var members: Dictionary = {}
 var peer: ENetMultiplayerPeer
 var status: Label
@@ -40,6 +46,21 @@ var ping_rate: Dictionary = {}
 var reload_rate: Dictionary = {}
 
 func _ready() -> void:
+	if multiplayer is SceneMultiplayer:
+		multiplayer.allow_object_decoding = false
+		if dedicated:
+			multiplayer.server_relay = false
+	multiplayer.peer_connected.connect(_peer_joined)
+	multiplayer.peer_disconnected.connect(_peer_left)
+	multiplayer.connected_to_server.connect(_connected)
+	multiplayer.connection_failed.connect(_failed)
+	multiplayer.server_disconnected.connect(_failed)
+	if dedicated:
+		_start_dedicated()
+		return
+	var UI = load("res://systems/ui_theme.gd")
+	var Atlas = load("res://systems/ui_atlas.gd")
+	var Branding = load("res://systems/branding.gd")
 	theme = UI.build()
 	Branding.add_backdrop(self,Branding.WALLPAPER,0.80)
 	var center := CenterContainer.new()
@@ -57,13 +78,24 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",26)
 	rows.add_child(heading)
 	var description := Label.new()
-	description.text = "LAN · até 4 participantes · mesma versão do jogo\nMissões cooperativas experimentais · sem recompensas persistentes."
+	description.text = "LAN ou servidor dedicado de teste · 2–4 operadores\nServidor público e contas ainda indisponíveis."
 	rows.add_child(description)
 	address = LineEdit.new()
-	address.placeholder_text = "IP do anfitrião (mesma rede Wi-Fi)"
+	address.placeholder_text = "IP do anfitrião LAN ou servidor dedicado"
 	address.max_length = 253
 	address.custom_minimum_size.y = 48
 	rows.add_child(address)
+	var endpoint := HBoxContainer.new()
+	rows.add_child(endpoint)
+	var port_label := Label.new()
+	port_label.text = "Porta do servidor dedicado"
+	endpoint.add_child(port_label)
+	server_port = SpinBox.new()
+	server_port.min_value = 1024
+	server_port.max_value = 65535
+	server_port.value = DEDICATED_PORT
+	server_port.custom_minimum_size.x = 160
+	endpoint.add_child(server_port)
 	mission_picker = OptionButton.new()
 	mission_picker.add_item("SOBREVIVÊNCIA · 3 ONDAS")
 	mission_picker.add_item("OPERAÇÃO SINAL · DEFESA E EXTRAÇÃO")
@@ -72,7 +104,8 @@ func _ready() -> void:
 	var actions := HBoxContainer.new()
 	rows.add_child(actions)
 	host_button = _button(actions,"CRIAR LOBBY LAN",_host)
-	join_button = _button(actions,"ENTRAR POR IP",_join)
+	join_button = _button(actions,"ENTRAR LAN",_join)
+	online_button = _button(actions,"SERVIDOR DEDICADO",_join_dedicated)
 	Atlas.icon(host_button,"radio",26)
 	Atlas.icon(join_button,"icon_vip",26)
 	UI.primary(host_button)
@@ -91,13 +124,6 @@ func _ready() -> void:
 	Atlas.icon(ready_button,"icon_confirm",24)
 	Atlas.icon(leave_button,"icon_exit",24)
 	_button(commands,"VOLTAR",_back)
-	if multiplayer is SceneMultiplayer:
-		multiplayer.allow_object_decoding = false
-	multiplayer.peer_connected.connect(_peer_joined)
-	multiplayer.peer_disconnected.connect(_peer_left)
-	multiplayer.connected_to_server.connect(_connected)
-	multiplayer.connection_failed.connect(_failed)
-	multiplayer.server_disconnected.connect(_failed)
 	_refresh("Offline. Crie um lobby ou informe o IP do anfitrião.")
 
 func _button(parent: Control, caption: String, callback: Callable) -> Button:
@@ -108,6 +134,37 @@ func _button(parent: Control, caption: String, callback: Callable) -> Button:
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
+
+func _start_dedicated() -> void:
+	if DisplayServer.get_name()!="headless":
+		push_error("Dedicated server requires headless mode")
+		get_tree().quit(2)
+		return
+	var bind := OS.get_environment("COLAPSO_SERVER_BIND")
+	if bind.is_empty():
+		bind = "127.0.0.1"
+	var port_text := OS.get_environment("COLAPSO_SERVER_PORT")
+	var port := DEDICATED_PORT if port_text.is_empty() else int(port_text)
+	var mission := OS.get_environment("COLAPSO_SERVER_MISSION")
+	if not mission.is_empty():
+		dedicated_mission = mission
+	# Until authentication and secure transport exist, explicit private-network
+	# opt-in is required for every non-loopback listener. Never ship an open default.
+	if (not bind.is_valid_ip_address()) or (bind!="127.0.0.1" and bind!="::1" and OS.get_environment("COLAPSO_PRIVATE_NETWORK")!="1") or (not port_text.is_empty() and not port_text.is_valid_int()) or port<1024 or port>65535 or dedicated_mission not in NetState.Combat.MODES:
+		push_error("Invalid or unsafe dedicated configuration")
+		get_tree().quit(2)
+		return
+	var candidate := ENetMultiplayerPeer.new()
+	candidate.set_bind_ip(bind)
+	var result := candidate.create_server(port,MAX_PLAYERS)
+	if result!=OK:
+		push_error("Dedicated listen failed: "+str(result))
+		get_tree().quit(2)
+		return
+	peer = candidate
+	multiplayer.multiplayer_peer = peer
+	members.clear()
+	print("COLAPSO DEDICATED LISTENING port=%d protocol=%d mission=%s" % [port,NetState.PROTOCOL,dedicated_mission])
 
 func _host() -> void:
 	if peer != null:
@@ -127,6 +184,12 @@ func _host() -> void:
 	_refresh("UDP %d · IP local: %s" % [PORT,", ".join(local_ips) if not local_ips.is_empty() else "consulte a rede Wi-Fi"])
 
 func _join() -> void:
+	_connect_to(PORT,false)
+
+func _join_dedicated() -> void:
+	_connect_to(int(server_port.value),true)
+
+func _connect_to(port: int,server_only: bool) -> void:
 	if peer != null:
 		return
 	var ip := address.text.strip_edges()
@@ -134,11 +197,12 @@ func _join() -> void:
 		_refresh("Informe um endereço IP válido do anfitrião.")
 		return
 	var candidate := ENetMultiplayerPeer.new()
-	var result := candidate.create_client(ip,PORT)
+	var result := candidate.create_client(ip,port)
 	if result != OK:
 		_refresh("Falha ao iniciar conexão (%d)." % result)
 		return
 	peer = candidate
+	dedicated_remote = server_only
 	connecting = true
 	multiplayer.multiplayer_peer = peer
 	_refresh("Conectando…")
@@ -149,7 +213,7 @@ func _join() -> void:
 
 func _connected() -> void:
 	_refresh("Validando versão e protocolo…")
-	_hello.rpc_id(1,NetState.PROTOCOL,str(ProjectSettings.get_setting("application/config/version")))
+	_hello.rpc_id(1,NetState.PROTOCOL,str(ProjectSettings.get_setting("application/config/version")),dedicated_remote)
 
 func _peer_joined(id: int) -> void:
 	if not multiplayer.is_server() or peer == null:
@@ -160,17 +224,18 @@ func _peer_joined(id: int) -> void:
 	pending[id] = Time.get_ticks_msec()+6000
 
 @rpc("any_peer","call_remote","reliable")
-func _hello(protocol: int,version: String) -> void:
+func _hello(protocol: int,version: String,server_only: bool) -> void:
 	if not multiplayer.is_server() or peer==null:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if not pending.has(sender):
 		return
 	pending.erase(sender)
-	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or room_active:
+	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or room_active or server_only!=dedicated:
 		peer.disconnect_peer(sender)
 		return
 	members[sender] = false
+	start_deadline = 0
 	_publish()
 
 func _peer_left(id: int) -> void:
@@ -181,6 +246,7 @@ func _peer_left(id: int) -> void:
 		ping_rate.erase(id)
 		reload_rate.erase(id)
 		members.erase(id)
+		start_deadline = 0
 		if room_active:
 			net_state.remove(id)
 			if members.size()<2:
@@ -213,21 +279,25 @@ func _request_ready(value: bool) -> void:
 		_publish()
 
 func _publish() -> void:
-	_receive_roster.rpc(members)
+	_receive_roster.rpc(members,dedicated,dedicated_mission,start_deadline>0)
 	_refresh("Lobby ativo · marque pronto para iniciar o combate.")
 
 @rpc("authority","call_remote","reliable")
-func _receive_roster(snapshot: Dictionary) -> void:
-	if snapshot.size()>MAX_PLAYERS or not snapshot.has(1) or not snapshot.has(multiplayer.get_unique_id()):
+func _receive_roster(snapshot: Dictionary,server_only: bool,mission: String,starting: bool) -> void:
+	if snapshot.size()>MAX_PLAYERS or snapshot.has(1)==server_only or server_only!=dedicated_remote or not snapshot.has(multiplayer.get_unique_id()) or mission not in NetState.Combat.MODES:
 		return
 	for id in snapshot:
 		if not id is int or id<=0 or not snapshot[id] is bool:
 			return
 	connecting = false
 	members = snapshot.duplicate()
-	_refresh("Lobby ativo · marque pronto para iniciar o combate.")
+	if server_only:
+		mission_picker.select(NetState.Combat.MODES.find(mission))
+	_refresh("Servidor dedicado · início automático em 3s." if starting else ("Servidor dedicado · confirme pronto." if server_only else "Lobby ativo · marque pronto para iniciar o combate."))
 
 func _refresh(message: String) -> void:
+	if dedicated:
+		return
 	status.text = message
 	var lines: PackedStringArray = ["ESQUADRÃO  ·  %d / %d" % [members.size(),MAX_PLAYERS]]
 	for id in members:
@@ -235,6 +305,8 @@ func _refresh(message: String) -> void:
 	roster.text = "\n".join(lines)
 	host_button.disabled = peer != null
 	join_button.disabled = peer != null
+	online_button.disabled = peer != null
+	server_port.editable = peer == null
 	address.editable = peer == null
 	ready_button.disabled = peer == null or connecting or not members.has(multiplayer.get_unique_id())
 	leave_button.disabled = peer == null
@@ -254,9 +326,12 @@ func _start_room() -> void:
 		return
 	session_id += 1
 	peer.refuse_new_connections = true
-	net_state.reset(members.keys(),NetState.Combat.MODES[mission_picker.selected])
+	net_state.reset(members.keys(),dedicated_mission if dedicated else NetState.Combat.MODES[mission_picker.selected])
 	_enter_room(session_id,net_state.snapshot())
-	room.apply_combat(net_state.combat.snapshot())
+	if dedicated:
+		print("COLAPSO DEDICATED MATCH players=%d session=%d" % [members.size(),session_id])
+	else:
+		room.apply_combat(net_state.combat.snapshot())
 	_begin_room.rpc(session_id,net_state.snapshot(),net_state.combat.snapshot())
 
 @rpc("authority","call_remote","reliable")
@@ -280,8 +355,12 @@ func _enter_room(generation: int,initial: Dictionary) -> void:
 	reload_rate.clear()
 	for id in members:
 		peer_seen[id] = Time.get_ticks_msec()
+	start_deadline = 0
+	result_deadline = 0
+	if dedicated:
+		return
 	lobby_view.hide()
-	room = Room.new()
+	room = load("res://systems/coop_room.gd").new()
 	room.local_id = multiplayer.get_unique_id()
 	add_child(room)
 	room.apply_snapshot(initial)
@@ -297,6 +376,8 @@ func _stop_room() -> void:
 	if not room_active or not multiplayer.is_server():
 		return
 	_end_room.rpc(session_id)
+	if dedicated:
+		print("COLAPSO DEDICATED MATCH END session=%d result=%d" % [session_id,net_state.combat.result])
 	_clear_room()
 	peer.refuse_new_connections = false
 	for id in members:
@@ -310,6 +391,8 @@ func _end_room(generation: int) -> void:
 
 func _clear_room() -> void:
 	room_active = false
+	start_deadline = 0
+	result_deadline = 0
 	peer_seen.clear()
 	ping_rate.clear()
 	reload_rate.clear()
@@ -379,6 +462,17 @@ func _physics_process(delta: float) -> void:
 				peer.disconnect_peer(id)
 				_refresh("Conexão sem validação encerrada.")
 	if not room_active:
+		if dedicated:
+			var tick := Time.get_ticks_msec()
+			if _can_start():
+				if start_deadline==0:
+					start_deadline = tick+START_DELAY_MS
+					_publish()
+				elif tick>=start_deadline:
+					_start_room()
+			elif start_deadline!=0:
+				start_deadline = 0
+				_publish()
 		return
 	var now := Time.get_ticks_msec()
 	if multiplayer.is_server():
@@ -396,8 +490,9 @@ func _physics_process(delta: float) -> void:
 			_ping.rpc_id(1,session_id,link.start_ping(now))
 		room.network_ping = link.ping_ms
 		room.network_gaps = link.gap_percent()
-	input_clock += delta
-	if input_clock>=NetState.INPUT_PERIOD:
+	if not dedicated:
+		input_clock += delta
+	if not dedicated and input_clock>=NetState.INPUT_PERIOD:
 		input_clock = fmod(input_clock,NetState.INPUT_PERIOD)
 		sequence += 1
 		var direction: Vector2 = room.movement()
@@ -413,17 +508,25 @@ func _physics_process(delta: float) -> void:
 				_reload_request.rpc_id(1,session_id)
 	if multiplayer.is_server():
 		net_state.step(delta)
+		if dedicated and net_state.combat.result!=0:
+			if result_deadline==0:
+				result_deadline = now+RESULT_DELAY_MS
+			elif now>=result_deadline:
+				_stop_room()
+				return
 		snapshot_clock += delta
 		if snapshot_clock>=NetState.SNAPSHOT_PERIOD:
 			snapshot_clock = fmod(snapshot_clock,NetState.SNAPSHOT_PERIOD)
 			snapshot_seq += 1
 			var snapshot := net_state.snapshot()
 			var combat_snapshot: Dictionary = net_state.combat.snapshot()
-			room.apply_snapshot(snapshot)
-			room.apply_combat(combat_snapshot)
+			if not dedicated:
+				room.apply_snapshot(snapshot)
+				room.apply_combat(combat_snapshot)
 			var packet := Codec.encode(snapshot,combat_snapshot)
 			if not packet.is_empty():
-				room.network_payload = packet.size()
+				if not dedicated:
+					room.network_payload = packet.size()
 				_state_packet.rpc(session_id,snapshot_seq,packet)
 
 func _disconnect() -> void:
@@ -442,6 +545,7 @@ func _close_peer() -> void:
 		multiplayer.multiplayer_peer = null
 		old_peer.close()
 	connecting = false
+	dedicated_remote = false
 	session_id = 0
 	pending.clear()
 	ready_cooldown.clear()

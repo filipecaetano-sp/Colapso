@@ -109,3 +109,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.6 — Session 10D: compact LAN transport and link stability
 0.99.5 CI passed. Protocol 4, 240-byte maximum snapshot payload, full snapshots at 20 Hz, validated exact binary layout, ping and sequence gap HUD, stale connection watchdog, reliable reload fallback and control cleanup. 2000 deterministic packet mutations plus truncation, limits, roundtrip and real ENet ping test. No prediction/reconciliation beyond interpolation and large correction snap, no automatic reconnection or actual Internet deployment. CI and Android validation pending. ART-27 pending. Next: dedicated server architecture.
+
+## 0.99.7 — Session 10E: dedicated server foundation
+0.99.6 CI passed. Headless Linux server using authoritative combat simulation, two to four remote operators (no host avatar), automatic ready countdown, result lifecycle, independent dedicated endpoint UI, protocol 5, asset-free source package and example service. Default local-only, private testing only, no Internet deployment/authentication/persistent rewards. CI adds real three-process test. Next secure accounts and matchmaking before public hosting. ART-28.

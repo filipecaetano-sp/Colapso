@@ -1,0 +1,25 @@
+[Unit]
+Description=COLAPSO dedicated private test server
+After=network.target
+[Service]
+Type=simple
+User=colapso
+Group=colapso
+WorkingDirectory=/opt/colapso-server
+Environment=COLAPSO_SERVER_BIND=127.0.0.1
+Environment=COLAPSO_SERVER_PORT=24561
+Environment=COLAPSO_SERVER_MISSION=survival
+Environment=GODOT_BIN=/usr/local/bin/godot
+ExecStart=/opt/colapso-server/start.sh
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=colapso
+Environment=XDG_DATA_HOME=/var/lib/colapso
+Environment=XDG_CONFIG_HOME=/var/lib/colapso
+Environment=XDG_CACHE_HOME=/var/lib/colapso
+[Install]
+WantedBy=multi-user.target
