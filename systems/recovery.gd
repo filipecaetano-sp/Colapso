@@ -83,6 +83,7 @@ func _refresh() -> void:
 	for grade in range(Loot.GRADES.size()):
 		var quantity: int = data["box_grade_"+str(grade)]
 		var panel := PanelContainer.new()
+		panel.name = "Grade_"+str(grade)
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.add_theme_stylebox_override("panel",UI.frame(Color("#222b32"),Loot.COLORS[grade] if quantity>0 else UI.EDGE,8))
 		grid.add_child(panel)
@@ -100,6 +101,7 @@ func _refresh() -> void:
 		column.add_child(box)
 		_label(column,"Qualidade mínima: "+Weapons.TIERS[1+floori(float(grade)/2.0)],15,UI.MUTED)
 		var button := Button.new()
+		button.name = "OpenSingle"
 		button.text = "ABRIR" if quantity>0 else "SEM CAIXAS"
 		button.disabled = quantity<=0 or data["item_inventory"].size()>=Items.LIMIT
 		if quantity>0 and data["item_inventory"].size()>=Items.LIMIT:
@@ -108,6 +110,7 @@ func _refresh() -> void:
 		column.add_child(button)
 		button.pressed.connect(_open.bind(grade))
 		var batch := Button.new()
+		batch.name = "OpenBatch"
 		var possible := mini(5,mini(quantity,Items.LIMIT-data["item_inventory"].size()))
 		batch.text = "ABRIR %d" % possible if possible>=2 else "ABRIR EM LOTE"
 		batch.disabled = possible<2
@@ -117,6 +120,7 @@ func _refresh() -> void:
 	for id in Loot.SPECIAL_IDS:
 		var spec: Dictionary = Loot.SPECIAL[id]
 		var panel := PanelContainer.new()
+		panel.name = "Special_"+str(id)
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.add_theme_stylebox_override("panel",UI.frame(Color("#222b32"),UI.GOLD,8))
 		grid.add_child(panel)
@@ -133,6 +137,7 @@ func _refresh() -> void:
 		var detail := _label(col,str(spec["description"]),15,UI.MUTED)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var unlock := Button.new()
+		unlock.name = "OpenSealed"
 		unlock.text = "ABRIR · %d CHAVES" % int(spec["cost"])
 		unlock.disabled = not Loot.can_open_special(data,id)
 		unlock.custom_minimum_size.y = 44

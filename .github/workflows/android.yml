@@ -225,8 +225,9 @@ jobs:
           grep -F "PASS 0.97.9 three class abilities, shared energy, independent cooldown and timed effects" /tmp/godot-slice.log
           grep -F "PASS 0.98.0 fourteen mastery tracks, banked progress and one-time rewards" /tmp/godot-slice.log
           grep -F "PASS 0.98.1 earned keys, sealed rewards, batch opening and protected atomic salvage" /tmp/godot-slice.log
+          grep -F "PASS 0.98.2 complete recovery catalog and stock/key button guards" /tmp/godot-slice.log
           grep -F "PASS 0.97.4 cycling reach and penetration modules" /tmp/godot-slice.log
-          grep -F "PASS 0.27 eight box grades, five armor slots and three simultaneous modules" /tmp/godot-slice.log
+          grep -F "PASS 0.27 recovery catalog, five armor slots and three simultaneous modules" /tmp/godot-slice.log
           grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log
           grep -F "PASS 0.29 nine skills per class, prerequisites, combat effects and point refunds" /tmp/godot-slice.log
           grep -F "PASS 0.30 twelve authored sectors, spawn routes, loot and extraction" /tmp/godot-slice.log

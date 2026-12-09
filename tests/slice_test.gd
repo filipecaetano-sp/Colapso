@@ -2223,14 +2223,35 @@ func _run() -> void:
 	box_scene.profile_path = recovery_path
 	root.add_child(box_scene)
 	await process_frame
-	if box_scene.grid.get_child_count()!=8:
-		fail("eight recovery cards")
+	var expected_cards_0982: int = loot_rules.GRADES.size()+loot_rules.SPECIAL_IDS.size()
+	if box_scene.grid.get_child_count()!=expected_cards_0982:
+		fail("recovery catalog coverage: %d/%d" % [box_scene.grid.get_child_count(),expected_cards_0982])
 		return
+	for grade_0982 in range(loot_rules.GRADES.size()):
+		var grade_card_0982: Node = box_scene.grid.get_node_or_null("Grade_"+str(grade_0982))
+		if grade_card_0982==null:
+			fail("missing ordinary recovery grade %d" % grade_0982)
+			return
+		var single_0982: Button = grade_card_0982.find_child("OpenSingle",true,false) as Button
+		var batch_button_0982: Button = grade_card_0982.find_child("OpenBatch",true,false) as Button
+		if single_0982==null or batch_button_0982==null or single_0982.disabled!=(grade_0982!=0) or not batch_button_0982.disabled:
+			fail("ordinary box stock and batch availability %d" % grade_0982)
+			return
+	for special_id_0982 in loot_rules.SPECIAL_IDS:
+		var sealed_card_0982: Node = box_scene.grid.get_node_or_null("Special_"+str(special_id_0982))
+		if sealed_card_0982==null:
+			fail("missing sealed recovery card "+str(special_id_0982))
+			return
+		var sealed_button_0982: Button = sealed_card_0982.find_child("OpenSealed",true,false) as Button
+		if sealed_button_0982==null or not sealed_button_0982.disabled:
+			fail("sealed recovery must require earned keys")
+			return
+	print("PASS 0.98.2 complete recovery catalog and stock/key button guards")
 	box_scene.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(recovery_path)
 	DirAccess.remove_absolute(mods_path)
-	print("PASS 0.27 eight box grades, five armor slots and three simultaneous modules")
+	print("PASS 0.27 recovery catalog, five armor slots and three simultaneous modules")
 	var items_path := "user://collection_028_test.cfg"
 	if FileAccess.file_exists(items_path):
 		DirAccess.remove_absolute(items_path)
@@ -2297,6 +2318,37 @@ func _run() -> void:
 	if loot_rules.keys(Profile.read(sealed_path_0981))!=3:
 		fail("boss and completed survival key accounting")
 		return
+	var sealed_view_0982 = load("res://scenes/recovery.tscn").instantiate()
+	sealed_view_0982.profile_path = sealed_path_0981
+	root.add_child(sealed_view_0982)
+	await process_frame
+	for id_0982 in loot_rules.SPECIAL_IDS:
+		var active_card_0982: Node = sealed_view_0982.grid.get_node_or_null("Special_"+str(id_0982))
+		if active_card_0982==null:
+			fail("funded sealed card missing")
+			return
+		var active_button_0982: Button = active_card_0982.find_child("OpenSealed",true,false) as Button
+		if active_button_0982==null or active_button_0982.disabled:
+			fail("funded sealed box should be available")
+			return
+	var stock_card_0982: Node = sealed_view_0982.grid.get_node_or_null("Grade_7")
+	if stock_card_0982==null:
+		fail("stocked recovery card missing")
+		return
+	var stock_batch_0982: Button = stock_card_0982.find_child("OpenBatch",true,false) as Button
+	if stock_batch_0982==null or stock_batch_0982.disabled or stock_batch_0982.text!="ABRIR 3":
+		fail("batch opening reflects actual stock")
+		return
+	sealed_view_0982.queue_free()
+	await process_frame
+	var forced_rng_0982 := RandomNumberGenerator.new()
+	forced_rng_0982.seed = 982
+	for trial_0982 in range(32):
+		var weapon_reward_0982: Dictionary = loot_rules.roll(5,forced_rng_0982,"weapon")
+		var armor_reward_0982: Dictionary = loot_rules.roll(5,forced_rng_0982,"armor")
+		if weapon_reward_0982["type"]!="weapon" or armor_reward_0982["type"]!="armor" or int(weapon_reward_0982["tier"])<3 or int(armor_reward_0982["tier"])<3:
+			fail("sealed requisition type and minimum tier guarantees")
+			return
 	var sealed_0981 := Profile.open_special("elite",sealed_path_0981)
 	if sealed_0981.is_empty() or sealed_0981["tier"]!=4 or int(sealed_0981["item"]["grade"])<8 or loot_rules.keys(Profile.read(sealed_path_0981))!=0 or not Profile.open_special("elite",sealed_path_0981).is_empty():
 		fail("elite box guarantee and single key debit")
