@@ -1652,6 +1652,49 @@ func _run() -> void:
 		return
 	DirAccess.remove_absolute(difficulty_path_0987)
 	print("PASS 0.98.7 difficulty choice, reward eligibility, independent records and modifiers")
+	var challenge_path_0989 := "user://challenge_integration_0989.cfg"
+	DirAccess.remove_absolute(challenge_path_0989)
+	var siege_0989 = load("res://scenes/challenge_siege.tscn").instantiate()
+	siege_0989.profile_path = challenge_path_0989
+	root.add_child(siege_0989)
+	siege_0989.set_physics_process(false)
+	await physics_frame
+	siege_0989.player.class_id = "medic"
+	siege_0989.player.logistics_rank = 3
+	siege_0989.player.health = 40.0
+	for wave_0989 in range(5):
+		siege_0989.director.rest = 0.0
+		siege_0989.sector_spawned = siege_0989._quota()
+		siege_0989.sector_kills = siege_0989._quota()
+		siege_0989.elapsed += 20.0
+		siege_0989._advance_endless(0.016)
+		if not is_equal_approx(siege_0989.player.health,40.0) or siege_0989.director.completed!=wave_0989+1:
+			fail("siege medic checkpoint healing or wave advance")
+			return
+	var siege_data_0989 := Profile.read(challenge_path_0989)
+	if siege_0989.state!="finished" or int(siege_data_0989["challenge_siege_normal_wins"])!=1 or int(siege_data_0989["best_wave"])!=0:
+		fail("challenge scene completion and isolated record")
+		return
+	siege_0989.finish(true)
+	if int(Profile.read(challenge_path_0989)["challenge_siege_normal_wins"])!=1:
+		fail("challenge duplicate finish")
+		return
+	siege_0989.queue_free()
+	await process_frame
+	var rush_0989 = load("res://scenes/challenge_rush.tscn").instantiate()
+	rush_0989.profile_path = challenge_path_0989
+	root.add_child(rush_0989)
+	rush_0989.set_physics_process(false)
+	await physics_frame
+	rush_0989.elapsed = 240.1
+	rush_0989._advance_endless(0.016)
+	if rush_0989.state!="finished" or int(Profile.read(challenge_path_0989)["challenge_rush_normal_wins"])!=0:
+		fail("challenge scene deadline failure")
+		return
+	rush_0989.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(challenge_path_0989)
+	print("PASS 0.98.9 challenge scenes, medic no-heal guard, deadline and idempotent finish")
 	print("PASS 0.19 campaign progression, rewards and chapter routes")
 	var command = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(command)

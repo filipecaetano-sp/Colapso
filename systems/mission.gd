@@ -1333,7 +1333,9 @@ func _advance_endless(delta: float) -> void:
 		earned_tokens = director.tokens() if challenge_id.is_empty() else 0
 		sector_spawned = 0
 		sector_kills = 0
-		player.checkpoint_heal(float(Challenges.value(challenge_id,"heal",12.0)))
+		var checkpoint_heal := float(Challenges.value(challenge_id,"heal",12.0))
+		if checkpoint_heal>0.0:
+			player.checkpoint_heal(checkpoint_heal)
 		player.resupply(int(Challenges.value(challenge_id,"ammo",3)))
 		player.grenades = mini(player.grenade_capacity(),player.grenades+int(Challenges.value(challenge_id,"grenades",1)))
 func interact() -> bool:

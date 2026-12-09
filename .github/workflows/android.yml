@@ -230,6 +230,7 @@ jobs:
           grep -F "PASS 0.98.4 exterior installation collisions, accessible routes and exploration identity" /tmp/godot-slice.log
           grep -F "PASS 0.98.6 two new regions, terminal holds, timed extraction and preserved unlocks" /tmp/godot-slice.log
           grep -F "PASS 0.98.7 difficulty choice, reward eligibility, independent records and modifiers" /tmp/godot-slice.log
+          grep -F "PASS 0.98.9 challenge scenes, medic no-heal guard, deadline and idempotent finish" /tmp/godot-slice.log
           grep -F "PASS 0.97.4 cycling reach and penetration modules" /tmp/godot-slice.log
           grep -F "PASS 0.27 recovery catalog, five armor slots and three simultaneous modules" /tmp/godot-slice.log
           grep -F "PASS 0.28 individual item variants, equip, salvage and gameplay effects" /tmp/godot-slice.log
