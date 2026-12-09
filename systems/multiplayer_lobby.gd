@@ -4,6 +4,8 @@ extends Control
 const UI = preload("res://systems/ui_theme.gd")
 const Atlas = preload("res://systems/ui_atlas.gd")
 const Branding = preload("res://systems/branding.gd")
+const NetState = preload("res://systems/coop_state.gd")
+const Room = preload("res://systems/coop_room.gd")
 const PORT := 24560
 const MAX_PLAYERS := 4
 var members: Dictionary = {}
@@ -16,11 +18,25 @@ var join_button: Button
 var ready_button: Button
 var leave_button: Button
 var connecting := false
+var pending: Dictionary = {}
+var room: Control
+var lobby_view: CenterContainer
+var start_button: Button
+var net_state := NetState.new()
+var session_id := 0
+var sequence := 0
+var input_clock := 0.0
+var snapshot_clock := 0.0
+var snapshot_seq := 0
+var last_snapshot_seq := -1
+var room_active := false
+var ready_cooldown: Dictionary = {}
 
 func _ready() -> void:
 	theme = UI.build()
 	Branding.add_backdrop(self,Branding.WALLPAPER,0.80)
 	var center := CenterContainer.new()
+	lobby_view = center
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
@@ -34,7 +50,7 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",26)
 	rows.add_child(heading)
 	var description := Label.new()
-	description.text = "Lobby experimental · até 4 participantes · conexão direta\nCombate cooperativo, matchmaking público e contas ainda indisponíveis."
+	description.text = "LAN · até 4 participantes · mesma versão do jogo\nTreinamento sincronizado; combate e matchmaking ainda indisponíveis."
 	rows.add_child(description)
 	address = LineEdit.new()
 	address.placeholder_text = "IP do anfitrião (mesma rede Wi-Fi)"
@@ -57,11 +73,14 @@ func _ready() -> void:
 	rows.add_child(status)
 	var commands := HBoxContainer.new()
 	rows.add_child(commands)
-	ready_button = _button(commands,"ALTERAR PRONTO",_toggle_ready)
+	ready_button = _button(commands,"PRONTO",_toggle_ready)
+	start_button = _button(commands,"INICIAR",_start_room)
 	leave_button = _button(commands,"DESCONECTAR",_disconnect)
 	Atlas.icon(ready_button,"icon_confirm",24)
 	Atlas.icon(leave_button,"icon_exit",24)
 	_button(commands,"VOLTAR",_back)
+	if multiplayer is SceneMultiplayer:
+		multiplayer.allow_object_decoding = false
 	multiplayer.peer_connected.connect(_peer_joined)
 	multiplayer.peer_disconnected.connect(_peer_left)
 	multiplayer.connected_to_server.connect(_connected)
@@ -89,7 +108,11 @@ func _host() -> void:
 	peer = candidate
 	multiplayer.multiplayer_peer = peer
 	members = {1:false}
-	_refresh("Lobby aberto na porta UDP %d. Compartilhe seu IP local." % PORT)
+	var local_ips: PackedStringArray = []
+	for ip in IP.get_local_addresses():
+		if ip.contains(".") and not ip.begins_with("127.") and not ip.begins_with("169.254."):
+			local_ips.append(ip)
+	_refresh("UDP %d · IP local: %s" % [PORT,", ".join(local_ips) if not local_ips.is_empty() else "consulte a rede Wi-Fi"])
 
 func _join() -> void:
 	if peer != null:
@@ -113,25 +136,45 @@ func _join() -> void:
 		_failed()
 
 func _connected() -> void:
-	connecting = false
-	_refresh("Conectado ao anfitrião. Aguardando lista de jogadores.")
+	_refresh("Validando versão e protocolo…")
+	_hello.rpc_id(1,NetState.PROTOCOL,str(ProjectSettings.get_setting("application/config/version")))
 
 func _peer_joined(id: int) -> void:
 	if not multiplayer.is_server() or peer == null:
 		return
-	if members.size() >= MAX_PLAYERS:
+	if room_active or members.size()+pending.size()>=MAX_PLAYERS:
 		peer.disconnect_peer(id)
 		return
-	members[id] = false
+	pending[id] = Time.get_ticks_msec()+6000
+
+@rpc("any_peer","call_remote","reliable")
+func _hello(protocol: int,version: String) -> void:
+	if not multiplayer.is_server() or peer==null:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not pending.has(sender):
+		return
+	pending.erase(sender)
+	if protocol!=NetState.PROTOCOL or version!=str(ProjectSettings.get_setting("application/config/version")) or room_active:
+		peer.disconnect_peer(sender)
+		return
+	members[sender] = false
 	_publish()
 
 func _peer_left(id: int) -> void:
 	if multiplayer.is_server() and peer != null:
+		pending.erase(id)
+		ready_cooldown.erase(id)
 		members.erase(id)
+		if room_active:
+			net_state.remove(id)
+			if members.size()<2:
+				_stop_room()
+				return
 		_publish()
 
 func _toggle_ready() -> void:
-	if peer == null or connecting:
+	if peer == null or connecting or room_active:
 		return
 	var id := multiplayer.get_unique_id()
 	if not members.has(id):
@@ -145,23 +188,29 @@ func _toggle_ready() -> void:
 
 @rpc("any_peer","call_remote","reliable")
 func _request_ready(value: bool) -> void:
-	if not multiplayer.is_server() or peer == null:
+	if not multiplayer.is_server() or peer == null or room_active:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if members.has(sender):
+	var now := Time.get_ticks_msec()
+	if members.has(sender) and now-int(ready_cooldown.get(sender,-1000))>=200:
+		ready_cooldown[sender] = now
 		members[sender] = value
 		_publish()
 
 func _publish() -> void:
 	_receive_roster.rpc(members)
-	_refresh("Lobby ativo · combate cooperativo ainda em desenvolvimento.")
+	_refresh("Lobby ativo · marque pronto para iniciar o treinamento.")
 
 @rpc("authority","call_remote","reliable")
 func _receive_roster(snapshot: Dictionary) -> void:
-	if snapshot.size() > MAX_PLAYERS:
+	if snapshot.size()>MAX_PLAYERS or not snapshot.has(1) or not snapshot.has(multiplayer.get_unique_id()):
 		return
+	for id in snapshot:
+		if not id is int or id<=0 or not snapshot[id] is bool:
+			return
+	connecting = false
 	members = snapshot.duplicate()
-	_refresh("Lobby ativo · combate cooperativo ainda em desenvolvimento.")
+	_refresh("Lobby ativo · marque pronto para iniciar o treinamento.")
 
 func _refresh(message: String) -> void:
 	status.text = message
@@ -174,6 +223,119 @@ func _refresh(message: String) -> void:
 	address.editable = peer == null
 	ready_button.disabled = peer == null or connecting or not members.has(multiplayer.get_unique_id())
 	leave_button.disabled = peer == null
+	start_button.disabled = not _can_start()
+
+func _can_start() -> bool:
+	if peer==null or not multiplayer.is_server() or room_active or members.size()<2 or not pending.is_empty():
+		return false
+	for id in members:
+		if not bool(members[id]):
+			return false
+	return true
+
+func _start_room() -> void:
+	if not _can_start():
+		return
+	session_id += 1
+	peer.refuse_new_connections = true
+	net_state.reset(members.keys())
+	_enter_room(session_id,net_state.snapshot())
+	_begin_room.rpc(session_id,net_state.snapshot())
+
+@rpc("authority","call_remote","reliable")
+func _begin_room(generation: int,initial: Dictionary) -> void:
+	if peer==null or room_active or generation<=session_id or not NetState.valid_snapshot(initial) or not initial.has(multiplayer.get_unique_id()):
+		return
+	_enter_room(generation,initial)
+
+func _enter_room(generation: int,initial: Dictionary) -> void:
+	session_id = generation
+	sequence = 0
+	input_clock = 0.0
+	snapshot_clock = 0.0
+	snapshot_seq = 0
+	last_snapshot_seq = -1
+	room_active = true
+	lobby_view.hide()
+	room = Room.new()
+	room.local_id = multiplayer.get_unique_id()
+	add_child(room)
+	room.apply_snapshot(initial)
+	room.leave_requested.connect(_leave_room)
+
+func _leave_room() -> void:
+	if multiplayer.is_server():
+		_stop_room()
+	else:
+		_disconnect()
+
+func _stop_room() -> void:
+	if not room_active or not multiplayer.is_server():
+		return
+	_end_room.rpc(session_id)
+	_clear_room()
+	peer.refuse_new_connections = false
+	for id in members:
+		members[id] = false
+	_publish()
+
+@rpc("authority","call_remote","reliable")
+func _end_room(generation: int) -> void:
+	if room_active and generation==session_id:
+		_clear_room()
+
+func _clear_room() -> void:
+	room_active = false
+	if is_instance_valid(room):
+		room.hide()
+		room.queue_free()
+	room = null
+	net_state.reset([])
+	if is_instance_valid(lobby_view):
+		lobby_view.show()
+
+@rpc("any_peer","call_remote","unreliable_ordered")
+func _input_packet(generation: int,number: int,direction: Vector2) -> void:
+	if not room_active or not multiplayer.is_server() or generation!=session_id:
+		return
+	net_state.accept(multiplayer.get_remote_sender_id(),number,direction)
+
+@rpc("authority","call_remote","unreliable_ordered")
+func _state_packet(generation: int,number: int,snapshot: Dictionary) -> void:
+	if not room_active or generation!=session_id or number<=last_snapshot_seq or not NetState.valid_snapshot(snapshot):
+		return
+	last_snapshot_seq = number
+	room.apply_snapshot(snapshot)
+
+func _physics_process(delta: float) -> void:
+	if peer==null:
+		return
+	if multiplayer.is_server():
+		for id in pending.keys():
+			if Time.get_ticks_msec()>int(pending[id]):
+				pending.erase(id)
+				peer.disconnect_peer(id)
+				_refresh("Conexão sem validação encerrada.")
+	if not room_active:
+		return
+	input_clock += delta
+	if input_clock>=NetState.INPUT_PERIOD:
+		input_clock = fmod(input_clock,NetState.INPUT_PERIOD)
+		sequence += 1
+		var direction: Vector2 = room.movement()
+		if multiplayer.is_server():
+			net_state.accept(1,sequence,direction)
+		else:
+			_input_packet.rpc_id(1,session_id,sequence,direction)
+	if multiplayer.is_server():
+		net_state.step(delta)
+		snapshot_clock += delta
+		if snapshot_clock>=NetState.SNAPSHOT_PERIOD:
+			snapshot_clock = fmod(snapshot_clock,NetState.SNAPSHOT_PERIOD)
+			snapshot_seq += 1
+			var snapshot := net_state.snapshot()
+			room.apply_snapshot(snapshot)
+			_state_packet.rpc(session_id,snapshot_seq,snapshot)
 
 func _disconnect() -> void:
 	_close_peer()
@@ -184,11 +346,16 @@ func _failed() -> void:
 	_refresh("Conexão interrompida ou indisponível. Você pode tentar novamente.")
 
 func _close_peer() -> void:
-	if peer != null:
-		peer.close()
+	_clear_room()
+	var old_peer := peer
+	peer = null
+	if old_peer != null:
 		multiplayer.multiplayer_peer = null
-		peer = null
+		old_peer.close()
 	connecting = false
+	session_id = 0
+	pending.clear()
+	ready_cooldown.clear()
 	members.clear()
 
 func _back() -> void:

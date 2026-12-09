@@ -31,6 +31,8 @@ Decisão do proprietário: continuar o roadmap funcional agora; produzir e integ
 
 | ART-23 | Operações especiais | Cartões Caçada/Perímetro/Protocolo, sinalizador HD, feedback de defesa e prazo, aviso dos chefes | PENDENTE | anel e beacon existentes; arte final adiada |
 
+| ART-24 | Treinamento cooperativo | Sala, marcadores aliados, indicadores de conexão e avatares | PARCIAL | usa soldado e controles existentes, ambiente de teste simples, não é arte final de missão |
+
 ## Regra de integração futura
 - Antes de gerar uma folha, conferir código, resolução de origem, layout de quadros, pivôs e animações. Não usar imagens de referência proprietárias como assets finais.
 - Registrar cada arquivo real, origem/licença, destino e módulo consumidor. Testar transparência, recorte, proporção, orientação, importação, estabilidade e FPS.

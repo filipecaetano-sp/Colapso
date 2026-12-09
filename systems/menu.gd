@@ -321,7 +321,7 @@ func _build_operations(parent: Control) -> void:
 	multiplayer_button = _button(actions,"MULTIPLAYER · LAN",_start.bind("multiplayer"),Vector2(194,54))
 	multiplayer_button.add_theme_font_size_override("font_size",16)
 	Atlas.icon(multiplayer_button,"radio",24)
-	multiplayer_button.tooltip_text = "Lobby de rede em desenvolvimento; combate cooperativo ainda indisponível."
+	multiplayer_button.tooltip_text = "Lobby LAN e treinamento de movimento sincronizado; combate cooperativo ainda indisponível."
 	Atlas.icon(primary_button,"icon_play")
 	UI.primary(primary_button)
 	_label(right,"// MISSÕES LIVRES",17,UI.MUTED)
