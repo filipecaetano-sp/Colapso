@@ -557,10 +557,10 @@ jobs:
         run: |
           set -euo pipefail
           /usr/bin/python3 tools/test_android_manifest_check.py
-          godot --headless --editor --path . --install-android-build-template --quit 2>&1 | tee /tmp/godot-gradle-template.log
-          test -f android/build/gradlew
-          test -f android/build/src/main/AndroidManifest.xml
-          chmod +x android/build/gradlew
+          bash tools/install_android_gradle_template.sh "$HOME/.local/share/godot/export_templates/4.6.stable" 2>&1 | tee /tmp/godot-gradle-template.log
+          grep -F "PASS Gradle template installed: 4.6.stable" /tmp/godot-gradle-template.log
+          # Validate the wrapper and Java runtime before the full Android export.
+          (cd android/build && ./gradlew --version) 2>&1 | tee /tmp/godot-gradle-runtime.log
       - name: Export and verify debug APK
         shell: bash
         run: |
@@ -756,6 +756,7 @@ jobs:
             /tmp/godot-signature.log
             /tmp/godot-prior-signature.log
             /tmp/godot-gradle-template.log
+            /tmp/godot-gradle-runtime.log
             /tmp/godot-zipalign.log
           if-no-files-found: warn
           retention-days: 14
