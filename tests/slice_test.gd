@@ -2751,6 +2751,35 @@ func _run() -> void:
 			if not field_scene_036.level.spawn_cell_clear(site_036) or field_scene_036.level.path_between(field_scene_036.level.world_entry,site_036).is_empty():
 				fail("distributed objective accessible")
 				return
+		var expansion_0984: Array = field_scene_036.level.exterior_sites
+		if expansion_0984.is_empty() or expansion_0984.size()>2:
+			fail("bounded exterior installations in open chapter %d" % stage_036)
+			return
+		for site_0984 in expansion_0984:
+			var bounds_0984: Rect2 = site_0984["bounds"]
+			var access_0984 := bounds_0984.get_center()+Vector2(0,40)
+			if not field_scene_036.level.spawn_cell_clear(access_0984) or field_scene_036.level.path_between(field_scene_036.level.world_entry,access_0984).is_empty():
+				fail("exterior installation remains accessible")
+				return
+			if site_0984["bodies"].size()!=2:
+				fail("exterior installation physical props")
+				return
+			for body_0984 in site_0984["bodies"]:
+				if not is_instance_valid(body_0984) or body_0984.collision_layer!=1:
+					fail("exterior installation real collision")
+					return
+			if not field_scene_036.level.exploration_zone(access_0984).begins_with("installation:"):
+				fail("exterior installation exploration identity")
+				return
+		for room_0984 in field_scene_036.level.annex_rooms:
+			if field_scene_036.level.path_between(field_scene_036.level.world_entry,room_0984.get_center()).is_empty():
+				fail("exterior expansion cannot block existing interiors")
+				return
+		if field_scene_036.level.path_between(field_scene_036.level.world_entry,field_scene_036.level.world_exit).is_empty():
+			fail("exterior expansion cannot block extraction")
+			return
+		if stage_036==0:
+			print("PASS 0.98.4 exterior installation collisions, accessible routes and exploration identity")
 		var contracts_0983 = field_scene_036.field_contracts
 		if not is_instance_valid(contracts_0983) or contracts_0983.entries.size()<1 or contracts_0983.entries.size()>3:
 			fail("bounded optional contracts generated")

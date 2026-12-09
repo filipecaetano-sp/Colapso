@@ -156,6 +156,9 @@ const TRANSFORMER = preload("res://assets/art/transformer.svg")
 var chapter_layout := false
 var open_campaign := false
 const WorldPlans = preload("res://systems/world_plans.gd")
+const ExteriorSites = preload("res://systems/exterior_sites.gd")
+var exterior_expansion := false
+var exterior_sites: Array[Dictionary] = []
 var world_plan: Dictionary = {}
 var world_entry := Vector2(115,640)
 var world_exit := Vector2(3480,640)
@@ -187,6 +190,8 @@ func _build_global_world() -> void:
 		var crate_rect := Rect2(zone.get_center()-Vector2(60,37),Vector2(120,74))
 		_prop(crate_rect,"push_crate")
 		mobile_crates[props.back()["body"]]["zone"] = zone
+	if exterior_expansion:
+		_build_exterior_sites()
 	# Real global spawn samples: no repeated fixed regional rows or teleporting.
 	for y in range(100,HEIGHT-100,160):
 		for x in range(100,WIDTH-100,160):
@@ -197,7 +202,50 @@ func _build_global_world() -> void:
 		if spawn_cell_clear(room.get_center()):
 			world_spawn_points.append(room.get_center())
 
+func _exterior_clear(bounds: Rect2) -> bool:
+	# Check every navigation cell in the footprint and a full perimeter.
+	# The added props cannot cut a narrow existing corridor.
+	var guard := bounds.grow(40.0)
+	if not Rect2(80,80,WIDTH-160,HEIGHT-160).encloses(guard):
+		return false
+	for room in annex_rooms:
+		if guard.intersects(room):
+			return false
+	for facility in polygon_facilities:
+		if guard.intersects(facility["bounds"]):
+			return false
+	for y in range(floori(guard.position.y/CELL),ceili(guard.end.y/CELL)):
+		for x in range(floori(guard.position.x/CELL),ceili(guard.end.x/CELL)):
+			if not spawn_cell_clear(Vector2((x+0.5)*CELL,(y+0.5)*CELL)):
+				return false
+	for site in exterior_sites:
+		if guard.intersects(Rect2(site["bounds"]).grow(40.0)):
+			return false
+	return true
+
+func _build_exterior_sites() -> void:
+	for at in ExteriorSites.ordered_candidates(campaign_stage,layout_seed+984):
+		if exterior_sites.size()>=ExteriorSites.LIMIT:
+			break
+		var bounds := Rect2(at-ExteriorSites.SIZE*0.5,ExteriorSites.SIZE)
+		if not _exterior_clear(bounds):
+			continue
+		if at.distance_to(world_entry)<270.0 or at.distance_to(world_exit)<270.0:
+			continue
+		var info: Dictionary = ExteriorSites.theme(campaign_stage,exterior_sites.size(),layout_seed).duplicate()
+		info["bounds"] = bounds
+		info["at"] = at
+		info["bodies"] = []
+		var placements: Array[Rect2] = ExteriorSites.prop_rects(bounds)
+		for i in range(placements.size()):
+			_prop(placements[i],str(info["props"][i]))
+			info["bodies"].append(props.back()["body"])
+		exterior_sites.append(info)
+
 func exploration_zone(at: Vector2) -> String:
+	for i in range(exterior_sites.size()):
+		if Rect2(exterior_sites[i]["bounds"]).has_point(at):
+			return "installation:%d" % i
 	# Room identities stay stable across door destruction and repeated
 	# crossings. Outside, use coarse cells for corridor/yard encounters.
 	for i in range(annex_rooms.size()):
@@ -340,6 +388,18 @@ func _draw_global_ground(target: CanvasItem) -> void:
 			continue
 		target.draw_rect(rect,Color(0.27,0.35,0.30,0.24))
 		target.draw_rect(rect,Color("#918968"),false,2.0)
+	for site in exterior_sites:
+		var bounds: Rect2 = site["bounds"]
+		if not _ground_command_visible(bounds.grow(8.0)):
+			continue
+		var tint: Color = site["tint"]
+		_draw_surface(environment_materials[site["floor"]],bounds,Color(0.85,0.87,0.82),target)
+		target.draw_rect(bounds,Color(tint,0.65),false,2.0)
+		for x in [bounds.position.x+12.0,bounds.end.x-12.0]:
+			for y in [bounds.position.y+12.0,bounds.end.y-12.0]:
+				target.draw_line(Vector2(x-7,y),Vector2(x+7,y),tint,2.0)
+				target.draw_line(Vector2(x,y-7),Vector2(x,y+7),tint,2.0)
+		target.draw_string(ThemeDB.fallback_font,bounds.position+Vector2(10,bounds.size.y-12),str(site["name"]),HORIZONTAL_ALIGNMENT_LEFT,bounds.size.x-20,13,tint)
 	target.draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
 var open_connections: Array[Rect2] = []
 var environment_materials: Dictionary = {}

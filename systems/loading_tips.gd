@@ -46,7 +46,9 @@ const TIPS := [
 	"Marque equipamentos favoritos para protegê-los contra reciclagem.",
 	"Conclua chefes e capítulos inéditos para obter chaves de cofres selados.",
 	"Marcadores azuis no radar indicam contratos opcionais de exploração.",
-	"Permaneça próximo ao terminal para concluir o contrato. A extração não depende de contratos."
+	"Permaneça próximo ao terminal para concluir o contrato. A extração não depende de contratos.",
+	"Instalações externas mudam de posição e oferecem cobertura durante a exploração.",
+	"Use os pátios e postos de apoio para interromper a linha de visão dos infectados."
 ]
 static var last_index := -1
 

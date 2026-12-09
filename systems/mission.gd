@@ -467,6 +467,7 @@ func _ready() -> void:
 	level.authored_operation = mission_mode=="operation"
 	level.campaign_stage = campaign_stage
 	level.open_campaign = campaign_stage>=0 and campaign_stage<4
+	level.exterior_expansion = level.open_campaign
 	level.z_index = -2
 	add_child(level)
 	devices = Devices.new()

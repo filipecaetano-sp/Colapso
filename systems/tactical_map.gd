@@ -74,6 +74,8 @@ func _draw() -> void:
 		if not radar_bounds.intersects(bounds,true):
 			continue
 		_line(_project(a,r),_project(b,r),r-3,Color("#85373c"))
+	for site in level.exterior_sites:
+		_marker(site["at"],r,Color("#b7b69a"),2.5)
 	if is_instance_valid(mission):
 		for enemy in mission.enemies:
 			if is_instance_valid(enemy) and not enemy.dead:
