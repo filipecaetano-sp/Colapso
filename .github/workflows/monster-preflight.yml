@@ -9,6 +9,7 @@ on:
       - 'systems/enemy.gd'
       - 'systems/horde.gd'
       - 'systems/weapons.gd'
+      - 'systems/ui_atlas.gd'
       - 'assets/art/**'
       - 'tools/prepare_runner02.py'
       - 'tools/prepare_primordial.py'
@@ -56,7 +57,7 @@ jobs:
           set -euo pipefail
           sandbox="$(mktemp -d)"
           mkdir -p "$sandbox/systems" "$sandbox/assets/art/infected01" "$sandbox/assets/art/infected02" "$sandbox/assets/art/primordial01" "$sandbox/assets/art/predador02"
-          cp systems/{actor_art,enemy,weapons,horde}.gd "$sandbox/systems/"
+          cp systems/{actor_art,enemy,weapons,horde,ui_atlas}.gd "$sandbox/systems/"
           cp assets/art/*.svg "$sandbox/assets/art/"
           cp assets/art/infected01/civilian.png "$sandbox/assets/art/infected01/"
           cp assets/art/infected02/infectada02_runner.png "$sandbox/assets/art/infected02/"

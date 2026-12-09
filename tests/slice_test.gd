@@ -1574,6 +1574,21 @@ func _run() -> void:
 	if atlas_093.REGIONS.size()!=85 or not ui_093.build().get_stylebox("normal","Button") is StyleBoxTexture:
 		fail("UI kit manifest and vector skin")
 		return
+	var modern_manifest_0963: String = atlas_093.MODERN_PATH+"manifest.json"
+	if not FileAccess.file_exists(modern_manifest_0963):
+		fail("required modern UI manifest missing")
+		return
+	var modern_data_0963: Variant = JSON.parse_string(FileAccess.get_file_as_string(modern_manifest_0963))
+	if not modern_data_0963 is Dictionary or not modern_data_0963.get("assets") is Dictionary or modern_data_0963["assets"].size()!=210:
+		fail("required 210 modern UI assets")
+		return
+	for modern_id_0963 in modern_data_0963["assets"]:
+		var modern_tex_0963: Texture2D = atlas_093.modern(str(modern_id_0963))
+		var modern_size_0963: Array = modern_data_0963["assets"][modern_id_0963]["size"]
+		if modern_tex_0963==null or Vector2i(modern_tex_0963.get_size())!=Vector2i(int(modern_size_0963[0]),int(modern_size_0963[1])) or atlas_093.art(str(modern_id_0963))!=modern_tex_0963:
+			fail("modern art missing, wrong size or fallback selected: "+str(modern_id_0963))
+			return
+	print("PASS 0.96.3 all 210 modern UI textures loaded at native dimensions")
 	if atlas_093.available():
 		for key_093 in atlas_093.catalog_ids():
 			var texture_093: Texture2D = atlas_093.art(key_093)

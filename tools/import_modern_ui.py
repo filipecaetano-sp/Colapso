@@ -9,8 +9,7 @@ root = Path("assets/art/ui_modern")
 pack = Path("colapso_ui_pack.zip")
 expected = "1b4ee1c2551ae8638f432be43d7fe5b07f33205c149492d97b5c62d9beca9014"
 if not pack.is_file():
-    print("MODERN UI: package not uploaded; retain verified legacy art fallback")
-    raise SystemExit(0)
+    raise SystemExit("MODERN UI: required reviewed package missing; do not publish incomplete art")
 assert sha256(pack.read_bytes()).hexdigest() == expected, "Unexpected UI package bytes"
 with zipfile.ZipFile(pack) as z:
     manifest_name = "assets/art/ui_modern/manifest.json"
