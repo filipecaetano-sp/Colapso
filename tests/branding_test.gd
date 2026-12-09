@@ -39,7 +39,17 @@ func _run() -> void:
 		push_error("FAIL menu press feedback")
 		quit(1)
 		return
+	await create_timer(0.14).timeout
+	if button.scale.x >= 0.99:
+		push_error("FAIL menu press animation did not reach target")
+		quit(1)
+		return
 	button.button_up.emit()
+	await create_timer(0.20).timeout
+	if absf(button.scale.x - 1.0) > 0.01:
+		push_error("FAIL menu button did not restore scale")
+		quit(1)
+		return
 	print("PASS 0.96.5 menu animation hooks and non-repeating loading tips")
 	var previous := current_scene
 	if Loader.go(self,"res://scenes/nonexistent.tscn"):

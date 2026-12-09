@@ -19,6 +19,7 @@ var indicator: Label
 var elapsed := 0.0
 var tip_elapsed := 0.0
 var target_progress := 0.0
+var indicator_phase := 0
 const TIP_INTERVAL := 4.5
 
 # Kept outside the outgoing scene; only one transition can be active.
@@ -116,8 +117,10 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	tip_elapsed += delta
 	var phase := int(elapsed * 3.0) % 3
-	var marks := ["●  ○  ○","○  ●  ○","○  ○  ●"]
-	indicator.text = marks[phase] + "   /   DICA DE SOBREVIVÊNCIA"
+	if phase != indicator_phase:
+		indicator_phase = phase
+		var marks := ["●  ○  ○","○  ●  ○","○  ○  ●"]
+		indicator.text = marks[phase] + "   /   DICA DE SOBREVIVÊNCIA"
 	if tip_elapsed >= TIP_INTERVAL:
 		tip_elapsed = 0.0
 		tip.text = Tips.next_tip()

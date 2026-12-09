@@ -41,7 +41,7 @@ func _center(button: BaseButton) -> void:
 func _animate(button: BaseButton,down: bool) -> void:
 	if not is_instance_valid(button) or not button.is_inside_tree():
 		return
-	var previous = button.get_meta(TWEEN,null)
+	var previous = button.get_meta(TWEEN) if button.has_meta(TWEEN) else null
 	if previous is Tween and previous.is_valid():
 		previous.kill()
 	var base_scale: Vector2 = button.get_meta(BASE_SCALE,Vector2.ONE)
