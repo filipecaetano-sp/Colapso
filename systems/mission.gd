@@ -173,7 +173,7 @@ func _perf_enrich(report: Dictionary) -> void:
 				shadows += 1
 	var pixels := get_viewport().get_texture().get_size()
 	var window_pixels := DisplayServer.window_get_size()
-	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"ambient_uniform_updates":spatial_ambient.uniform_updates,"fixed_lighting":spatial_ambient.fixed_active,"fixed_light_sources":spatial_ambient.fixed_ids.size(),"fixed_light_build_usec":spatial_ambient.fixed_build_usec,"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
+	report.merge({"version":ProjectSettings.get_setting("application/config/version"),"scenario":perf_scenario,"mission":mission_mode,"chapter":campaign_stage,"period":environment_system.period,"gpu":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"driver":RenderingServer.get_current_rendering_driver_name(),"os":OS.get_name(),"os_version":OS.get_version(),"viewport_texture_size":[pixels.x,pixels.y],"window_size":[window_pixels.x,window_pixels.y],"refresh_hz":DisplayServer.screen_get_refresh_rate(),"fps_current":Engine.get_frames_per_second(),"corpses":corpses.size(),"lights":lights,"shadow_lights":shadows,"occluders":level.active_occluders,"fx_particles":fx.particles.size(),"room_atlas_submitted_world_area":level.room_art_draw_area,"room_atlas_draw_regions":level.room_art_draw_regions,"room_atlas_full_reference":level.room_art_full_reference,"directional_full_reference":PerfActorArt.directional_full_reference,"directional_bounds_families":PerfActorArt.directional_bounds.size(),"fx_decal_rebuilds":fx.decal_draw_rebuilds,"fx_dynamic_rebuilds":fx.dynamic_draw_rebuilds,"blood_stains":fx.stains.size(),"scorch_marks":fx.scorch.size(),"casings":fx.casings.size(),"settled_fragments":fx.settled_fragments.size(),"impact_marks":fx.impact_marks.size(),"smoke_clouds":fx.smoke_clouds.size(),"decals_reference":fx.decal_reference,"spatial_ambient":not spatial_ambient_reference,"ambient_mask_size":[spatial_ambient.mask_image.get_width(),spatial_ambient.mask_image.get_height()],"ambient_uniform_updates":spatial_ambient.uniform_updates,"fixed_lighting":spatial_ambient.fixed_active,"fixed_light_sources":spatial_ambient.fixed_ids.size(),"fixed_light_build_usec":spatial_ambient.fixed_build_usec,"room_light_reference":room_light_reference,"room_light_cached_textures":environment_system.room_light_textures.size(),"room_light_build_usec":environment_system.room_light_build_usec,"room_light_unique_textures":environment_system.room_light_unique_textures,"room_light_shared_hits":environment_system.room_light_shared_hits,"fixture_visibility_rays":fixture_visibility_rays,"fixture_decoration_rebuilds":environment_system.fixture_decoration_rebuilds,"electrical_rebuilds":environment_system.electrical_rebuilds})
 
 func _perf_export(status: Label) -> void:
 	var report := {"schema":2,"note":"Frame intervals are process timestamps. Optional viewport GPU/CPU timers are distinct engine render measurements; unavailable is null, never zero. Engine memory counters may be unavailable. Short windows limit 0.1% low reliability.","windows":perf_reports}
@@ -1706,10 +1706,15 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 		if not has_target:
 			# On tier reduction or leaving a source's range, fade the actual
 			# anchor before hiding it. No target position is available.
-			fixture.energy = move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
+			var faded := move_toward(fixture.energy,0.0,maxf(delta,0.0)*6.0)
+			if fixture.energy!=faded:
+				fixture.energy = faded
 			var fading_visible := fixture.energy>0.005 and light_intersects_view(fixture.position,NEUTRAL_LIGHT,fixture.texture_scale)
-			fixture.visible = fading_visible
-			fixture.shadow_enabled = fading_visible and cast_shadow and fixture.enabled
+			if fixture.visible!=fading_visible:
+				fixture.visible = fading_visible
+			var fading_shadow := fading_visible and cast_shadow and fixture.enabled
+			if fixture.shadow_enabled!=fading_shadow:
+				fixture.shadow_enabled = fading_shadow
 			if fixture.shadow_enabled:
 				local_shadow_index = 0
 			continue
@@ -1728,7 +1733,9 @@ func _update_environment_lighting(delta: float,inside: bool) -> void:
 			fixture.position = new_position
 			fixture.energy = 0.0
 		var baked: bool = spatial_ambient.fixed_active and spatial_ambient.fixed_ids.has(item["id"])
-		fixture.enabled = not baked and perf_scenario!="sem_luzes_dinamicas"
+		var fixture_enabled := not baked and perf_scenario!="sem_luzes_dinamicas"
+		if fixture.enabled!=fixture_enabled:
+			fixture.enabled = fixture_enabled
 		cast_shadow = cast_shadow and fixture.enabled
 		var reach := 1.85 if str(item["kind"])=="room" else 2.35
 		var visible_now := light_intersects_view(fixture.position,NEUTRAL_LIGHT,reach)

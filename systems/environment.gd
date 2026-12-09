@@ -26,6 +26,8 @@ const ROOM_EDGE_OUTSET := 18.0
 var room_light_textures: Dictionary = {}
 var room_light_source: Texture2D
 var room_light_build_usec := 0
+var room_light_unique_textures := 0
+var room_light_shared_hits := 0
 var fixture_decoration_layer: Node2D
 var fixture_decoration_rebuilds := 0
 var electrical_rebuilds := 0
@@ -37,6 +39,9 @@ static func room_light_edge_gain(at: Vector2,room: Rect2) -> float:
 
 func prepare_room_light_textures(level,source: Texture2D) -> void:
 	room_light_textures.clear()
+	room_light_unique_textures = 0
+	room_light_shared_hits = 0
+	var masks: Dictionary = {}
 	room_light_source = source
 	var start := Time.get_ticks_usec()
 	var original := source.get_image()
@@ -56,7 +61,6 @@ func prepare_room_light_textures(level,source: Texture2D) -> void:
 		var extent := Rect2(center-half,half*2.0)
 		if room.grow(-ROOM_EDGE_INSET).encloses(extent):
 			continue
-		var data := raw.duplicate()
 		# Edge attenuation is separable for rectangular rooms. Compute
 		# each axis only once, and keep every unmasked source byte intact.
 		var x_gain := PackedFloat32Array()
@@ -69,6 +73,14 @@ func prepare_room_light_textures(level,source: Texture2D) -> void:
 		for y in range(size.y):
 			var wy := extent.position.y+(float(y)+0.5)*ROOM_LIGHT_SCALE
 			y_gain[y] = smoothstep(-ROOM_EDGE_OUTSET,ROOM_EDGE_INSET,minf(wy-room.position.y,room.end.y-wy))
+		# Exact float bytes, not quantized room dimensions. Identical axis
+		# gain arrays imply identical output RGBA for the same source.
+		var key := x_gain.to_byte_array().hex_encode()+":"+y_gain.to_byte_array().hex_encode()
+		if masks.has(key):
+			room_light_textures[item["id"]] = masks[key]
+			room_light_shared_hits += 1
+			continue
+		var data := raw.duplicate()
 		for y in range(size.y):
 			if y_gain[y]>=1.0:
 				for x in range(size.x):
@@ -80,7 +92,10 @@ func prepare_room_light_textures(level,source: Texture2D) -> void:
 					var i := (y*size.x+x)*4+3
 					data[i] = roundi(float(raw[i])*minf(x_gain[x],y_gain[y]))
 		var image := Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGBA8,data)
-		room_light_textures[item["id"]] = ImageTexture.create_from_image(image)
+		var texture := ImageTexture.create_from_image(image)
+		masks[key] = texture
+		room_light_textures[item["id"]] = texture
+		room_light_unique_textures += 1
 	room_light_build_usec = Time.get_ticks_usec()-start
 
 func fixture_texture(item: Dictionary,reference: bool) -> Texture2D:

@@ -3,6 +3,7 @@ extends SceneTree
 # uses identical scripted art motion, fixed camera, fixed period and seed.
 const Art = preload("res://systems/actor_art.gd")
 const Stats = preload("res://systems/performance_stats.gd")
+const Footprint = preload("res://systems/light_footprint_lab.gd")
 const WARMUP := 20
 const SAMPLES := 60
 const ISOLATION_WARMUP := 8
@@ -55,6 +56,21 @@ func _run() -> void:
 	for light in lights:
 		light_enabled.append(light.enabled)
 		shadow_enabled.append(light.shadow_enabled)
+	# Reference and experiment use the very same lights and positions.
+	var original_textures: Array[Texture2D] = []
+	var compact_textures: Dictionary = {}
+	var compact_source_pixels := 0
+	var compact_result_pixels := 0
+	for i in range(lights.size()):
+		var light := lights[i]
+		original_textures.append(light.texture)
+		if not light.enabled or not light.visible or light.shadow_enabled or light.offset!=Vector2.ZERO:
+			continue
+		var candidate := Footprint.prepare(light.texture)
+		if not candidate.is_empty():
+			compact_textures[i] = candidate["texture"]
+			compact_source_pixels += int(candidate["source_pixels"])
+			compact_result_pixels += int(candidate["cropped_pixels"])
 	var original_materials: bool = scene.level.runtime_materials_enabled
 	var original_puddles: bool = scene.atmosphere_layer.diagnostic_plain_puddles
 	var original_atmosphere: bool = scene.atmosphere_layer.visible
@@ -64,10 +80,11 @@ func _run() -> void:
 	var original_ground_reference: bool = scene.level.ground_culling_reference
 	var original_fixtures: bool = scene.environment_system.visible
 	var original_fixed: bool = scene.spatial_ambient.fixed_active
-	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","without_world_and_child_occluders","baseline_after"]:
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","compact_light_footprints","without_world_and_child_occluders","baseline_after"]:
 		for i in range(lights.size()):
 			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
 			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
+			lights[i].texture = compact_textures.get(i,original_textures[i]) if scenario=="compact_light_footprints" else original_textures[i]
 		scene.level.set_runtime_materials(original_materials and scenario!="without_normal_specular")
 		scene.atmosphere_layer.diagnostic_plain_puddles = original_puddles or scenario=="without_normal_specular"
 		scene.atmosphere_layer.queue_redraw()
@@ -86,6 +103,13 @@ func _run() -> void:
 		measured["scenario"] = scenario
 		measured["ground_commands_considered"] = scene.level.ground_commands_considered
 		measured["ground_commands_submitted"] = scene.level.ground_commands_submitted
+		measured["compact_lights"] = compact_textures.size() if scenario=="compact_light_footprints" else 0
+		measured["light_source_pixels"] = compact_source_pixels
+		measured["light_compact_pixels"] = compact_result_pixels
+		if scenario in ["baseline_before","compact_light_footprints","baseline_after"]:
+			var frame := root.get_texture().get_image()
+			if not frame.is_empty():
+				frame.save_png("res://build/light_footprint_"+requested+"_"+scenario+".png")
 		isolation.append(measured)
 		print("RENDERER_ISOLATION ",JSON.stringify(measured))
 	var isolation_file := FileAccess.open("res://build/renderer_isolation_"+requested+".json",FileAccess.WRITE)

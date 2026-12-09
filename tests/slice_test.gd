@@ -3768,6 +3768,24 @@ func _run() -> void:
 		return
 	perf_088.level.set_ground_culling_reference(false)
 	print("PASS 0.96.6 conservative ground command bounds and reference switch")
+	var footprint_0967 = preload("res://systems/light_footprint_lab.gd")
+	var light_image_0967 := Image.create_empty(32,32,false,Image.FORMAT_RGBA8)
+	light_image_0967.fill(Color(0,0,0,0))
+	light_image_0967.fill_rect(Rect2i(8,10,16,12),Color.WHITE)
+	var compact_0967: Rect2i = footprint_0967.symmetric_crop_rect(light_image_0967)
+	if compact_0967!=Rect2i(6,8,20,16) or compact_0967.get_center()!=Vector2i(16,16):
+		fail("symmetric light crop preserves center and filtering margin")
+		return
+	light_image_0967.set_pixel(0,16,Color.WHITE)
+	var asym_0967: Rect2i = footprint_0967.symmetric_crop_rect(light_image_0967)
+	if asym_0967.position.x!=0 or asym_0967.size.x!=32:
+		fail("light crop never discards off-center luminous texels")
+		return
+	var env_0967 = perf_088.environment_system
+	if env_0967.room_light_unique_textures+env_0967.room_light_shared_hits!=env_0967.room_light_textures.size():
+		fail("room light deduplication accounting")
+		return
+	print("PASS 0.96.7 exact room light cache and conservative footprint bounds")
 	var nav_088: int = perf_088.level.nav_revision
 	var prop_count_088: int = perf_088.level.props.size()
 	var wall_count_088: int = perf_088.level.walls.size()
