@@ -893,15 +893,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F: _ability()
 			KEY_V: melee()
 			KEY_ESCAPE: toggle_pause()
-const LIVE_MONSTERS := ["predator","brute"]
+const InfectedRoles = preload("res://systems/infected_roles.gd")
+const LIVE_MONSTERS := InfectedRoles.LIVE
 
 static func live_monster_kind(requested: String) -> String:
-	# Preserve encounter boss slots, but their visuals use the same two atlases.
-	if requested in ["warden","herald","brute"]:
-		return requested
-	if requested in ["shielded","bloater","frostguard"]:
-		return "brute"
-	return "predator"
+	return InfectedRoles.resolve(requested)
 
 func _advance_boss_reinforcements(delta: float) -> void:
 	if state!="active" or not is_instance_valid(active_boss) or active_boss.dead or player.health<=0.0:
@@ -1101,14 +1097,17 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 			kind = "brute"
 		else:
 			kind = "runner" if roll<(0.35 if sector==0 else 0.58) else "walker"
-	# Explicit legacy mechanics are accessible only to isolated headless tests.
-	if not legacy_test or not OS.has_feature("editor"):
+	# Production restores tactical roles, not retired artwork. Isolated
+	# legacy fixtures retain their original visual setup.
+	var production_roster := not legacy_test or not OS.has_feature("editor")
+	if production_roster:
 		kind = live_monster_kind(kind)
 	var is_boss := kind in ["warden","herald"]
 	var enemy: CharacterBody2D = Boss.new() if is_boss else Enemy.new()
 	if is_boss:
 		enemy.variant = kind
 	enemy.kind = "brute" if is_boss else kind
+	enemy.approved_role_visual = production_roster and not is_boss
 	enemy.horde_slot = next_horde_slot
 	enemy.horde_coordinator = horde
 	enemy.ambient_encounter = ambient
@@ -1123,7 +1122,7 @@ func spawn_enemy(kind: String = "",legacy_test: bool=false,ambient: bool=false,r
 		enemy.art.material = spatial_ambient.material
 	enemy.spit.connect(projectiles.launch)
 	if not is_boss and kind in LIVE_MONSTERS:
-		enemy.primordial_cue.connect(_primordial_cue.bind(kind=="predator"))
+		enemy.primordial_cue.connect(_primordial_cue.bind(InfectedRoles.visual_family(kind)=="predator"))
 		enemy.breach_hit.connect(_hit_prop)
 	if is_boss:
 		active_boss = enemy

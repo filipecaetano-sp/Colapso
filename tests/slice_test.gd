@@ -3115,10 +3115,25 @@ func _run() -> void:
 	root.add_child(mission_061)
 	mission_061.set_physics_process(false)
 	await physics_frame
-	for old_kind_061 in ["walker","runner","brute","spitter","charger","shielded","bloater","regenerator","frostguard"]:
-		if mission_061.live_monster_kind(old_kind_061) not in ["predator","brute"]:
-			fail("live roster contains retired monster")
+	var roles_0970 = preload("res://systems/infected_roles.gd")
+	if mission_061.live_monster_kind("walker")!="predator" or mission_061.live_monster_kind("unknown")!="predator":
+		fail("retired civilian and unknown kinds retain approved predator")
+		return
+	for role_0970 in roles_0970.LIVE:
+		if mission_061.live_monster_kind(role_0970)!=role_0970:
+			fail("live tactical role was collapsed")
 			return
+		if role_0970 in roles_0970.SPECIALS:
+			var variant_0970 = preload("res://systems/enemy.gd").new()
+			variant_0970.kind = role_0970
+			variant_0970.approved_role_visual = true
+			root.add_child(variant_0970)
+			if variant_0970.kind!=role_0970 or variant_0970.art.kind!=roles_0970.visual_family(role_0970) or not variant_0970.art.uses_directional_atlas():
+				fail("special threat must keep its mechanics and approved native atlas")
+				return
+			variant_0970.queue_free()
+	await process_frame
+	print("PASS 0.97.0 nine distinct combat roles with two approved visual families")
 	mission_061.player.position = Vector2(300,640)
 	mission_061.spawn_enemy("walker")
 	if mission_061.enemies.size()!=1 or mission_061.enemies[0].kind!="predator" or not mission_061.enemies[0].art.uses_predator_atlas():

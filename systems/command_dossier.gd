@@ -5,6 +5,7 @@ const Branding = preload("res://systems/branding.gd")
 const Profile = preload("res://systems/profile.gd")
 const Classes = preload("res://systems/classes.gd")
 const Campaign = preload("res://systems/campaign.gd")
+const InfectedRoles = preload("res://systems/infected_roles.gd")
 var profile_path := Profile.PATH
 var data: Dictionary
 var list: VBoxContainer
@@ -40,7 +41,7 @@ func _ready() -> void:
 	page.add_child(strip)
 	for i in range(4):
 		var tab := Button.new()
-		tab.text = ["CARREIRA","MARCOS","EM DESENVOLVIMENTO","CATÁLOGO VISUAL"][i]
+		tab.text = ["CARREIRA","MARCOS","AMEAÇAS / FUTURO","CATÁLOGO VISUAL"][i]
 		tab.custom_minimum_size = Vector2(0,48)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		strip.add_child(tab)
@@ -109,6 +110,9 @@ func show_section(index: int) -> void:
 		card("CONQUISTA DA REGIÃO","Complete as 15 estrelas da campanha.","medal_containment","%d / 15" % stars)
 		card("RESISTÊNCIA","Chegue à onda 10 na sobrevivência.","medal_survival","%d / 10" % mini(int(data["best_wave"]),10))
 	elif section==2:
+		for role in InfectedRoles.LIVE:
+			var info: Array = InfectedRoles.DATA[role]
+			card(str(info[0]).to_upper(),str(info[1]),"hud_boss","INFECTADO")
 		card("EVENTOS LOCAIS","Área reservada para desafios futuros; não há calendário ou evento ativo fictício.","future_event_horde","PLANEJADO")
 		card("NOVAS REGIÕES","Identidade visual preparada para novas áreas da campanha.","region_port","PLANEJADO")
 		card("EQUIPAMENTOS AVANÇADOS","Arte de referência para expansões de inventário; sem itens compráveis fictícios.","mod_chip","PLANEJADO")

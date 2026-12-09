@@ -1,6 +1,8 @@
 extends CharacterBody2D
 const Art = preload("res://systems/actor_art.gd")
 const Horde = preload("res://systems/horde.gd")
+const InfectedRoles = preload("res://systems/infected_roles.gd")
+var approved_role_visual := false
 const TYPES = {"predator":{"hp":54.0,"speed":125.0,"damage":8.0},"walker":{"hp":54.0,"speed":76.0,"damage":8.0},"runner":{"hp":36.0,"speed":144.0,"damage":7.0},"brute":{"hp":190.0,"speed":52.0,"damage":20.0},"spitter":{"hp":62.0,"speed":68.0,"damage":11.0},"charger":{"hp":110.0,"speed":85.0,"damage":18.0},"shielded":{"hp":125.0,"speed":63.0,"damage":14.0},"bloater":{"hp":95.0,"speed":60.0,"damage":10.0},"regenerator":{"hp":112.0,"speed":83.0,"damage":12.0},"frostguard":{"hp":160.0,"speed":58.0,"damage":16.0}}
 var kind := "walker"
 var health := 54.0
@@ -259,7 +261,9 @@ func _ready() -> void:
 	bullet_hurtbox.add_child(hurt_shape)
 	add_child(bullet_hurtbox)
 	art = Art.new()
-	art.kind = kind
+	art.kind = InfectedRoles.visual_family(kind) if approved_role_visual else kind
+	if approved_role_visual:
+		art.self_modulate = InfectedRoles.tint(kind)
 	configure_actor_art()
 	add_child(art)
 	behavior_role = "standard" if art.boss_skin else Horde.behavior_role(kind,horde_slot)
@@ -503,6 +507,8 @@ func advance(delta: float) -> void:
 		if is_directional_fighter():
 			_start_primordial_attack(attack_aim)
 		else:
+			if approved_role_visual and kind in ["spitter","charger"]:
+				art.set_primordial_warning(attack_aim,attack_distance(),0.94 if kind=="spitter" else 0.88)
 			art.begin_attack(windup,attack_aim)
 # Reuse query parameters, never cache the actual collision result.
 var attack_ray_query := PhysicsRayQueryParameters2D.create(Vector2.ZERO,Vector2.ZERO,1)

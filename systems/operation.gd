@@ -6,7 +6,12 @@ const SIZES := [20,32,44]
 static func kind_for_slot(sector: int,slot: int) -> String:
 	if sector==2 and slot==SIZES[2]-1:
 		return "warden"
-	return "brute" if slot%(6 if sector==0 else (5 if sector==1 else 4))==(5 if sector==0 else (4 if sector==1 else 3)) else "predator"
+	# Introduce distinct threats progressively; keep encounter counts and boss.
+	if sector==0:
+		return "runner" if slot%8==3 else ("brute" if slot%6==5 else "predator")
+	if sector==1:
+		return ["predator","predator","runner","spitter","brute","predator","charger","bloater"][posmod(slot,8)]
+	return ["predator","runner","shielded","brute","spitter","regenerator","charger","frostguard","bloater","predator"][posmod(slot,10)]
 var activated := [false,false,false]
 var secured := [false,false,false]
 var armed := [false,false,false]

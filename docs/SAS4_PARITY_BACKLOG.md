@@ -1,0 +1,28 @@
+# COLAPSO — SAS 4 parity backlog, 0.97.0
+Reference: supplied Android SAS4 2.2.2 APK archive (2815 entries, nested data.jet 3265 entries), static asset/index evidence only. Public guides: https://saszombieassault.wiki.gg/wiki/SAS_4 and /wiki/Masteries and /wiki/Skills. Original COLAPSO IP/assets; do not copy proprietary code, layouts or resources. No live comparison or mobile FPS claim.
+
+## Present / partial
+Twin sticks, independent aim, shooting, knife, reload, grenades, cash, ammunition, premium ammunition, 8 base weapons, 5 armor slots, 5 weapon mods, 5 item rarities, 8 box grades, 3 classes, training prerequisites/reset, item inventory and salvage, temporary and recovered weapons, permanent local profile, 5 campaign chapters, objectives, VIP, doors, breakable objects, bosses, adaptive horde, endless, minimap, load tips, menus, weather, ambient lighting, LAN lobby (not cooperative combat). Experimental render changes still gated.
+
+## P0 gameplay
+- [x] Restore nine production tactical enemy roles, retaining two approved original visual families. Distinct behaviors were present in Enemy and Mission but collapsed by live_monster_kind. Operation composition now introduces specials progressively. Dossier explains tactics. Tests authored, not executed.
+- [ ] Native original sprites/animations/sounds for each special threat; silhouettes and attack feedback; audit charge, ranged, blast, shield and regen balance on device.
+- [ ] Elite modifiers, distinct boss families/phase attacks, ranged robots and armed infected, dynamic composition, spawn fairness and full enemy encyclopedia.
+- [ ] Custom controls, assisted aim option, improved reload/weapon switching, status indicators and tutorial.
+- [ ] Deployable turrets, grenade types and equipment charges, continuous/chain/area projectile categories.
+## P1 RPG/content
+- [ ] Expand eight weapons into distinct families/models; pistol + two main weapons loadout; detailed damage/penetration/element/weight/ammo stats; weapon comparisons and firing range.
+- [ ] Armor model diversity, damage-type resistances, mobility tradeoffs, gear visuals and specialized augments; expand five modules, elite upgrade cores and slot expansion.
+- [ ] Independent class profiles, skill trees with multiple active abilities, energy, support effects and XP curve.
+- [ ] Usage-based masteries for weapon categories, armor, grenades, turrets and high-damage ammo; milestones, collection bonuses, ranks and achievements.
+- [ ] Special box tiers and keys, opening sequences, rare equipment families, targeted loot and economy balancing.
+- [ ] Distinct handcrafted missions (e.g. infestation nests, multi-VIP, timed defense, facility repairs, evacuation), map transitions and variants; avoid replicating reference art/maps literally.
+- [ ] Advanced difficulty with distinct modifiers and rewards; timed contracts, challenge modes, sample collection, boss hunt, survival variations and event rules.
+- [ ] Pre/post-match stats, tips, advanced inventory sorting/favorites/compare, profile mastery, animated skill tree, readable HUD and loading.
+- [ ] More audio variants, narrative radio, dynamic music and per-category mix; polish visual transitions, recoil, hits and feedback.
+## P2 multiplayer/online
+- [ ] Actual four-player cooperative missions beyond LAN lobby; replication, authoritative damage/loot, downed/revive, shared goals, reconnect, private/public matchmaking, friends.
+- [ ] Secure account/cloud profile, online events/leaderboards/factions, anti-cheat, privacy and moderation.
+- [ ] Android release validation (later per user), performance with original Ultra quality, device matrix, save migration and Play Store readiness.
+## Caveats
+No direct APK runtime comparison, no recovered proprietary logic. Current nine roles share two approved atlases; not nine unique visual assets. The benchmark experimental flags stay disabled. Build not requested for this change; commit uses [skip ci] to avoid a new push-triggered workflow. Existing queued jobs may finish independently.
