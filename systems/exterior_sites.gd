@@ -1,13 +1,15 @@
 extends RefCounted
 # These pockets were selected against the authored room, road and facility plans.
 # Actual placement additionally validates the current navigation grid.
+# Research anchors account for the 40-unit nav cells and 22-unit obstacle
+# inflation; the old x=3340/1660 anchors sampled blocked room-edge cells.
 const LIMIT := 2
 const SIZE := Vector2(208,144)
 const CANDIDATES := [
 	[Vector2(2460,220),Vector2(2460,620),Vector2(220,860),Vector2(1740,860),Vector2(3340,1260),Vector2(1020,1420),Vector2(2380,1660),Vector2(2780,1660),Vector2(2140,1980),Vector2(1260,2060),Vector2(2060,2380)],
 	[Vector2(1660,1340),Vector2(2940,1340),Vector2(860,1980)],
 	[Vector2(540,1580),Vector2(1660,2380),Vector2(2300,2380)],
-	[Vector2(3340,540),Vector2(1660,1900)]
+	[Vector2(3360,560),Vector2(1680,1890),Vector2(3360,580),Vector2(1680,1900)]
 ]
 const THEMES := [
 	[{"name":"POSTO DE DISTRIBUIÇÃO","floor":"industrial","props":["cargo","crate"],"tint":Color("#c4b895")},{"name":"BLOQUEIO DE TRÂNSITO","floor":"road","props":["wreck","barricade"],"tint":Color("#c8a47b")},{"name":"PÁTIO DE MANUTENÇÃO","floor":"industrial","props":["bench","barrel"],"tint":Color("#a9bfb2")}],

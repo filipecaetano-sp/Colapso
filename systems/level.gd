@@ -159,6 +159,7 @@ const WorldPlans = preload("res://systems/world_plans.gd")
 const ExteriorSites = preload("res://systems/exterior_sites.gd")
 var exterior_expansion := false
 var exterior_sites: Array[Dictionary] = []
+var exterior_rejections: Array[Vector2] = []
 var world_plan: Dictionary = {}
 var world_entry := Vector2(115,640)
 var world_exit := Vector2(3480,640)
@@ -229,6 +230,7 @@ func _build_exterior_sites() -> void:
 			break
 		var bounds := Rect2(at-ExteriorSites.SIZE*0.5,ExteriorSites.SIZE)
 		if not _exterior_clear(bounds):
+			exterior_rejections.append(at)
 			continue
 		if at.distance_to(world_entry)<270.0 or at.distance_to(world_exit)<270.0:
 			continue

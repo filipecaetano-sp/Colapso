@@ -2753,7 +2753,7 @@ func _run() -> void:
 				return
 		var expansion_0984: Array = field_scene_036.level.exterior_sites
 		if expansion_0984.is_empty() or expansion_0984.size()>2:
-			fail("bounded exterior installations in open chapter %d" % stage_036)
+			fail("bounded exterior installations in open chapter %d; accepted=%d rejected=%s" % [stage_036,expansion_0984.size(),str(field_scene_036.level.exterior_rejections)])
 			return
 		for site_0984 in expansion_0984:
 			var bounds_0984: Rect2 = site_0984["bounds"]
@@ -2778,8 +2778,6 @@ func _run() -> void:
 		if field_scene_036.level.path_between(field_scene_036.level.world_entry,field_scene_036.level.world_exit).is_empty():
 			fail("exterior expansion cannot block extraction")
 			return
-		if stage_036==0:
-			print("PASS 0.98.4 exterior installation collisions, accessible routes and exploration identity")
 		var contracts_0983 = field_scene_036.field_contracts
 		if not is_instance_valid(contracts_0983) or contracts_0983.entries.size()<1 or contracts_0983.entries.size()>3:
 			fail("bounded optional contracts generated")
@@ -2910,6 +2908,7 @@ func _run() -> void:
 		field_scene_036.queue_free()
 		await process_frame
 	DirAccess.remove_absolute(field_path_036)
+	print("PASS 0.98.4 exterior installation collisions, accessible routes and exploration identity")
 	print("PASS 0.36 open campaign network and nonlinear mission objectives")
 	var rules_047 = preload("res://systems/run_rules.gd")
 	var control_script_047 = preload("res://systems/controls.gd")
