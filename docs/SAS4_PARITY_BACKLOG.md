@@ -115,3 +115,6 @@ Avoid calling checkpoint_heal with zero because the medic logistics perk can oth
 
 ## 0.99.8 — Session 10F: private identities and multi-room matchmaking
 0.99.7 CI passed. Protocol 6; provisioned accounts, mutual HMAC proof, single active identity, separate mission-based rooms and targeted snapshots, four-room/16-client software cap. Tests for identity and room isolation plus four clients. Public accounts, encrypted transport, hosting and persistent economy remain pending. ART-29. CI/device validation pending.
+
+## 0.99.9 — 10G.1 persistent online profile and social foundation
+Server-only match settlement, bounded persisted recent ledger, XP/credits/win/loss/team kills, private-by-default ranking, consent-based friends and independent UI. Dedicated test requires external progress file. No clans or online shop yet, no public access. Tests authored; CI pending. ART-30. Next 10G.2 clan/social and persistence hardening.

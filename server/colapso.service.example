@@ -9,6 +9,7 @@ WorkingDirectory=/opt/colapso-server
 Environment=COLAPSO_SERVER_BIND=127.0.0.1
 Environment=COLAPSO_SERVER_PORT=24561
 Environment=COLAPSO_SERVER_ACCOUNTS=/etc/colapso/accounts.json
+Environment=COLAPSO_SERVER_PROGRESS=/var/lib/colapso/progress.json
 Environment=GODOT_BIN=/usr/local/bin/godot
 ExecStart=/opt/colapso-server/start.sh
 Restart=on-failure

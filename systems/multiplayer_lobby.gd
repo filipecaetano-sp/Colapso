@@ -6,6 +6,14 @@ const Codec = preload("res://systems/coop_codec.gd")
 const Link = preload("res://systems/coop_link.gd")
 const Identity = preload("res://systems/server_identity.gd")
 const MatchRooms = preload("res://systems/server_rooms.gd")
+const Progress = preload("res://systems/server_progress.gd")
+var progression := Progress.new()
+var progress_view: Dictionary = {}
+var progress_button: Button
+var progress_dialog: AcceptDialog
+var progress_text: Label
+var friend_target: LineEdit
+var social_rate: Dictionary = {}
 var identity := Identity.new()
 var match_rooms := MatchRooms.new()
 var account_name: LineEdit
@@ -137,6 +145,7 @@ func _ready() -> void:
 	roster = Label.new()
 	roster.custom_minimum_size.y = 120
 	rows.add_child(roster)
+	progress_button = _button(rows,"PERFIL ONLINE / RANKING / AMIGOS",_show_progress)
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size.y = 54
@@ -149,6 +158,7 @@ func _ready() -> void:
 	Atlas.icon(ready_button,"icon_confirm",24)
 	Atlas.icon(leave_button,"icon_exit",24)
 	_button(commands,"VOLTAR",_back)
+	_build_progress_dialog()
 	_refresh("Offline. Crie um lobby ou informe o IP do anfitrião.")
 
 func _button(parent: Control, caption: String, callback: Callable) -> Button:
@@ -181,6 +191,10 @@ func _start_dedicated() -> void:
 		return
 	if not identity.load_accounts(OS.get_environment("COLAPSO_SERVER_ACCOUNTS")):
 		push_error("Dedicated account file missing or invalid")
+		get_tree().quit(2)
+		return
+	if not progression.open_store(OS.get_environment("COLAPSO_SERVER_PROGRESS"),identity.accounts.keys()):
+		push_error("Dedicated progress store missing, corrupt or unwritable")
 		get_tree().quit(2)
 		return
 	var candidate := ENetMultiplayerPeer.new()
@@ -317,6 +331,7 @@ func _auth_response(response: PackedByteArray) -> void:
 		return
 	pending.erase(id)
 	_auth_accepted.rpc_id(id,verified["proof"])
+	_send_progress(id)
 	_dedicated_publish(room_id)
 
 @rpc("authority","call_remote","reliable")
@@ -330,6 +345,114 @@ func _auth_accepted(proof: PackedByteArray) -> void:
 	auth_expected.clear()
 	auth_nonce.clear()
 
+func _build_progress_dialog() -> void:
+	progress_dialog = AcceptDialog.new()
+	progress_dialog.title = "PERFIL ONLINE"
+	add_child(progress_dialog)
+	var rows := VBoxContainer.new()
+	progress_dialog.add_child(rows)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(720,320)
+	rows.add_child(scroll)
+	progress_text = Label.new()
+	progress_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(progress_text)
+	friend_target = LineEdit.new()
+	friend_target.placeholder_text = "Nome da conta de teste"
+	friend_target.max_length = 24
+	rows.add_child(friend_target)
+	var commands := HBoxContainer.new()
+	rows.add_child(commands)
+	_button(commands,"CONVIDAR",_social.bind("request"))
+	_button(commands,"ACEITAR",_social.bind("accept"))
+	_button(commands,"RECUSAR",_social.bind("decline"))
+	_button(commands,"REMOVER",_social.bind("remove"))
+	var ranking_actions := HBoxContainer.new()
+	rows.add_child(ranking_actions)
+	_button(ranking_actions,"ENTRAR NO RANKING",_social.bind("rank_on"))
+	_button(ranking_actions,"SAIR DO RANKING",_social.bind("rank_off"))
+	_button(ranking_actions,"ATUALIZAR",_social.bind("refresh"))
+func _show_progress() -> void:
+	if not auth_confirmed or peer==null:
+		return
+	_render_progress()
+	progress_dialog.popup_centered()
+	_social("refresh")
+func _social(verb: String) -> void:
+	if peer!=null and dedicated_remote and auth_confirmed and not room_active:
+		_social_request.rpc_id(1,verb,friend_target.text.strip_edges())
+func _render_progress() -> void:
+	if not is_instance_valid(progress_text):
+		return
+	var row: Dictionary = progress_view.get("profile",{})
+	if row.is_empty():
+		progress_text.text = "Aguardando perfil do servidor."
+		return
+	var lines: PackedStringArray = ["XP %d · CRÉDITOS %d" % [int(row["xp"]),int(row["credits"])],"VITÓRIAS %d · DERROTAS %d · ABATES DA EQUIPE %d" % [int(row["wins"]),int(row["losses"]),int(row["team_kills"])],"Ranking: "+("visível" if row["ranked"] else "privado"),"AMIGOS: "+", ".join(PackedStringArray(row["friends"])),"CONVITES RECEBIDOS: "+", ".join(PackedStringArray(row["incoming"])),"","RANKING DE XP · TOP 20"]
+	var number := 1
+	for entry in progress_view.get("ranking",[]):
+		lines.append("%d. %s · %d XP · %d vitórias" % [number,entry["name"],int(entry["xp"]),int(entry["wins"])])
+		number += 1
+	progress_text.text = "\n".join(lines)
+func _send_progress(id: int) -> void:
+	if identity.sessions.has(id):
+		_receive_progress.rpc_id(id,progression.view(identity.sessions[id]))
+@rpc("authority","call_remote","reliable")
+func _receive_progress(view: Dictionary) -> void:
+	if not dedicated_remote or not auth_confirmed or not view.get("profile") is Dictionary or not view.get("ranking") is Array or view["ranking"].size()>20:
+		return
+	var row: Dictionary = view["profile"]
+	for counter in Progress.COUNTERS:
+		if not Progress.valid_counter(row.get(counter,-1)):
+			return
+	if not row.get("ranked") is bool or not Progress.valid_links(row.get("friends"),auth_name) or not Progress.valid_links(row.get("incoming"),auth_name):
+		return
+	for entry in view["ranking"]:
+		if not entry is Dictionary or not entry.get("name") is String or not Identity.valid_name(entry["name"]) or not Progress.valid_counter(entry.get("xp",-1)) or not Progress.valid_counter(entry.get("wins",-1)):
+			return
+	progress_view = view.duplicate(true)
+	_render_progress()
+@rpc("any_peer","call_remote","reliable")
+func _social_request(verb: String,target: String) -> void:
+	if not dedicated or peer==null:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var now := Time.get_ticks_msec()
+	var group := match_rooms.group_for(id)
+	if not identity.sessions.has(id) or group.is_empty() or group["active"] or now-int(social_rate.get(id,-1000))<500 or verb.length()>16 or target.length()>24:
+		return
+	social_rate[id] = now
+	var name: String = identity.sessions[id]
+	if verb=="refresh":
+		_send_progress(id)
+	elif progression.action(name,verb,target):
+		for other in identity.sessions:
+			_send_progress(other)
+	else:
+		_social_notice.rpc_id(id,"Solicitação não aplicada.")
+@rpc("authority","call_remote","reliable")
+func _social_notice(message: String) -> void:
+	if dedicated_remote and auth_confirmed and message.length()<=100 and is_instance_valid(progress_text):
+		_render_progress()
+		progress_text.text += "\n"+message
+func _settle_room(group: Dictionary) -> void:
+	if bool(group.get("settled",false)):
+		return
+	var names: Array = []
+	for id in group["members"]:
+		if not identity.sessions.has(id):
+			return
+		names.append(identity.sessions[id])
+	var combat = group["state"].combat
+	if progression.settle(group["match_key"],names,combat.result,combat.kills,group["mission"]):
+		group["settled"] = true
+		for id in group["members"]:
+			_send_progress(id)
+	else:
+		# Fail closed: no client-side rewards, no pretend successful save.
+		if not bool(group.get("save_error",false)):
+			push_warning("Dedicated match result not persisted")
+			group["save_error"] = true
 func _dedicated_publish(room_id: int) -> void:
 	var group: Dictionary = match_rooms.rooms.get(room_id,{})
 	if group.is_empty():
@@ -352,6 +475,7 @@ func _dedicated_stop(room_id: int) -> void:
 
 func _dedicated_leave(id: int) -> void:
 	identity.remove(id)
+	social_rate.erase(id)
 	pending.erase(id)
 	ready_cooldown.erase(id)
 	var room_id := match_rooms.remove(id)
@@ -448,6 +572,7 @@ func _refresh(message: String) -> void:
 	server_port.editable = peer == null
 	account_name.editable = peer == null
 	account_key.editable = peer == null
+	progress_button.disabled = not dedicated_remote or not auth_confirmed or connecting
 	address.editable = peer == null
 	ready_button.disabled = peer == null or connecting or not members.has(multiplayer.get_unique_id())
 	leave_button.disabled = peer == null
@@ -500,6 +625,8 @@ func _enter_room(generation: int,initial: Dictionary) -> void:
 	result_deadline = 0
 	if dedicated:
 		return
+	if is_instance_valid(progress_dialog):
+		progress_dialog.hide()
 	lobby_view.hide()
 	room = load("res://systems/coop_room.gd").new()
 	room.local_id = multiplayer.get_unique_id()
@@ -633,6 +760,9 @@ func _dedicated_tick(delta: float) -> void:
 					group["deadline"] = now+MatchRooms.START_MS
 					_dedicated_publish(room_id)
 				elif now>=int(group["deadline"]) and match_rooms.start(room_id,now):
+					group["match_key"] = Crypto.new().generate_random_bytes(16).hex_encode()
+					group["settled"] = false
+					group["save_error"] = false
 					print("COLAPSO DEDICATED MATCH players=%d room=%d session=%d mission=%s" % [group["members"].size(),room_id,group["generation"],group["mission"]])
 					for id in group["members"]:
 						_begin_room.rpc_id(id,group["generation"],group["state"].snapshot(),group["state"].combat.snapshot())
@@ -646,6 +776,7 @@ func _dedicated_tick(delta: float) -> void:
 		group["state"].step(delta)
 		if group["state"].combat.result!=0:
 			if int(group["result_deadline"])==0:
+				_settle_room(group)
 				group["result_deadline"] = now+MatchRooms.RESULT_MS
 			elif now>=int(group["result_deadline"]):
 				_dedicated_stop(room_id)
@@ -762,6 +893,9 @@ func _close_peer() -> void:
 	auth_name = ""
 	auth_mission = ""
 	display_names.clear()
+	progress_view.clear()
+	if is_instance_valid(progress_dialog):
+		progress_dialog.hide()
 	session_id = 0
 	pending.clear()
 	ready_cooldown.clear()

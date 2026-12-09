@@ -32,7 +32,7 @@ func _tick() -> void:
 		_fail("timeout phase "+str(phase))
 		return
 	if phase==0 and not lobby.connecting and lobby.members.size()==2:
-		if lobby.members.has(1) or not lobby.dedicated_remote or not lobby.auth_confirmed or lobby.display_names.size()!=2:
+		if lobby.members.has(1) or not lobby.dedicated_remote or not lobby.auth_confirmed or lobby.display_names.size()!=2 or lobby.progress_view.get("profile",{}).is_empty():
 			_fail("server counted as operator")
 			return
 		lobby._toggle_ready()
