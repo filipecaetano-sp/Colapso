@@ -60,9 +60,11 @@ func _run() -> void:
 	var original_atmosphere: bool = scene.atmosphere_layer.visible
 	var original_weather: bool = scene.weather.visible
 	var original_world: bool = scene.level.visible
+	var original_ground: bool = scene.level.ground_layer.visible
+	var original_ground_reference: bool = scene.level.ground_culling_reference
 	var original_fixtures: bool = scene.environment_system.visible
 	var original_fixed: bool = scene.spatial_ambient.fixed_active
-	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_world_and_child_occluders","baseline_after"]:
+	for scenario in ["baseline_before","without_shadows","without_point_lights","without_normal_specular","without_spatial_shader","without_fixed_irradiance","without_atmosphere_weather","without_fixture_art","without_ground_culling","without_ground_layer","without_world_and_child_occluders","baseline_after"]:
 		for i in range(lights.size()):
 			lights[i].enabled = light_enabled[i] and scenario!="without_point_lights"
 			lights[i].shadow_enabled = shadow_enabled[i] and scenario!="without_shadows"
@@ -77,9 +79,13 @@ func _run() -> void:
 		scene.atmosphere_layer.visible = original_atmosphere and scenario!="without_atmosphere_weather"
 		scene.weather.visible = original_weather and scenario!="without_atmosphere_weather"
 		scene.level.visible = original_world and scenario!="without_world_and_child_occluders"
+		scene.level.ground_layer.visible = original_ground and scenario!="without_ground_layer"
+		scene.level.set_ground_culling_reference(original_ground_reference or scenario=="without_ground_culling")
 		scene.environment_system.visible = original_fixtures and scenario!="without_fixture_art"
 		var measured: Dictionary = await _measure_static(rid)
 		measured["scenario"] = scenario
+		measured["ground_commands_considered"] = scene.level.ground_commands_considered
+		measured["ground_commands_submitted"] = scene.level.ground_commands_submitted
 		isolation.append(measured)
 		print("RENDERER_ISOLATION ",JSON.stringify(measured))
 	var isolation_file := FileAccess.open("res://build/renderer_isolation_"+requested+".json",FileAccess.WRITE)

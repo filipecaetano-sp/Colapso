@@ -3755,6 +3755,19 @@ func _run() -> void:
 	if not perf_088.level.render_contains(Rect2(100,100,50,50)) or perf_088.level.render_contains(Rect2(3000,2000,50,50)):
 		fail("map viewport visibility")
 		return
+	# Ground culling uses padded bounds, including line width and crossing
+	# segments whose two endpoints may both lie outside the viewport.
+	var cross_0966: Rect2 = perf_088.level.ground_segment_bounds(Vector2(-500,200),Vector2(3000,200),76.0)
+	var far_0966: Rect2 = perf_088.level.ground_segment_bounds(Vector2(3000,2000),Vector2(3300,2100),76.0)
+	if not perf_088.level._ground_command_visible(cross_0966) or perf_088.level._ground_command_visible(far_0966):
+		fail("ground culling preserves crossing segments and skips distant geometry")
+		return
+	perf_088.level.set_ground_culling_reference(true)
+	if not perf_088.level._ground_command_visible(far_0966):
+		fail("ground culling reference restores commands")
+		return
+	perf_088.level.set_ground_culling_reference(false)
+	print("PASS 0.96.6 conservative ground command bounds and reference switch")
 	var nav_088: int = perf_088.level.nav_revision
 	var prop_count_088: int = perf_088.level.props.size()
 	var wall_count_088: int = perf_088.level.walls.size()

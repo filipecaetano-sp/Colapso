@@ -242,7 +242,27 @@ func _draw_surface(tex: Texture2D,rect: Rect2,tint: Color=Color.WHITE,target: Ca
 		uv.append((point-rect.position)/period)
 	target.draw_polygon(points,PackedColorArray([tint]),uv,rendered_texture)
 
+# Exact conservative culling of ground-only draw commands. The original
+# padded render cache, UV coordinates, geometry and lighting stay unchanged.
+static func ground_segment_bounds(a: Vector2,b: Vector2,padding: float) -> Rect2:
+	return Rect2(Vector2(minf(a.x,b.x),minf(a.y,b.y)),Vector2(absf(b.x-a.x),absf(b.y-a.y))).grow(padding)
+
+func _ground_command_visible(rect: Rect2) -> bool:
+	ground_commands_considered += 1
+	if ground_culling_reference or render_contains(rect):
+		ground_commands_submitted += 1
+		return true
+	return false
+
+func set_ground_culling_reference(enabled: bool) -> void:
+	if ground_culling_reference != enabled:
+		ground_culling_reference = enabled
+		_invalidate_ground()
+		queue_redraw()
+
 func _draw_global_ground(target: CanvasItem) -> void:
+	ground_commands_considered = 0
+	ground_commands_submitted = 0
 	var floor_art: Texture2D = environment_materials[world_plan["floor"]]
 	if campaign_stage==0:
 		# Distinguish urban lots from asphalt streets; preserve other maps.
@@ -278,6 +298,10 @@ func _draw_global_ground(target: CanvasItem) -> void:
 		for i in range(points.size()-1):
 			var a := points[i]
 			var b := points[i+1]
+			# The textured strip extends 72 units perpendicular to the road.
+			# A 76-unit AABB also covers the filtered edge.
+			if not _ground_command_visible(ground_segment_bounds(a,b,76.0)):
+				continue
 			var n := (b-a).normalized().orthogonal()*72.0
 			var face := PackedVector2Array([a+n,b+n,b-n,a-n])
 			var uv := PackedVector2Array()
@@ -292,11 +316,15 @@ func _draw_global_ground(target: CanvasItem) -> void:
 				var distance := a.distance_to(b)
 				for offset in range(34, floori(distance)-28,72):
 					var start := a+heading*float(offset)
-					target.draw_line(start,start+heading*30.0,Color(0.81,0.74,0.48,0.75),3.2,true)
+					var end := start+heading*30.0
+					if _ground_command_visible(ground_segment_bounds(start,end,4.0)):
+						target.draw_line(start,end,Color(0.81,0.74,0.48,0.75),3.2,true)
 		else:
 			target.draw_polyline(points,Color(0.72,0.70,0.55,0.38),2.0,true)
 	for raw in world_plan["zones"]:
 		var rect: Rect2 = raw
+		if not _ground_command_visible(rect.grow(4.0)):
+			continue
 		target.draw_rect(rect,Color(0.27,0.35,0.30,0.24))
 		target.draw_rect(rect,Color("#918968"),false,2.0)
 	target.draw_string(ThemeDB.fallback_font,world_entry+Vector2(15,-40),str(world_plan["name"]),HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("#b7c7b7"))
@@ -310,6 +338,9 @@ var drawn_wall_count := 0
 var drawn_prop_count := 0
 var ground_layer: Node2D
 var ground_draw_rebuilds := 0
+var ground_culling_reference := false
+var ground_commands_considered := 0
+var ground_commands_submitted := 0
 
 func _install_ground_cache() -> void:
 	ground_layer = Node2D.new()
