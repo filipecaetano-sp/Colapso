@@ -45,6 +45,12 @@ func stick_value(delta: Vector2) -> Vector2:
 func stick_radius() -> float:
 	return clampf(size.y*0.102,56.0,90.0)
 
+# Follow the finger only after it exceeds the full radius. This avoids
+# a long dead travel when reversing after dragging far beyond the stick.
+func follow_origin(origin: Vector2, finger: Vector2) -> Vector2:
+	var displacement := finger-origin
+	return finger-displacement.limit_length(stick_radius())
+
 func update_aim(value: Vector2) -> void:
 	aim = value
 	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
@@ -98,10 +104,13 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		if event.index == left_id:
+			left_origin = follow_origin(left_origin,event.position)
 			movement = stick_value(event.position-left_origin)
+			queue_redraw()
 		elif event.index == right_id:
+			right_origin = follow_origin(right_origin,event.position)
 			update_aim(stick_value(event.position-right_origin))
-		queue_redraw()
+			queue_redraw()
 
 func _draw() -> void:
 	var reload := reload_rect()

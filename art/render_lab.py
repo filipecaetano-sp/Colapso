@@ -351,7 +351,7 @@ area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
 manifest["schema"]=3
-manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10},"stride":{"walk":.91,"run":1.48}}
+manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12},"stride":{"walk":.91,"run":1.48}}
 # Separate upper and lower renders use a common anchor. In the engine both are
 # drawn over each other; no screen-space rotation or texture rescaling.
 # Upper overlaps pelvis intentionally; lower contains no torso.
@@ -377,14 +377,36 @@ def leg_pose(phase, stride, lift, direction=1):
         a,b=.345,.335
         knee_angle=math.acos(max(-1,min(1,(reach*reach-a*a-b*b)/(2*a*b))))
         hip_angle=math.atan2(dy,-dz)-math.atan2(b*math.sin(knee_angle),a+b*math.cos(knee_angle))
-        hip.rotation_euler.x=hip_angle
-        knee.rotation_euler.x=knee_angle
-        ankle.rotation_euler.x=-(hip_angle+knee_angle)
+        hip.rotation_euler=(hip_angle,0,0)
+        knee.rotation_euler=(knee_angle,0,0)
+        ankle.rotation_euler=(-(hip_angle+knee_angle),0,0)
 def standing_pose():
     for hip,knee,ankle in legs:
-        hip.rotation_euler.x=-.10
-        knee.rotation_euler.x=.20
-        ankle.rotation_euler.x=-.10
+        hip.rotation_euler=(-.10,0,0)
+        knee.rotation_euler=(.20,0,0)
+        ankle.rotation_euler=(-.10,0,0)
+def strafe_pose(phase, side):
+    # Side-stepping without rotating the pelvis or the rifle away from aim.
+    # Alternating stance and swing, modest lateral reach and toe clearance.
+    # Hip roll moves the ankle laterally; ankle counter-roll keeps boots level.
+    for i,(hip,knee,ankle) in enumerate(legs):
+        t=(phase+(.5 if (i==0)==(side>0) else 0.0))%1.0
+        if t<.60:
+            progress=t/.60
+            dx=side*(.105-.21*progress)
+            lift=0.0
+        else:
+            progress=(t-.60)/.40
+            dx=side*(-.105+.21*progress)
+            lift=.11*math.sin(math.pi*progress)
+        dz=.655-lift
+        roll=-math.atan2(dx,dz)
+        reach=min(.679,max(.04,math.hypot(dx,dz)))
+        a,b=.345,.335
+        bend=math.acos(max(-1,min(1,(reach*reach-a*a-b*b)/(2*a*b))))
+        hip.rotation_euler=(-bend*.50,roll,0)
+        knee.rotation_euler=(bend,0,0)
+        ankle.rotation_euler=(-bend*.50,-roll,0)
 def upper_pose(phase, amplitude):
     upper.location.z=.86+math.sin(phase*math.tau*2)*amplitude
     upper.rotation_euler.y=math.sin(phase*math.tau)*amplitude*.8
@@ -413,6 +435,17 @@ for index in range(24):
         for frame in range(count):
             if clip=="idle": standing_pose()
             else: leg_pose(frame/count,step,lift)
+            filename=f"lower_{index}_{clip}_{frame}.png"
+            render(scene,filename)
+            entry["lower"][clip].append("res://art/generated/"+filename)
+    # Extra lower-body-only clips reuse the existing upper-body walk/run
+    # animation, preserving aim and avoiding duplicate torso textures.
+    for clip,side in [("strafe_left",-1),("strafe_right",1)]:
+        entry["lower"][clip]=[]
+        set_hidden(upper,True)
+        set_hidden(lower,False)
+        for frame in range(12):
+            strafe_pose(frame/12,side)
             filename=f"lower_{index}_{clip}_{frame}.png"
             render(scene,filename)
             entry["lower"][clip].append("res://art/generated/"+filename)

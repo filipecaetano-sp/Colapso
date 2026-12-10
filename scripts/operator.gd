@@ -7,6 +7,9 @@ const ACCELERATION := 1350.0
 const DECELERATION := 1800.0
 const WALK_CYCLE_PIXELS := 92.0
 const RUN_CYCLE_PIXELS := 149.0
+const STRAFE_CYCLE_PIXELS := 78.0
+var lower_clip := "idle"
+var strafing := false
 const DIRECTION_MARGIN := 0.012
 var backwards := false
 var moving := false
@@ -62,7 +65,7 @@ func configure(spec: Dictionary) -> void:
 	for entry in spec["directions"]:
 		var row: Dictionary = {"upper":{},"lower":{}}
 		for layer in ["upper","lower"]:
-			for clip in clips:
+			for clip in entry[layer]:
 				var texture := load(str(entry[layer][clip])) as Texture2D
 				assert(texture != null)
 				var cell: Array = spec["layer_crops"][layer]["size"]
@@ -106,21 +109,30 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		var travel := actual_motion.normalized()
 		var alignment := travel.dot(facing)
 		backwards = alignment < (-0.60 if backwards else -0.75)
-		gait_facing = -travel if backwards else travel
-		gait_index = nearest_direction(gait_facing,gait_index)
+		# A true lateral gait is selected around the perpendicular axis.
+		# Hysteresis avoids flapping at the boundary to forward/backpedal.
+		strafing = absf(alignment)<(0.52 if strafing else 0.38)
+		if strafing:
+			backwards = false
+		gait_facing = facing if strafing else (-travel if backwards else travel)
+		gait_index = aim_index if strafing else nearest_direction(gait_facing,gait_index)
 		running = speed>181.0 if running else speed>195.0
 		current_clip = "run" if running else "walk"
-		var stride := RUN_CYCLE_PIXELS if running else WALK_CYCLE_PIXELS
+		lower_clip = ("strafe_right" if facing.cross(travel)>0.0 else "strafe_left") if strafing else current_clip
+		var stride: float = STRAFE_CYCLE_PIXELS if strafing else (RUN_CYCLE_PIXELS if running else WALK_CYCLE_PIXELS)
 		gait_phase = fposmod(gait_phase+speed*delta/stride*(-1.0 if backwards else 1.0),1.0)
 		frame_index = mini(int(clips[current_clip])-1,floori(gait_phase*int(clips[current_clip])))
 	else:
 		running = false
 		backwards = false
+		strafing = false
 		gait_facing = facing
 		gait_index = aim_index
 		current_clip = "idle"
+		lower_clip = "idle"
 		frame_index = mini(int(clips["idle"])-1,floori(idle_clock/1.8*int(clips["idle"])))
-	set_layer(lower,"lower",gait_index,current_clip,frame_index)
+	var leg_frame: int = mini(int(clips[lower_clip])-1,floori(gait_phase*int(clips[lower_clip]))) if moving else frame_index
+	set_layer(lower,"lower",gait_index,lower_clip,leg_frame)
 	set_layer(upper,"upper",aim_index,current_clip,frame_index)
 	recoil = move_toward(recoil,0.0,delta*72.0)
 	upper.position = -facing*recoil

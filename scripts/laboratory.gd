@@ -102,7 +102,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.7  •  movimento 24 direções"
+	subtitle.text = "LAB 0.0.8  •  movimento lateral"
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE

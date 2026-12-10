@@ -40,7 +40,7 @@ for entry in m["objects"]:
 print("PASS independently rendered props, native crops and collision footprints")
 operator=m["operator"]
 assert len(operator["directions"])==24
-assert operator["clips"]=={"idle":4,"walk":10,"run":10}
+assert operator["clips"]=={"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12}
 paths=set()
 assert set(operator["layer_crops"])=={"upper","lower"}
 for crop in operator["layer_crops"].values():
@@ -49,17 +49,20 @@ for crop in operator["layer_crops"].values():
 for entry in operator["directions"]:
     assert math.isfinite(entry["angle"])
     for layer in ("upper","lower"):
-        for clip,count in operator["clips"].items():
+        expected={"idle","walk","run"} if layer=="upper" else set(operator["clips"])
+        assert set(entry[layer])==expected
+        for clip in expected:
+            count=operator["clips"][clip]
             name=entry[layer][clip]
             assert name.startswith("res://art/generated/") and name == "res://art/generated/"+Path(name).name
             path=root/Path(name).name
             w,h=operator["layer_crops"][layer]["size"]
             assert png_size(path)==(w*count,h),path
             paths.add(path)
-assert len(paths)==144
+assert len(paths)==192
 angles=sorted(d["angle"]%(2*math.pi) for d in operator["directions"])
 assert len(set(angles))==24
 for a,b in zip(angles,angles[1:]+[angles[0]+2*math.pi]):
     assert abs((b-a)-2*math.pi/24)<.002,(a,b)
 assert 0<operator["scale"]<3
-print("PASS Blender PNG dimensions, 144 cropped animation atlases, twenty-four directions and collision manifest")
+print("PASS Blender PNG dimensions, 192 cropped animation atlases, twenty-four directions and collision manifest")

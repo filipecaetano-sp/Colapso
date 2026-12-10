@@ -5,7 +5,7 @@ apk=Path(sys.argv[1])
 aapt=sys.argv[2]
 assert apk.is_file() and apk.stat().st_size>1_000_000
 badging=subprocess.check_output([aapt,"dump","badging",str(apk)],text=True)
-assert "name='com.filipecaetano.colapso.rebuild' versionCode='7' versionName='0.0.7'" in badging
+assert "name='com.filipecaetano.colapso.rebuild' versionCode='8' versionName='0.0.8'" in badging
 assert "sdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging
 manifest=subprocess.check_output([aapt,"dump","xmltree",str(apk),"AndroidManifest.xml"],text=True)
 assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest
@@ -21,7 +21,7 @@ with zipfile.ZipFile(apk) as z:
     assert any("reception" in n and n.endswith(".ctex") for n in names), "missing rendered environment"
     for layer in ("upper","lower"):
         for i in range(24):
-            for clip in ("idle","walk","run"):
+            for clip in (("idle","walk","run") if layer=="upper" else ("idle","walk","run","strafe_left","strafe_right")):
                 assert any(f"{layer}_{i}_{clip}.png" in n and n.endswith(".ctex") for n in names),(layer,i,clip)
     assert any('training_target.svg' in n and n.endswith('.ctex') for n in names), 'missing target art'
     import json

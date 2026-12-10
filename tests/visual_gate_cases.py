@@ -8,7 +8,7 @@ class RuntimeVisualTests(unittest.TestCase):
         self.new=Image.new("RGB",(1600,1040),(35,55,45))
         draw=ImageDraw.Draw(self.new)
         draw.rectangle((400,300,850,650),fill=(160,125,70))
-        self.meta={"request":"test-1","version":"0.0.7","revision":"quarantine_real_props_v1","props":22,"directions":24,"viewport":[1280,720],"image":[1280,720],"canvas":[1,0,0,1,-100,-160]}
+        self.meta={"request":"test-1","version":"0.0.8","revision":"quarantine_real_props_v1","props":22,"directions":24,"viewport":[1280,720],"image":[1280,720],"canvas":[1,0,0,1,-100,-160]}
         self.frame=m.project_reference(self.new,self.meta,(1280,720))
     def test_new_frame_passes(self):
         result=m.verify_runtime(self.old,self.new,self.frame,self.meta,"test-1")

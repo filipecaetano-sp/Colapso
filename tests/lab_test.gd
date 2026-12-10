@@ -66,6 +66,10 @@ func _run() -> void:
 	stick._input(right_touch)
 	assert(stick.right_id==-1 and not stick.firing and stick.movement.is_equal_approx(Vector2.RIGHT))
 	stick.reset()
+	var far_origin: Vector2 = stick.follow_origin(Vector2.ZERO,Vector2(500,0))
+	assert(is_equal_approx(far_origin.distance_to(Vector2(500,0)),stick.stick_radius()))
+	assert(stick.stick_value(Vector2(500,0)-far_origin).is_equal_approx(Vector2.RIGHT))
+	assert(stick.stick_value(Vector2(500-stick.stick_radius()*2,0)-far_origin).is_equal_approx(Vector2.LEFT))
 	print("PASS 24-direction sweep and analog fire hysteresis")
 	lab.set_physics_process(false)
 	await physics_frame
@@ -75,14 +79,20 @@ func _run() -> void:
 		await physics_frame
 	assert(lab.operator.position.x>origin.x+10.0)
 	assert(lab.operator.facing.is_equal_approx(Vector2.UP))
-	assert(lab.operator.aim_index!=lab.operator.gait_index)
+	assert(lab.operator.strafing and lab.operator.aim_index==lab.operator.gait_index)
+	assert(lab.operator.lower_clip=="strafe_right")
 	assert(lab.operator.current_clip in ["walk","run"])
 	assert(lab.operator.gait_phase>0.0)
-	assert(lab.operator.upper.hframes==10 and lab.operator.lower.hframes==10)
+	assert(lab.operator.upper.hframes==10 and lab.operator.lower.hframes==12)
 	var phase_before: float = lab.operator.gait_phase
 	lab.operator.update_animation(0.1,Vector2.RIGHT*120.0,Vector2.UP)
 	assert(not is_equal_approx(lab.operator.gait_phase,phase_before))
+	lab.operator.update_animation(0.1,Vector2.LEFT*120.0,Vector2.UP)
+	assert(lab.operator.lower_clip=="strafe_left" and lab.operator.strafing)
 	lab.operator.update_animation(0.1,Vector2.DOWN*100.0,Vector2.UP)
+	assert(not lab.operator.strafing and lab.operator.backwards)
+	assert(lab.operator.lower_clip=="walk")
+	print("PASS dedicated lateral gait clips, mirrored sides and backward transition")
 	assert(lab.operator.gait_facing.is_equal_approx(Vector2.UP))
 	print("PASS independent aim, stride phase, atlas and backward gait")
 	for tick in range(90):
