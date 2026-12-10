@@ -40,6 +40,7 @@ def verify_runtime(before,after,actual,meta,expected_request):
     assert meta["props"]>=20 and list(actual.size)==meta["image"]
     w,h=actual.size
     assert w>=640 and h>=360
+    assert w>h and meta["viewport"][0]>meta["viewport"][1], "Android frame must be landscape"
     old=project_reference(before,meta,actual.size)
     new=project_reference(after,meta,actual.size)
     # Exclude HUD, sticks, edges and character. Compare only changed world pixels,
