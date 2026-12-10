@@ -2,11 +2,15 @@
 set -euo pipefail
 pkg=com.filipecaetano.colapso.rebuild
 adb wait-for-device
+# Verify clean installation separately from the upgrade path.
+adb install --no-streaming build/Colapso-0.0.9.apk | tee /tmp/android-clean-install.log
+grep -x Success /tmp/android-clean-install.log
+adb uninstall "$pkg" | grep -x Success
 adb install --no-streaming -r /tmp/previous-colapso.apk | tee /tmp/android.log
 grep -x Success /tmp/android.log
 # Use the app-private working directory for an unambiguous data preservation marker.
 adb shell "run-as $pkg sh -c 'echo COLAPSO-UPDATE-TEST > colapso-update-marker'"
-adb install --no-streaming -r build/Colapso-0.0.9.apk | tee -a /tmp/android.log
+adb install --no-streaming -r build/Colapso-0.0.9.apk 2>&1 | tee -a /tmp/android.log
 [[ "$(grep -cx Success /tmp/android.log)" == 2 ]]
 adb shell run-as "$pkg" cat colapso-update-marker | tr -d '\r' | grep -x COLAPSO-UPDATE-TEST
 adb shell dumpsys package "$pkg" | grep 'versionCode=9 ' | tee -a /tmp/android.log
