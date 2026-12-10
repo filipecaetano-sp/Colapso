@@ -1,12 +1,26 @@
 """Validate the lossless packed animation atlas dimensions and spatial manifest."""
-import json, math, struct
+import json, math, struct, zlib
 from pathlib import Path
 root=Path("art/generated")
 m=json.loads((root/"reception.json").read_text())
 def png_size(path):
-    h=path.read_bytes()[:33]
-    assert h[:8]==b"\x89PNG\r\n\x1a\n" and h[12:16]==b"IHDR",path
-    return struct.unpack(">II",h[16:24])
+    data=path.read_bytes()
+    assert data[:8]==b"\x89PNG\r\n\x1a\n" and data[12:16]==b"IHDR",path
+    cursor=8
+    ended=False
+    while cursor+12<=len(data):
+        n=struct.unpack_from(">I",data,cursor)[0]
+        end=cursor+12+n
+        assert end<=len(data),path
+        payload=data[cursor+4:cursor+8+n]
+        expected=struct.unpack_from(">I",data,cursor+8+n)[0]
+        assert zlib.crc32(payload)==expected,path
+        cursor=end
+        if payload[:4]==b"IEND":
+            ended=True
+            break
+    assert ended and cursor==len(data),path
+    return struct.unpack(">II",data[16:24])
 assert m["schema"]==2 and png_size(root/"reception.png")==tuple(m["size"])
 assert len(m["colliders"])>=9
 assert all(len(c["polygon"])==4 for c in m["colliders"])
@@ -18,7 +32,9 @@ for entry in operator["directions"]:
     assert math.isfinite(entry["angle"])
     for layer in ("upper","lower"):
         for clip,count in operator["clips"].items():
-            path=root/Path(entry[layer][clip]).name
+            name=entry[layer][clip]
+            assert name.startswith("res://art/generated/") and name == "res://art/generated/"+Path(name).name
+            path=root/Path(name).name
             assert png_size(path)==(256*count,256),path
             paths.add(path)
 assert len(paths)==48

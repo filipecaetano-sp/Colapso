@@ -16,7 +16,20 @@ jobs:
       GODOT_VERSION: 4.6-stable
       BLENDER_VERSION: 4.5.3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - name: Validate source and build configuration before expensive tasks
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tools/preflight.py
+          bash -n tools/retry_network.sh tools/emulator_test.sh
+          df -h .
+      - name: Restore validated generated art
+        id: art_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/generated
+          key: colapso-art-v3-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Install Blender and Godot
         run: |
           set -euo pipefail
@@ -41,22 +54,22 @@ jobs:
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
           grep -F 'PASS Cycles CPU OpenImageDenoiser' /tmp/cycles-preflight.log
-      - name: Restore generated art for identical source
-        id: art_cache
-        uses: actions/cache@v5
-        with:
-          path: art/generated
-          key: colapso-art-v2-${{ hashFiles('art/render_lab.py','tools/pack_operator.py') }}
       - name: Render original 2.5D laboratory
         if: steps.art_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
           python3 -m venv /tmp/colapso-art-venv
-          /tmp/colapso-art-venv/bin/pip install --disable-pip-version-check Pillow==11.3.0
+          /tmp/colapso-art-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
           /tmp/colapso-art-venv/bin/python tools/pack_operator.py
       - name: Verify all generated textures and manifest
         run: python3 tools/check_render.py
+      - name: Save validated art immediately, even if Android fails later
+        if: steps.art_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/generated
+          key: colapso-art-v3-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Preserve render proof
         uses: actions/upload-artifact@v4
         with:
@@ -101,20 +114,27 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
+          # A published 0.0.1 already exists. Never silently generate a different key.
           if [ ! -s "$HOME/.android/colapso-rebuild.keystore" ]; then
-            keytool -genkeypair -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=COLAPSO Development,O=COLAPSO,C=BR"
+            echo "::error::Development signing key unavailable. Restore the existing key; do not generate an incompatible certificate."
+            exit 1
           fi
-          keytool -list -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey
-      - name: Save signing identity before any later build can fail
-        if: steps.signing_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+          keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
+          echo "ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb  /tmp/colapso-cert.der" | sha256sum -c -
+      - name: Restore pinned Gradle dependency and wrapper cache
+        id: gradle_cache
+        uses: actions/cache/restore@v5
         with:
-          path: ~/.android/colapso-rebuild.keystore
-          key: colapso-rebuild-signing-v1
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-
       - name: Configure official Godot Gradle template and SDK
         run: |
           set -euo pipefail
-          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
+          bash tools/retry_network.sh /tmp/sdk-install.log sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
           test -x "$ANDROID_HOME/build-tools/35.0.1/aapt"
           test -x "$ANDROID_HOME/build-tools/35.0.1/apksigner"
           test -x "$ANDROID_HOME/build-tools/35.0.1/zipalign"
@@ -135,7 +155,12 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/colapso-rebuild.keystore" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
-          (cd android/build && ./gradlew --version) 2>&1 | tee /tmp/gradle-runtime.log
+          python3 tools/configure_gradle.py android/build
+          bash tools/retry_network.sh /tmp/gradle-runtime.log bash -c 'cd android/build && ./gradlew --version'
+      - name: Warm Gradle plugin dependencies using documented Maven mirror
+        run: |
+          set -euo pipefail
+          bash tools/retry_network.sh /tmp/gradle-preflight.log bash -c 'cd android/build && ./gradlew --no-daemon --max-workers=2 --stacktrace help'
       - name: Export signed APK and validate
         run: |
           set -euo pipefail
@@ -146,7 +171,7 @@ jobs:
           test "$(cat android/.build_version)" = "4.6.stable"
           test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           "$ANDROID_HOME/platform-tools/adb" start-server
-          godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.2.apk 2>&1 | tee /tmp/export.log
+          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.2.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.2.apk'
           test -s build/Colapso-0.0.2.apk
           if grep -E 'Cannot export project|Project export for preset .* failed|SCRIPT ERROR|Parse Error' /tmp/export.log; then exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.2.apk | tee /tmp/signature.log
@@ -156,6 +181,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.2.apk
           python3 tools/verify_apk.py build/Colapso-0.0.2.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
           (cd build && sha256sum Colapso-0.0.2.apk > SHA256SUMS.txt)
+      - name: Save reusable Gradle dependencies before emulator stage
+        if: success()
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Store APK candidate before runtime verification
         uses: actions/upload-artifact@v4
         with:
@@ -164,6 +197,13 @@ jobs:
             build/Colapso-0.0.2.apk
             build/SHA256SUMS.txt
           if-no-files-found: error
+      - name: Obtain the last verified and user-approved APK for upgrade test
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.1-48435609216/Colapso-0.0.1.apk -o /tmp/previous-colapso.apk
+          echo "4858fd66d9a8e20e8587cf1b84335991253c61a3c06cef4dc1aab34c23cdf7d7  /tmp/previous-colapso.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
+          grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
       - name: Detect emulator acceleration
         id: accel
         run: |
@@ -199,10 +239,11 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-0.0.2-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-0.0.2.apk build/SHA256SUMS.txt build/android-preview.png --title "COLAPSO 0.0.2 — Laboratório 2.5D" --notes "Laboratório aprovado pelo jogador na 0.0.1, agora com operador articulado, locomoção em oito direções e mira independente. Ainda sem combate. Instalação e abertura verificadas no emulador." --prerelease --target "$GITHUB_SHA"
+          gh release create "$tag" build/Colapso-0.0.2.apk build/SHA256SUMS.txt build/android-preview.png --title "COLAPSO 0.0.2 — Laboratório 2.5D" --notes "Laboratório aprovado pelo jogador na 0.0.1, agora com operador articulado, locomoção em oito direções e mira independente. Ainda sem combate. Instalação e abertura verificadas no emulador." --draft --prerelease --target "$GITHUB_SHA"
           mkdir -p /tmp/release-check
           gh release download "$tag" --pattern Colapso-0.0.2.apk --dir /tmp/release-check
           cmp build/Colapso-0.0.2.apk /tmp/release-check/Colapso-0.0.2.apk
+          gh release edit "$tag" --draft=false
       - name: Preserve diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -213,8 +254,11 @@ jobs:
             /tmp/blender.log
             /tmp/import.log
             /tmp/test.log
+            /tmp/sdk-install.log
             /tmp/gradle-runtime.log
+            /tmp/gradle-preflight.log
             /tmp/export.log
+            /tmp/previous-signature.log
             /tmp/signature.log
             /tmp/android.log
           if-no-files-found: warn
