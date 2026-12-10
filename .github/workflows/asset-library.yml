@@ -1,0 +1,26 @@
+name: COLAPSO master asset library inventory
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'art/library/catalog.json'
+      - 'tools/asset_library.py'
+      - '.github/workflows/asset-library.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Acquire and inventory verified CC0 pack archives
+        run: python3 tools/asset_library.py inventory
+      - name: Save metadata only (never raw restricted assets)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-master-library-inventory
+          path: build/asset-inventory.json
+          if-no-files-found: warn

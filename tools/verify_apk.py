@@ -5,7 +5,7 @@ apk=Path(sys.argv[1])
 aapt=sys.argv[2]
 assert apk.is_file() and apk.stat().st_size>1_000_000
 badging=subprocess.check_output([aapt,"dump","badging",str(apk)],text=True)
-assert "name='com.filipecaetano.colapso.rebuild' versionCode='4' versionName='0.0.4'" in badging
+assert "name='com.filipecaetano.colapso.rebuild' versionCode='5' versionName='0.0.5'" in badging
 assert "sdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging
 manifest=subprocess.check_output([aapt,"dump","xmltree",str(apk),"AndroidManifest.xml"],text=True)
 assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest

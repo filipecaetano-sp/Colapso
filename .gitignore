@@ -5,3 +5,6 @@ art/generated/
 *.keystore
 *.blend1
 __pycache__/
+
+art/source_cache/*
+!art/source_cache/.gdignore

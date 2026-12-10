@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/generated
-          key: colapso-art-v4-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','tools/pack_operator.py','tools/check_render.py') }}
+          key: colapso-art-v5-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Install Blender and Godot
         run: |
           set -euo pipefail
@@ -54,26 +54,36 @@ jobs:
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
           grep -F 'PASS Cycles CPU OpenImageDenoiser' /tmp/cycles-preflight.log
+      - name: Acquire curated CC0 production inputs
+        if: steps.art_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          python3 tools/asset_library.py production 2>&1 | tee /tmp/assets.log
       - name: Render original 2.5D laboratory
         if: steps.art_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
+          grep -F 'PASS imported and normalized medical_case' /tmp/blender.log
+          cp art/source_cache/production_lock.json art/generated/asset_provenance.json
+          rm -rf art/source_cache
           python3 -m venv /tmp/colapso-art-venv
           /tmp/colapso-art-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
           /tmp/colapso-art-venv/bin/python tools/pack_operator.py
       - name: Verify all generated textures and manifest
-        run: python3 tools/check_render.py
+        run: |
+          python3 tools/check_render.py
+          test -s art/generated/asset_provenance.json
       - name: Save validated art immediately, even if Android fails later
         if: steps.art_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: art/generated
-          key: colapso-art-v4-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','tools/pack_operator.py','tools/check_render.py') }}
+          key: colapso-art-v5-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Preserve render proof
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.4-art-preview
+          name: COLAPSO-0.0.5-art-preview
           path: art/generated/
           if-no-files-found: error
       - name: Import Godot resources and run laboratory test
@@ -173,16 +183,16 @@ jobs:
           test "$(cat android/.build_version)" = "4.6.stable"
           test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           "$ANDROID_HOME/platform-tools/adb" start-server
-          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.4.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.4.apk'
-          test -s build/Colapso-0.0.4.apk
+          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.5.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.5.apk'
+          test -s build/Colapso-0.0.5.apk
           if grep -E 'Cannot export project|Project export for preset .* failed|SCRIPT ERROR|Parse Error' /tmp/export.log; then exit 1; fi
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.4.apk | tee /tmp/signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.5.apk | tee /tmp/signature.log
           keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
           fingerprint="$(sha256sum /tmp/colapso-cert.der | cut -d' ' -f1)"
           grep -F "Signer #1 certificate SHA-256 digest: $fingerprint" /tmp/signature.log
-          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.4.apk
-          python3 tools/verify_apk.py build/Colapso-0.0.4.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
-          (cd build && sha256sum Colapso-0.0.4.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.5.apk
+          python3 tools/verify_apk.py build/Colapso-0.0.5.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
+          (cd build && sha256sum Colapso-0.0.5.apk > SHA256SUMS.txt)
       - name: Save reusable Gradle dependencies before emulator stage
         if: success()
         uses: actions/cache/save@v5
@@ -194,16 +204,16 @@ jobs:
       - name: Store APK candidate before runtime verification
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.4-candidate-not-runtime-approved
+          name: COLAPSO-0.0.5-candidate-not-runtime-approved
           path: |
-            build/Colapso-0.0.4.apk
+            build/Colapso-0.0.5.apk
             build/SHA256SUMS.txt
           if-no-files-found: error
       - name: Obtain the last verified and user-approved APK for upgrade test
         run: |
           set -euo pipefail
-          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.3-48442533015/Colapso-0.0.3.apk -o /tmp/previous-colapso.apk
-          echo "921e2893d02396cdc19bd5790d6c7fcddd6e200fff09ab1a9515c23aa9f64522  /tmp/previous-colapso.apk" | sha256sum -c -
+          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.4-48445210271/Colapso-0.0.4.apk -o /tmp/previous-colapso.apk
+          echo "a791b7aa59b19f3720cdaa0a21ac0a62f7ac9a9f34e69afd07205dbd8d36f045  /tmp/previous-colapso.apk" | sha256sum -c -
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
           grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
       - name: Detect emulator acceleration
@@ -229,9 +239,9 @@ jobs:
       - name: Upload tested build and capture
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.4-tested
+          name: COLAPSO-0.0.5-tested
           path: |
-            build/Colapso-0.0.4.apk
+            build/Colapso-0.0.5.apk
             build/SHA256SUMS.txt
             build/android-preview.png
           if-no-files-found: error
@@ -240,18 +250,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="rebuild-0.0.4-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-0.0.4.apk build/SHA256SUMS.txt build/android-preview.png --title "COLAPSO 0.0.4 — Laboratório 2.5D" --notes "Laboratório de combate com fuzil, munição, recarga, alvos, impactos e sons originais. Sem infectados ou missão completa. Instalação e abertura verificadas no emulador." --draft --prerelease --target "$GITHUB_SHA"
+          tag="rebuild-0.0.5-${GITHUB_RUN_ID}"
+          gh release create "$tag" build/Colapso-0.0.5.apk build/SHA256SUMS.txt build/android-preview.png --title "COLAPSO 0.0.5 — Laboratório 2.5D" --notes "Primeiro lote visual CC0, biblioteca mestre, materiais PBR e modelo médico. Combate preservado; infectados ainda pendentes. Instalação e abertura verificadas no emulador." --draft --prerelease --target "$GITHUB_SHA"
           mkdir -p /tmp/release-check
-          gh release download "$tag" --pattern Colapso-0.0.4.apk --dir /tmp/release-check
-          cmp build/Colapso-0.0.4.apk /tmp/release-check/Colapso-0.0.4.apk
+          gh release download "$tag" --pattern Colapso-0.0.5.apk --dir /tmp/release-check
+          cmp build/Colapso-0.0.5.apk /tmp/release-check/Colapso-0.0.5.apk
           gh release edit "$tag" --draft=false
       - name: Preserve diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.4-diagnostics
+          name: COLAPSO-0.0.5-diagnostics
           path: |
+            /tmp/assets.log
             /tmp/cycles-preflight.log
             /tmp/blender.log
             /tmp/import.log

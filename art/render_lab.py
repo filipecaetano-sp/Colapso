@@ -1,11 +1,14 @@
 """Original 2.5D reception and operator projection prototype.
-Run with Blender background from repository root. No external meshes or textures.
+Run with Blender background from repository root. Original geometry plus curated CC0 render inputs, recorded in art/library.
 """
 import bpy
 import math
 import random
 import json
+import sys
 from pathlib import Path
+sys.path.insert(0,str(Path.cwd()/"art/library"))
+from blender_library import material_profile,place_model
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -58,6 +61,7 @@ def material(name, color, rough=.75, metallic=0.0, detail=.0):
         bump.inputs["Distance"].default_value = .045
         links.new(noise.outputs["Fac"], bump.inputs["Height"])
         links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    material_profile(m)
     return m
 
 def box(name, location, size, mat, bevel=.025, parent=None):
@@ -179,6 +183,8 @@ for x in [-2.9,-1.35]:
     box("Monitor",(x,1.74,1.28),(.44,.12,.33),dark)
     box("Keyboard",(x,1.45,1.052),(.32,.14,.035),rubber,.008)
     box("Documents",(x+.42,1.44,1.052),(.22,.30,.024),paper,.003)
+# Real CC0 medical model, constrained to a clear part of the counter surface.
+place_model("medical_case",(-.52,1.66,1.044),(.47,.47,.50))
 # Waiting chairs: independent mesh pieces; one bench collision.
 for y in [-2.55,-.85]:
     block("Waiting bench",4.6,y,1.95,.73,.42,steel)

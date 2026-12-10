@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "profiles": {
+    "floor": {
+      "names": [
+        "Worn hospital vinyl",
+        "Pale worn linoleum"
+      ],
+      "asset": "worn_concrete",
+      "mix": 0.24,
+      "scale": 1.1,
+      "bump": 0.15
+    },
+    "plaster": {
+      "names": [
+        "Aged painted plaster"
+      ],
+      "asset": "worn_concrete",
+      "mix": 0.27,
+      "scale": 0.8,
+      "bump": 0.18
+    },
+    "painted_steel": {
+      "names": [
+        "Muted teal paint",
+        "Emergency red"
+      ],
+      "asset": "painted_metal",
+      "mix": 0.36,
+      "scale": 1,
+      "bump": 0.15
+    },
+    "steel": {
+      "names": [
+        "Brushed steel"
+      ],
+      "asset": "painted_metal",
+      "mix": 0.17,
+      "scale": 1,
+      "bump": 0.09
+    },
+    "plastic": {
+      "names": [
+        "Monitor glass"
+      ],
+      "mix": 0
+    },
+    "rubber": {
+      "names": [
+        "Black rubber"
+      ],
+      "mix": 0
+    },
+    "fabric": {
+      "names": [
+        "Worn vinyl upholstery",
+        "Hospital fabric"
+      ],
+      "mix": 0
+    },
+    "wood": {
+      "names": [
+        "Scuffed laminate"
+      ],
+      "mix": 0
+    },
+    "paper": {
+      "names": [
+        "Paper"
+      ],
+      "mix": 0
+    }
+  },
+  "skin_profiles": {
+    "omega": {
+      "palette": [
+        "#394637",
+        "#252b27",
+        "#82775c"
+      ],
+      "rig": "humanoid",
+      "allowed": [
+        "modern military",
+        "civilian tactical"
+      ],
+      "variants": [
+        "assault",
+        "medic",
+        "heavy",
+        "recon"
+      ]
+    },
+    "infected": {
+      "palette": [
+        "#687366",
+        "#858274",
+        "#463e38"
+      ],
+      "rig": "humanoid",
+      "allowed": [
+        "civilian",
+        "medical",
+        "military",
+        "biological mutant"
+      ],
+      "variants": [
+        "civilian",
+        "hospital patient",
+        "infected soldier",
+        "runner",
+        "brute",
+        "mutant boss"
+      ]
+    }
+  },
+  "render": {
+    "projection": "orthographic",
+    "camera_vector": [
+      0,
+      -8,
+      22
+    ],
+    "pixels_per_meter": 101.26582278481013,
+    "actor_directions": 8,
+    "room_size": [
+      1600,
+      1040
+    ],
+    "source_texture_resolution": "2K",
+    "no_raw_source_in_apk": true
+  }
+}
