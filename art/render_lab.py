@@ -137,7 +137,20 @@ for iy in range(16):
         y=-3.75+iy*.5
         box("Vinyl tile",(x,y,-.017),(.487,.487,.034),tile2 if (ix+iy)%5==0 else tile,.004)
 obstacles=[]
+groups=[]
+active=None
+def close_group():
+    global active
+    if active is not None:
+        active["meshes"]=[o for o in bpy.data.objects if o.type=="MESH" and o not in active["before"]]
+        assert active["meshes"]
+        groups.append(active)
+        active=None
+
 def block(name,x,y,w,d,h,mat,z=None,collision=True):
+    global active
+    close_group()
+    active={"name":name,"x":x,"y":y,"w":w,"d":d,"kind":"movable" if name in ("Stretcher base","Emergency cart","Medical crate") else ("door" if name=="Quarantine door" else "static"),"before":set(bpy.data.objects)}
     box(name,(x,y,h/2 if z is None else z),(w,d,h),mat)
     if collision:
         obstacles.append((name,x,y,w,d))
@@ -149,8 +162,12 @@ def wall_section(name,x,y,w,d):
 # Cutaway back wall with access to the future corridor. Lateral walls.
 wall_section("North wall west",-3.4,3.94,5.2,.20)
 wall_section("North wall east",3.4,3.94,5.2,.20)
-wall_section("West boundary",-5.94,0,.20,8.0)
-wall_section("East boundary",5.94,0,.20,8.0)
+for x,label in [(-5.94,"West"),(5.94,"East")]:
+    for i,y in enumerate([-3,-1,1,3]):
+        wall_section(label+" boundary "+str(i),x,y,.20,2.0)
+wall_section("Vestibule west",-.85,4.43,.16,.90)
+wall_section("Vestibule east",.85,4.43,.16,.90)
+wall_section("Vestibule end",0,4.86,1.86,.14)
 # Front cutaway threshold: collision only, short visual strip.
 block("Front threshold",0,-3.94,12,.16,.12,trim)
 # Reception counter with integrated volumes; collision matches body.
@@ -188,10 +205,27 @@ for z in [.30,.69]:
 block("Emergency cart",-4.72,2.55,.70,.66,.88,red)
 for z in [.25,.48,.71]:
     box("Cart drawer",(-4.72,2.20,z),(.62,.055,.15),steel,.008)
+block("Medical crate",1.72,.36,.76,.64,.46,trim)
+box("Crate lid",(1.72,.36,.49),(.76,.64,.075),steel,.024)
+for x in [1.48,1.96]:
+    box("Crate latch",(x,.025,.38),(.075,.045,.11),rubber,.009)
+block("Quarantine door",0,3.94,1.55,.16,1.14,trim)
+box("Door kick plate",(0,3.847,.16),(1.44,.035,.23),steel,.008)
+box("Door window",(0,3.847,.84),(.56,.035,.34),dark,.012)
+box("Door handle",(.49,3.817,.56),(.09,.05,.27),steel,.012)
+close_group()
+for iy in range(2):
+    for ix in range(3):
+        box("Vestibule tile",(-.5+ix*.5,4.21+iy*.43,-.017),(.487,.417,.034),tile2,.004)
+dirt=material("Floor dirt",(.12,.14,.105),.97,detail=.28)
+for j in range(95):
+    x=random.uniform(-5.65,5.65); y=random.uniform(-3.68,3.68)
+    o=box("Scuff",(x,y,.007+j*.000012),(random.uniform(.035,.14),random.uniform(.018,.047),.003),dirt,.001)
+    o.rotation_euler.z=random.uniform(0,math.tau)
 # Original scattered paper, minor grime using thin irregular floor details.
 for j in range(18):
     x=random.uniform(-3.1,3.1); y=random.uniform(-3.45,.30)
-    o=box("Discarded paper",(x,y,.012),(.14,.21,.008),paper,.001)
+    o=box("Discarded paper",(x,y,.018+j*.0002),(.14,.21,.008),paper,.002)
     o.rotation_euler.z=random.uniform(-math.pi,math.pi)
 # Wayfinding stripe, entirely on floor and non-solid.
 for x in [-.72,.72]:
@@ -199,14 +233,42 @@ for x in [-.72,.72]:
 area("Skylight",(-4,-3,8),(0,0,0),1450,7,(.82,.90,1))
 area("Emergency fixtures",(3,3,5),(0,0,0),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.0),ROOM_SCALE,W,H)
-manifest={"schema":1,"size":[W,H],"spawn":screen(scene,cam,(0,-2.5,0),W,H),"colliders":[]}
-# Project the exact ground footprint of every solid mesh into 2D.
-for name,x,y,w,d in obstacles:
-    points=[screen(scene,cam,(xx,yy,0),W,H) for xx,yy in [(x-w/2,y-d/2),(x+w/2,y-d/2),(x+w/2,y+d/2),(x-w/2,y+d/2)]]
-    manifest["colliders"].append({"name":name,"polygon":points})
-# Close the corridor opening only for this laboratory slice.
-manifest["colliders"].append({"name":"Prototype boundary north","polygon":[screen(scene,cam,(x,y,0),W,H) for x,y in [(-.85,3.84),(.85,3.84),(.85,4.04),(-.85,4.04)]]})
+manifest={"schema":3,"size":[W,H],"spawn":screen(scene,cam,(0,-2.5,0),W,H),"colliders":[],"objects":[]}
+# Ground retains static shadow and bounce contributions, without object beauty.
+all_mesh=[o for o in scene.objects if o.type=="MESH"]
+for g in groups:
+    for o in g["meshes"]:
+        o.visible_camera=False
+        o.hide_render=g["kind"]!="static"
 render(scene,"reception.png")
+scene.render.film_transparent=True
+for o in all_mesh:
+    o.visible_camera=False
+for i,g in enumerate(groups):
+    for other in groups:
+        for o in other["meshes"]:
+            o.hide_render=other["kind"]!="static" and other is not g
+    for o in g["meshes"]:
+        o.visible_camera=True
+        o.hide_render=False
+    filename=f"prop_{i:02d}.png"
+    render(scene,filename)
+    for o in g["meshes"]:
+        o.visible_camera=False
+    x,y,w,d=g["x"],g["y"],g["w"],g["d"]
+    points=[screen(scene,cam,(xx,yy,0),W,H) for xx,yy in [(x-w/2,y-d/2),(x+w/2,y-d/2),(x+w/2,y+d/2),(x-w/2,y+d/2)]]
+    anchor=screen(scene,cam,(x,y,0),W,H)
+    entry={"id":f"prop_{i:02d}","name":g["name"],"kind":g["kind"],"path":"res://art/generated/"+filename,"anchor":anchor,"polygon":points}
+    if g["kind"]=="movable":
+        entry["mass"]={"Medical crate":15,"Emergency cart":24,"Stretcher base":38}[g["name"]]
+    if g["kind"]=="door":
+        target=screen(scene,cam,(1.65,y,0),W,H)
+        entry["slide"]=[round(target[k]-anchor[k],3) for k in range(2)]
+    manifest["objects"].append(entry)
+    manifest["colliders"].append({"name":g["name"],"polygon":points})
+for o in all_mesh:
+    o.hide_render=False
+    o.visible_camera=True
 
 # Original operator rig. All animation clips are rendered, not transformed flat sprites.
 # Upper/lower layers have independent 8-way yaw, shared camera and root anchor.
@@ -296,7 +358,7 @@ area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
-manifest["schema"]=2
+manifest["schema"]=3
 manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10},"stride":{"walk":.91,"run":1.48}}
 # Separate upper and lower renders use a common anchor. In the engine both are
 # drawn over each other; no screen-space rotation or texture rescaling.

@@ -21,9 +21,21 @@ def png_size(path):
             break
     assert ended and cursor==len(data),path
     return struct.unpack(">II",data[16:24])
-assert m["schema"]==2 and png_size(root/"reception.png")==tuple(m["size"])
+assert m["schema"]==3 and png_size(root/"reception.png")==tuple(m["size"])
 assert len(m["colliders"])>=9
 assert all(len(c["polygon"])==4 for c in m["colliders"])
+assert len(m["objects"])==len(m["colliders"])
+assert len(m["objects"])>=20
+assert sum(o["kind"]=="movable" for o in m["objects"])==3
+assert sum(o["kind"]=="door" for o in m["objects"])==1
+assert len({o["id"] for o in m["objects"]})==len(m["objects"])
+for entry in m["objects"]:
+    x,y=entry["crop_origin"]
+    w,h=entry["image_size"]
+    assert 0<=x and 0<=y and x+w<=m["size"][0] and y+h<=m["size"][1]
+    assert w>0 and h>0 and len(entry["polygon"])==4
+    assert png_size(root/Path(entry["path"]).name)==(w,h)
+print("PASS independently rendered props, native crops and collision footprints")
 operator=m["operator"]
 assert len(operator["directions"])==8
 assert operator["clips"]=={"idle":4,"walk":10,"run":10}

@@ -31,7 +31,7 @@ func configure(spec: Dictionary) -> void:
 	add_child(shape)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1|4
 	var image := Image.create(96,48,false,Image.FORMAT_RGBA8)
 	for y in range(48):
 		for x in range(96):
@@ -119,4 +119,12 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var desired := input*maximum
 	velocity = velocity.move_toward(desired,delta*(ACCELERATION if desired.length_squared()>0.01 else DECELERATION))
 	move_and_slide()
+	for i in range(get_slide_collision_count()):
+		var contact := get_slide_collision(i)
+		var rigid := contact.get_collider() as RigidBody2D
+		if rigid!=null:
+			var direction := -contact.get_normal()
+			var strength := maxf(0.0,desired.dot(direction))
+			if strength>1.0:
+				rigid.apply_central_force(direction*strength*36.0)
 	update_animation(delta,get_real_velocity(),aim)

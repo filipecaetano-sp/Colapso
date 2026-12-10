@@ -12,7 +12,11 @@ func _run() -> void:
 	root.add_child(lab)
 	await process_frame
 	assert(lab.ready_for_test)
-	assert(lab.collider_count>=9)
+	assert(lab.collider_count>=20)
+	assert(lab.y_sort_enabled)
+	assert(lab.door!=null)
+	assert(not lab.door.open)
+	assert(not lab.door.shape_node.disabled)
 	assert(lab.operator.frames.size()==8)
 	assert(int(lab.operator.clips["walk"])==10)
 	assert(int(lab.operator.clips["run"])==10)
@@ -50,4 +54,36 @@ func _run() -> void:
 	assert(lab.operator.position.y<lab.world_size.y)
 	assert(lab.operator.current_clip=="idle")
 	print("PASS laboratory load, directional input, movement and solid boundary")
+	var door = lab.door
+	assert(door.toggle_door())
+	for tick in range(40):
+		door.advance(1.0/60.0)
+		await physics_frame
+	assert(door.open and door.shape_node.disabled)
+	lab.operator.position = door.body.position
+	await physics_frame
+	await physics_frame
+	assert(not door.toggle_door(), "door must not close on operator")
+	lab.operator.position = origin
+	await physics_frame
+	await physics_frame
+	assert(door.toggle_door())
+	for tick in range(40):
+		door.advance(1.0/60.0)
+		await physics_frame
+	assert(not door.open and not door.shape_node.disabled)
+	var crate: RigidBody2D
+	for prop in lab.props:
+		if prop.label_text=="Medical crate":
+			crate = prop.body as RigidBody2D
+	assert(crate!=null)
+	var before: Vector2 = crate.position
+	lab.operator.position = before+Vector2(-90,0)
+	lab.operator.velocity = Vector2.ZERO
+	await physics_frame
+	for tick in range(45):
+		lab.operator.advance(1.0/60.0,Vector2.RIGHT,Vector2.RIGHT)
+		await physics_frame
+	assert(crate.position.x>before.x+3.0,"player must physically push crate")
+	print("PASS layered room, sliding door, anti-crush guard and contact-driven rigid body")
 	quit(0)

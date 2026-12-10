@@ -5,6 +5,19 @@ from PIL import Image
 root=Path("art/generated")
 path=root/"reception.json"
 m=json.loads(path.read_text())
+# Preserve source pixel scale and the original full-frame coordinates.
+for entry in m["objects"]:
+    file=root/Path(entry["path"]).name
+    with Image.open(file) as source:
+        image=source.convert("RGBA")
+        bounds=image.getchannel("A").getbbox()
+        assert bounds and bounds!=(0,0,*image.size), (file,bounds)
+        x0,y0,x1,y1=bounds
+        bounds=(max(0,x0-2),max(0,y0-2),min(image.width,x1+2),min(image.height,y1+2))
+        cropped=image.crop(bounds)
+    cropped.save(file,compress_level=6)
+    entry["crop_origin"]=list(bounds[:2])
+    entry["image_size"]=list(cropped.size)
 size=m["operator"]["size"]
 for i,entry in enumerate(m["operator"]["directions"]):
     for layer in ("upper","lower"):
