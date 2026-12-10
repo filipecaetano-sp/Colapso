@@ -2,7 +2,10 @@ extends Control
 class_name LabTwinStick
 
 const RADIUS := 62.0
-const DEADZONE := 0.13
+const DEADZONE := 0.08
+const FIRE_PRESS := 0.34
+const FIRE_RELEASE := 0.26
+var firing := false
 signal interact_requested
 signal reload_requested
 var reload_caption := "RECARGA"
@@ -18,25 +21,33 @@ var aim := Vector2.ZERO
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	resized.connect(queue_redraw)
+	resized.connect(reset)
 
 func reset() -> void:
 	left_id = -1
 	right_id = -1
 	movement = Vector2.ZERO
 	aim = Vector2.ZERO
+	firing = false
 	queue_redraw()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		reset()
 
 func stick_value(delta: Vector2) -> Vector2:
-	var value := delta/RADIUS
+	var value := delta/stick_radius()
 	var strength := value.length()
 	if strength <= DEADZONE:
 		return Vector2.ZERO
 	return value.normalized()*clampf((strength-DEADZONE)/(1.0-DEADZONE),0.0,1.0)
+
+func stick_radius() -> float:
+	return clampf(size.y*0.102,56.0,90.0)
+
+func update_aim(value: Vector2) -> void:
+	aim = value
+	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
 
 func reload_rect() -> Rect2:
 	return Rect2(Vector2(size.x-260.0,size.y-218.0),Vector2(144.0,54.0))
@@ -57,7 +68,9 @@ func set_interaction(available: bool,caption: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		if event.pressed:
+		if event.pressed and not event.canceled:
+			if event.index==left_id or event.index==right_id:
+				return
 			if reload_rect().has_point(event.position):
 				reload_requested.emit()
 				return
@@ -74,20 +87,20 @@ func _input(event: InputEvent) -> void:
 			elif event.position.x >= size.x*0.5 and right_id < 0:
 				right_id = event.index
 				right_origin = event.position
-				aim = Vector2.ZERO
+				update_aim(Vector2.ZERO)
 		else:
 			if event.index == left_id:
 				left_id = -1
 				movement = Vector2.ZERO
 			if event.index == right_id:
 				right_id = -1
-				aim = Vector2.ZERO
+				update_aim(Vector2.ZERO)
 		queue_redraw()
 	elif event is InputEventScreenDrag:
 		if event.index == left_id:
 			movement = stick_value(event.position-left_origin)
 		elif event.index == right_id:
-			aim = stick_value(event.position-right_origin)
+			update_aim(stick_value(event.position-right_origin))
 		queue_redraw()
 
 func _draw() -> void:
@@ -109,11 +122,12 @@ func _draw() -> void:
 		draw_string(font,r.position+Vector2((r.size.x-width)*0.5,36),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color(0.92,0.95,0.90))
 	if not OS.has_feature("mobile") and left_id<0 and right_id<0:
 		return
+	var radius := stick_radius()
 	var left := left_origin if left_id>=0 else Vector2(110,size.y-110)
 	var right := right_origin if right_id>=0 else Vector2(size.x-110,size.y-110)
-	draw_circle(left,RADIUS,Color(0.03,0.05,0.05,0.34))
-	draw_arc(left,RADIUS,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
-	draw_circle(left+movement*RADIUS,23,Color(0.67,0.76,0.71,0.60))
-	draw_circle(right,RADIUS,Color(0.03,0.05,0.05,0.34))
-	draw_arc(right,RADIUS,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
-	draw_circle(right+aim*RADIUS,23,Color(0.67,0.76,0.71,0.60))
+	draw_circle(left,radius,Color(0.03,0.05,0.05,0.34))
+	draw_arc(left,radius,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
+	draw_circle(left+movement*radius,23,Color(0.67,0.76,0.71,0.60))
+	draw_circle(right,radius,Color(0.03,0.05,0.05,0.34))
+	draw_arc(right,radius,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
+	draw_circle(right+aim*radius,23,Color(0.67,0.76,0.71,0.60))

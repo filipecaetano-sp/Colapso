@@ -6,10 +6,10 @@ adb install --no-streaming -r /tmp/previous-colapso.apk | tee /tmp/android.log
 grep -x Success /tmp/android.log
 # Use the app-private working directory for an unambiguous data preservation marker.
 adb shell "run-as $pkg sh -c 'echo COLAPSO-UPDATE-TEST > colapso-update-marker'"
-adb install --no-streaming -r build/Colapso-0.0.6.apk | tee -a /tmp/android.log
+adb install --no-streaming -r build/Colapso-0.0.7.apk | tee -a /tmp/android.log
 [[ "$(grep -cx Success /tmp/android.log)" == 2 ]]
 adb shell run-as "$pkg" cat colapso-update-marker | tr -d '\r' | grep -x COLAPSO-UPDATE-TEST
-adb shell dumpsys package "$pkg" | grep 'versionCode=6 ' | tee -a /tmp/android.log
+adb shell dumpsys package "$pkg" | grep 'versionCode=7 ' | tee -a /tmp/android.log
 component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -n1)"
 [[ "$component" == "$pkg/"* ]]
 adb shell am force-stop "$pkg"
@@ -44,7 +44,7 @@ test -s build/android-preview.png
 test -s build/android-frame.json
 adb shell pidof "$pkg" | grep -E '[0-9]+'
 adb logcat -d >> /tmp/android.log
-grep -F 'directions; layered room and interaction' /tmp/android.log
+grep -F '24 directions; layered room and interaction' /tmp/android.log
 if grep -Ei 'godot.*(SCRIPT ERROR|Parse Error|Assertion failed)' /tmp/android.log; then exit 1; fi
 grep -F "PASS CI viewport frame $nonce quarantine_real_props_v1" /tmp/android.log
 adb shell dumpsys activity activities > /tmp/android-activity.log || true
@@ -55,4 +55,4 @@ if grep -Ei 'godot.*(CanvasShaderGLES3:.*(failed|error)|Fragment shader active u
   echo "::error::Android graphics backend failed shader compilation; framebuffer is not valid proof"
   exit 1
 fi
-echo 'PASS Android upgrade from 0.0.5, private data preservation, startup and fresh Godot frame'
+echo 'PASS Android upgrade from 0.0.6, private data preservation, startup and fresh Godot frame'

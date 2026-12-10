@@ -263,7 +263,7 @@ for o in all_mesh:
     o.visible_camera=True
 
 # Original operator rig. All animation clips are rendered, not transformed flat sprites.
-# Upper/lower layers have independent 8-way yaw, shared camera and root anchor.
+# Upper/lower layers have independent 24-way yaw, shared camera and root anchor.
 # Each clip preserves the same body proportions and camera-space pixel registration.
 scene=reset()
 scene.render.film_transparent=True
@@ -389,8 +389,9 @@ def upper_pose(phase, amplitude):
     upper.location.z=.86+math.sin(phase*math.tau*2)*amplitude
     upper.rotation_euler.y=math.sin(phase*math.tau)*amplitude*.8
     head.rotation_euler.x=math.sin(phase*math.tau)*amplitude*.7
-for index in range(8):
-    angle=index*math.tau/8
+for index in range(24):
+    screen_yaw=index*math.tau/24
+    angle=math.atan2(math.sin(screen_yaw),math.cos(screen_yaw)/ANGLE.z)
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
     facing=math.atan2(tip[1]-origin[1],tip[0]-origin[0])
     entry={"angle":round(facing,7),"upper":{},"lower":{}}
@@ -417,4 +418,4 @@ for index in range(8):
             entry["lower"][clip].append("res://art/generated/"+filename)
     manifest["operator"]["directions"].append(entry)
 (OUT/"reception.json").write_text(json.dumps(manifest,indent=2))
-print("PASS original Blender environment, articulated eight-direction upper/lower locomotion and spatial manifest")
+print("PASS original Blender environment, articulated twenty-four-direction upper/lower locomotion and spatial manifest")

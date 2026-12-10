@@ -102,7 +102,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.6  •  recepção reformulada"
+	subtitle.text = "LAB 0.0.7  •  movimento 24 direções"
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,8 +126,11 @@ func _physics_process(delta: float) -> void:
 	if not OS.has_feature("mobile"):
 		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		aim = operator.global_position.direction_to(get_global_mouse_position())
-	operator.advance(delta,movement,aim)
-	var trigger := sticks.aim.length_squared()>=LabCombat.AIM_THRESHOLD*LabCombat.AIM_THRESHOLD if OS.has_feature("mobile") else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var visual_aim := aim
+	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
+		visual_aim = operator.facing
+	operator.advance(delta,movement,visual_aim)
+	var trigger := sticks.firing if OS.has_feature("mobile") else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if reload_pending:
 		if not combat.refill_training_supply():
 			combat.request_reload()
@@ -182,7 +185,8 @@ func _capture_ci_frame(revision: String) -> void:
 		"viewport":[logical.x,logical.y],
 		"image":[image.get_width(),image.get_height()],
 		"canvas":[transform.x.x,transform.x.y,transform.y.x,transform.y.y,transform.origin.x,transform.origin.y],
-		"props":props.size()
+		"props":props.size(),
+		"directions":operator.frames.size()
 	}
 	if image.save_png("user://colapso-ci-frame.png")!=OK:
 		push_error("CI frame PNG could not be saved")

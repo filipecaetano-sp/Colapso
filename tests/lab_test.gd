@@ -17,7 +17,7 @@ func _run() -> void:
 	assert(lab.door!=null)
 	assert(not lab.door.open)
 	assert(not lab.door.shape_node.disabled)
-	assert(lab.operator.frames.size()==8)
+	assert(lab.operator.frames.size()==24)
 	assert(int(lab.operator.clips["walk"])==10)
 	assert(int(lab.operator.clips["run"])==10)
 	assert(lab.operator.upper!=lab.operator.lower)
@@ -25,6 +25,48 @@ func _run() -> void:
 	var stick = lab.sticks
 	assert(stick.stick_value(Vector2.ZERO)==Vector2.ZERO)
 	assert(stick.stick_value(Vector2(1000,0)).is_equal_approx(Vector2.RIGHT))
+	stick.update_aim(Vector2(0.35,0))
+	assert(stick.firing)
+	stick.update_aim(Vector2(0.30,0))
+	assert(stick.firing)
+	stick.update_aim(Vector2(0.20,0))
+	assert(not stick.firing)
+	stick.reset()
+	assert(not stick.firing and stick.aim.is_zero_approx())
+	var visited := {}
+	var previous := 0
+	for i in range(360):
+		var angle := deg_to_rad(float(i))
+		previous = lab.operator.nearest_direction(Vector2.from_angle(angle),previous)
+		visited[previous] = true
+		assert(absf(angle_difference(angle,lab.operator.directions[previous]))<deg_to_rad(8.5))
+	assert(visited.size()==24)
+	# Exercise actual touch acquisition, independent drags and cancellation.
+	var left_touch := InputEventScreenTouch.new()
+	left_touch.index = 0
+	left_touch.position = Vector2(100,stick.size.y-100)
+	left_touch.pressed = true
+	stick._input(left_touch)
+	var right_touch := InputEventScreenTouch.new()
+	right_touch.index = 1
+	right_touch.position = Vector2(stick.size.x-100,stick.size.y-100)
+	right_touch.pressed = true
+	stick._input(right_touch)
+	assert(stick.left_id==0 and stick.right_id==1)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = left_touch.position+Vector2(100,0)
+	stick._input(drag)
+	drag.index = 1
+	drag.position = right_touch.position+Vector2(0,-100)
+	stick._input(drag)
+	assert(stick.movement.is_equal_approx(Vector2.RIGHT) and stick.aim.is_equal_approx(Vector2.UP) and stick.firing)
+	right_touch.pressed = false
+	right_touch.canceled = true
+	stick._input(right_touch)
+	assert(stick.right_id==-1 and not stick.firing and stick.movement.is_equal_approx(Vector2.RIGHT))
+	stick.reset()
+	print("PASS 24-direction sweep and analog fire hysteresis")
 	lab.set_physics_process(false)
 	await physics_frame
 	var origin: Vector2 = lab.operator.position
