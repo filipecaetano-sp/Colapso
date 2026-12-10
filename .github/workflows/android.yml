@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/generated
-          key: colapso-art-v8-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
+          key: colapso-art-v9-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Install Blender and Godot
         run: |
           set -euo pipefail
@@ -108,7 +108,7 @@ jobs:
       - name: Preserve actual before and after render comparison
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.8-visual-comparison
+          name: COLAPSO-0.0.9-visual-comparison
           path: build/visual-proof/
           if-no-files-found: error
       - name: Save validated art immediately, even if Android fails later
@@ -116,11 +116,11 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/generated
-          key: colapso-art-v8-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
+          key: colapso-art-v9-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
       - name: Preserve render proof
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.8-art-preview
+          name: COLAPSO-0.0.9-art-preview
           path: art/generated/
           if-no-files-found: error
       - name: Import Godot resources and run laboratory test
@@ -132,7 +132,7 @@ jobs:
           timeout 90 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
-          grep -F 'PASS 24-direction sweep and analog fire hysteresis' /tmp/test.log
+          grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
           grep -F 'PASS dedicated lateral gait clips, mirrored sides and backward transition' /tmp/test.log
           grep -F 'PASS layered room, sliding door, anti-crush guard and contact-driven rigid body' /tmp/test.log
           grep -F 'PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits' /tmp/test.log
@@ -222,16 +222,16 @@ jobs:
           test "$(cat android/.build_version)" = "4.6.stable"
           test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           "$ANDROID_HOME/platform-tools/adb" start-server
-          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.8.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.8.apk'
-          test -s build/Colapso-0.0.8.apk
+          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.9.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.9.apk'
+          test -s build/Colapso-0.0.9.apk
           if grep -E 'Cannot export project|Project export for preset .* failed|SCRIPT ERROR|Parse Error' /tmp/export.log; then exit 1; fi
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.8.apk | tee /tmp/signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.9.apk | tee /tmp/signature.log
           keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
           fingerprint="$(sha256sum /tmp/colapso-cert.der | cut -d' ' -f1)"
           grep -F "Signer #1 certificate SHA-256 digest: $fingerprint" /tmp/signature.log
-          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.8.apk
-          python3 tools/verify_apk.py build/Colapso-0.0.8.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
-          (cd build && sha256sum Colapso-0.0.8.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.9.apk
+          python3 tools/verify_apk.py build/Colapso-0.0.9.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
+          (cd build && sha256sum Colapso-0.0.9.apk > SHA256SUMS.txt)
       - name: Save reusable Gradle dependencies before emulator stage
         if: success()
         uses: actions/cache/save@v5
@@ -243,9 +243,9 @@ jobs:
       - name: Store APK candidate before runtime verification
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.8-candidate-not-runtime-approved
+          name: COLAPSO-0.0.9-candidate-not-runtime-approved
           path: |
-            build/Colapso-0.0.8.apk
+            build/Colapso-0.0.9.apk
             build/SHA256SUMS.txt
           if-no-files-found: error
       - name: Obtain the last published APK for upgrade test
@@ -282,13 +282,14 @@ jobs:
       - name: Upload tested build and capture
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.8-tested
+          name: COLAPSO-0.0.9-tested
           path: |
-            build/Colapso-0.0.8.apk
+            build/Colapso-0.0.9.apk
             build/SHA256SUMS.txt
             build/android-preview.png
             build/android-frame.json
             build/runtime-visual-metrics.json
+            art/generated/operator_memory_report.json
             build/android-display.png
           if-no-files-found: error
       - name: Publish verified laboratory APK
@@ -296,25 +297,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="rebuild-0.0.8-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" build/Colapso-0.0.8.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.8 — Laboratório 2.5D" --notes "Passos laterais dedicados em 24 direções, analógicos com origem adaptativa e transições de marcha. Cenário e combate preservados. Instalação e abertura verificadas no emulador; fluidez física precisa de avaliação no celular." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          tag="rebuild-0.0.9-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! gh release create "$tag" build/Colapso-0.0.9.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.9 — Laboratório 2.5D" --notes "48 direções reais, interpolação física a 60 Hz, passos laterais e reversão mais responsiva. Estimativa de memória dos atlas incluída. Cenário e combate preservados. Instalação e abertura verificadas no emulador; fluidez física precisa de avaliação no celular." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
-              echo "::warning::GitHub denied release publication (403); verified APK remains in the COLAPSO-0.0.8-tested artifact."
+              echo "::warning::GitHub denied release publication (403); verified APK remains in the COLAPSO-0.0.9-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
-              echo "Download COLAPSO-0.0.8-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
+              echo "Download COLAPSO-0.0.9-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             exit 1
           fi
           mkdir -p /tmp/release-check
-          gh release download "$tag" --pattern Colapso-0.0.8.apk --dir /tmp/release-check
-          cmp build/Colapso-0.0.8.apk /tmp/release-check/Colapso-0.0.8.apk
+          gh release download "$tag" --pattern Colapso-0.0.9.apk --dir /tmp/release-check
+          cmp build/Colapso-0.0.9.apk /tmp/release-check/Colapso-0.0.9.apk
           gh release edit "$tag" --draft=false
       - name: Preserve diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.8-diagnostics
+          name: COLAPSO-0.0.9-diagnostics
           path: |
             /tmp/assets.log
             /tmp/cycles-preflight.log

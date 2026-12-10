@@ -52,4 +52,4 @@ for i,entry in enumerate(m["operator"]["directions"]):
             atlas.save(root/name,compress_level=6)
             entry[layer][clip]="res://art/generated/"+name
 path.write_text(json.dumps(m,indent=2))
-print("PASS lossless operator atlases: 192 cropped textures, 1728 original frames")
+print("PASS lossless operator atlases: 384 cropped textures, 3456 original frames")

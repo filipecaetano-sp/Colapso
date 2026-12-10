@@ -10,7 +10,8 @@ const RUN_CYCLE_PIXELS := 149.0
 const STRAFE_CYCLE_PIXELS := 78.0
 var lower_clip := "idle"
 var strafing := false
-const DIRECTION_MARGIN := 0.012
+const DIRECTION_MARGIN := 0.006
+const TURN_ACCELERATION := 2700.0
 var backwards := false
 var moving := false
 var upper: Sprite2D
@@ -78,16 +79,15 @@ func configure(spec: Dictionary) -> void:
 func nearest_direction(direction: Vector2, previous: int) -> int:
 	if direction.length_squared()<0.0001:
 		return previous
-	var angle := direction.angle()
-	var best := previous
-	var prior_error := absf(angle_difference(directions[previous],angle))
-	var best_error := prior_error
-	for i in range(directions.size()):
-		var angular_error: float = absf(angle_difference(directions[i],angle))
-		if angular_error<best_error:
-			best = i
-			best_error = angular_error
-	return best if prior_error-best_error>DIRECTION_MARGIN else previous
+	# Blender manifest has uniformly spaced screen angles in circular order (either handedness).
+	# Constant-time lookup instead of scanning every direction each physics tick.
+	var angle: float = direction.angle()
+	var step: float = TAU/float(directions.size())
+	var handedness: float = signf(angle_difference(directions[0],directions[1]))
+	var candidate: int = posmod(roundi(fposmod((angle-directions[0])*handedness,TAU)/step),directions.size())
+	var prior_error: float = absf(angle_difference(directions[previous],angle))
+	var candidate_error: float = absf(angle_difference(directions[candidate],angle))
+	return candidate if prior_error-candidate_error>DIRECTION_MARGIN else previous
 
 func set_layer(sprite: Sprite2D,layer: String,index: int,clip: String,frame: int) -> void:
 	var texture: Texture2D = frames[index][layer][clip]
@@ -142,7 +142,11 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var input_strength: float = input.length()
 	var speed: float = lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,input_strength))*input_strength
 	var desired := input.normalized()*speed
-	velocity = velocity.move_toward(desired,delta*(ACCELERATION if desired.length_squared()>0.01 else DECELERATION))
+	# Faster braking on a deliberate reversal; regular acceleration remains analog.
+	var rate: float = DECELERATION if desired.length_squared()<=0.01 else ACCELERATION
+	if velocity.length_squared()>25.0 and desired.length_squared()>25.0 and velocity.normalized().dot(desired.normalized())<0.0:
+		rate = TURN_ACCELERATION
+	velocity = velocity.move_toward(desired,delta*rate)
 	move_and_slide()
 	for i in range(get_slide_collision_count()):
 		var contact := get_slide_collision(i)

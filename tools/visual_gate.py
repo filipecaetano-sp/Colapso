@@ -36,8 +36,8 @@ def project_reference(reference,meta,size):
 
 def verify_runtime(before,after,actual,meta,expected_request):
     assert meta["request"]==expected_request,"Stale capture request"
-    assert meta["version"]=="0.0.8" and meta["revision"]=="quarantine_real_props_v1"
-    assert meta["directions"]==24
+    assert meta["version"]=="0.0.9" and meta["revision"]=="quarantine_real_props_v1"
+    assert meta["directions"]==48
     assert meta["props"]>=20 and list(actual.size)==meta["image"]
     w,h=actual.size
     assert w>=640 and h>=360

@@ -57,6 +57,7 @@ func _ready() -> void:
 	combat.operator = operator
 	add_child(combat)
 	camera = Camera2D.new()
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
 	camera.limit_left = 0
@@ -65,6 +66,8 @@ func _ready() -> void:
 	camera.limit_bottom = int(world_size.y)
 	operator.add_child(camera)
 	camera.make_current()
+	camera.reset_smoothing()
+	operator.reset_physics_interpolation()
 	_build_hud()
 	ready_for_test = true
 	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; layered room and interaction")
@@ -102,7 +105,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.8  •  movimento lateral"
+	subtitle.text = "LAB 0.0.9  •  movimento 48 direções"
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE

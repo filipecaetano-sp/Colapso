@@ -39,7 +39,7 @@ for entry in m["objects"]:
     assert png_size(root/Path(entry["path"]).name)==(w,h)
 print("PASS independently rendered props, native crops and collision footprints")
 operator=m["operator"]
-assert len(operator["directions"])==24
+assert len(operator["directions"])==48
 assert operator["clips"]=={"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12}
 paths=set()
 assert set(operator["layer_crops"])=={"upper","lower"}
@@ -59,10 +59,15 @@ for entry in operator["directions"]:
             w,h=operator["layer_crops"][layer]["size"]
             assert png_size(path)==(w*count,h),path
             paths.add(path)
-assert len(paths)==192
+assert len(paths)==384
 angles=sorted(d["angle"]%(2*math.pi) for d in operator["directions"])
-assert len(set(angles))==24
+assert len(set(angles))==48
 for a,b in zip(angles,angles[1:]+[angles[0]+2*math.pi]):
-    assert abs((b-a)-2*math.pi/24)<.002,(a,b)
+    assert abs((b-a)-2*math.pi/48)<.002,(a,b)
 assert 0<operator["scale"]<3
-print("PASS Blender PNG dimensions, 192 cropped animation atlases, twenty-four directions and collision manifest")
+# Raw RGBA8 estimate (not actual device VRAM; excludes import compression and mipmaps).
+raw_bytes=sum(math.prod(png_size(path))*4 for path in paths)
+report={"directions":len(angles),"atlases":len(paths),"rgba8_bytes":raw_bytes,"png_bytes":sum(path.stat().st_size for path in paths)}
+(root/"operator_memory_report.json").write_text(json.dumps(report,indent=2))
+print("Operator atlas raw RGBA8 estimate: %.2f MiB; PNG: %.2f MiB"%(raw_bytes/1048576,report["png_bytes"]/1048576))
+print("PASS Blender PNG dimensions, 384 cropped animation atlases, forty-eight directions and collision manifest")

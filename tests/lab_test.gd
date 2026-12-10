@@ -17,7 +17,7 @@ func _run() -> void:
 	assert(lab.door!=null)
 	assert(not lab.door.open)
 	assert(not lab.door.shape_node.disabled)
-	assert(lab.operator.frames.size()==24)
+	assert(lab.operator.frames.size()==48)
 	assert(int(lab.operator.clips["walk"])==10)
 	assert(int(lab.operator.clips["run"])==10)
 	assert(lab.operator.upper!=lab.operator.lower)
@@ -39,8 +39,8 @@ func _run() -> void:
 		var angle := deg_to_rad(float(i))
 		previous = lab.operator.nearest_direction(Vector2.from_angle(angle),previous)
 		visited[previous] = true
-		assert(absf(angle_difference(angle,lab.operator.directions[previous]))<deg_to_rad(8.5))
-	assert(visited.size()==24)
+		assert(absf(angle_difference(angle,lab.operator.directions[previous]))<deg_to_rad(4.6))
+	assert(visited.size()==48)
 	# Exercise actual touch acquisition, independent drags and cancellation.
 	var left_touch := InputEventScreenTouch.new()
 	left_touch.index = 0
@@ -70,7 +70,14 @@ func _run() -> void:
 	assert(is_equal_approx(far_origin.distance_to(Vector2(500,0)),stick.stick_radius()))
 	assert(stick.stick_value(Vector2(500,0)-far_origin).is_equal_approx(Vector2.RIGHT))
 	assert(stick.stick_value(Vector2(500-stick.stick_radius()*2,0)-far_origin).is_equal_approx(Vector2.LEFT))
-	print("PASS 24-direction sweep and analog fire hysteresis")
+	# Independently check direction lookup across wraparound and arbitrary previous indices.
+	for degree in range(-180,180):
+		var heading: float = deg_to_rad(float(degree))
+		var index: int = lab.operator.nearest_direction(Vector2.from_angle(heading),posmod(degree,48))
+		assert(absf(angle_difference(heading,lab.operator.directions[index]))<deg_to_rad(4.6))
+	assert(ProjectSettings.get_setting("physics/common/physics_interpolation"))
+	assert(Engine.physics_ticks_per_second==60)
+	print("PASS 48-direction sweep and analog fire hysteresis")
 	lab.set_physics_process(false)
 	await physics_frame
 	var origin: Vector2 = lab.operator.position
@@ -113,10 +120,12 @@ func _run() -> void:
 		await physics_frame
 	assert(door.open and door.shape_node.disabled)
 	lab.operator.position = door.body.position
+	lab.operator.reset_physics_interpolation()
 	await physics_frame
 	await physics_frame
 	assert(not door.toggle_door(), "door must not close on operator")
 	lab.operator.position = origin
+	lab.operator.reset_physics_interpolation()
 	await physics_frame
 	await physics_frame
 	assert(door.toggle_door())
@@ -131,6 +140,7 @@ func _run() -> void:
 	assert(crate!=null)
 	var before: Vector2 = crate.position
 	lab.operator.position = before+Vector2(-90,0)
+	lab.operator.reset_physics_interpolation()
 	lab.operator.velocity = Vector2.ZERO
 	await physics_frame
 	for tick in range(45):
@@ -143,6 +153,7 @@ func _run() -> void:
 	assert(weapon.ammo==30 and weapon.reserve==90)
 	var dummy: LabTarget = lab.targets[0]
 	lab.operator.position = origin
+	lab.operator.reset_physics_interpolation()
 	lab.operator.velocity = Vector2.ZERO
 	await physics_frame
 	await physics_frame
