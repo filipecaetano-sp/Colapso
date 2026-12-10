@@ -19,3 +19,7 @@ class RuntimeVisualTests(unittest.TestCase):
         with self.assertRaises(AssertionError):m.verify_runtime(self.old,self.new,Image.new("RGB",(1280,720)),self.meta,"test-1")
     def test_stale_nonce_fails(self):
         with self.assertRaises(AssertionError):m.verify_runtime(self.old,self.new,self.frame,self.meta,"other")
+    def test_portrait_frame_fails(self):
+        meta=dict(self.meta,image=[720,1280],viewport=[720,1280])
+        with self.assertRaisesRegex(AssertionError,"landscape"):
+            m.verify_runtime(self.old,self.new,Image.new("RGB",(720,1280)),meta,"test-1")
