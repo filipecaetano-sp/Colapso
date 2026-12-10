@@ -208,50 +208,159 @@ for name,x,y,w,d in obstacles:
 manifest["colliders"].append({"name":"Prototype boundary north","polygon":[screen(scene,cam,(x,y,0),W,H) for x,y in [(-.85,3.84),(.85,3.84),(.85,4.04),(-.85,4.04)]]})
 render(scene,"reception.png")
 
-# New procedural operator; static directional poses, not an animation rig yet.
+# Original operator rig. All animation clips are rendered, not transformed flat sprites.
+# Upper/lower layers have independent 8-way yaw, shared camera and root anchor.
+# Each clip preserves the same body proportions and camera-space pixel registration.
 scene=reset()
 scene.render.film_transparent=True
-olive=material("Olive combat fabric",(.12,.17,.105),.87,detail=.11)
+olive=material("Olive woven combat uniform",(.12,.17,.105),.87,detail=.11)
+fabric=material("Reinforced charcoal fabric",(.072,.092,.075),.87,detail=.14)
 armor=material("Dark ballistic plates",(.065,.09,.085),.72,detail=.12)
 skin=material("Skin",(.44,.30,.21),.58)
 helmet=material("Helmet",(.10,.13,.10),.54,detail=.1)
 gun=material("Weapon metal",(.05,.06,.06),.36,.72)
-root=bpy.data.objects.new("Omega operator",None)
-scene.collection.objects.link(root)
-for x in [-.14,.14]:
-    box("Boot",(x,-.025,.105),(.21,.32,.20),armor,.042,root)
-    sphere("Trouser leg",(x,.025,.46),(.125,.14,.33),olive,root)
-    box("Knee pad",(x,-.11,.50),(.20,.12,.20),armor,.03,root)
-sphere("Hips",(0,.015,.83),(.25,.18,.20),olive,root)
-sphere("Torso",(0,.025,1.17),(.31,.20,.38),olive,root)
-box("Vest",(0,-.055,1.23),(.48,.20,.43),armor,.05,root)
-for x in [-.15,0,.15]:
-    box("Magazine pouch",(x,-.185,1.18),(.12,.095,.22),olive,.016,root)
-box("Pack",(0,.22,1.25),(.40,.24,.43),armor,.055,root)
-sphere("Head",(0,-.02,1.66),(.155,.165,.20),skin,root)
-sphere("Helmet",(0,.01,1.75),(.192,.20,.15),helmet,root)
-for x in [-.32,.32]:
-    sphere("Upper arm",(x,-.03,1.25),(.115,.13,.23),olive,root)
-    sphere("Forearm",(x*.65,-.24,1.20),(.09,.21,.10),olive,root)
-    sphere("Glove",(x*.58,-.41,1.20),(.082,.09,.075),armor,root)
-box("Rifle receiver",(.16,-.42,1.22),(.09,.36,.13),gun,.018,root)
-box("Rifle barrel",(.16,-.72,1.23),(.053,.30,.055),gun,.01,root)
-box("Rifle stock",(.16,-.17,1.22),(.08,.16,.12),armor,.016,root)
+webbing=material("Webbing",(.19,.21,.145),.82,detail=.08)
+visor=material("Smoke visor",(.025,.045,.043),.26,.22)
+steel=material("Gun hardware",(.18,.20,.19),.43,.6)
+def pivot(name, xyz, parent=None):
+    node=bpy.data.objects.new(name,None)
+    scene.collection.objects.link(node)
+    if parent: node.parent=parent
+    node.location=xyz
+    return node
+
+def capsule(name, a, b, radius, mat, parent, width=1.0):
+    a,b=Vector(a),Vector(b)
+    mid=(a+b)*.5
+    obj=sphere(name,mid,(radius*width,radius,(b-a).length*.5+radius*.45),mat,parent)
+    obj.rotation_euler=(b-a).to_track_quat("Z","Y").to_euler()
+    return obj
+
+root=pivot("Operator ground root",(0,0,0))
+upper=pivot("Torso yaw",(0,0,.86),root)
+lower=pivot("Pelvis yaw",(0,0,0),root)
+# Lower hierarchy: hip -> thigh -> shin -> foot, local coordinates.
+sphere("Pelvis",(0,.015,.81),(.235,.175,.16),fabric,lower)
+legs=[]
+for sign in [-1,1]:
+    x=sign*.133
+    hip=pivot("Hip "+str(sign),(x,.015,.79),lower)
+    capsule("Thigh",(0,0,-.035),(0,0,-.31),.115,olive,hip,1.1)
+    box("Thigh pocket",(sign*.085,.004,-.15),(.10,.19,.18),fabric,.027,hip)
+    knee=pivot("Knee",(0,0,-.345),hip)
+    capsule("Shin",(0,0,-.035),(0,0,-.28),.092,olive,knee)
+    box("Knee pad",(0,-.095,.004),(.18,.09,.17),armor,.025,knee)
+    ankle=pivot("Ankle",(0,0,-.335),knee)
+    box("Boot",(0,-.055,-.046),(.18,.30,.15),armor,.034,ankle)
+    box("Boot sole",(0,-.055,-.113),(.185,.305,.035),fabric,.012,ankle)
+    legs.append((hip,knee,ankle))
+# Upper body and articulated arms. The local torso pivot is above the pelvis.
+sphere("Torso",(0,.025,.32),(.285,.19,.345),olive,upper)
+box("Vest",(0,-.064,.33),(.455,.19,.385),armor,.046,upper)
+box("Chest plate",(0,-.166,.40),(.33,.045,.21),fabric,.02,upper)
+for x in [-.145,0,.145]:
+    box("Magazine pouch",(x,-.191,.25),(.113,.092,.19),webbing,.015,upper)
+    box("Pouch flap",(x,-.232,.303),(.112,.016,.066),fabric,.008,upper)
+for x in [-.184,.184]:
+    box("Shoulder webbing",(x,.009,.565),(.073,.23,.05),webbing,.014,upper)
+box("Backpack",(0,.205,.31),(.36,.22,.37),armor,.048,upper)
+box("Backpack compartment",(0,.326,.29),(.27,.07,.23),fabric,.023,upper)
+box("Radio",(-.245,.072,.39),(.09,.10,.19),armor,.015,upper)
+box("Radio aerial",(-.245,.075,.55),(.023,.023,.22),gun,.006,upper)
+head=pivot("Neck",(0,-.018,.62),upper)
+sphere("Neck",(0,0,.035),(.083,.084,.10),skin,head)
+sphere("Head",(0,-.005,.17),(.144,.151,.18),skin,head)
+sphere("Helmet shell",(0,.012,.247),(.181,.192,.135),helmet,head)
+box("Helmet rail left",(-.168,.009,.225),(.047,.16,.054),armor,.012,head)
+box("Helmet rail right",(.168,.009,.225),(.047,.16,.054),armor,.012,head)
+box("Goggles",(0,-.143,.205),(.235,.046,.078),visor,.02,head)
+box("Face covering",(0,-.105,.111),(.18,.085,.105),fabric,.028,head)
+# Two arms and a shared weapon mount. Both hands remain on the rifle.
+weapon=pivot("Weapon and hands",(.10,-.12,.35),upper)
+box("Receiver",(.035,-.24,.015),(.087,.31,.105),gun,.014,weapon)
+box("Handguard",(.035,-.465,.014),(.075,.23,.086),armor,.013,weapon)
+box("Barrel",(.035,-.66,.022),(.036,.18,.036),gun,.008,weapon)
+box("Muzzle",(.035,-.755,.022),(.048,.055,.045),steel,.007,weapon)
+box("Stock",(.035,-.018,.012),(.075,.17,.087),armor,.012,weapon)
+box("Magazine",(.035,-.245,-.086),(.066,.115,.12),gun,.011,weapon)
+box("Sight",(.035,-.18,.092),(.067,.095,.039),steel,.009,weapon)
+for sign in [-1,1]:
+    shoulder=(sign*.29,-.015,.42)
+    elbow=(sign*.32,-.16,.21)
+    hand=(.135,-.49 if sign<0 else -.26,.35)
+    capsule("Upper arm",shoulder,elbow,.105,olive,upper)
+    capsule("Forearm",elbow,hand,.075,olive,upper)
+    sphere("Glove",hand,(.078,.086,.067),armor,upper)
+    sphere("Shoulder pad",(sign*.272,-.007,.444),(.118,.13,.115),armor,upper)
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
-manifest["operator"]={"size":SPRITE_SIZE,"anchor":screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE),"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[]}
-# In this camera the unrotated model points toward the bottom of the image.
-# Map exact screen-space facing to each rendered texture using projected muzzle.
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
+manifest["schema"]=2
+manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10},"stride":{"walk":.91,"run":1.48}}
+# Separate upper and lower renders use a common anchor. In the engine both are
+# drawn over each other; no screen-space rotation or texture rescaling.
+# Upper overlaps pelvis intentionally; lower contains no torso.
+def set_hidden(node, hidden):
+    for obj in node.children_recursive:
+        if obj.type=="MESH": obj.hide_render=hidden
+def leg_pose(phase, stride, lift, direction=1):
+    # Two-link sagittal inverse kinematics. Feet travel in stance and lift in swing.
+    # Both feet are kept above the ground. Joint angles computed from target ankle.
+    for i,(hip,knee,ankle) in enumerate(legs):
+        t=(phase+i*.5)%1.0
+        if t<.58:
+            progress=t/.58
+            y=(-stride*.5+stride*progress)*direction
+            z=0.0
+        else:
+            progress=(t-.58)/.42
+            y=(stride*.5-stride*progress)*direction
+            z=lift*math.sin(math.pi*progress)
+        # Reach never exceeds the total limb length, even at maximum stride.
+        dy=y; dz=-(.665-z)
+        reach=min(.345+.335-.001,max(.04,math.hypot(dy,dz)))
+        a,b=.345,.335
+        knee_angle=math.acos(max(-1,min(1,(reach*reach-a*a-b*b)/(2*a*b))))
+        hip_angle=math.atan2(dy,-dz)-math.atan2(b*math.sin(knee_angle),a+b*math.cos(knee_angle))
+        hip.rotation_euler.x=hip_angle
+        knee.rotation_euler.x=knee_angle
+        ankle.rotation_euler.x=-(hip_angle+knee_angle)
+def standing_pose():
+    for hip,knee,ankle in legs:
+        hip.rotation_euler.x=-.10
+        knee.rotation_euler.x=.20
+        ankle.rotation_euler.x=-.10
+def upper_pose(phase, amplitude):
+    upper.location.z=.86+math.sin(phase*math.tau*2)*amplitude
+    upper.rotation_euler.y=math.sin(phase*math.tau)*amplitude*.8
+    head.rotation_euler.x=math.sin(phase*math.tau)*amplitude*.7
 for index in range(8):
     angle=index*math.tau/8
-    root.rotation_euler.z=angle
-    bpy.context.view_layer.update()
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
     facing=math.atan2(tip[1]-origin[1],tip[0]-origin[0])
-    filename=f"operator_{index}.png"
-    render(scene,filename)
-    manifest["operator"]["directions"].append({"path":"res://art/generated/"+filename,"angle":round(facing,7)})
+    entry={"angle":round(facing,7),"upper":{},"lower":{}}
+    lower.rotation_euler.z=angle
+    upper.rotation_euler.z=angle
+    for clip,count,step,lift,amp in [("idle",4,0,0,.009),("walk",10,.42,.10,.015),("run",10,.62,.19,.024)]:
+        entry["upper"][clip]=[]
+        entry["lower"][clip]=[]
+        set_hidden(lower,True)
+        set_hidden(upper,False)
+        for frame in range(count):
+            phase=frame/count
+            upper_pose(phase,amp)
+            filename=f"upper_{index}_{clip}_{frame}.png"
+            render(scene,filename)
+            entry["upper"][clip].append("res://art/generated/"+filename)
+        set_hidden(upper,True)
+        set_hidden(lower,False)
+        for frame in range(count):
+            if clip=="idle": standing_pose()
+            else: leg_pose(frame/count,step,lift)
+            filename=f"lower_{index}_{clip}_{frame}.png"
+            render(scene,filename)
+            entry["lower"][clip].append("res://art/generated/"+filename)
+    manifest["operator"]["directions"].append(entry)
 (OUT/"reception.json").write_text(json.dumps(manifest,indent=2))
-print("PASS original Blender environment, eight operator directions and spatial manifest")
+print("PASS original Blender environment, articulated eight-direction upper/lower locomotion and spatial manifest")

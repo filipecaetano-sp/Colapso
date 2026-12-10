@@ -2,7 +2,7 @@
 set -euo pipefail
 pkg=com.filipecaetano.colapso.rebuild
 adb wait-for-device
-adb install --no-streaming -r build/Colapso-0.0.1.apk | tee /tmp/android.log
+adb install --no-streaming -r build/Colapso-0.0.2.apk | tee /tmp/android.log
 grep -x Success /tmp/android.log
 component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -n1)"
 [[ "$component" == "$pkg/"* ]]

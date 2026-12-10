@@ -14,6 +14,10 @@ func _run() -> void:
 	assert(lab.ready_for_test)
 	assert(lab.collider_count>=9)
 	assert(lab.operator.frames.size()==8)
+	assert(int(lab.operator.clips["walk"])==10)
+	assert(int(lab.operator.clips["run"])==10)
+	assert(lab.operator.upper!=lab.operator.lower)
+	assert(lab.operator.upper.texture!=null and lab.operator.lower.texture!=null)
 	var stick = lab.sticks
 	assert(stick.stick_value(Vector2.ZERO)==Vector2.ZERO)
 	assert(stick.stick_value(Vector2(1000,0)).is_equal_approx(Vector2.RIGHT))
@@ -25,6 +29,16 @@ func _run() -> void:
 		await physics_frame
 	assert(lab.operator.position.x>origin.x+10.0)
 	assert(lab.operator.facing.is_equal_approx(Vector2.UP))
+	assert(lab.operator.aim_index!=lab.operator.gait_index)
+	assert(lab.operator.current_clip in ["walk","run"])
+	assert(lab.operator.gait_phase>0.0)
+	assert(lab.operator.upper.hframes==10 and lab.operator.lower.hframes==10)
+	var phase_before: float = lab.operator.gait_phase
+	lab.operator.update_animation(0.1,Vector2.RIGHT*120.0,Vector2.UP)
+	assert(not is_equal_approx(lab.operator.gait_phase,phase_before))
+	lab.operator.update_animation(0.1,Vector2.DOWN*100.0,Vector2.UP)
+	assert(lab.operator.gait_facing.is_equal_approx(Vector2.UP))
+	print("PASS independent aim, stride phase, atlas and backward gait")
 	for tick in range(90):
 		lab.operator.advance(1.0/60.0,Vector2.DOWN,Vector2.DOWN)
 		await physics_frame
@@ -34,5 +48,6 @@ func _run() -> void:
 		await physics_frame
 	assert(absf(lab.operator.position.y-stop.y)<1.0)
 	assert(lab.operator.position.y<lab.world_size.y)
+	assert(lab.operator.current_clip=="idle")
 	print("PASS laboratory load, directional input, movement and solid boundary")
 	quit(0)

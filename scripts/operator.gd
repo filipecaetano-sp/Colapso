@@ -2,14 +2,26 @@ extends CharacterBody2D
 class_name LabOperator
 
 const MAX_SPEED := 170.0
+const RUN_SPEED := 225.0
 const ACCELERATION := 1350.0
 const DECELERATION := 1800.0
-var art: Sprite2D
+const WALK_CYCLE_PIXELS := 92.0
+const RUN_CYCLE_PIXELS := 149.0
+var upper: Sprite2D
+var lower: Sprite2D
 var shadow: Sprite2D
-var frames: Array[Texture2D] = []
+var frames: Array[Dictionary] = []
 var directions: Array[float] = []
+var clips: Dictionary = {}
 var facing := Vector2.DOWN
-var frame_index := -1
+var gait_facing := Vector2.DOWN
+var aim_index := 0
+var gait_index := 0
+var gait_phase := 0.0
+var idle_clock := 0.0
+var current_clip := "idle"
+var frame_index := 0
+var running := false
 
 func configure(spec: Dictionary) -> void:
 	var shape := CollisionShape2D.new()
@@ -29,36 +41,82 @@ func configure(spec: Dictionary) -> void:
 	shadow.texture = ImageTexture.create_from_image(image)
 	shadow.scale = Vector2(0.7,0.7)
 	add_child(shadow)
-	art = Sprite2D.new()
-	art.centered = false
 	var anchor: Array = spec["anchor"]
-	art.offset = -Vector2(float(anchor[0]),float(anchor[1]))
-	art.scale = Vector2.ONE*float(spec["scale"])
-	add_child(art)
+	for layer in ["lower","upper"]:
+		var sprite := Sprite2D.new()
+		sprite.centered = false
+		sprite.offset = -Vector2(float(anchor[0]),float(anchor[1]))
+		sprite.scale = Vector2.ONE*float(spec["scale"])
+		add_child(sprite)
+		if layer=="lower":
+			lower = sprite
+		else:
+			upper = sprite
+	clips = spec["clips"]
 	for entry in spec["directions"]:
-		var frame := load(str(entry["path"])) as Texture2D
-		assert(frame != null)
-		frames.append(frame)
+		var row: Dictionary = {"upper":{},"lower":{}}
+		for layer in ["upper","lower"]:
+			for clip in clips:
+				var texture := load(str(entry[layer][clip])) as Texture2D
+				assert(texture != null)
+				assert(texture.get_width()==int(spec["size"])*int(clips[clip]))
+				row[layer][clip] = texture
+		frames.append(row)
 		directions.append(float(entry["angle"]))
-	update_facing(Vector2.DOWN)
+	update_animation(0.0,Vector2.ZERO,Vector2.DOWN)
 
-func update_facing(direction: Vector2) -> void:
-	if direction.length_squared() < 0.01:
-		return
-	facing = direction.normalized()
-	var best := 0
-	var alignment := -2.0
+func nearest_direction(direction: Vector2, previous: int) -> int:
+	if direction.length_squared()<0.01:
+		return previous
+	var normalized := direction.normalized()
+	var best := previous
+	var alignment := normalized.dot(Vector2.from_angle(directions[previous])) + 0.025
 	for i in range(directions.size()):
-		var score := facing.dot(Vector2.from_angle(directions[i]))
-		if score > alignment:
+		var score := normalized.dot(Vector2.from_angle(directions[i]))
+		if score>alignment:
 			best = i
 			alignment = score
-	if frame_index != best:
-		frame_index = best
-		art.texture = frames[best]
+	return best
 
-func advance(delta: float, movement: Vector2, aim: Vector2) -> void:
-	var desired := movement.limit_length()*MAX_SPEED
+func set_layer(sprite: Sprite2D,layer: String,index: int,clip: String,frame: int) -> void:
+	var texture: Texture2D = frames[index][layer][clip]
+	if sprite.texture!=texture:
+		sprite.texture = texture
+		sprite.hframes = int(clips[clip])
+	sprite.frame = frame
+
+func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
+	var speed := actual_motion.length()
+	if aim.length_squared()>0.025:
+		facing = aim.normalized()
+	elif speed>8.0:
+		facing = actual_motion.normalized()
+	aim_index = nearest_direction(facing,aim_index)
+	idle_clock = fposmod(idle_clock+delta,1.8)
+	if speed>8.0:
+		# Legs follow real displacement, while the upper body keeps the aim.
+		# A backwards gait is rendered by reversing the cycle of the facing-aligned legs.
+		var travel := actual_motion.normalized()
+		var backwards := travel.dot(facing)<-0.70
+		gait_facing = -travel if backwards else travel
+		gait_index = nearest_direction(gait_facing,gait_index)
+		current_clip = "run" if speed>190.0 else "walk"
+		var stride := RUN_CYCLE_PIXELS if current_clip=="run" else WALK_CYCLE_PIXELS
+		gait_phase = fposmod(gait_phase+speed*delta/stride,1.0)
+		var phase := fposmod(1.0-gait_phase,1.0) if backwards else gait_phase
+		frame_index = mini(int(clips[current_clip])-1,floori(phase*int(clips[current_clip])))
+	else:
+		gait_facing = facing
+		gait_index = aim_index
+		current_clip = "idle"
+		frame_index = mini(int(clips["idle"])-1,floori(idle_clock/1.8*int(clips["idle"])))
+	set_layer(lower,"lower",gait_index,current_clip,frame_index)
+	set_layer(upper,"upper",aim_index,current_clip,frame_index)
+
+func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
+	var input := movement.limit_length()
+	var maximum := RUN_SPEED if input.length()>0.93 else MAX_SPEED
+	var desired := input*maximum
 	velocity = velocity.move_toward(desired,delta*(ACCELERATION if desired.length_squared()>0.01 else DECELERATION))
 	move_and_slide()
-	update_facing(aim if aim.length_squared()>0.025 else movement)
+	update_animation(delta,get_real_velocity(),aim)

@@ -8,6 +8,7 @@ var collider_count := 0
 var ready_for_test := false
 var world_size := Vector2.ZERO
 var camera: Camera2D
+var camera_lead := Vector2.ZERO
 
 func _ready() -> void:
 	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/generated/reception.json"))
@@ -16,7 +17,7 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	var data: Dictionary = document
-	assert(int(data["schema"])==1)
+	assert(int(data["schema"])==2)
 	world_size = Vector2(float(data["size"][0]),float(data["size"][1]))
 	var backdrop := Sprite2D.new()
 	backdrop.texture = load("res://art/generated/reception.png") as Texture2D
@@ -52,7 +53,7 @@ func _ready() -> void:
 	camera.make_current()
 	_build_hud()
 	ready_for_test = true
-	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," poses")
+	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; articulated locomotion")
 
 func _build_hud() -> void:
 	var ui := CanvasLayer.new()
@@ -83,7 +84,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.1  •  movimento e perspectiva"
+	subtitle.text = "LAB 0.0.2  •  locomoção articulada"
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,3 +99,6 @@ func _physics_process(delta: float) -> void:
 		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		aim = operator.global_position.direction_to(get_global_mouse_position())
 	operator.advance(delta,movement,aim)
+	var desired_lead := (movement.limit_length()*24.0+aim.limit_length()*28.0).limit_length(42.0)
+	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
+	camera.position = camera_lead

@@ -5,7 +5,7 @@ apk=Path(sys.argv[1])
 aapt=sys.argv[2]
 assert apk.is_file() and apk.stat().st_size>1_000_000
 badging=subprocess.check_output([aapt,"dump","badging",str(apk)],text=True)
-assert "name='com.filipecaetano.colapso.rebuild' versionCode='1' versionName='0.0.1'" in badging
+assert "name='com.filipecaetano.colapso.rebuild' versionCode='2' versionName='0.0.2'" in badging
 assert "sdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging
 manifest=subprocess.check_output([aapt,"dump","xmltree",str(apk),"AndroidManifest.xml"],text=True)
 assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest
@@ -19,6 +19,9 @@ with zipfile.ZipFile(apk) as z:
     for abi in ("arm64-v8a","x86_64"):
         assert any(n.startswith("lib/"+abi+"/") and n.endswith(".so") and "godot" in n for n in names),abi
     assert any("reception" in n and n.endswith(".ctex") for n in names), "missing rendered environment"
-    assert all(any(f"operator_{i}.png" in n and n.endswith(".ctex") for n in names) for i in range(8)), "missing operator textures"
+    for layer in ("upper","lower"):
+        for i in range(8):
+            for clip in ("idle","walk","run"):
+                assert any(f"{layer}_{i}_{clip}.png" in n and n.endswith(".ctex") for n in names),(layer,i,clip)
     assert "assets/art/generated/reception.json" in names
 print("PASS Android package, CRC, unique provider authorities, launcher, native ABIs and generated art")
