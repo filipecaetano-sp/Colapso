@@ -15,3 +15,6 @@ Quaternius: páginas antigas anunciam CC0, mas termos gerais QAL 2026 restringem
 
 ### Correção de aquisição Kenney
 Downloads diretos ZIP falharam em dois runs. A alternativa é um espelho de terceiros que declara CC0 e autoria Kenney: https://github.com/shorepine/kenney, commit fixo 3694c6879e487c108f55677be7dd2ca75b07cc3b. Apenas quatro diretórios de kits, LICENSE, README e índice são selecionados; modelos GLB conferidos e inventariados, sem publicar fontes, sem confundir com recursos efetivamente renderizados. As contagens do espelho podem diferir das edições oficiais mais novas. Não usar fontes Quaternius até validar licença/edição.
+
+### Revisão visual em lote
+O inventário verificado contém 388 GLB (140 Furniture, 25 Industrial, 143 Factory, 80 Survival). A nova curadoria usa seleção explícita de 24 candidatos em tools/preview_library.py, seis por família, com verificação do SHA-256 e commit de origem. O workflow separado cria previews transparentes de 512 px na mesma direção de câmera do jogo e quatro folhas de contato identificadas, com dimensão nativa, escala normalizada apenas para revisão e estado review_pending. O gate rejeita imagem vazia ou cortada. Não publica os GLB brutos, não altera a recepção atual e não promove candidatos ao catálogo de produção sem inspeção, materiais e escala aprovados.

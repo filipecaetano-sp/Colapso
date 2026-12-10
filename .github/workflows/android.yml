@@ -2,6 +2,14 @@ name: COLAPSO new 2.5D laboratory
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - '.github/workflows/asset-library.yml'
+      - 'tools/inventory_kenney.py'
+      - 'tools/preview_library.py'
+      - 'tools/review_contact_sheet.py'
+      - 'tests/test_asset_preview.py'
   workflow_dispatch:
 permissions:
   contents: write
