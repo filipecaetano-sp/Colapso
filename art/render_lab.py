@@ -121,8 +121,8 @@ def render(scene, filename):
 
 scene=reset()
 scene.render.film_transparent=False
-tile=material("Worn hospital vinyl",(.27,.32,.30),.72,detail=.24)
-tile2=material("Pale worn linoleum",(.39,.42,.37),.77,detail=.19)
+tile=material("Worn hospital vinyl",(.18,.22,.20),.72,detail=.24)
+tile2=material("Pale worn linoleum",(.34,.37,.33),.77,detail=.19)
 grout=material("Dark grout",(.055,.065,.059),.93)
 wall=material("Aged painted plaster",(.54,.58,.52),.82,detail=.22)
 trim=material("Muted teal paint",(.075,.18,.18),.65,detail=.1)
@@ -174,47 +174,24 @@ wall_section("Vestibule east",.85,4.43,.16,.90)
 wall_section("Vestibule end",0,4.86,1.86,.14)
 # Front cutaway threshold: collision only, short visual strip.
 block("Front threshold",0,-3.94,12,.16,.12,trim)
-# Reception counter with integrated volumes; collision matches body.
-block("Reception desk",-1.9,1.65,3.35,.82,.92,wood)
-box("Counter top",(-1.9,1.65,.98),(3.47,.94,.12),tile2)
-box("Desk front band",(-1.9,1.21,.58),(3.30,.06,.32),trim,.01)
-for x in [-2.9,-1.35]:
-    box("Monitor stand",(x,1.69,1.08),(.18,.19,.14),steel)
-    box("Monitor",(x,1.74,1.28),(.44,.12,.33),dark)
-    box("Keyboard",(x,1.45,1.052),(.32,.14,.035),rubber,.008)
-    box("Documents",(x+.42,1.44,1.052),(.22,.30,.024),paper,.003)
-# Real CC0 medical model, constrained to a clear part of the counter surface.
-place_model("medical_case",(-.52,1.66,1.044),(.47,.47,.50))
-# Waiting chairs: independent mesh pieces; one bench collision.
-for y in [-2.55,-.85]:
-    block("Waiting bench",4.6,y,1.95,.73,.42,steel)
-    for j in range(3):
-        x=3.98+j*.62
-        box("Seat cushion",(x,y,.50),(.55,.61,.15),seat,.065)
-        box("Backrest",(x,y+.29,.79),(.55,.14,.48),seat,.055)
-        for xx in [x-.29,x+.29]:
-            box("Armrest",(xx,y,.77),(.055,.50,.065),steel,.018)
-# Triage stretcher, mattress, wheels and rails.
-block("Stretcher base",-4.45,-1.2,1.92,.82,.30,steel)
-box("Stretcher mattress",(-4.45,-1.2,.68),(1.91,.76,.19),cloth,.07)
-for x in [-5.12,-3.78]:
-    for y in [-1.47,-.93]:
-        sphere("Caster",(x,y,.18),(.13,.13,.13),rubber)
-        box("Leg",(x,y,.40),(.06,.06,.47),steel)
-for y in [-1.63,-.77]:
-    box("Safety rail",(-4.45,y,.88),(1.68,.05,.05),steel,.02)
-# Medical supply cart and cabinet.
-block("Supply cabinet",4.75,2.98,1.48,.64,1.12,steel)
-for z in [.30,.69]:
-    box("Drawer", (4.75,2.63,z),(1.36,.08,.33),wall,.01)
-    box("Handle",(4.75,2.55,z),(.32,.065,.055),rubber,.01)
-block("Emergency cart",-4.72,2.55,.70,.66,.88,red)
-for z in [.25,.48,.71]:
-    box("Cart drawer",(-4.72,2.20,z),(.62,.055,.15),steel,.008)
-block("Medical crate",1.72,.36,.76,.64,.46,trim)
-box("Crate lid",(1.72,.36,.49),(.76,.64,.075),steel,.024)
-for x in [1.48,1.96]:
-    box("Crate latch",(x,.025,.38),(.075,.045,.11),rubber,.009)
+# Data-driven approved model library replaces the old primitive furniture.
+layout=json.loads((Path.cwd()/"art/library/reception_layout.json").read_text())
+for group in layout["groups"]:
+    close_group()
+    x,y=group["center"]
+    w,d=group["footprint"]
+    active={"name":group["name"],"x":x,"y":y,"w":w,"d":d,"kind":group["kind"],"before":set(bpy.data.objects),"asset_ids":[]}
+    if "mass" in group: active["mass"]=group["mass"]
+    for instance in group["instances"]:
+        place_model(instance["id"],instance["center"],instance["max_size"])
+        active["asset_ids"].append(instance["id"])
+    if group["name"]=="Reception desk":
+        # Separate procedural communications equipment remains visible on desk.
+        # Place at actual model surface height instead of assuming prior desk height.
+        for xdesk in [-2.73,-1.07]:
+            # Desk tops are fitted to the real width. Keep equipment low and modest.
+            box("Desk documents",(xdesk,1.64,.58),(.22,.20,.026),paper,.003)
+    close_group()
 block("Quarantine door",0,3.94,1.55,.16,1.14,trim)
 box("Door kick plate",(0,3.847,.16),(1.44,.035,.23),steel,.008)
 box("Door window",(0,3.847,.84),(.56,.035,.34),dark,.012)
@@ -234,12 +211,20 @@ for j in range(18):
     o=box("Discarded paper",(x,y,.018+j*.0002),(.14,.21,.008),paper,.002)
     o.rotation_euler.z=random.uniform(-math.pi,math.pi)
 # Wayfinding stripe, entirely on floor and non-solid.
+# Broad military quarantine wayfinding and hazard markings, baked into floor.
+hazard=material("Faded safety ochre",(.47,.31,.075),.84,detail=.24)
 for x in [-.72,.72]:
-    box("Triage floor stripe",(x,2.80,.008),(.045,1.98,.006),trim,0)
-area("Skylight",(-4,-3,8),(0,0,0),1450,7,(.82,.90,1))
-area("Emergency fixtures",(3,3,5),(0,0,0),580,4,(1,.83,.64))
+    box("Triage floor stripe",(x,2.80,.012),(.085,1.98,.007),hazard,0)
+for n in range(7):
+    stripe=box("Quarantine chevron",(-.63+n*.21,3.48,.014),(.12,.29,.008),hazard,.002)
+    stripe.rotation_euler.z=-.42
+for y in [-3.35,-3.05]:
+    box("Entry clearance marking",(0,y,.011),(3.2,.06,.006),hazard,0)
+area("Skylight",(-4,-3,8),(0,0,0),1050,6,(.74,.86,1))
+area("Emergency fixtures",(3,3,5),(0,0,0),580,3,(1,.78,.49))
+area("Quarantine corridor red light",(0,4.8,2.0),(0,3.2,0),115,1.2,(1,.30,.16))
 cam=camera(scene,(0,0,.0),ROOM_SCALE,W,H)
-manifest={"schema":3,"size":[W,H],"spawn":screen(scene,cam,(0,-2.5,0),W,H),"colliders":[],"objects":[]}
+manifest={"schema":3,"size":[W,H],"spawn":screen(scene,cam,(0,-2.5,0),W,H),"colliders":[],"objects":[],"visual_revision":layout["visual_revision"]}
 # Ground retains static shadow and bounce contributions, without object beauty.
 all_mesh=[o for o in scene.objects if o.type=="MESH"]
 for g in groups:
@@ -266,10 +251,11 @@ for i,g in enumerate(groups):
     anchor=screen(scene,cam,(x,y,0),W,H)
     entry={"id":f"prop_{i:02d}","name":g["name"],"kind":g["kind"],"path":"res://art/generated/"+filename,"anchor":anchor,"polygon":points}
     if g["kind"]=="movable":
-        entry["mass"]={"Medical crate":15,"Emergency cart":24,"Stretcher base":38}[g["name"]]
+        entry["mass"]=g["mass"]
     if g["kind"]=="door":
         target=screen(scene,cam,(1.65,y,0),W,H)
         entry["slide"]=[round(target[k]-anchor[k],3) for k in range(2)]
+    entry["asset_ids"]=g.get("asset_ids",[])
     manifest["objects"].append(entry)
     manifest["colliders"].append({"name":g["name"],"polygon":points})
 for o in all_mesh:

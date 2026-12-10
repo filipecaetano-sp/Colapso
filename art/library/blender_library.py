@@ -70,6 +70,9 @@ def place_model(asset_id,center,max_size):
         o.matrix_world=transform@m
     for o in imported:
         if o.type!="MESH": bpy.data.objects.remove(o,do_unlink=True)
+    for o in meshes:
+        for modifier in list(o.modifiers):
+            if modifier.type=="ARMATURE" and modifier.object is None: o.modifiers.remove(modifier)
     bpy.context.view_layer.update()
     print("PASS imported and normalized",asset_id,len(meshes),"meshes")
     return extent*factor

@@ -26,6 +26,8 @@ assert len(m["colliders"])>=9
 assert all(len(c["polygon"])==4 for c in m["colliders"])
 assert len(m["objects"])==len(m["colliders"])
 assert len(m["objects"])>=20
+assert m["visual_revision"]=="quarantine_real_props_v1"
+assert {a for o in m["objects"] for a in o.get("asset_ids",[])}=={"office_desk","waiting_chair","wheelchair","storage_shelves","tool_cart","military_crate"}
 assert sum(o["kind"]=="movable" for o in m["objects"])==3
 assert sum(o["kind"]=="door" for o in m["objects"])==1
 assert len({o["id"] for o in m["objects"]})==len(m["objects"])

@@ -222,6 +222,84 @@
       "author": "Ulan Cabanilla",
       "status": "render_input",
       "role": "medical supply case"
+    },
+    {
+      "id": "office_desk",
+      "source_id": "metal_office_desk",
+      "author": "Ulan Cabanilla",
+      "role": "reception desk",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/metal_office_desk",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
+    },
+    {
+      "id": "waiting_chair",
+      "source_id": "SchoolChair_01",
+      "author": "Ethan Place",
+      "role": "waiting seating",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/SchoolChair_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
+    },
+    {
+      "id": "wheelchair",
+      "source_id": "wheelchair_01",
+      "author": "Garreth Dean",
+      "role": "mobile medical equipment",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/wheelchair_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
+    },
+    {
+      "id": "storage_shelves",
+      "source_id": "steel_frame_shelves_01",
+      "author": "James Ray Cock",
+      "role": "supply storage",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/steel_frame_shelves_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
+    },
+    {
+      "id": "tool_cart",
+      "source_id": "tool_cart",
+      "author": "Savva Zakharov",
+      "role": "emergency mobile cart",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/tool_cart",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
+    },
+    {
+      "id": "military_crate",
+      "source_id": "wooden_military_crate",
+      "author": "Prabhjinder Singh",
+      "role": "movable supply crate",
+      "provider": "Poly Haven",
+      "kind": "model",
+      "page": "https://polyhaven.com/a/wooden_military_crate",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "format": "gltf/2k",
+      "status": "render_input"
     }
   ]
 }

@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "visual_revision": "quarantine_real_props_v1",
+  "groups": [
+    {
+      "name": "Reception desk",
+      "center": [
+        -1.9,
+        1.65
+      ],
+      "footprint": [
+        3.35,
+        0.92
+      ],
+      "kind": "static",
+      "instances": [
+        {
+          "id": "office_desk",
+          "center": [
+            -2.73,
+            1.65,
+            0
+          ],
+          "max_size": [
+            1.62,
+            0.9,
+            1.05
+          ]
+        },
+        {
+          "id": "office_desk",
+          "center": [
+            -1.07,
+            1.65,
+            0
+          ],
+          "max_size": [
+            1.62,
+            0.9,
+            1.05
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Waiting bench",
+      "center": [
+        4.6,
+        -2.55
+      ],
+      "footprint": [
+        1.95,
+        0.73
+      ],
+      "kind": "static",
+      "instances": [
+        {
+          "id": "waiting_chair",
+          "center": [
+            3.98,
+            -2.55,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        },
+        {
+          "id": "waiting_chair",
+          "center": [
+            4.6,
+            -2.55,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        },
+        {
+          "id": "waiting_chair",
+          "center": [
+            5.22,
+            -2.55,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Waiting bench",
+      "center": [
+        4.6,
+        -0.85
+      ],
+      "footprint": [
+        1.95,
+        0.73
+      ],
+      "kind": "static",
+      "instances": [
+        {
+          "id": "waiting_chair",
+          "center": [
+            3.98,
+            -0.85,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        },
+        {
+          "id": "waiting_chair",
+          "center": [
+            4.6,
+            -0.85,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        },
+        {
+          "id": "waiting_chair",
+          "center": [
+            5.22,
+            -0.85,
+            0
+          ],
+          "max_size": [
+            0.58,
+            0.7,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Wheelchair",
+      "center": [
+        -4.45,
+        -1.2
+      ],
+      "footprint": [
+        0.92,
+        1.12
+      ],
+      "kind": "movable",
+      "mass": 38,
+      "instances": [
+        {
+          "id": "wheelchair",
+          "center": [
+            -4.45,
+            -1.2,
+            0
+          ],
+          "max_size": [
+            0.92,
+            1.12,
+            1.2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Supply cabinet",
+      "center": [
+        4.75,
+        2.98
+      ],
+      "footprint": [
+        1.48,
+        0.72
+      ],
+      "kind": "static",
+      "instances": [
+        {
+          "id": "storage_shelves",
+          "center": [
+            4.75,
+            2.98,
+            0
+          ],
+          "max_size": [
+            1.48,
+            0.72,
+            1.75
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Emergency cart",
+      "center": [
+        -4.72,
+        2.55
+      ],
+      "footprint": [
+        0.78,
+        0.76
+      ],
+      "kind": "movable",
+      "mass": 24,
+      "instances": [
+        {
+          "id": "tool_cart",
+          "center": [
+            -4.72,
+            2.55,
+            0
+          ],
+          "max_size": [
+            0.78,
+            0.76,
+            1.02
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Medical crate",
+      "center": [
+        1.72,
+        0.36
+      ],
+      "footprint": [
+        0.76,
+        0.64
+      ],
+      "kind": "movable",
+      "mass": 15,
+      "instances": [
+        {
+          "id": "military_crate",
+          "center": [
+            1.72,
+            0.36,
+            0
+          ],
+          "max_size": [
+            0.76,
+            0.64,
+            0.58
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -9,3 +9,6 @@ Quaternius: páginas antigas anunciam CC0, mas termos gerais QAL 2026 restringem
 
 ## Regras de aprovação futura
 1. Inspecionar licença, formato e integridade. 2. Avaliar silhueta no top-down; corrigir escala, pivô, orientação e materiais. 3. Criar render em 8 direções para atores e objetos rotacionáveis, colisões derivadas da geometria. 4. Validar animações locomotoras, ataque, reação, queda e morte. 5. Aprovar imagem em resolução real no dispositivo; registrar identificação e versão antes de usar no mapa. 6. Mapas referenciam IDs de biblioteca e não caminhos soltos. A 0.0.5 inicia o catálogo e materiais; migração completa da geometria do mapa para prefabs e skins animadas ainda pendente.
+
+### 0.0.6
+`reception_layout.json` torna a seleção de mobiliário explícita. Seis modelos reais Poly Haven: Metal Office Desk, School Chair 01, Wheelchair 01, Steel Frame Shelves 01, Tool Cart, Wooden Military Crate. Reutilizar IDs e dimensões de colocação; nenhum original bruto no APK. Alterações de cenário só passam com comparação visual do render e Android. O teste quantitativo não substitui avaliação artística.

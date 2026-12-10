@@ -5,7 +5,7 @@ apk=Path(sys.argv[1])
 aapt=sys.argv[2]
 assert apk.is_file() and apk.stat().st_size>1_000_000
 badging=subprocess.check_output([aapt,"dump","badging",str(apk)],text=True)
-assert "name='com.filipecaetano.colapso.rebuild' versionCode='5' versionName='0.0.5'" in badging
+assert "name='com.filipecaetano.colapso.rebuild' versionCode='6' versionName='0.0.6'" in badging
 assert "sdkVersion:'24'" in badging and "targetSdkVersion:'35'" in badging
 manifest=subprocess.check_output([aapt,"dump","xmltree",str(apk),"AndroidManifest.xml"],text=True)
 assert "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest
@@ -27,6 +27,8 @@ with zipfile.ZipFile(apk) as z:
     import json
     spatial=json.loads(z.read("assets/art/generated/reception.json"))
     assert spatial["schema"]==3 and len(spatial["objects"])>=20
+    assert spatial["visual_revision"]=="quarantine_real_props_v1"
+    assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:
         filename=Path(prop["path"]).name
         assert any(filename in n and n.endswith(".ctex") for n in names),filename

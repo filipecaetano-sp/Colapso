@@ -39,3 +39,6 @@ Fuzil experimental automático (30+90 munições), recarga manual ou automática
 
 ## 0.0.5 — biblioteca mestre e primeiro lote visual
 Catálogo de 12 packs candidatos, materiais e famílias de skins centralizados; fluxo separado de inventário Kenney CC0 e aquisição para render de duas superfícies ambientCG e modelo Medical Box Poly Haven. Fonte 2K, materiais de escala mundial, modelo normalizado para bancada; sem aumentar o mapa ou alterar o combate. Quaternius ainda não baixado nem aprovado. Ver docs/ASSET_BIBLE.md. Compilação e avaliação visual pendentes.
+
+## 0.0.6 — substituição visual real
+O jogador observou que 0.0.5 não mudou visivelmente; a captura publicada tem mesmo SHA256 de 0.0.4. Esta versão remove os móveis primitivos principais e usa seis modelos CC0 de Poly Haven em 12 instâncias, com layout JSON reutilizável, escala/footprints, materiais mais marcantes e iluminação reformulada. A maca é substituída por cadeira de rodas empurrável. O operador e combate permanecem. CI compara composição renderizada com 0.0.5 (>=8% pixels com diferença >=18) e região central da captura Android (>=3,5% pixels com diferença >=16); bloqueia publicação caso falhe. Antes/depois de render publicado junto ao APK. Testes ainda pendentes; não equivale a aprovação humana. Kenney e Quaternius continuam pendentes; nenhum arquivo bruto redistribuído.
