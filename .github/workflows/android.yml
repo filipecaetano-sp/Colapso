@@ -57,6 +57,17 @@ jobs:
           sudo install -m 755 "/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
           blender --version
+      - name: Parse all GDScript before expensive rendering
+        run: |
+          set -euo pipefail
+          # Register global classes and import committed assets; generated art is loaded at runtime.
+          godot --headless --editor --path . --import 2>&1 | tee /tmp/early-import.log
+          # Run the source checks individually to surface the originating error,
+          # rather than only a downstream preload failure.
+          for script in scripts/operator.gd scripts/twin_stick.gd scripts/room_prop.gd scripts/training_target.gd scripts/lab_audio.gd scripts/lab_combat.gd scripts/laboratory.gd tests/lab_test.gd; do
+            timeout 60 godot --headless --path . --check-only --script "$script" 2>&1 | tee -a /tmp/script-check.log
+          done
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/early-import.log /tmp/script-check.log; then exit 1; fi
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
         run: |
           set -euo pipefail
@@ -284,8 +295,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="rebuild-0.0.7-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-0.0.7.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.7 — Laboratório 2.5D" --notes "Movimentação e mira em 24 direções renderizadas, analógicos revisados, velocidade progressiva e marcha ré contínua. Cenário e combate preservados. Instalação e abertura verificadas no emulador; fluidez física precisa de avaliação no celular." --draft --prerelease --target "$GITHUB_SHA"
+          tag="rebuild-0.0.7-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! gh release create "$tag" build/Colapso-0.0.7.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.7 — Laboratório 2.5D" --notes "Movimentação e mira em 24 direções renderizadas, analógicos revisados, velocidade progressiva e marcha ré contínua. Cenário e combate preservados. Instalação e abertura verificadas no emulador; fluidez física precisa de avaliação no celular." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+            if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
+              echo "::warning::GitHub denied release publication (403); verified APK remains in the COLAPSO-0.0.7-tested artifact."
+              echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
+              echo "Download COLAPSO-0.0.7-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            exit 1
+          fi
           mkdir -p /tmp/release-check
           gh release download "$tag" --pattern Colapso-0.0.7.apk --dir /tmp/release-check
           cmp build/Colapso-0.0.7.apk /tmp/release-check/Colapso-0.0.7.apk
@@ -299,6 +318,9 @@ jobs:
             /tmp/assets.log
             /tmp/cycles-preflight.log
             /tmp/blender.log
+            /tmp/early-import.log
+            /tmp/script-check.log
+            /tmp/release-create.log
             /tmp/import.log
             /tmp/test.log
             /tmp/sdk-install.log

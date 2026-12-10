@@ -80,10 +80,10 @@ func nearest_direction(direction: Vector2, previous: int) -> int:
 	var prior_error := absf(angle_difference(directions[previous],angle))
 	var best_error := prior_error
 	for i in range(directions.size()):
-		var error := absf(angle_difference(directions[i],angle))
-		if error<best_error:
+		var angular_error: float = absf(angle_difference(directions[i],angle))
+		if angular_error<best_error:
 			best = i
-			best_error = error
+			best_error = angular_error
 	return best if prior_error-best_error>DIRECTION_MARGIN else previous
 
 func set_layer(sprite: Sprite2D,layer: String,index: int,clip: String,frame: int) -> void:
@@ -127,8 +127,8 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var input := movement.limit_length()
-	var strength := input.length()
-	var speed := lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,strength))*strength
+	var input_strength: float = input.length()
+	var speed: float = lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,input_strength))*input_strength
 	var desired := input.normalized()*speed
 	velocity = velocity.move_toward(desired,delta*(ACCELERATION if desired.length_squared()>0.01 else DECELERATION))
 	move_and_slide()
@@ -137,9 +137,9 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 		var rigid := contact.get_collider() as RigidBody2D
 		if rigid!=null:
 			var direction := -contact.get_normal()
-			var strength := maxf(0.0,desired.dot(direction))
-			if strength>1.0:
-				rigid.apply_central_force(direction*strength*36.0)
+			var contact_strength: float = maxf(0.0,desired.dot(direction))
+			if contact_strength>1.0:
+				rigid.apply_central_force(direction*contact_strength*36.0)
 	update_animation(delta,get_real_velocity(),aim)
 
 func kick_weapon() -> void:
