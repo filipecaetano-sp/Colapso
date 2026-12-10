@@ -50,4 +50,9 @@ grep -F "PASS CI viewport frame $nonce quarantine_real_props_v1" /tmp/android.lo
 adb shell dumpsys activity activities > /tmp/android-activity.log || true
 adb exec-out screencap -p > build/android-display.png
 test -s build/android-display.png
+# Fail explicitly on canvas shader errors rather than treating startup as rendering success.
+if grep -Ei 'godot.*(CanvasShaderGLES3:.*(failed|error)|Fragment shader active uniforms exceed)' /tmp/android.log; then
+  echo "::error::Android graphics backend failed shader compilation; framebuffer is not valid proof"
+  exit 1
+fi
 echo 'PASS Android upgrade from 0.0.5, private data preservation, startup and fresh Godot frame'
