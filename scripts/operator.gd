@@ -22,6 +22,7 @@ var idle_clock := 0.0
 var current_clip := "idle"
 var frame_index := 0
 var running := false
+var recoil := 0.0
 
 func configure(spec: Dictionary) -> void:
 	var shape := CollisionShape2D.new()
@@ -31,7 +32,7 @@ func configure(spec: Dictionary) -> void:
 	add_child(shape)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1|4
+	collision_mask = 1|4|8
 	var image := Image.create(96,48,false,Image.FORMAT_RGBA8)
 	for y in range(48):
 		for x in range(96):
@@ -112,6 +113,8 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		frame_index = mini(int(clips["idle"])-1,floori(idle_clock/1.8*int(clips["idle"])))
 	set_layer(lower,"lower",gait_index,current_clip,frame_index)
 	set_layer(upper,"upper",aim_index,current_clip,frame_index)
+	recoil = move_toward(recoil,0.0,delta*72.0)
+	upper.position = -facing*recoil
 
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var input := movement.limit_length()
@@ -128,3 +131,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 			if strength>1.0:
 				rigid.apply_central_force(direction*strength*36.0)
 	update_animation(delta,get_real_velocity(),aim)
+
+func kick_weapon() -> void:
+	recoil = 4.6
+	upper.position = -facing*recoil

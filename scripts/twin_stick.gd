@@ -4,6 +4,8 @@ class_name LabTwinStick
 const RADIUS := 62.0
 const DEADZONE := 0.13
 signal interact_requested
+signal reload_requested
+var reload_caption := "RECARGA"
 var interaction_available := false
 var interaction_text := "ABRIR"
 var left_id := -1
@@ -36,6 +38,14 @@ func stick_value(delta: Vector2) -> Vector2:
 		return Vector2.ZERO
 	return value.normalized()*clampf((strength-DEADZONE)/(1.0-DEADZONE),0.0,1.0)
 
+func reload_rect() -> Rect2:
+	return Rect2(Vector2(size.x-260.0,size.y-218.0),Vector2(144.0,54.0))
+
+func set_reload_caption(caption: String) -> void:
+	if reload_caption!=caption:
+		reload_caption = caption
+		queue_redraw()
+
 func interaction_rect() -> Rect2:
 	return Rect2(Vector2(size.x*0.5-90.0,size.y-92.0),Vector2(180,58))
 
@@ -48,11 +58,14 @@ func set_interaction(available: bool,caption: String) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			if reload_rect().has_point(event.position):
+				reload_requested.emit()
+				return
 			if interaction_available and interaction_rect().has_point(event.position):
 				interact_requested.emit()
 				return
 			# Upper HUD is excluded from stick acquisition.
-			if event.position.y < 90.0:
+			if event.position.y < 145.0:
 				return
 			if event.position.x < size.x*0.5 and left_id < 0:
 				left_id = event.index
@@ -78,6 +91,14 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	var reload := reload_rect()
+	draw_rect(reload,Color(0.035,0.065,0.06,0.9),true)
+	draw_rect(reload,Color(0.65,0.79,0.72,0.85),false,2.0)
+	var reload_font := ThemeDB.fallback_font
+	var text := reload_caption if OS.has_feature("mobile") else "R  "+reload_caption
+	var font_size := 13 if text.length()>10 else 18
+	var text_width := reload_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	draw_string(reload_font,reload.position+Vector2((reload.size.x-text_width)*0.5,32),text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0.92,0.95,0.90))
 	if interaction_available:
 		var r := interaction_rect()
 		draw_rect(r,Color(0.035,0.065,0.06,0.9),true)

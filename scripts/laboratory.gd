@@ -6,6 +6,11 @@ const Prop = preload("res://scripts/room_prop.gd")
 var props: Array[RoomProp] = []
 var door: RoomProp
 var interaction_pending := false
+var reload_pending := false
+var combat: LabCombat
+var targets: Array[LabTarget] = []
+var ammo_label: Label
+var status_label: Label
 var operator: LabOperator
 var sticks: LabTwinStick
 var collider_count := 0
@@ -43,6 +48,14 @@ func _ready() -> void:
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
 	operator.configure(data["operator"])
 	add_child(operator)
+	for offset in [Vector2(0,-230),Vector2(-180,-45)]:
+		var dummy := LabTarget.new()
+		dummy.position = operator.position+offset
+		add_child(dummy)
+		targets.append(dummy)
+	combat = LabCombat.new()
+	combat.operator = operator
+	add_child(combat)
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
@@ -62,6 +75,7 @@ func _build_hud() -> void:
 	sticks = TwinStick.new()
 	ui.add_child(sticks)
 	sticks.interact_requested.connect(_interact)
+	sticks.reload_requested.connect(_reload)
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.position = Vector2(18,18)
@@ -86,11 +100,21 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.3  •  ambiente interativo"
+	subtitle.text = "LAB 0.0.4  •  teste de combate"
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(subtitle)
+	ammo_label = Label.new()
+	ammo_label.text = "FUZIL  30 / 090"
+	ammo_label.add_theme_font_size_override("font_size",19)
+	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(ammo_label)
+	status_label = Label.new()
+	status_label.text = "Alvos: 0 / 0"
+	status_label.add_theme_font_size_override("font_size",13)
+	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(status_label)
 
 func _physics_process(delta: float) -> void:
 	if not ready_for_test:
@@ -101,6 +125,17 @@ func _physics_process(delta: float) -> void:
 		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		aim = operator.global_position.direction_to(get_global_mouse_position())
 	operator.advance(delta,movement,aim)
+	var trigger := sticks.aim.length_squared()>=LabCombat.AIM_THRESHOLD*LabCombat.AIM_THRESHOLD if OS.has_feature("mobile") else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if reload_pending:
+		if not combat.refill_training_supply():
+			combat.request_reload()
+		reload_pending = false
+	combat.advance(delta,trigger,aim)
+	for dummy in targets:
+		dummy.advance(delta,operator.global_position)
+	ammo_label.text = "FUZIL  "+combat.ammo_caption()
+	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits,combat.shots])
+	sticks.set_reload_caption(combat.reload_caption())
 	if door!=null:
 		if interaction_pending and door.distance_to_actor(operator.global_position)<145.0:
 			door.toggle_door()
@@ -117,3 +152,8 @@ func _interact() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
 		_interact()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:
+		_reload()
+
+func _reload() -> void:
+	reload_pending = true

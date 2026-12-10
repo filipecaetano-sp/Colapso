@@ -1,0 +1,54 @@
+extends Node
+class_name LabAudio
+
+# Original, synthesized test foley. No third-party samples or microphone input.
+const RATE := 22050
+var sounds: Dictionary = {}
+var voices: Array[AudioStreamPlayer] = []
+var cursor := 0
+
+func _ready() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 911
+	for name in ["shot","reload","empty","hit"]:
+		var duration := 0.18 if name=="shot" else (0.34 if name=="reload" else 0.09)
+		var count := int(duration*RATE)
+		var data := PackedByteArray()
+		data.resize(count*2)
+		var last := 0.0
+		for i in range(count):
+			var t := float(i)/RATE
+			var noise := rng.randf_range(-1.0,1.0)
+			last = lerpf(last,noise,0.22)
+			var value := 0.0
+			match name:
+				"shot":
+					value = (noise*0.58+last*0.35+sin(TAU*(112.0*t-180.0*t*t))*0.28)*exp(-t*29.0)
+				"reload":
+					var env := exp(-absf(t-0.035)*125.0)+exp(-absf(t-0.16)*130.0)+exp(-absf(t-0.27)*125.0)
+					value = (noise*0.45+sin(TAU*730.0*t)*0.17)*env
+				"empty":
+					value = (noise*0.45+sin(TAU*1100.0*t)*0.23)*exp(-t*95.0)
+				"hit":
+					value = (last*0.65+sin(TAU*210.0*t)*0.28)*exp(-t*48.0)
+			var sample := clampi(roundi(value*27000.0),-32768,32767)
+			data.encode_s16(i*2,sample)
+		var wave := AudioStreamWAV.new()
+		wave.format = AudioStreamWAV.FORMAT_16_BITS
+		wave.mix_rate = RATE
+		wave.stereo = false
+		wave.data = data
+		sounds[name] = wave
+	for i in range(8):
+		var voice := AudioStreamPlayer.new()
+		voice.volume_db = -10.0
+		add_child(voice)
+		voices.append(voice)
+
+func play_sound(name: String) -> void:
+	if not sounds.has(name) or voices.is_empty():
+		return
+	var voice := voices[cursor]
+	cursor = (cursor+1)%voices.size()
+	voice.stream = sounds[name]
+	voice.play()

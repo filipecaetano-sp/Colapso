@@ -86,4 +86,55 @@ func _run() -> void:
 		await physics_frame
 	assert(crate.position.x>before.x+3.0,"player must physically push crate")
 	print("PASS layered room, sliding door, anti-crush guard and contact-driven rigid body")
+	# Combat: exact physical ray, ammunition, cooldown, reload and cover.
+	var weapon: LabCombat = lab.combat
+	assert(weapon.ammo==30 and weapon.reserve==90)
+	var dummy: LabTarget = lab.targets[0]
+	lab.operator.position = origin
+	lab.operator.velocity = Vector2.ZERO
+	await physics_frame
+	await physics_frame
+	var aim: Vector2 = lab.operator.global_position.direction_to(dummy.global_position)
+	assert(weapon.fire(aim))
+	assert(weapon.ammo==29 and weapon.shots==1)
+	assert(weapon.last_collider==dummy and dummy.health==72)
+	assert(not weapon.fire(aim))
+	assert(weapon.request_reload())
+	assert(not weapon.fire(aim))
+	weapon.advance(2.0,false,Vector2.ZERO)
+	assert(weapon.ammo==30 and weapon.reserve==89 and weapon.reload_left==0.0)
+	var cover := StaticBody2D.new()
+	cover.collision_layer = 1
+	cover.collision_mask = 0
+	cover.position = (lab.operator.position+dummy.position)*0.5
+	var fixture := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(80,18)
+	fixture.shape = rect
+	cover.add_child(fixture)
+	lab.add_child(cover)
+	await physics_frame
+	await physics_frame
+	var old_health := dummy.health
+	assert(weapon.fire(aim))
+	assert(weapon.last_collider==cover and dummy.health==old_health)
+	cover.queue_free()
+	await physics_frame
+	await physics_frame
+	for tick in range(3):
+		weapon.advance(0.2,false,Vector2.ZERO)
+		assert(weapon.fire(aim))
+	assert(dummy.health==0 and dummy.destroyed==1)
+	await physics_frame
+	dummy.advance(3.0,lab.operator.global_position)
+	await physics_frame
+	assert(dummy.health==96)
+	weapon.ammo = 0
+	weapon.reserve = 0
+	weapon.advance(1.0,false,Vector2.ZERO)
+	assert(not weapon.fire(aim))
+	assert(not weapon.request_reload())
+	assert(weapon.refill_training_supply())
+	assert(weapon.ammo==30 and weapon.reserve==90)
+	print("PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits")
 	quit(0)
