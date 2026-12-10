@@ -5,6 +5,7 @@ on:
     paths:
       - 'art/library/catalog.json'
       - 'tools/asset_library.py'
+      - 'tools/inventory_kenney.py'
       - '.github/workflows/asset-library.yml'
   workflow_dispatch:
 permissions:
@@ -15,8 +16,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Acquire and inventory verified CC0 pack archives
-        run: python3 tools/asset_library.py inventory
+      - name: Acquire pinned CC0 Kenney mirror and inspect actual models
+        run: python3 tools/inventory_kenney.py
       - name: Save metadata only (never raw restricted assets)
         if: always()
         uses: actions/upload-artifact@v4

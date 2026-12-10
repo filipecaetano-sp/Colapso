@@ -1,5 +1,5 @@
 """Compare scene content, not merely version labels or file sizes."""
-import argparse,json
+import argparse,json,math,os
 from pathlib import Path
 from PIL import Image,ImageChops
 def composite(root):
@@ -20,9 +20,59 @@ def compare(a,b,threshold,min_fraction):
     print(f"Visual change: {fraction:.2%} of pixels (threshold {threshold})")
     assert fraction>=min_fraction, "Insufficient visible change"
     return fraction
+def project_reference(reference,meta,size):
+    # Godot canvas maps world to logical viewport, while readback may be scaled.
+    # Inverse affine maps each output pixel back to the authored world image.
+    a,b,c,d,tx,ty=map(float,meta["canvas"])
+    lw,lh=map(float,meta["viewport"])
+    w,h=size
+    assert all(math.isfinite(q) for q in [a,b,c,d,tx,ty,lw,lh])
+    assert lw>0 and lh>0 and w>0 and h>0
+    det=a*d-b*c
+    assert abs(det)>1e-6
+    coeff=(d/det*lw/w,-c/det*lh/h,(c*ty-d*tx)/det,
+           -b/det*lw/w,a/det*lh/h,(b*tx-a*ty)/det)
+    return reference.transform(size,Image.Transform.AFFINE,coeff,Image.Resampling.BILINEAR)
+
+def verify_runtime(before,after,actual,meta,expected_request):
+    assert meta["request"]==expected_request,"Stale capture request"
+    assert meta["version"]=="0.0.6" and meta["revision"]=="quarantine_real_props_v1"
+    assert meta["props"]>=20 and list(actual.size)==meta["image"]
+    w,h=actual.size
+    assert w>=640 and h>=360
+    old=project_reference(before,meta,actual.size)
+    new=project_reference(after,meta,actual.size)
+    # Exclude HUD, sticks, edges and character. Compare only changed world pixels,
+    # not version text or file hashes. Robust to some sprite occlusion and filtering.
+    box=(int(w*.16),int(h*.22),int(w*.84),int(h*.77))
+    old=old.crop(box).resize((320,180),Image.Resampling.BILINEAR)
+    new=new.crop(box).resize((320,180),Image.Resampling.BILINEAR)
+    actual=actual.crop(box).resize((320,180),Image.Resampling.BILINEAR)
+    changed=closer=0
+    new_error=old_error=0
+    for p,q,r in zip(old.getdata(),new.getdata(),actual.getdata()):
+        if max(abs(x-y) for x,y in zip(p,q))<20: continue
+        changed+=1
+        dn=sum(abs(x-y) for x,y in zip(q,r))/3
+        do=sum(abs(x-y) for x,y in zip(p,r))/3
+        new_error+=dn;old_error+=do
+        closer+=int(dn+3<do)
+    assert changed>=1500,"Insufficient changed scenery visible in this viewport"
+    fraction=closer/changed
+    new_mean=new_error/changed
+    old_mean=old_error/changed
+    print(f"Runtime: {changed} changed samples; {fraction:.2%} closer to new; new MAE={new_mean:.2f}; old MAE={old_mean:.2f}")
+    assert fraction>=.60 and new_mean<old_mean*.88 and new_mean<48,"Rendered game does not match new scenery"
+    return {"changed_samples":changed,"closer_to_new_fraction":fraction,"new_mean_error":new_mean,"old_mean_error":old_mean}
+
 if __name__=="__main__":
     import sys
-    if sys.argv[1]=="--screenshots":
+    if sys.argv[1]=="--runtime":
+        old,new,frame,meta=map(Path,sys.argv[2:6])
+        report=verify_runtime(Image.open(old).convert("RGB"),Image.open(new).convert("RGB"),Image.open(frame).convert("RGB"),json.loads(meta.read_text()),os.environ["GITHUB_RUN_ID"]+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","1"))
+        (frame.parent/"runtime-visual-metrics.json").write_text(json.dumps(report,indent=2))
+        print("PASS actual Godot Android framebuffer matches new scene")
+    elif sys.argv[1]=="--screenshots":
         a,b=[Image.open(p).convert("RGB") for p in sys.argv[2:4]]
         assert a.size==b.size
         # Exclude HUD and stick regions: verify central actual environment.

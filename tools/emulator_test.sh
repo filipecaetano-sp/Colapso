@@ -12,14 +12,42 @@ adb shell run-as "$pkg" cat colapso-update-marker | tr -d '\r' | grep -x COLAPSO
 adb shell dumpsys package "$pkg" | grep 'versionCode=6 ' | tee -a /tmp/android.log
 component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" | tr -d '\r' | tail -n1)"
 [[ "$component" == "$pkg/"* ]]
+adb shell am force-stop "$pkg"
+# Godot Android user:// points to the private files directory. A unique request
+# prevents stale files from previous installs passing the gate.
+nonce="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+adb shell "run-as $pkg sh -c 'mkdir -p files; rm -f files/colapso-ci-frame.png files/colapso-ci-frame.json; echo $nonce > files/colapso-ci-capture.request'"
 adb logcat -c
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
 adb shell am start -W -n "$component" | tee -a /tmp/android.log
 grep -F 'Status: ok' /tmp/android.log
-sleep 12
+ready=0
+for attempt in $(seq 1 45); do
+  if adb shell run-as "$pkg" test -s files/colapso-ci-frame.json && adb shell run-as "$pkg" test -s files/colapso-ci-frame.png; then
+    ready=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$ready" != 1 ]]; then
+  adb logcat -d >> /tmp/android.log
+  adb shell dumpsys activity activities > /tmp/android-activity.log || true
+  adb shell run-as "$pkg" ls -la files >> /tmp/android.log || true
+  adb exec-out screencap -p > build/android-display.png || true
+  echo "::error::Game did not produce a fresh rendered viewport frame"
+  exit 1
+fi
+adb exec-out run-as "$pkg" cat files/colapso-ci-frame.png > build/android-preview.png
+adb exec-out run-as "$pkg" cat files/colapso-ci-frame.json > build/android-frame.json
+test -s build/android-preview.png
+test -s build/android-frame.json
 adb shell pidof "$pkg" | grep -E '[0-9]+'
 adb logcat -d >> /tmp/android.log
 grep -F 'directions; layered room and interaction' /tmp/android.log
 if grep -Ei 'godot.*(SCRIPT ERROR|Parse Error|Assertion failed)' /tmp/android.log; then exit 1; fi
-adb exec-out screencap -p > build/android-preview.png
-test -s build/android-preview.png
-echo 'PASS Android upgrade from 0.0.5, private data preservation, startup, articulated laboratory and capture'
+grep -F "PASS CI viewport frame $nonce quarantine_real_props_v1" /tmp/android.log
+adb shell dumpsys activity activities > /tmp/android-activity.log || true
+adb exec-out screencap -p > build/android-display.png
+test -s build/android-display.png
+echo 'PASS Android upgrade from 0.0.5, private data preservation, startup and fresh Godot frame'

@@ -12,3 +12,6 @@ Quaternius: páginas antigas anunciam CC0, mas termos gerais QAL 2026 restringem
 
 ### 0.0.6
 `reception_layout.json` torna a seleção de mobiliário explícita. Seis modelos reais Poly Haven: Metal Office Desk, School Chair 01, Wheelchair 01, Steel Frame Shelves 01, Tool Cart, Wooden Military Crate. Reutilizar IDs e dimensões de colocação; nenhum original bruto no APK. Alterações de cenário só passam com comparação visual do render e Android. O teste quantitativo não substitui avaliação artística.
+
+### Correção de aquisição Kenney
+Downloads diretos ZIP falharam em dois runs. A alternativa é um espelho de terceiros que declara CC0 e autoria Kenney: https://github.com/shorepine/kenney, commit fixo 3694c6879e487c108f55677be7dd2ca75b07cc3b. Apenas quatro diretórios de kits, LICENSE, README e índice são selecionados; modelos GLB conferidos e inventariados, sem publicar fontes, sem confundir com recursos efetivamente renderizados. As contagens do espelho podem diferir das edições oficiais mais novas. Não usar fontes Quaternius até validar licença/edição.

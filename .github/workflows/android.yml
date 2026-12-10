@@ -84,6 +84,7 @@ jobs:
           gh run download 48489797942 --name COLAPSO-0.0.5-art-preview --dir /tmp/previous-art
           python3 -m venv /tmp/visual-venv
           /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 Pillow==11.3.0
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
           /tmp/visual-venv/bin/python tools/visual_gate.py /tmp/previous-art art/generated build/visual-proof
       - name: Preserve actual before and after render comparison
         uses: actions/upload-artifact@v4
@@ -226,7 +227,7 @@ jobs:
             build/Colapso-0.0.6.apk
             build/SHA256SUMS.txt
           if-no-files-found: error
-      - name: Obtain the last verified and user-approved APK for upgrade test
+      - name: Obtain the last published APK for upgrade test
         run: |
           set -euo pipefail
           curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.5-48489797942/Colapso-0.0.5.apk -o /tmp/previous-colapso.apk
@@ -253,11 +254,10 @@ jobs:
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/emulator_test.sh
-      - name: Reject identical or near-identical Android capture
+      - name: Validate actual fresh Godot framebuffer against both scene renders
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.5-48489797942/android-preview.png -o /tmp/previous-preview.png
-          /tmp/visual-venv/bin/python tools/visual_gate.py --screenshots /tmp/previous-preview.png build/android-preview.png
+          /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/visual-proof/before.png build/visual-proof/after.png build/android-preview.png build/android-frame.json
       - name: Upload tested build and capture
         uses: actions/upload-artifact@v4
         with:
@@ -266,6 +266,9 @@ jobs:
             build/Colapso-0.0.6.apk
             build/SHA256SUMS.txt
             build/android-preview.png
+            build/android-frame.json
+            build/runtime-visual-metrics.json
+            build/android-display.png
           if-no-files-found: error
       - name: Publish verified laboratory APK
         env:
@@ -273,7 +276,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-0.0.6-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Colapso-0.0.6.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png --title "COLAPSO 0.0.6 — Laboratório 2.5D" --notes "Substituição de mobiliário por seis modelos CC0, materiais e iluminação revisados; comparação visual obrigatória. Combate preservado; infectados pendentes. Instalação e abertura verificadas no emulador." --draft --prerelease --target "$GITHUB_SHA"
+          gh release create "$tag" build/Colapso-0.0.6.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.6 — Laboratório 2.5D" --notes "Substituição de mobiliário por seis modelos CC0, materiais e iluminação revisados; comparação visual obrigatória. Combate preservado; infectados pendentes. Instalação e abertura verificadas no emulador." --draft --prerelease --target "$GITHUB_SHA"
           mkdir -p /tmp/release-check
           gh release download "$tag" --pattern Colapso-0.0.6.apk --dir /tmp/release-check
           cmp build/Colapso-0.0.6.apk /tmp/release-check/Colapso-0.0.6.apk
@@ -296,4 +299,9 @@ jobs:
             /tmp/previous-signature.log
             /tmp/signature.log
             /tmp/android.log
+            /tmp/android-activity.log
+            build/android-preview.png
+            build/android-display.png
+            build/android-frame.json
+            build/runtime-visual-metrics.json
           if-no-files-found: warn

@@ -68,6 +68,8 @@ func _ready() -> void:
 	_build_hud()
 	ready_for_test = true
 	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; layered room and interaction")
+	if OS.has_feature("android") and OS.is_debug_build() and FileAccess.file_exists("user://colapso-ci-capture.request"):
+		_capture_ci_frame(str(data.get("visual_revision","missing")))
 
 func _build_hud() -> void:
 	var ui := CanvasLayer.new()
@@ -157,3 +159,39 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _reload() -> void:
 	reload_pending = true
+
+# Opt-in, one-shot private framebuffer readback for CI only. Normal players
+# incur no readback cost, no automatic screenshots and no new permissions.
+func _capture_ci_frame(revision: String) -> void:
+	var request := FileAccess.get_file_as_string("user://colapso-ci-capture.request").strip_edges()
+	if request.is_empty():
+		return
+	await get_tree().create_timer(2.0).timeout
+	await RenderingServer.frame_post_draw
+	var viewport := get_viewport()
+	var image := viewport.get_texture().get_image()
+	if image==null or image.is_empty():
+		push_error("CI frame readback returned no pixels")
+		return
+	var transform := viewport.get_canvas_transform()
+	var logical := viewport.get_visible_rect().size
+	var metadata := {
+		"request":request,
+		"revision":revision,
+		"version":str(ProjectSettings.get_setting("application/config/version")),
+		"viewport":[logical.x,logical.y],
+		"image":[image.get_width(),image.get_height()],
+		"canvas":[transform.x.x,transform.x.y,transform.y.x,transform.y.y,transform.origin.x,transform.origin.y],
+		"props":props.size()
+	}
+	if image.save_png("user://colapso-ci-frame.png")!=OK:
+		push_error("CI frame PNG could not be saved")
+		return
+	var report := FileAccess.open("user://colapso-ci-frame.json",FileAccess.WRITE)
+	if report==null:
+		push_error("CI frame report could not be saved")
+		return
+	report.store_string(JSON.stringify(metadata))
+	report.close()
+	DirAccess.remove_absolute("user://colapso-ci-capture.request")
+	print("PASS CI viewport frame ",request," ",revision," ",image.get_size())
