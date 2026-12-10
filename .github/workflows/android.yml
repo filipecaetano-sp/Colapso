@@ -252,7 +252,7 @@ jobs:
           profile: pixel_6
           disable-linux-hw-accel: ${{ steps.accel.outputs.software }}
           emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
           script: bash tools/emulator_test.sh
       - name: Validate actual fresh Godot framebuffer against both scene renders
         run: |
