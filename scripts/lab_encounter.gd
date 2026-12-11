@@ -149,6 +149,7 @@ func _finish_spawn() -> bool:
 		return false
 	var enemy := LabInfected.new()
 	enemy.configure_family(family)
+	enemy.approach_side = -1.0 if (wave_spawned+wave)%2==0 else 1.0
 	enemy.position = point
 	enemy.repath_left = 0.03*float(wave_spawned%8)
 	enemy.attack_landed.connect(_damage)
@@ -194,12 +195,30 @@ func _advance_enemies(delta: float) -> void:
 		var enemy := enemies[index]
 		if enemy.health<=0:
 			continue
+		# Bounded local separation; active enemy cap is eight.
+		var separation := Vector2.ZERO
+		for other in enemies:
+			if other==enemy or other.health<=0:
+				continue
+			var offset := enemy.global_position-other.global_position
+			var distance := offset.length()
+			var clearance := (enemy.body_scale+other.body_scale)*LabInfected.RADIUS+14.0
+			if distance>0.01 and distance<clearance:
+				separation += offset/distance*(1.0-distance/clearance)
+		enemy.separation = separation.limit_length(1.0)
 		enemy.repath_left -= delta
 		if enemy.repath_left<=0.0 and budget>0:
 			var grid_nav: LabNavigation = heavy_nav if enemy.family=="brute" else nav
-			enemy.path = grid_nav.route(enemy.global_position,player.global_position)
+			var goal := enemy.pursuit_goal(player)
+			var target_cell := Vector2i(floori(goal.x/LabNavigation.CELL),floori(goal.y/LabNavigation.CELL))
+			if not grid_nav.grid.region.has_point(target_cell) or grid_nav.grid.is_point_solid(target_cell):
+				goal = player.global_position
+			enemy.path = grid_nav.route(enemy.global_position,goal)
+			if enemy.path.is_empty() and goal!=player.global_position:
+				# Retry the exact target on the next budgeted slot.
+				enemy.approach_side = 0.0
 			enemy.waypoint = 0
-			enemy.repath_left = 0.32+float(index%4)*0.04
+			enemy.repath_left = float(enemy.behavior["repath"])+float(index%4)*0.04
 			budget -= 1
 		while enemy.waypoint<enemy.path.size() and enemy.global_position.distance_to(enemy.path[enemy.waypoint])<12.0:
 			enemy.waypoint += 1

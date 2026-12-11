@@ -24,11 +24,18 @@ var body_tint := Color.WHITE
 var attack_range := ATTACK_RANGE
 var locomotion: Dictionary = EnemyProfiles.PROFILES["common"]
 var moving := false
+var behavior: Dictionary = EnemyProfiles.BEHAVIOR["common"]
+var approach_side := 1.0
+var separation := Vector2.ZERO
+var blocked_time := 0.0
+var stuck_replans := 0
+var attack_misses := 0
 
 func configure_family(kind: String) -> void:
 	assert(not is_inside_tree())
 	assert(EnemyProfiles.PROFILES.has(kind),"Unregistered enemy family")
 	family = kind
+	behavior = EnemyProfiles.BEHAVIOR[kind]
 	locomotion = EnemyProfiles.PROFILES.get(kind,EnemyProfiles.PROFILES["common"])
 	match kind:
 		"runner":
@@ -189,6 +196,14 @@ func can_attack(player: CharacterBody2D) -> bool:
 	query.hit_from_inside = true
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
+func pursuit_goal(player: CharacterBody2D) -> Vector2:
+	if approach_side==0.0:
+		return player.global_position
+	return EnemyProfiles.pursuit_goal(family,global_position,player.global_position,player.get_real_velocity(),approach_side)
+
+func _stop_motion(delta: float) -> void:
+	velocity = ActorMotion.approach(velocity,Vector2.ZERO,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
+
 func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 	if health<=0:
 		if corpse_time>0.0:
@@ -196,6 +211,7 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 			refresh_visual(delta)
 		return
 	recovery = maxf(0.0,recovery-delta)
+	var pursuing := false
 	if stun>0.0:
 		stun = maxf(0.0,stun-delta)
 		velocity = knockback
@@ -205,9 +221,13 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 		facing = ActorMotion.turn(facing,attack_heading,delta,float(locomotion["turn"]))
 		windup = maxf(0.0,windup-delta)
 		if windup<=0.0:
-			if can_attack(player):
+			if can_attack(player) and EnemyProfiles.attack_contains(family,attack_heading,player.global_position-global_position):
 				attack_landed.emit(attack_damage)
+			else:
+				attack_misses += 1
 			recovery = attack_recovery
+	elif recovery>attack_recovery-float(behavior["hold"]):
+		_stop_motion(delta)
 	elif can_attack(player):
 		velocity = ActorMotion.approach(velocity,Vector2.ZERO,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
 		attack_heading = global_position.direction_to(player.global_position)
@@ -216,10 +236,22 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 			windup = attack_windup
 	else:
 		var direction := global_position.direction_to(destination)
+		if global_position.distance_to(destination)>24.0:
+			direction = EnemyProfiles.separated_direction(direction,separation,family)
+		pursuing = not direction.is_zero_approx()
 		velocity = ActorMotion.approach(velocity,direction*move_speed,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
 	move_and_slide()
 	var actual := get_real_velocity()
 	var speed := actual.length()
+	if pursuing and speed<move_speed*0.18:
+		blocked_time += delta
+		if blocked_time>=0.48:
+			repath_left = 0.0
+			approach_side = -approach_side if approach_side!=0.0 else 1.0
+			stuck_replans += 1
+			blocked_time = 0.0
+	else:
+		blocked_time = maxf(0.0,blocked_time-delta*2.0)
 	moving = speed>5.0 if moving else speed>9.0
 	if stun<=0.0 and windup<=0.0 and recovery<=attack_recovery-0.12 and moving:
 		facing = ActorMotion.turn(facing,actual,delta,float(locomotion["turn"]))

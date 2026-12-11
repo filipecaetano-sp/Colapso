@@ -443,6 +443,7 @@ jobs:
           grep -F 'PASS infected navigation, windup, cooldown, damage, stagger and death' /tmp/test.log
           grep -F 'PASS infected atlas sharing, direction lookup and action animation' /tmp/test.log
           grep -F 'PASS shared actor motion and six enemy locomotion contracts' /tmp/test.log
+          grep -F 'PASS individual enemy tactics, flank convergence, bounded steering and dodgeable attacks' /tmp/test.log
           grep -F 'PASS horde profiles, safe spawn, adaptive pacing, wave progression, rewards and restart' /tmp/test.log
           grep -F 'PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset' /tmp/test.log
           grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log
