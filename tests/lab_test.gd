@@ -596,13 +596,29 @@ func _run() -> void:
 	var stream: LabChunkStream = second_lab.chunk_stream
 	# Manual camera traversal must not compete with the real camera's process callback.
 	second_lab.set_process(false)
+	var visuals: LabPropStream = second_lab.prop_stream
+	assert(visuals!=null and visuals.props.size()>40 and visuals.resident_count<visuals.props.size())
+	var original_visuals := visuals.resident_count
+	var original_colliders: int = second_lab.collider_count
 	var initial_loads := stream.load_count
 	var stream_deadline := Time.get_ticks_msec()+10000
-	while not stream.view_ready(Vector2(850,650),Vector2(1280,720)) and Time.get_ticks_msec()<stream_deadline:
+	while (not stream.view_ready(Vector2(850,650),Vector2(1280,720)) or not visuals.view_ready(Vector2(850,650),Vector2(1280,720))) and Time.get_ticks_msec()<stream_deadline:
 		stream.update_view(Vector2(850,650),Vector2(1280,720))
+		visuals.update_view(Vector2(850,650),Vector2(1280,720))
 		await process_frame
 	assert(stream.view_ready(Vector2(850,650),Vector2(1280,720)) and stream.load_count>initial_loads and stream.release_count>0)
 	assert(stream.resident.size()<24)
+	assert(visuals.view_ready(Vector2(850,650),Vector2(1280,720)))
+	assert(visuals.load_count>original_visuals and visuals.release_count>0 and visuals.resident_count<visuals.props.size())
+	assert(second_lab.collider_count==original_colliders)
+	for prop in visuals.props:
+		assert(prop.shape_node.shape!=null and not prop.shape_node.disabled)
+	var return_deadline := Time.get_ticks_msec()+10000
+	while not visuals.view_ready(Vector2(2400,2720),Vector2(1280,720)) and Time.get_ticks_msec()<return_deadline:
+		visuals.update_view(Vector2(2400,2720),Vector2(1280,720))
+		await process_frame
+	assert(visuals.view_ready(Vector2(2400,2720),Vector2(1280,720)))
+	print("PASS static prop texture streaming, return traversal and persistent collision")
 	second_lab.set_process(true)
 	assert(LabOperator.tactical_speed(Vector2.UP,Vector2.ZERO,"")>LabOperator.tactical_speed(Vector2.UP,Vector2.UP,""))
 	assert(LabOperator.tactical_speed(Vector2.DOWN,Vector2.UP,"")<LabOperator.tactical_speed(Vector2.RIGHT,Vector2.UP,""))
@@ -617,6 +633,16 @@ func _run() -> void:
 	emerging.advance(LabInfected.EMERGE_DURATION,second_lab.operator,second_lab.operator.position)
 	assert(emerging.emerge_left==0.0 and is_equal_approx(emerging.art.modulate.a,1.0))
 	print("PASS physical entrance spawn and attack lock during emergence")
+	var visual_count := emerging.visual_updates
+	var life_before := emerging.health
+	emerging.set_visual_active(false)
+	emerging.refresh_visual(0.1)
+	assert(emerging.art.texture==null and emerging.visual_updates==visual_count)
+	assert(emerging.take_hit(1,Vector2.RIGHT) and emerging.health==life_before-1)
+	assert(emerging.collision_layer==16 and emerging.visual_updates==visual_count)
+	emerging.set_visual_active(true)
+	assert(emerging.art.texture!=null and emerging.animation_clip=="hit")
+	print("PASS offscreen infected render suspension without gameplay suspension")
 	second_lab.encounter.state = "won"
 	second_lab._apply_room_reward()
 	second_lab._apply_room_reward()

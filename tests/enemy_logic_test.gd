@@ -36,6 +36,31 @@ func _run() -> void:
 	assert(nav.flood_runs==flood_count)
 	nav.spawn_candidates(Vector2(600,360))
 	assert(nav.flood_runs==flood_count+1)
+	# Incremental occupancy must equal an independent Rect2 center test.
+	var incremental := LabNavigation.new()
+	var rects: Array[Rect2] = [Rect2(80,80,25,25),Rect2(80,80,25,25),Rect2(180,160,38,21)]
+	incremental.rebuild(Vector2(720,720),rects)
+	var prior_revision := incremental.revision
+	rects.remove_at(0)
+	incremental.rebuild(Vector2(720,720),rects)
+	assert(incremental.revision==prior_revision and incremental.changed_cells==0)
+	rects[0].position += Vector2(0.1,0.1)
+	incremental.rebuild(Vector2(720,720),rects)
+	assert(incremental.revision==prior_revision)
+	for step in range(8):
+		rects[0].position += Vector2(18,13)
+		incremental.rebuild(Vector2(720,720),rects)
+		for y in range(30):
+			for x in range(30):
+				var id := Vector2i(x,y)
+				var center := incremental.grid.get_point_position(id)
+				var expected := false
+				for obstacle in rects:
+					if obstacle.grow(18.0).has_point(center):
+						expected = true
+				assert(incremental.grid.is_point_solid(id)==expected)
+	assert(incremental.revision>prior_revision and incremental.changed_cells<900)
+	print("PASS incremental navigation occupancy, overlaps and stable subcell movement")
 	var crowd := HordeSpatial.new()
 	var points: Array[Vector2] = []
 	var radii: Array[float] = []

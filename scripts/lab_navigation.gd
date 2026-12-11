@@ -6,37 +6,80 @@ const CLEARANCE := 18.0
 var clearance := CLEARANCE
 var grid := AStarGrid2D.new()
 var previous_size := Vector2.ZERO
-var previous_obstacles: Array[Rect2] = []
+var previous_spans: Dictionary = {}
+var occupancy := PackedInt32Array()
+var changed_cells := 0
+var total_changed_cells := 0
 var revision := 0
 var route_queries := 0
 var reachable_origin := Vector2i(-1,-1)
 var reachable := PackedByteArray()
 var flood_runs := 0
 
+# Convert expanded obstacles to the exact half-open set of cell centers
+# used by Rect2.has_point. Sub-cell movement does not invalidate routes.
+func _span(obstacle: Rect2,margin: float,region: Rect2i) -> Rect2i:
+	var expanded := obstacle.grow(margin)
+	var half := Vector2.ONE*CELL*0.5
+	var low := (expanded.position-half)/CELL
+	var high := (expanded.end-half)/CELL
+	var lo := Vector2i(ceili(low.x),ceili(low.y))
+	var hi := Vector2i(ceili(high.x),ceili(high.y))
+	return Rect2i(lo,hi-lo).intersection(region)
+
+func _apply_span(span: Rect2i,amount: int,dirty: Dictionary) -> void:
+	for y in range(span.position.y,span.end.y):
+		for x in range(span.position.x,span.end.x):
+			var cell := Vector2i(x,y)
+			var index := _cell_index(cell)
+			occupancy[index] += amount
+			assert(occupancy[index]>=0)
+			dirty[cell] = true
+
 func rebuild(size: Vector2, obstacles: Array[Rect2],margin: float = CLEARANCE) -> void:
-	if revision>0 and previous_size==size and previous_obstacles==obstacles and clearance==margin:
-		return
-	previous_size = size
-	previous_obstacles = obstacles.duplicate()
-	clearance = margin
-	revision += 1
-	reachable_origin = Vector2i(-1,-1)
-	reachable = PackedByteArray()
-	grid.region = Rect2i(Vector2i.ZERO,Vector2i(floori(size.x/CELL),floori(size.y/CELL)))
-	grid.cell_size = Vector2.ONE*CELL
-	grid.offset = Vector2.ONE*CELL*0.5
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
-	grid.fill_solid_region(grid.region,false)
+	var region := Rect2i(Vector2i.ZERO,Vector2i(floori(size.x/CELL),floori(size.y/CELL)))
+	var reset := revision==0 or previous_size!=size or clearance!=margin
+	changed_cells = 0
+	if reset:
+		previous_size = size
+		clearance = margin
+		grid.region = region
+		grid.cell_size = Vector2.ONE*CELL
+		grid.offset = Vector2.ONE*CELL*0.5
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.update()
+		grid.fill_solid_region(region,false)
+		occupancy.resize(region.size.x*region.size.y)
+		occupancy.fill(0)
+		previous_spans.clear()
+	var spans: Dictionary = {}
 	for obstacle in obstacles:
-		var expanded := obstacle.grow(clearance)
-		var lo := Vector2i(floori(expanded.position.x/CELL),floori(expanded.position.y/CELL))
-		var hi := Vector2i(floori(expanded.end.x/CELL),floori(expanded.end.y/CELL))
-		for y in range(maxi(0,lo.y),mini(grid.region.end.y,hi.y+1)):
-			for x in range(maxi(0,lo.x),mini(grid.region.end.x,hi.x+1)):
-				var id := Vector2i(x,y)
-				if expanded.has_point(grid.get_point_position(id)):
-					grid.set_point_solid(id,true)
+		var span := _span(obstacle,margin,region)
+		if span.has_area():
+			spans[span] = int(spans.get(span,0))+1
+	if not reset and spans==previous_spans:
+		return
+	# Reference counts prevent overlaps from incorrectly opening a blocked cell.
+	var dirty: Dictionary = {}
+	for span in previous_spans:
+		var removed := int(previous_spans[span])-int(spans.get(span,0))
+		if removed>0:
+			_apply_span(span,-removed,dirty)
+	for span in spans:
+		var added := int(spans[span])-int(previous_spans.get(span,0))
+		if added>0:
+			_apply_span(span,added,dirty)
+	previous_spans = spans
+	for cell in dirty:
+		var solid := occupancy[_cell_index(cell)]>0
+		if grid.is_point_solid(cell)!=solid:
+			grid.set_point_solid(cell,solid)
+			changed_cells += 1
+	total_changed_cells += changed_cells
+	if reset or changed_cells>0:
+		revision += 1
+		reachable_origin = Vector2i(-1,-1)
+		reachable = PackedByteArray()
 
 func nearest(point: Vector2) -> Vector2i:
 	var center := Vector2i(floori(point.x/CELL),floori(point.y/CELL))

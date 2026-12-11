@@ -150,6 +150,7 @@ jobs:
           set -euo pipefail
           timeout 45 python3 -u tools/run_godot_test.py tests/enemy_logic_test.gd 2>&1 | tee /tmp/enemy-logic.log
           grep -F 'PASS early enemy logic, bilateral flanks, recovery, connectivity and spatial equivalence' /tmp/enemy-logic.log
+          grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -541,6 +542,8 @@ jobs:
           grep -F 'PASS ward alternative, evidence terminal defense, supply preservation and irreversible route' /tmp/test.log
           grep -F 'PASS large ward chunk streaming, eviction and tactical movement' /tmp/test.log
           grep -F 'PASS physical entrance spawn and attack lock during emergence' /tmp/test.log
+          grep -F 'PASS static prop texture streaming, return traversal and persistent collision' /tmp/test.log
+          grep -F 'PASS offscreen infected render suspension without gameplay suspension' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate

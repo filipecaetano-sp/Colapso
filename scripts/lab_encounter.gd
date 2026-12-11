@@ -33,6 +33,7 @@ var physics_peak_ms := 0.0
 var path_queries_tick := 0
 var separation_checks := 0
 var active_limit := LabHordeRules.ACTIVE_CAP
+var hidden_enemies := 0
 
 func rebuild() -> void:
 	var obstacles: Array[Rect2] = []
@@ -271,6 +272,17 @@ func _advance_enemies(delta: float) -> void:
 	physics_peak_ms = maxf(physics_peak_ms,physics_cost_ms)
 
 func advance(delta: float) -> void:
+	hidden_enemies = 0
+	if is_instance_valid(lab.chunk_stream):
+		var camera: Camera2D = lab.camera
+		var size: Vector2 = lab.get_viewport().get_visible_rect().size/camera.zoom
+		var center := camera.get_screen_center_position()
+		var near_view := Rect2(center-size*0.5,size).grow(220.0)
+		for enemy in enemies:
+			# Rendering only: distant enemies retain health, AI, collisions and timers.
+			enemy.set_visual_active(near_view.has_point(enemy.global_position))
+			if not enemy.visual_active:
+				hidden_enemies += 1
 	_clear_corpses(delta)
 	if state=="rest":
 		rest_left = maxf(0.0,rest_left-delta)

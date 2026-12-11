@@ -3,6 +3,8 @@ class_name RoomProp
 
 var body: PhysicsBody2D
 var art: Sprite2D
+var art_path := ""
+var art_bounds := Rect2()
 var shape_node: CollisionShape2D
 var kind := ""
 var label_text := ""
@@ -25,7 +27,7 @@ static func impact_material(label: String, prop_kind: String) -> String:
 func point(raw: Array) -> Vector2:
 	return Vector2(float(raw[0]),float(raw[1]))
 
-func configure(entry: Dictionary) -> void:
+func configure(entry: Dictionary,defer_visual: bool = false) -> void:
 	kind = str(entry["kind"])
 	label_text = str(entry["name"])
 	var anchor := point(entry["anchor"])
@@ -76,11 +78,19 @@ func configure(entry: Dictionary) -> void:
 			slide = point(entry["slide"])
 			contact.name = "DoorShadow"
 	art = Sprite2D.new()
-	art.texture = load(str(entry["path"])) as Texture2D
-	assert(art.texture!=null)
+	art_path = str(entry["path"])
 	art.centered = false
 	art.position = point(entry["crop_origin"])-anchor
 	body.add_child(art)
+	if not defer_visual:
+		art.texture = load(art_path) as Texture2D
+		assert(art.texture!=null)
+	var visual_size := Vector2.ZERO
+	if entry.has("image_size"):
+		visual_size = point(entry["image_size"])
+	elif art.texture!=null:
+		visual_size = art.texture.get_size()
+	art_bounds = Rect2(point(entry["crop_origin"]),visual_size)
 	y_sort_enabled = true
 
 func distance_to_actor(actor: Vector2) -> float:

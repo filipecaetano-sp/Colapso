@@ -161,3 +161,6 @@ CI da 0.0.27 aprovado. Catálogo cresce de cinco para sete ambientes: farmácia 
 
 ## 0.0.29 — Mapas extensos (candidata)
 Prioridade substituída conforme pedido de Filipe: migração técnica e direção artística antes das três áreas restantes. Ver docs/MAPAS_EXTENSOS.md. 0.0.28 falhou em guarda de CI com mensagem de cinco salas desatualizada; correção incluída. Enfermaria 9x, streaming inicial de fundo, dez entradas físicas, movimentação tática. Ainda não é produto visual final nem garantia de 60 FPS.
+
+## 0.0.30 — Streaming avançado (candidata)
+0.0.29 aprovada e publicada. Texturas de props por proximidade, colisão persistente, render distante de infectados suspenso, grade incremental, diagnóstico p95/p99 e regressões. Sem re-render de assets, preservados saves e sete áreas implementadas. Ver MAPAS_EXTENSOS.md.

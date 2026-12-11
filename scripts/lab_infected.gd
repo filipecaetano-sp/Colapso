@@ -98,6 +98,8 @@ var animation_clip := "idle"
 var animation_frame := 0
 var idle_clock := 0.0
 var displayed_atlas := ""
+var visual_active := true
+var visual_updates := 0
 const EMERGE_DURATION := 0.72
 var emerge_left := 0.0
 var attack_heading := Vector2.DOWN
@@ -125,8 +127,24 @@ static func texture_for(index: int,clip: String) -> Texture2D:
 func nearest_direction(heading: Vector2) -> int:
 	return ActorMotion.direction_index(heading,direction_index,angles)
 
+func set_visual_active(active: bool) -> void:
+	if visual_active==active:
+		return
+	visual_active = active
+	visible = active
+	if not active:
+		art.texture = null
+		displayed_atlas = ""
+	else:
+		art.visible = health>0 or corpse_time>0.0
+		refresh_visual(0.0)
+		queue_redraw()
+
 func refresh_visual(delta: float) -> void:
 	idle_clock = fposmod(idle_clock+delta,1.6)
+	if not visual_active:
+		return
+	visual_updates += 1
 	var phase := idle_clock/1.6
 	animation_clip = "idle"
 	if health<=0:

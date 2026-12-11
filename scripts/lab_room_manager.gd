@@ -37,14 +37,20 @@ func _load_destination(destination: String) -> void:
 		_fail("Ambiente indisponível")
 		return
 	var paths: Array[String] = []
-	if data.has("chunks"):
-		var spawn := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
-		paths = LabChunkStream.initial_paths(data["chunks"],spawn,lab.get_viewport().get_visible_rect().size)
+	var spawn := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
+	var view_size: Vector2 = lab.get_viewport().get_visible_rect().size
+	var streamed := data.has("chunks")
+	if streamed:
+		paths = LabChunkStream.initial_paths(data["chunks"],spawn,view_size)
 	else:
 		paths.append(str(LabRoomCatalog.definition(destination)["backdrop"]))
 	for obj in data["objects"]:
 		var path := str(obj["path"])
-		if not paths.has(path):
+		# Verify distant assets exist, but don't load them until needed.
+		if not ResourceLoader.exists(path,"Texture2D"):
+			_fail("Recurso ausente")
+			return
+		if not paths.has(path) and (not streamed or LabPropStream.initial_needed(obj,spawn,view_size)):
 			paths.append(path)
 	# Keep references until RoomProp obtains them from the shared ResourceLoader cache.
 	# Do not request unchosen room resources or run two room simulations.
