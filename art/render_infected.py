@@ -1,0 +1,275 @@
+"""Original infected actor with the laboratory projection."""
+import bpy
+import math
+import random
+import json
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path.cwd()/"art/library"))
+from blender_library import material_profile,place_model
+from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
+
+OUT = Path.cwd() / "art" / "infected_generated"
+OUT.mkdir(parents=True, exist_ok=True)
+random.seed(703)
+W, H = 1600, 1040
+ROOM_SCALE = 15.8
+SPRITE_SIZE = 320
+SPRITE_SCALE = 3.45
+ANGLE = Vector((0, -8, 22)).normalized()
+
+def reset():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.world.use_nodes = True
+    scene.world.node_tree.nodes.get("Background").inputs[0].default_value = (0.28,0.32,0.40,1)
+    scene.world.node_tree.nodes.get("Background").inputs[1].default_value = 0.35
+    return scene
+
+def material(name, color, rough=.75, metallic=0.0, detail=.0):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*color,1)
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    shader = nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color,1)
+    shader.inputs["Roughness"].default_value = rough
+    shader.inputs["Metallic"].default_value = metallic
+    if detail:
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 24
+        noise.inputs["Detail"].default_value = 3
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = tuple(c*.62 for c in color)+(1,)
+        ramp.color_ramp.elements[1].color = tuple(min(1,c*1.25) for c in color)+(1,)
+        links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = detail
+        bump.inputs["Distance"].default_value = .045
+        links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    material_profile(m)
+    return m
+
+def box(name, location, size, mat, bevel=.025, parent=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    o = bpy.context.object
+    o.name = name
+    o.dimensions = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if mat: o.data.materials.append(mat)
+    if bevel:
+        mod = o.modifiers.new("Edge wear", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+        o.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    if parent: o.parent = parent
+    return o
+
+def sphere(name, location, size, mat, parent=None):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=12, location=location)
+    o=bpy.context.object
+    o.name=name
+    o.scale=size
+    o.data.materials.append(mat)
+    for p in o.data.polygons: p.use_smooth=True
+    if parent: o.parent=parent
+    return o
+
+def area(name, pos, target, power, size, color):
+    bpy.ops.object.light_add(type="AREA", location=pos)
+    light=bpy.context.object
+    light.name=name
+    light.rotation_euler=(Vector(target)-light.location).to_track_quat("-Z","Y").to_euler()
+    light.data.energy=power
+    light.data.shape="DISK"
+    light.data.size=size
+    light.data.color=color
+
+def camera(scene, target, scale, w, h):
+    bpy.ops.object.camera_add(location=Vector(target)+ANGLE*22)
+    cam=bpy.context.object
+    cam.rotation_euler=(Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler()
+    cam.data.type="ORTHO"
+    cam.data.ortho_scale=scale
+    scene.camera=cam
+    scene.render.resolution_x=w
+    scene.render.resolution_y=h
+    bpy.context.view_layer.update()
+    return cam
+
+def screen(scene, cam, xyz, w, h):
+    v=world_to_camera_view(scene,cam,Vector(xyz))
+    return [round(v.x*w,3),round((1-v.y)*h,3)]
+
+def render(scene, filename):
+    scene.render.filepath=str(OUT/filename)
+    bpy.ops.render.render(write_still=True)
+
+scene=reset()
+scene.render.film_transparent=True
+skin=material("Ashen infected skin",(.32,.36,.27),.79,detail=.19)
+dark_skin=material("Skin discoloration",(.17,.22,.15),.86,detail=.16)
+cloth=material("Faded teal orderly scrubs",(.10,.23,.21),.88,detail=.24)
+seams=material("Worn scrub seams",(.15,.29,.26),.90,detail=.16)
+pants=material("Dirty grey green trousers",(.15,.18,.14),.92,detail=.23)
+shoe=material("Scuffed shoes",(.045,.057,.047),.89,detail=.16)
+hair=material("Sparse dark hair",(.065,.055,.043),.95,detail=.25)
+badge=material("Old hospital ID",(.48,.50,.40),.78,detail=.10)
+eye=material("Cloudy eyes",(.48,.52,.43),.58)
+
+def pivot(name,xyz,parent=None):
+    node=bpy.data.objects.new(name,None)
+    scene.collection.objects.link(node)
+    if parent: node.parent=parent
+    node.location=xyz
+    return node
+
+def capsule(name,a,b,radius,mat,parent,width=1.0):
+    a,b=Vector(a),Vector(b)
+    obj=sphere(name,(a+b)*.5,(radius*width,radius,(b-a).length*.5+radius*.45),mat,parent)
+    obj.rotation_euler=(b-a).to_track_quat("Z","Y").to_euler()
+    return obj
+
+yaw=pivot("Ground direction",(0,0,0))
+root=pivot("Articulated body",(0,0,0),yaw)
+pelvis=pivot("Pelvis",(0,0,.78),root)
+sphere("Hips",(0,0,0),(.205,.139,.155),pants,pelvis)
+torso=pivot("Hunched torso",(0,.012,.08),pelvis)
+sphere("Scrub shirt torso",(0,0,.29),(.275,.154,.316),cloth,torso)
+sphere("Upper back",(0,.060,.39),(.253,.138,.20),cloth,torso)
+sphere("Collar",(0,-.045,.565),(.122,.104,.045),seams,torso)
+box("Chest pocket",(-.125,-.137,.35),(.113,.025,.106),seams,.012,torso)
+box("Hospital ID",(-.125,-.157,.39),(.064,.012,.085),badge,.005,torso)
+for x in [-.17,.16]:
+    box("Shirt seam",(x,.079,.19),(.018,.028,.21),seams,.008,torso)
+neck=pivot("Forward neck",(0,-.035,.55),torso)
+sphere("Neck",(0,0,.065),(.082,.083,.12),skin,neck)
+sphere("Skull",(0,-.035,.19),(.131,.134,.16),skin,neck)
+sphere("Jaw",(0,-.071,.12),(.107,.103,.095),skin,neck)
+sphere("Scalp",(0,.015,.256),(.122,.118,.075),hair,neck)
+sphere("Nose",(0,-.159,.175),(.034,.044,.046),skin,neck)
+for side in [-1,1]:
+    sphere("Ear",(side*.126,-.026,.18),(.026,.039,.05),skin,neck)
+    sphere("Eye socket",(side*.057,-.145,.205),(.035,.019,.022),dark_skin,neck)
+    sphere("Clouded eye",(side*.057,-.160,.205),(.020,.011,.012),eye,neck)
+sphere("Mouth",(0,-.150,.11),(.051,.017,.016),dark_skin,neck)
+legs=[]
+arms=[]
+for side in [-1,1]:
+    hip=pivot("Hip "+str(side),(side*.115,0,.0),pelvis)
+    capsule("Trouser thigh",(0,0,-.025),(0,0,-.31),.103,pants,hip,1.05)
+    knee=pivot("Knee",(0,0,-.345),hip)
+    capsule("Shin",(0,0,-.023),(0,0,-.28),.078,pants,knee)
+    ankle=pivot("Ankle",(0,0,-.335),knee)
+    box("Shoe",(0,-.052,-.047),(.154,.267,.128),shoe,.034,ankle)
+    box("Sole",(0,-.052,-.104),(.159,.272,.025),dark_skin,.010,ankle)
+    legs.append((hip,knee,ankle))
+    shoulder=pivot("Shoulder "+str(side),(side*.258,-.003,.43),torso)
+    sphere("Shoulder cap",(0,0,-.02),(.112,.102,.12),cloth,shoulder)
+    capsule("Sleeve",(0,0,-.04),(0,0,-.13 if side<0 else -.20),.091,cloth,shoulder)
+    capsule("Exposed upper arm",(0,0,-.13 if side<0 else -.20),(0,0,-.29),.073,skin,shoulder)
+    elbow=pivot("Elbow",(0,0,-.30),shoulder)
+    capsule("Forearm",(0,0,-.012),(0,0,-.225),.062,skin,elbow)
+    sphere("Hand",(0,-.01,-.27),(.063,.050,.080),skin,elbow)
+    for finger in range(4):
+        capsule("Bent finger",((finger-1.5)*.026,-.025,-.285),((finger-1.5)*.026,-.048,-.343),.013,skin,elbow)
+    arms.append((shoulder,elbow,side))
+area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
+area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
+cam=camera(scene,(0,0,.73),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
+origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
+clips={"idle":4,"walk":8,"attack":6,"hit":3,"death":6}
+manifest={"schema":1,"actor":"orderly","size":SPRITE_SIZE,"anchor":origin,
+          "scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),
+          "clips":clips,"directions":[]}
+
+def ease(t):
+    t=max(0.0,min(1.0,t))
+    return t*t*(3-2*t)
+
+def leg_pose(phase,walking):
+    for i,(hip,knee,ankle) in enumerate(legs):
+        t=(phase+i*.5)%1
+        if walking:
+            if t<.60:
+                dy=-.18+.36*t/.60
+                lift=0
+            else:
+                u=(t-.60)/.40
+                dy=.18-.36*u
+                lift=.09*math.sin(math.pi*u)
+        else:
+            dy=(-.038 if i==0 else .038)
+            lift=0
+        dz=-(.662-lift)
+        a,b=.345,.335
+        reach=min(a+b-.001,max(.04,math.hypot(dy,dz)))
+        bend=math.acos(max(-1,min(1,(reach*reach-a*a-b*b)/(2*a*b))))
+        hip_angle=math.atan2(dy,-dz)-math.atan2(b*math.sin(bend),a+b*math.cos(bend))
+        hip.rotation_euler=(hip_angle,0,0)
+        knee.rotation_euler=(bend,0,0)
+        ankle.rotation_euler=(-(hip_angle+bend),0,0)
+
+def pose(clip,phase):
+    root.rotation_euler=(0,0,0)
+    root.location=(0,0,0)
+    pelvis.location.z=.78
+    torso.rotation_euler=(-.16,0,0)
+    neck.rotation_euler=(.10,0,0)
+    leg_pose(phase,clip=="walk")
+    swing=math.sin(phase*math.tau)
+    if clip=="walk":
+        torso.rotation_euler.y=.06*swing
+        neck.rotation_euler.y=-.06*swing
+    elif clip=="idle":
+        torso.rotation_euler.x=-.16+.025*swing
+    attack=0.0
+    recoil=0.0
+    if clip=="attack":
+        attack=ease(phase/.80)
+        torso.rotation_euler.x=-.16-.20*attack
+    elif clip=="hit":
+        recoil=1-ease(phase)
+        torso.rotation_euler.x=.35*recoil-.16
+        neck.rotation_euler.x=.30*recoil
+    elif clip=="death":
+        fall=ease(phase)
+        root.rotation_euler.x=-math.pi*.49*fall
+        root.location=(0,-.55*fall,.14*fall)
+    for shoulder,elbow,side in arms:
+        walk=.34*swing*side if clip=="walk" else .025*swing
+        shoulder.rotation_euler=(-.28+walk-1.05*attack+.25*recoil,side*.14,side*.07)
+        elbow.rotation_euler=(-.28-.32*attack,0,0)
+        if clip=="death":
+            shoulder.rotation_euler.y=side*.46*ease(phase)
+
+for index in range(16):
+    screen_yaw=index*math.tau/16
+    angle=math.atan2(math.sin(screen_yaw),math.cos(screen_yaw)/ANGLE.z)
+    yaw.rotation_euler.z=angle
+    tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
+    direction={"angle":round(math.atan2(tip[1]-origin[1],tip[0]-origin[0]),7),"clips":{}}
+    for clip,count in clips.items():
+        names=[]
+        for frame in range(count):
+            phase=frame/count if clip in ("idle","walk") else frame/(count-1)
+            pose(clip,phase)
+            name=f"infected_{index:02d}_{clip}_{frame:02d}.png"
+            render(scene,name)
+            names.append(name)
+        direction["clips"][clip]=names
+    manifest["directions"].append(direction)
+(OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
+print("PASS original infected model: 16 directions, 432 rendered frames")

@@ -8,3 +8,5 @@ __pycache__/
 
 art/source_cache/*
 !art/source_cache/.gdignore
+
+art/infected_generated/

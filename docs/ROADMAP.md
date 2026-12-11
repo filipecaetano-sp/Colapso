@@ -108,3 +108,7 @@ Run 48732589733: arte (4032 quadros, 480 atlas), testes Godot, exportação, ass
 
 ## 0.0.12 — primeiro encontro com infectados
 0.0.11: CI 48766373840 aprovado. Introdução opcional de até três infectados no laboratório, com navegação AStarGrid2D atualizada a partir das formas físicas, perseguição, colisões, ataque com antecipação e recuperação, bloqueio por cobertura, dano, atordoamento, morte e feedback de vida/vitória/derrota. Teste livre continua disponível antes de iniciar. Arte dos infectados procedural provisória, separada da IA; atlas Blender original, três famílias, hordas e chefe ainda pendentes. Sem mudança dos renders existentes; CI valida testes anteriores e novos. Desempenho em aparelho físico ainda não medido.
+
+
+## 0.0.13 — primeiro modelo original de infectado 2.5D
+0.0.12: CI 48771894932 aprovado. Novo modelo de funcionário hospitalar infectado, materiais de pele/roupa, hierarquia articulada e mesma câmera/escala/luzes do operador. Render independente: 16 direções, 4 idle + 8 walk + 6 attack + 3 hit + 6 death = 432 quadros, 80 atlas lossless com âncora comum. Atlas compartilhados entre instâncias, animação por estado e fase, queda e desaparecimento. Cache separado do cenário e 4032 quadros do operador. CI verifica dimensões, diversidade, alfa, ângulos, memória, presença no APK e seleção de poses. Prévia separada para revisão. Modelo ainda sujeito à aprovação visual e desempenho no celular; variantes, hordas e chefe permanecem pendentes.

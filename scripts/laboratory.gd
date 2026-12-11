@@ -72,6 +72,7 @@ func _ready() -> void:
 	camera.make_current()
 	camera.reset_smoothing()
 	operator.reset_physics_interpolation()
+	LabInfected.warm_art()
 	encounter = LabEncounter.new()
 	encounter.lab = self
 	add_child(encounter)

@@ -74,6 +74,12 @@ jobs:
             rm -rf art/generated
           fi
           echo "ready=false" >> "$GITHUB_OUTPUT"
+      - name: Restore independent infected art
+        id: infected_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/infected_generated
+          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/library/**','tools/pack_infected.py','tools/check_infected.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -192,7 +198,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -221,7 +227,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -254,6 +260,32 @@ jobs:
         with:
           path: art/generated
           key: colapso-art-v10-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
+      - name: Render independent original infected atlases
+        if: steps.infected_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/infected_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py 2>&1 | tee /tmp/infected-render.log
+          grep -F 'PASS original infected model: 16 directions, 432 rendered frames' /tmp/infected-render.log
+          /tmp/visual-venv/bin/python tools/pack_infected.py
+      - name: Verify infected art independently
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/check_infected.py
+      - name: Save validated infected art before Android
+        if: steps.infected_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/infected_generated
+          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/library/**','tools/pack_infected.py','tools/check_infected.py') }}
+      - name: Preserve infected art preview and memory report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-infected-preview
+          path: |
+            build/infected-preview.png
+            art/infected_generated/infected_memory_report.json
+          if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
           set -euo pipefail
@@ -286,6 +318,7 @@ jobs:
           grep -F 'PASS laboratory load, directional input, movement and solid boundary' /tmp/test.log
           grep -F 'PASS material effects, impact audio, target feedback and capped impulse' /tmp/test.log
           grep -F 'PASS infected navigation, windup, cooldown, damage, stagger and death' /tmp/test.log
+          grep -F 'PASS infected atlas sharing, direction lookup and action animation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |
@@ -388,6 +421,7 @@ jobs:
             /tmp/assets.log
             /tmp/cycles-preflight.log
             /tmp/blender.log
+            /tmp/infected-render.log
             /tmp/early-import.log
             /tmp/script-check.log
             /tmp/release-create.log

@@ -36,6 +36,14 @@ with zipfile.ZipFile(apk) as z:
             for clip,path in direction[layer].items():
                 filename=Path(path).name
                 assert any(filename in n and n.endswith(".ctex") for n in names),(layer,index,clip,filename)
+    infected_path="art/infected_generated/infected.json"
+    infected=json.loads(z.read("assets/"+infected_path))
+    assert infected==json.loads(Path(infected_path).read_text())
+    assert len(infected["directions"])==16
+    for direction in infected["directions"]:
+        for clip,path in direction["clips"].items():
+            filename=Path(path).name
+            assert any(filename in n and n.endswith(".ctex") for n in names),(clip,filename)
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

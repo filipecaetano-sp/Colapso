@@ -238,9 +238,18 @@ func _run() -> void:
 	assert(route.size()>4)
 	for point in route:
 		assert(not blocks[0].grow(LabNavigation.CLEARANCE).has_point(point))
+	assert(LabInfected.atlas_rows.size()==16)
 	var enemy := LabInfected.new()
 	enemy.position = Vector2(2000,2000)
 	lab.add_child(enemy)
+	assert(enemy.art.texture!=null and enemy.art.hframes==4)
+	var direction_set := {}
+	for degree in range(360):
+		var angle := deg_to_rad(float(degree))
+		var index := enemy.nearest_direction(Vector2.from_angle(angle))
+		direction_set[index] = true
+		assert(absf(angle_difference(angle,float(LabInfected.art_manifest["directions"][index]["angle"])))<=deg_to_rad(11.26))
+	assert(direction_set.size()==16)
 	var probe_player := CharacterBody2D.new()
 	probe_player.position = enemy.position+Vector2(40,0)
 	lab.add_child(probe_player)
@@ -249,6 +258,7 @@ func _run() -> void:
 	await physics_frame
 	enemy.advance(0.01,probe_player,probe_player.position)
 	assert(enemy.windup>0.0 and damage_received[0]==0)
+	assert(enemy.animation_clip=="attack" and enemy.art.hframes==6)
 	enemy.advance(0.4,probe_player,probe_player.position)
 	assert(damage_received[0]==LabInfected.DAMAGE)
 	enemy.advance(0.1,probe_player,probe_player.position)
@@ -260,8 +270,13 @@ func _run() -> void:
 	assert(weapon.fire(Vector2.RIGHT))
 	assert(weapon.last_collider==enemy and weapon.infected_hits==1)
 	assert(enemy.health==48 and enemy.stun>0.0)
+	assert(enemy.animation_clip=="hit" and enemy.art.hframes==3)
 	assert(enemy.take_hit(48,Vector2.RIGHT) and enemy.health==0)
 	assert(not enemy.take_hit(24,Vector2.RIGHT))
+	assert(enemy.animation_clip=="death" and enemy.art.hframes==6)
+	enemy.advance(0.5,probe_player,probe_player.position)
+	assert(enemy.animation_frame==5)
+	print("PASS infected atlas sharing, direction lookup and action animation")
 	await physics_frame
 	assert(enemy.shape_node.disabled)
 	enemy.queue_free()
