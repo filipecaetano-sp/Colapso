@@ -29,7 +29,14 @@ var idle_clock := 0.0
 var current_clip := "idle"
 var frame_index := 0
 var running := false
-var recoil := 0.0
+const FIRE_POSE_SECONDS := 0.12
+var action_clip := ""
+var action_elapsed := 0.0
+var action_duration := 0.0
+var upper_frame := 0
+var upper_clip := "idle"
+var muzzle_points: Array[Dictionary] = []
+var sprite_scale := 1.0
 
 func configure(spec: Dictionary) -> void:
 	var shape := CollisionShape2D.new()
@@ -50,6 +57,7 @@ func configure(spec: Dictionary) -> void:
 	shadow.scale = Vector2(0.7,0.7)
 	add_child(shadow)
 	var anchor: Array = spec["anchor"]
+	sprite_scale = float(spec["scale"])
 	for layer in ["lower","upper"]:
 		var sprite := Sprite2D.new()
 		sprite.centered = false
@@ -73,6 +81,7 @@ func configure(spec: Dictionary) -> void:
 				assert(texture.get_width()==int(cell[0])*int(clips[clip]) and texture.get_height()==int(cell[1]))
 				row[layer][clip] = texture
 		frames.append(row)
+		muzzle_points.append(entry["muzzle"])
 		directions.append(float(entry["angle"]))
 	update_animation(0.0,Vector2.ZERO,Vector2.DOWN)
 
@@ -133,9 +142,7 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		frame_index = mini(int(clips["idle"])-1,floori(idle_clock/1.8*int(clips["idle"])))
 	var leg_frame: int = mini(int(clips[lower_clip])-1,floori(gait_phase*int(clips[lower_clip]))) if moving else frame_index
 	set_layer(lower,"lower",gait_index,lower_clip,leg_frame)
-	set_layer(upper,"upper",aim_index,current_clip,frame_index)
-	recoil = move_toward(recoil,0.0,delta*72.0)
-	upper.position = -facing*recoil
+	_refresh_upper()
 
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var input := movement.limit_length()
@@ -158,6 +165,37 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 				rigid.apply_central_force(direction*contact_strength*36.0)
 	update_animation(delta,get_real_velocity(),aim)
 
-func kick_weapon() -> void:
-	recoil = 4.6
-	upper.position = -facing*recoil
+# Combat poses and lower-body gait use independent clocks and a shared anchor.
+func _refresh_upper() -> void:
+	upper_clip = current_clip if action_clip.is_empty() else action_clip
+	upper_frame = frame_index
+	if not action_clip.is_empty():
+		var count: int = int(clips[action_clip])
+		upper_frame = clampi(floori(action_elapsed/maxf(action_duration,0.001)*count),0,count-1)
+	set_layer(upper,"upper",aim_index,upper_clip,upper_frame)
+
+func begin_action(clip: String,duration: float) -> void:
+	assert(clip=="fire" or clip=="reload")
+	action_clip = clip
+	action_elapsed = 0.0
+	action_duration = maxf(duration,0.001)
+	_refresh_upper()
+
+func advance_action(delta: float) -> void:
+	if action_clip.is_empty():
+		return
+	action_elapsed += maxf(delta,0.0)
+	if action_elapsed>=action_duration:
+		action_clip = ""
+		action_elapsed = 0.0
+	_refresh_upper()
+
+func kick_weapon(direction: Vector2) -> void:
+	if direction.length_squared()>0.0001:
+		facing = direction.normalized()
+		aim_index = nearest_direction(facing,aim_index)
+	begin_action("fire",FIRE_POSE_SECONDS)
+
+func muzzle_global() -> Vector2:
+	var point: Array = muzzle_points[aim_index][upper_clip][upper_frame]
+	return global_position+Vector2(float(point[0]),float(point[1]))*sprite_scale

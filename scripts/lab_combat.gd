@@ -20,6 +20,7 @@ var effects: Array[Dictionary] = []
 var last_collider: Object
 var rng := RandomNumberGenerator.new()
 var flash_left := 0.0
+var reload_cue := 0
 
 func _ready() -> void:
 	z_index = 5
@@ -31,7 +32,10 @@ func request_reload() -> bool:
 	if reload_left>0.0 or ammo>=CAPACITY or reserve<=0:
 		return false
 	reload_left = RELOAD_SECONDS
-	audio.play_sound("reload")
+	reload_cue = 0
+	if operator!=null:
+		operator.begin_action("reload",RELOAD_SECONDS)
+	audio.play_sound("reload_out")
 	return true
 
 func refill_training_supply() -> bool:
@@ -42,10 +46,19 @@ func refill_training_supply() -> bool:
 	return true
 
 func advance(delta: float,trigger: bool,aim: Vector2) -> void:
+	if operator!=null:
+		operator.advance_action(delta)
 	cooldown = maxf(0.0,cooldown-delta)
 	flash_left = maxf(0.0,flash_left-delta)
 	if reload_left>0.0:
 		reload_left = maxf(0.0,reload_left-delta)
+		var progress: float = 1.0-reload_left/RELOAD_SECONDS
+		if reload_cue==0 and progress>=0.65:
+			reload_cue = 1
+			audio.play_sound("reload_in")
+		if reload_cue==1 and progress>=0.88:
+			reload_cue = 2
+			audio.play_sound("reload_ready")
 		if reload_left<=0.0:
 			var transferred := mini(CAPACITY-ammo,reserve)
 			ammo += transferred
@@ -91,11 +104,17 @@ func fire(direction: Vector2) -> bool:
 				audio.play_sound("hit")
 		elif last_collider is RigidBody2D:
 			(last_collider as RigidBody2D).apply_central_impulse(direction*35.0)
-	operator.kick_weapon()
+	operator.kick_weapon(direction)
 	audio.play_sound("shot")
-	# The 2D art uses a shared anchor but not a separate muzzle socket yet.
-	var visual_start := start+direction*minf(53.0,start.distance_to(finish)*0.70)+Vector2(0,-32)
-	effects.append({"from":visual_start,"to":finish,"normal":normal,"hit":not hit.is_empty(),"life":0.13,"seed":rng.randi()})
+	# Projected muzzle from the actual pose. Keep the physical ray at the
+	# ground anchor and limit visual overshoot at very close collisions.
+	var muzzle: Vector2 = operator.muzzle_global()
+	var visual_start: Vector2 = start+(muzzle-start).limit_length(start.distance_to(finish)*0.90)
+	var sparks: PackedVector2Array = PackedVector2Array()
+	if not hit.is_empty():
+		for i in range(7):
+			sparks.append(normal.rotated(rng.randf_range(-1.1,1.1))*rng.randf_range(7.0,33.0))
+	effects.append({"from":visual_start,"to":finish,"hit":not hit.is_empty(),"life":0.13,"sparks":sparks})
 	while effects.size()>24:
 		effects.pop_front()
 	return true
@@ -107,15 +126,15 @@ func _draw() -> void:
 		var b := to_local(Vector2(effect["to"]))
 		if life>0.065:
 			draw_line(a,b,Color(1.0,0.81,0.45,life/0.13*0.8),1.7,true)
-			draw_circle(a,5.0,Color(1.0,0.75,0.32,0.82))
+			draw_circle(a,8.0,Color(1.0,0.57,0.16,0.28))
+			draw_circle(a,4.0,Color(1.0,0.88,0.52,0.90))
+			draw_circle(a,2.0,Color(1.0,0.98,0.85,1.0))
 		if bool(effect["hit"]):
-			var local_rng := RandomNumberGenerator.new()
-			local_rng.seed = int(effect["seed"])
 			var elapsed := 1.0-clampf(life/0.13,0.0,1.0)
-			for i in range(5):
-				var dir := Vector2(effect["normal"]).rotated(local_rng.randf_range(-1.1,1.1))
-				var offset := dir*local_rng.randf_range(5.0,25.0)*elapsed
-				draw_circle(b+offset,1.6*(1.0-elapsed)+0.4,Color(0.97,0.76,0.43,1.0-elapsed))
+			var sparks: PackedVector2Array = effect["sparks"]
+			for spark_velocity in sparks:
+				var offset: Vector2 = spark_velocity*elapsed
+				draw_line(b+offset*0.72,b+offset,Color(0.97,0.76,0.43,1.0-elapsed),1.3,true)
 
 func ammo_caption() -> String:
 	return "%02d / %03d" % [ammo,reserve]

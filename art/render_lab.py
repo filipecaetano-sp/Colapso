@@ -336,22 +336,24 @@ box("Handguard",(.035,-.465,.014),(.075,.23,.086),armor,.013,weapon)
 box("Barrel",(.035,-.66,.022),(.036,.18,.036),gun,.008,weapon)
 box("Muzzle",(.035,-.755,.022),(.048,.055,.045),steel,.007,weapon)
 box("Stock",(.035,-.018,.012),(.075,.17,.087),armor,.012,weapon)
-box("Magazine",(.035,-.245,-.086),(.066,.115,.12),gun,.011,weapon)
+magazine=box("Magazine",(.035,-.245,-.086),(.066,.115,.12),gun,.011,weapon)
 box("Sight",(.035,-.18,.092),(.067,.095,.039),steel,.009,weapon)
+arms=[]
 for sign in [-1,1]:
     shoulder=(sign*.29,-.015,.42)
     elbow=(sign*.32,-.16,.21)
     hand=(.135,-.49 if sign<0 else -.26,.35)
-    capsule("Upper arm",shoulder,elbow,.105,olive,upper)
-    capsule("Forearm",elbow,hand,.075,olive,upper)
-    sphere("Glove",hand,(.078,.086,.067),armor,upper)
+    arm=capsule("Upper arm",shoulder,elbow,.105,olive,upper)
+    forearm=capsule("Forearm",elbow,hand,.075,olive,upper)
+    glove=sphere("Glove",hand,(.078,.086,.067),armor,upper)
+    arms.append((sign,Vector(shoulder),Vector(elbow),Vector(hand),arm,forearm,glove))
     sphere("Shoulder pad",(sign*.272,-.007,.444),(.118,.13,.115),armor,upper)
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
 manifest["schema"]=3
-manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12},"stride":{"walk":.91,"run":1.48}}
+manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12,"fire":4,"reload":8},"stride":{"walk":.91,"run":1.48}}
 # Separate upper and lower renders use a common anchor. In the engine both are
 # drawn over each other; no screen-space rotation or texture rescaling.
 # Upper overlaps pelvis intentionally; lower contains no torso.
@@ -411,22 +413,66 @@ def upper_pose(phase, amplitude):
     upper.location.z=.86+math.sin(phase*math.tau*2)*amplitude
     upper.rotation_euler.y=math.sin(phase*math.tau)*amplitude*.8
     head.rotation_euler.x=math.sin(phase*math.tau)*amplitude*.7
+# Render authored combat poses with the original geometry and anchor.
+weapon_rest=Vector((.10,-.12,.35))
+mag_rest=Vector((.035,-.245,-.086))
+def ease(t):
+    t=max(0.0,min(1.0,t))
+    return t*t*(3-2*t)
+def pose_segment(obj,a,b,radius):
+    delta=b-a
+    obj.location=(a+b)*.5
+    obj.scale.z=delta.length*.5+radius*.45
+    obj.rotation_euler=delta.to_track_quat("Z","Y").to_euler()
+def action_pose(clip,phase):
+    upper.location.z=.86
+    upper.rotation_euler.y=0
+    head.rotation_euler.x=0
+    kick=tilt=release=pull=0.0
+    if clip=="fire":
+        kick=.085*(1-ease(phase))
+        tilt=.11*(1-ease(phase))
+    elif clip=="reload":
+        tilt=.28*min(ease(phase/.20),ease((1-phase)/.20))
+        release=min(ease(phase/.22),ease((1-phase)/.18))
+        pull=min(ease((phase-.18)/.19),ease((.81-phase)/.19))
+    weapon.location=weapon_rest+Vector((0,kick,0))
+    weapon.rotation_euler=(tilt,0,-tilt*.25 if clip=="reload" else 0)
+    magazine.location=mag_rest+Vector((-.12*pull,.09*pull,-.19*pull))
+    rot=weapon.rotation_euler.to_matrix()
+    for sign,shoulder,elbow,hand,arm,forearm,glove in arms:
+        grip=weapon.location+rot@(hand-weapon_rest)
+        if sign<0 and clip=="reload":
+            mag_grip=weapon.location+rot@(magazine.location+Vector((-.035,0,-.015)))
+            grip=grip.lerp(mag_grip,release)
+        bend=elbow+(grip-hand)*.38
+        pose_segment(arm,shoulder,bend,.105)
+        pose_segment(forearm,bend,grip,.075)
+        glove.location=grip
+def muzzle_offset():
+    bpy.context.view_layer.update()
+    point=weapon.matrix_world@Vector((.035,-.7825,.022))
+    pixel=screen(scene,cam,point,SPRITE_SIZE,SPRITE_SIZE)
+    return [round(pixel[i]-origin[i],3) for i in range(2)]
 for index in range(48):
     screen_yaw=index*math.tau/48
     angle=math.atan2(math.sin(screen_yaw),math.cos(screen_yaw)/ANGLE.z)
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
     facing=math.atan2(tip[1]-origin[1],tip[0]-origin[0])
-    entry={"angle":round(facing,7),"upper":{},"lower":{}}
+    entry={"angle":round(facing,7),"upper":{},"lower":{},"muzzle":{}}
+    action_pose("idle",0.0)
     lower.rotation_euler.z=angle
     upper.rotation_euler.z=angle
     for clip,count,step,lift,amp in [("idle",4,0,0,.009),("walk",10,.42,.10,.015),("run",10,.62,.19,.024)]:
         entry["upper"][clip]=[]
+        entry["muzzle"][clip]=[]
         entry["lower"][clip]=[]
         set_hidden(lower,True)
         set_hidden(upper,False)
         for frame in range(count):
             phase=frame/count
             upper_pose(phase,amp)
+            entry["muzzle"][clip].append(muzzle_offset())
             filename=f"upper_{index}_{clip}_{frame}.png"
             render(scene,filename)
             entry["upper"][clip].append("res://art/generated/"+filename)
@@ -449,6 +495,17 @@ for index in range(48):
             filename=f"lower_{index}_{clip}_{frame}.png"
             render(scene,filename)
             entry["lower"][clip].append("res://art/generated/"+filename)
+    set_hidden(lower,True)
+    set_hidden(upper,False)
+    for clip,count in [("fire",4),("reload",8)]:
+        entry["upper"][clip]=[]
+        entry["muzzle"][clip]=[]
+        for frame in range(count):
+            action_pose(clip,frame/(count-1))
+            entry["muzzle"][clip].append(muzzle_offset())
+            filename=f"upper_{index}_{clip}_{frame}.png"
+            render(scene,filename)
+            entry["upper"][clip].append("res://art/generated/"+filename)
     manifest["operator"]["directions"].append(entry)
 (OUT/"reception.json").write_text(json.dumps(manifest,indent=2))
-print("PASS original Blender environment, articulated forty-eight-direction upper/lower locomotion and spatial manifest")
+print("PASS original Blender environment, articulated forty-eight-direction locomotion, combat poses and muzzle sockets")
