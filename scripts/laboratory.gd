@@ -7,6 +7,8 @@ var props: Array[RoomProp] = []
 var door: RoomProp
 var interaction_pending := false
 var reload_pending := false
+var switch_pending := false
+var grenade_pending := false
 var combat: LabCombat
 var targets: Array[LabTarget] = []
 var ammo_label: Label
@@ -89,6 +91,8 @@ func _build_hud() -> void:
 	ui.add_child(sticks)
 	sticks.interact_requested.connect(_interact)
 	sticks.reload_requested.connect(_reload)
+	sticks.switch_requested.connect(_switch_weapon)
+	sticks.grenade_requested.connect(_grenade)
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.position = Vector2(18,18)
@@ -113,7 +117,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB %s  •  sobrevivência" % str(ProjectSettings.get_setting("application/config/version"))
+	subtitle.text = "LAB %s  •  arsenal e sobrevivência" % str(ProjectSettings.get_setting("application/config/version"))
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -160,8 +164,16 @@ func _physics_process(delta: float) -> void:
 		visual_aim = operator.facing
 	operator.advance(delta,movement,visual_aim)
 	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not encounter_button.get_global_rect().has_point(get_viewport().get_mouse_position()))
+	if switch_pending:
+		if encounter.state!="lost":
+			combat.cycle_weapon()
+		switch_pending = false
+	if grenade_pending:
+		if encounter.state!="lost":
+			combat.throw_grenade(aim if aim.length_squared()>0.25 else operator.facing)
+		grenade_pending = false
 	if reload_pending:
-		if encounter.state in ["active","rest"] or not combat.refill_training_supply():
+		if encounter.state!="lost" and (encounter.state in ["active","rest"] or not combat.refill_training_supply()):
 			combat.request_reload()
 		reload_pending = false
 	combat.advance(delta,trigger and encounter.state!="lost",aim)
@@ -176,9 +188,10 @@ func _physics_process(delta: float) -> void:
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
 	for dummy in targets:
 		dummy.advance(delta,operator.global_position)
-	ammo_label.text = "FUZIL  "+combat.ammo_caption()
-	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits,combat.shots])
-	sticks.set_reload_caption("SEM MUNIÇÃO" if encounter.state in ["active","rest"] and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
+	ammo_label.text = combat.weapon_caption()+"  "+combat.ammo_caption()
+	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits+combat.infected_hits,combat.shots])
+	sticks.set_reload_caption("SEM MUNIÇÃO" if encounter.state in ["active","rest"] and not combat.is_melee() and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
+	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
 	if door!=null:
 		if interaction_pending and door.distance_to_actor(operator.global_position)<145.0:
 			door.toggle_door()
@@ -199,6 +212,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_reload()
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F:
 		_request_encounter()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_Q:
+		_switch_weapon()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_G:
+		_grenade()
+
+func _switch_weapon() -> void:
+	switch_pending = true
+
+func _grenade() -> void:
+	grenade_pending = true
 
 func _request_encounter() -> void:
 	encounter_pending = true

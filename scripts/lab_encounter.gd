@@ -237,7 +237,7 @@ func advance(delta: float) -> void:
 			state = "rest"
 			rest_left = LabHordeRules.INTERMISSION
 			health = LabHordeRules.health_reward(health)
-			lab.combat.reserve = LabHordeRules.reserve_reward(lab.combat.reserve)
+			lab.combat.reward_wave()
 		return
 	if not pending_family.is_empty():
 		warning_left = maxf(0.0,warning_left-delta)

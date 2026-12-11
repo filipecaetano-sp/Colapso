@@ -322,4 +322,77 @@ func _run() -> void:
 	assert(lab.encounter.start(1) and lab.encounter.kills==0 and weapon.ammo==30 and weapon.reserve==90)
 	print("PASS horde profiles, safe spawn, adaptive pacing, wave progression, rewards and restart")
 	print("PASS infected navigation, windup, cooldown, damage, stagger and death")
+	# Arsenal tests: independent magazines, cancellation, melee and grenade cover.
+	assert(weapon.switch_weapon("pistol") and weapon.ammo==12 and weapon.reserve==48)
+	weapon.ammo = 5
+	assert(weapon.request_reload())
+	assert(weapon.switch_weapon("shotgun") and weapon.reload_left==0.0 and weapon.ammo==6)
+	assert(weapon.switch_weapon("pistol") and weapon.ammo==5 and weapon.reserve==48)
+	assert(weapon.switch_weapon("rifle") and weapon.ammo==30 and weapon.reserve==90)
+	assert(weapon.switch_weapon("knife") and weapon.is_melee() and not weapon.request_reload())
+	weapon.advance(0.4,false,Vector2.ZERO)
+	lab.operator.position = Vector2(2400,2400)
+	lab.operator.reset_physics_interpolation()
+	var melee_target := LabInfected.new()
+	melee_target.position = lab.operator.position+Vector2(50,0)
+	lab.add_child(melee_target)
+	await physics_frame
+	await physics_frame
+	assert(weapon.fire(Vector2.RIGHT))
+	assert(melee_target.health==36 and weapon.ammo==0 and weapon.reserve==0)
+	assert(not weapon.fire(Vector2.RIGHT))
+	melee_target.queue_free()
+	await physics_frame
+	await physics_frame
+	assert(weapon.switch_weapon("shotgun"))
+	weapon.advance(0.8,false,Vector2.ZERO)
+	var pellet_target := LabInfected.new()
+	pellet_target.configure_family("brute")
+	pellet_target.position = lab.operator.position+Vector2(90,0)
+	lab.add_child(pellet_target)
+	await physics_frame
+	await physics_frame
+	weapon.effects.clear()
+	assert(weapon.fire(Vector2.RIGHT) and weapon.ammo==5)
+	assert(weapon.effects.size()==5 and pellet_target.health==54)
+	pellet_target.queue_free()
+	await physics_frame
+	await physics_frame
+	var blast_target := LabInfected.new()
+	blast_target.position = lab.operator.position+Vector2(LabArsenal.GRENADE_THROW,0)
+	lab.add_child(blast_target)
+	await physics_frame
+	await physics_frame
+	assert(weapon.throw_grenade(Vector2.RIGHT) and weapon.grenade_count==2)
+	weapon.advance(0.4,false,Vector2.ZERO)
+	assert(blast_target.health==72)
+	weapon.advance(0.5,false,Vector2.ZERO)
+	assert(blast_target.health==0 and weapon.grenades.is_empty())
+	blast_target.queue_free()
+	await physics_frame
+	await physics_frame
+	var shielded_target := LabInfected.new()
+	shielded_target.position = lab.operator.position+Vector2(LabArsenal.GRENADE_THROW+65.0,0)
+	lab.add_child(shielded_target)
+	var blast_cover := StaticBody2D.new()
+	blast_cover.collision_layer = 1
+	blast_cover.collision_mask = 0
+	blast_cover.position = lab.operator.position+Vector2(LabArsenal.GRENADE_THROW+32.0,0)
+	var blast_shape := CollisionShape2D.new()
+	var blast_rectangle := RectangleShape2D.new()
+	blast_rectangle.size = Vector2(12,80)
+	blast_shape.shape = blast_rectangle
+	blast_cover.add_child(blast_shape)
+	lab.add_child(blast_cover)
+	await physics_frame
+	await physics_frame
+	assert(weapon.throw_grenade(Vector2.RIGHT) and weapon.grenade_count==1)
+	weapon.advance(1.0,false,Vector2.ZERO)
+	assert(shielded_target.health==72,"blast cannot penetrate solid cover")
+	shielded_target.queue_free()
+	blast_cover.queue_free()
+	weapon.reset_encounter_supply()
+	assert(weapon.weapon_id=="rifle" and weapon.grenade_count==3 and weapon.ammo==30)
+	assert(weapon.audio.sounds.has("pistol") and weapon.audio.sounds.has("shotgun") and weapon.audio.sounds.has("grenade"))
+	print("PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset")
 	quit(0)

@@ -10,8 +10,8 @@ var cursor := 0
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 911
-	for name in ["shot","reload_out","reload_in","reload_ready","empty","hit","impact_metal","impact_wood","impact_stone"]:
-		var duration := 0.18 if name=="shot" else (0.18 if name.begins_with("reload") else 0.09)
+	for name in ["shot","reload_out","reload_in","reload_ready","empty","hit","impact_metal","impact_wood","impact_stone","pistol","shotgun","knife","grenade"]:
+		var duration := 0.42 if name=="grenade" else (0.24 if name=="shotgun" else (0.18 if name=="shot" or name.begins_with("reload") else 0.12))
 		var count := int(duration*RATE)
 		var data := PackedByteArray()
 		data.resize(count*2)
@@ -24,6 +24,14 @@ func _ready() -> void:
 			match name:
 				"shot":
 					value = (noise*0.58+last*0.35+sin(TAU*(112.0*t-180.0*t*t))*0.28)*exp(-t*29.0)
+				"pistol":
+					value = (noise*0.67+sin(TAU*180.0*t)*0.18)*exp(-t*53.0)
+				"shotgun":
+					value = (noise*0.48+last*0.55+sin(TAU*75.0*t)*0.33)*exp(-t*21.0)
+				"knife":
+					value = (noise-last)*0.42*exp(-absf(t-0.045)*48.0)
+				"grenade":
+					value = (last*0.70+noise*0.22+sin(TAU*48.0*t)*0.45)*exp(-t*9.0)
 				"reload_out","reload_in","reload_ready":
 					var freq: float = 510.0 if name=="reload_out" else (780.0 if name=="reload_in" else 1050.0)
 					var env := exp(-absf(t-0.025)*125.0)+exp(-absf(t-0.085)*150.0)*0.48

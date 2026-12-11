@@ -8,6 +8,10 @@ const FIRE_RELEASE := 0.26
 var firing := false
 signal interact_requested
 signal reload_requested
+signal switch_requested
+signal grenade_requested
+var weapon_caption := "TROCAR"
+var grenade_caption := "GRANADA 3"
 var reload_caption := "RECARGA"
 var interaction_available := false
 var interaction_text := "ABRIR"
@@ -55,6 +59,27 @@ func update_aim(value: Vector2) -> void:
 	aim = value
 	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
 
+func switch_rect() -> Rect2:
+	return Rect2(Vector2(size.x-260.0,size.y-282.0),Vector2(144.0,54.0))
+
+func grenade_rect() -> Rect2:
+	return Rect2(Vector2(size.x-260.0,size.y-346.0),Vector2(144.0,54.0))
+
+func set_arsenal_caption(weapon: String,count: int) -> void:
+	var next_caption := "TROCAR" if weapon.length()>6 else "TROCAR "+weapon
+	var next_grenade := "GRANADA %d" % count
+	if weapon_caption!=next_caption or grenade_caption!=next_grenade:
+		weapon_caption = next_caption
+		grenade_caption = next_grenade
+		queue_redraw()
+
+func _draw_action(r: Rect2,caption: String) -> void:
+	draw_rect(r,Color(0.035,0.065,0.06,0.9),true)
+	draw_rect(r,Color(0.65,0.79,0.72,0.85),false,2.0)
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+	draw_string(font,r.position+Vector2((r.size.x-width)*0.5,32),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(0.92,0.95,0.90))
+
 func reload_rect() -> Rect2:
 	return Rect2(Vector2(size.x-260.0,size.y-218.0),Vector2(144.0,54.0))
 
@@ -76,6 +101,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
 			if event.index==left_id or event.index==right_id:
+				return
+			if switch_rect().has_point(event.position):
+				switch_requested.emit()
+				return
+			if grenade_rect().has_point(event.position):
+				grenade_requested.emit()
 				return
 			if reload_rect().has_point(event.position):
 				reload_requested.emit()
@@ -113,6 +144,8 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 
 func _draw() -> void:
+	_draw_action(switch_rect(),weapon_caption if OS.has_feature("mobile") else "Q  "+weapon_caption)
+	_draw_action(grenade_rect(),grenade_caption if OS.has_feature("mobile") else "G  "+grenade_caption)
 	var reload := reload_rect()
 	draw_rect(reload,Color(0.035,0.065,0.06,0.9),true)
 	draw_rect(reload,Color(0.65,0.79,0.72,0.85),false,2.0)
