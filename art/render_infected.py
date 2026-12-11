@@ -247,6 +247,9 @@ def pose(clip,phase):
     if crawling:
         torso.rotation_euler.y=.055*swing if clip=="crawl" else 0
         pelvis.location.y=.025*swing if clip=="crawl" else 0
+        if clip=="crawl_idle":
+            torso.rotation_euler.x=1.15+.035*swing
+            neck.rotation_euler.x=-.55+.025*swing
     else:
         pelvis.location.y=0
         if clip in {"walk","run","limp","drag"}:
