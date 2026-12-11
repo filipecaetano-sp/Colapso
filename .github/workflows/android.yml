@@ -125,6 +125,11 @@ jobs:
             timeout 60 godot --headless --path . --check-only --script "$script" 2>&1 | tee -a /tmp/script-check.log
           done
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/early-import.log /tmp/script-check.log; then exit 1; fi
+      - name: Run fast enemy logic regression before Android and rendering
+        run: |
+          set -euo pipefail
+          timeout 45 python3 -u tools/run_godot_test.py tests/enemy_logic_test.gd 2>&1 | tee /tmp/enemy-logic.log
+          grep -F 'PASS early enemy logic, bilateral flanks, recovery, connectivity and spatial equivalence' /tmp/enemy-logic.log
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -431,7 +436,7 @@ jobs:
           grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
           godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
-          timeout 210 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
+          timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
           grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
@@ -566,6 +571,7 @@ jobs:
             /tmp/infected-smoke.log
             /tmp/early-import.log
             /tmp/script-check.log
+            /tmp/enemy-logic.log
             /tmp/release-create.log
             /tmp/import.log
             /tmp/test.log

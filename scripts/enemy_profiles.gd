@@ -25,7 +25,9 @@ static func pursuit_goal(kind: String, origin: Vector2, target: Vector2, target_
 	var profile: Dictionary = BEHAVIOR[kind]
 	var weight := smoothstep(72.0,180.0,origin.distance_to(target))
 	var lead := (target_velocity*float(profile["lead"])).limit_length(78.0)
-	var flank := origin.direction_to(target).orthogonal()*float(profile["flank"])*signf(side)
+	# Explicit screen-space handedness: +side turns RIGHT toward DOWN.
+	var axis := origin.direction_to(target)
+	var flank := Vector2(-axis.y,axis.x)*float(profile["flank"])*signf(side)
 	return target+(lead+flank)*weight
 
 static func attack_contains(kind: String, heading: Vector2, offset: Vector2) -> bool:

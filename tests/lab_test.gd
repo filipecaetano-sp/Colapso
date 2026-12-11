@@ -307,7 +307,8 @@ func _run() -> void:
 	assert(EnemyProfiles.pursuit_goal("common",Vector2.ZERO,tactical_target,tactical_velocity,1.0)==tactical_target)
 	assert(EnemyProfiles.pursuit_goal("brute",Vector2.ZERO,tactical_target,tactical_velocity,1.0)==tactical_target)
 	assert(EnemyProfiles.pursuit_goal("runner",Vector2.ZERO,tactical_target,tactical_velocity,1.0).y>40.0)
-	assert(EnemyProfiles.pursuit_goal("crawler",Vector2.ZERO,tactical_target,Vector2.ZERO,-1.0).y<0.0)
+	assert(EnemyProfiles.pursuit_goal("crawler",Vector2.ZERO,tactical_target,Vector2.ZERO,-1.0).is_equal_approx(Vector2(300,-42)))
+	assert(EnemyProfiles.pursuit_goal("crawler",Vector2.ZERO,tactical_target,Vector2.ZERO,1.0).is_equal_approx(Vector2(300,42)))
 	for family in EnemyProfiles.PROFILES:
 		assert(EnemyProfiles.pursuit_goal(family,Vector2.ZERO,Vector2(45,0),tactical_velocity,1.0)==Vector2(45,0))
 		assert(EnemyProfiles.attack_contains(family,Vector2.RIGHT,Vector2(35,0)))
