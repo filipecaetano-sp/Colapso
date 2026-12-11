@@ -49,6 +49,9 @@ var route_selected := ""
 var route_buttons: Dictionary = {}
 var route_cancel: Button
 var checkpoint_enabled := true
+# Only regression tests opt into the previous compact training fixture.
+var compact_fixture := false
+var mission_arrival := Vector2.ZERO
 var checkpoint_path := "user://quarantine_checkpoint"
 var checkpoint: LabCheckpoint
 var saved_boundary := ""
@@ -57,7 +60,7 @@ var save_retry_at := 0
 
 func _ready() -> void:
 	assert(LabRoomCatalog.validate_graph())
-	var reception_data := LabRoomCatalog.read_manifest("reception")
+	var reception_data := LabRoomCatalog.read_manifest("reception",compact_fixture)
 	if reception_data.is_empty():
 		push_error("Missing Blender spatial manifest")
 		get_tree().quit(2)
@@ -88,7 +91,8 @@ func _ready() -> void:
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
 	operator.configure(reception_data["operator"])
 	add_child(operator)
-	if id=="reception":
+	mission_arrival = operator.position
+	if id=="reception" and compact_fixture:
 		_create_targets()
 	combat = LabCombat.new()
 	combat.operator = operator
@@ -238,7 +242,8 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	camera.limit_bottom = int(world_size.y)
 	camera.reset_smoothing()
 	camera.reset_physics_interpolation()
-	if id=="reception":
+	mission_arrival = operator.position
+	if id=="reception" and compact_fixture:
 		_create_targets()
 	_create_encounter(life)
 	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
@@ -276,7 +281,7 @@ func _build_hud() -> void:
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(text)
 	var title := Label.new()
-	title.text = "COLAPSO  /  QUARENTENA"
+	title.text = "DIVISÃO ÔMEGA  /  QUARENTENA" if not compact_fixture else "COLAPSO  /  QUARENTENA"
 	title.add_theme_font_size_override("font_size",20)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
@@ -313,7 +318,7 @@ func _build_hud() -> void:
 	encounter_button.offset_right = -18
 	encounter_button.offset_top = 18
 	encounter_button.offset_bottom = 68
-	encounter_button.text = "INICIAR HORDAS"
+	encounter_button.text = "INICIAR OPERAÇÃO"
 	encounter_button.focus_mode = Control.FOCUS_NONE
 	encounter_button.pressed.connect(_request_encounter)
 	loading_label = Label.new()
@@ -380,6 +385,8 @@ func _physics_process(delta: float) -> void:
 			chunk_stream.stall_frames += 1
 			stream_blocked = true
 	operator.advance(delta,movement,visual_aim)
+	if not compact_fixture and room_manager.run.current_id=="reception" and encounter.state=="idle" and operator.position.distance_to(mission_arrival)>100.0:
+		_begin_current_encounter()
 	var pointer := get_viewport().get_mouse_position()
 	var over_button := encounter_button.get_global_rect().has_point(pointer) or diagnostics_button.get_global_rect().has_point(pointer)
 	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not over_button)
@@ -461,7 +468,7 @@ func _begin_current_encounter() -> bool:
 		return false
 	if not _save_boundary("idle"):
 		return false
-	return encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
+	return encounter.start(1 if compact_fixture and room_manager.run.current_id=="reception" else int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
 
 func _activate_power() -> bool:
 	if power_console==null or power_activated or encounter.state!="idle":
@@ -489,9 +496,9 @@ func _update_objective(has_next: bool,needs_power: bool) -> void:
 	elif room_manager.run.current_id=="generators" and encounter.state in ["active","rest"]:
 		text = "OBJETIVO: defenda os geradores"
 	elif encounter.state=="won":
-		text = "OBJETIVO: encontre a saída" if has_next else ("EVIDÊNCIAS RECUPERADAS" if room_manager.run.current_id=="laboratory" else "SETOR CONCLUÍDO")
+		text = ("SAÍDA NORTE  ·  %d px" % ceili(operator.position.distance_to(service_exit.body.position)) if service_exit!=null and is_instance_valid(chunk_stream) else "OBJETIVO: encontre a saída") if has_next else ("EVIDÊNCIAS RECUPERADAS" if room_manager.run.current_id=="laboratory" else "SETOR CONCLUÍDO")
 	elif encounter.state=="idle":
-		text = "OBJETIVO: inicie a operação"
+		text = "OBJETIVO: avance pelo acesso" if not compact_fixture and room_manager.run.current_id=="reception" else "OBJETIVO: inicie a operação"
 	else:
 		text = "OBJETIVO: elimine os infectados"
 	objective_label.text = "%d SALAS  |  %s" % [room_manager.run.visited.size(),text]

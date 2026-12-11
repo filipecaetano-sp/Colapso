@@ -9,6 +9,7 @@ func _run() -> void:
 	var scene := load("res://scenes/laboratory.tscn") as PackedScene
 	assert(scene != null)
 	var lab = scene.instantiate()
+	lab.compact_fixture = true
 	lab.checkpoint_enabled = false
 	root.add_child(lab)
 	await process_frame
@@ -543,6 +544,7 @@ func _run() -> void:
 	await process_frame
 	# Independent fresh run chooses the other actual destination through the same UI.
 	var second_lab = scene.instantiate()
+	second_lab.compact_fixture = true
 	second_lab.checkpoint_enabled = false
 	root.add_child(second_lab)
 	await process_frame
@@ -670,6 +672,7 @@ func _run() -> void:
 	# Isolated persistent checkpoint integration; never touches player saves.
 	var save_path: String = "user://checkpoint_test_%d" % Time.get_ticks_msec()
 	var persisted = scene.instantiate()
+	persisted.compact_fixture = true
 	persisted.checkpoint_path = save_path
 	root.add_child(persisted)
 	await process_frame
@@ -698,6 +701,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var restored_lab = scene.instantiate()
+	restored_lab.compact_fixture = true
 	restored_lab.checkpoint_path = save_path
 	root.add_child(restored_lab)
 	await process_frame
@@ -712,6 +716,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var completed = scene.instantiate()
+	completed.compact_fixture = true
 	completed.checkpoint_path = save_path
 	root.add_child(completed)
 	await process_frame
@@ -754,6 +759,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var defeated = scene.instantiate()
+	defeated.compact_fixture = true
 	defeated.checkpoint_path = save_path
 	root.add_child(defeated)
 	await process_frame
@@ -774,6 +780,7 @@ func _run() -> void:
 	print("PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat")
 	# Full route from reception through triage, security and generator defense.
 	var campaign = scene.instantiate()
+	campaign.compact_fixture = true
 	campaign.checkpoint_enabled = false
 	root.add_child(campaign)
 	await process_frame
@@ -937,4 +944,23 @@ func _run() -> void:
 	print("PASS horde spatial equivalence, cached connectivity and 24-actor simulation")
 	campaign.queue_free()
 	await process_frame
+	var opening = scene.instantiate()
+	opening.checkpoint_enabled = false
+	root.add_child(opening)
+	await process_frame
+	opening.set_physics_process(false)
+	assert(opening.ready_for_test and opening.world_size==Vector2(4800,3120))
+	assert(opening.collider_count>=70 and opening.targets.is_empty() and opening.door==null and opening.service_exit!=null)
+	assert(opening.chunk_stream.entries.size()==24 and opening.prop_stream.props.size()>40 and opening.spawn_portals.size()==10)
+	assert(opening._begin_current_encounter() and opening.encounter.total_waves==2)
+	assert(opening.encounter._plan_spawn() and opening.encounter.pending_from_portal and opening.encounter._finish_spawn())
+	opening.encounter.state = "won"
+	opening._apply_room_reward()
+	opening.operator.position = opening.service_exit.body.position+Vector2(0,90)
+	opening.operator.reset_physics_interpolation()
+	await physics_frame
+	assert(opening._show_route_choice() and opening.route_buttons.has("triage") and opening.route_buttons.has("pharmacy"))
+	opening.queue_free()
+	await process_frame
+	print("PASS real production opening, ninefold scale, no training targets, physical spawn and route selection")
 	quit(0)

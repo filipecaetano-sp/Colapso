@@ -76,6 +76,12 @@ with zipfile.ZipFile(apk) as z:
     for chunk in large["chunks"]:
         filename=Path(chunk["path"]).name
         assert any(filename in n and n.endswith(".ctex") for n in names),filename
+    production_path="art/reception_large_generated/reception.json"
+    production=json.loads(z.read("assets/"+production_path))
+    assert production==json.loads(Path(production_path).read_text())
+    assert production["size"]==[4800,3120] and len(production["chunks"])==24 and len(production["portals"])==10
+    for chunk in production["chunks"]:
+        assert any(Path(chunk["path"]).name in n and n.endswith(".ctex") for n in names)
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

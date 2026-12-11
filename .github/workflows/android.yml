@@ -125,6 +125,17 @@ jobs:
             art/ward_large_generated
             build/ward-large-preview.png
           key: colapso-ward-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_ward_floor.py','art/large_ward_layout.json','tools/expand_ward.py','tools/check_large_ward.py','art/render_medical_rooms.py','tools/pack_medical_room.py') }}
+      - name: Restore new production opening
+        id: reception_large_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            art/reception_large_generated
+            build/reception-large-composite.png
+            build/reception-large-preview.png
+            build/reception-previous-aligned.png
+            build/reception-opening-comparison.png
+          key: colapso-reception-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -249,7 +260,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -278,7 +289,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -497,6 +508,36 @@ jobs:
             art/ward_generated/ward.json
             art/laboratory_generated/laboratory.json
           if-no-files-found: error
+      - name: Render new production reception
+        if: steps.reception_large_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/reception_large_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_large_reception.py 2>&1 | tee /tmp/reception-large-render.log
+          /tmp/visual-venv/bin/python tools/expand_reception.py
+          rm -f build/reception-large-floor.png
+      - name: Validate new production opening
+        run: /tmp/visual-venv/bin/python tools/check_large_reception.py
+      - name: Cache new production opening
+        if: steps.reception_large_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            art/reception_large_generated
+            build/reception-large-composite.png
+            build/reception-large-preview.png
+            build/reception-previous-aligned.png
+            build/reception-opening-comparison.png
+          key: colapso-reception-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
+      - name: Preserve production opening visual proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-new-opening
+          path: |
+            build/reception-large-preview.png
+            build/reception-opening-comparison.png
+            art/reception_large_generated/reception.json
+          if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
           set -euo pipefail
@@ -544,6 +585,7 @@ jobs:
           grep -F 'PASS physical entrance spawn and attack lock during emergence' /tmp/test.log
           grep -F 'PASS static prop texture streaming, return traversal and persistent collision' /tmp/test.log
           grep -F 'PASS offscreen infected render suspension without gameplay suspension' /tmp/test.log
+          grep -F 'PASS real production opening, ninefold scale, no training targets, physical spawn and route selection' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
@@ -605,7 +647,7 @@ jobs:
       - name: Validate actual fresh Godot framebuffer against both scene renders
         run: |
           set -euo pipefail
-          /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/visual-proof/before.png build/visual-proof/after.png build/android-preview.png build/android-frame.json art/generated/reception.json
+          /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/reception-previous-aligned.png build/reception-large-composite.png build/android-preview.png build/android-frame.json art/reception_large_generated/reception.json
       - name: Upload tested build and capture
         uses: actions/upload-artifact@v4
         with:
@@ -625,7 +667,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-large-preview.png build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
@@ -654,6 +696,7 @@ jobs:
             /tmp/generators-render.log
             /tmp/ward-render.log
             /tmp/ward-large-render.log
+            /tmp/reception-large-render.log
             /tmp/laboratory-render.log
             build/security-preview.png
             build/generators-preview.png

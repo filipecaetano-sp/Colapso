@@ -164,3 +164,6 @@ Prioridade substituída conforme pedido de Filipe: migração técnica e direç�
 
 ## 0.0.30 — Streaming avançado (candidata)
 0.0.29 aprovada e publicada. Texturas de props por proximidade, colisão persistente, render distante de infectados suspenso, grade incremental, diagnóstico p95/p99 e regressões. Sem re-render de assets, preservados saves e sete áreas implementadas. Ver MAPAS_EXTENSOS.md.
+
+## 0.0.31 — Prioridade visual da abertura (candidata)
+Recepção macrofase 9x, 24 blocos, novo piso Blender e layout autoral, 10 portais reais, sem alvos de treino na campanha; combate inicia por exploração. Prova visual compara abertura anterior e nova e testa APK real. Legado mantido para regressões e arte de ator. Sem apagar saves. Pendente CI.

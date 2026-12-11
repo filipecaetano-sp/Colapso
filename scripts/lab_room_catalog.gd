@@ -3,7 +3,7 @@ class_name LabRoomCatalog
 
 # Only real implemented rooms are published to the runtime catalog.
 const ROOMS := {
-	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage","pharmacy"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
+	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/reception_large_generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage","pharmacy"],"waves":2,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
 	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":["pharmacy","security","generators"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
 	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":["generators","ward"],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"},
 	"security":{"chapter":"quarantine","title":"SEGURANÇA","manifest":"res://art/security_generated/security.json","backdrop":"res://art/security_generated/security.png","schema":1,"next":["generators","laboratory"],"waves":2,"health_reward":0,"armor_reward":60,"description":"Duas ondas; colete e suprimentos","risk":"ALTO"},
@@ -15,11 +15,11 @@ const ROOMS := {
 static func definition(id: String) -> Dictionary:
 	return ROOMS.get(id,{})
 
-static func read_manifest(id: String) -> Dictionary:
+static func read_manifest(id: String,compact_fixture: bool = false) -> Dictionary:
 	var spec := definition(id)
 	if spec.is_empty():
 		return {}
-	var path := str(spec["manifest"])
+	var path := "res://art/generated/reception.json" if compact_fixture and id=="reception" else str(spec["manifest"])
 	if not FileAccess.file_exists(path):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
