@@ -1,0 +1,63 @@
+name: COLAPSO isolated operator military preview
+on:
+  push:
+    branches: [preview/operator-military-v2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BLENDER_VERSION: 4.5.3
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate pose math before rendering
+        run: |
+          python3 -m unittest discover -s tests -p test_operator_pose_v2.py -v
+          python3 -m py_compile art/render_operator_preview.py tools/check_operator_preview.py
+      - name: Install pinned Blender from verified mirrors
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          mkdir -p /tmp/blender-download
+          cd /tmp/blender-download
+          verified=false
+          for base in https://mirror.blender.org/release/Blender4.5 https://download.blender.org/release/Blender4.5 https://mirror.clarkson.edu/blender/release/Blender4.5 https://mirrors.zju.edu.cn/blender/release/Blender4.5; do
+            echo "Trying Blender mirror: $base"
+            rm -f "$archive" checksums.txt linux.sha256
+            if curl -fsSL --retry 2 --retry-all-errors --retry-max-time 180 --connect-timeout 15 --max-time 90 "$base/blender-${BLENDER_VERSION}.sha256" -o checksums.txt &&
+               grep -E "[[:space:]]\\*?$archive$" checksums.txt > linux.sha256 &&
+               curl -fL --retry 2 --retry-all-errors --retry-max-time 420 --connect-timeout 15 --max-time 300 "$base/$archive" -o "$archive" &&
+               sha256sum -c linux.sha256; then
+              verified=true
+              break
+            fi
+            echo "::warning::Blender mirror failed or checksum did not match: $base"
+          done
+          if [ "$verified" != true ]; then
+            echo "::error::All Blender mirrors failed; refusing an unverified binary."
+            exit 1
+          fi
+          sudo tar -xJf "$archive" -C /opt
+          sudo ln -sf "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender
+          blender --version > /tmp/blender-version.log
+          grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
+          rm -f "$archive"
+      - name: Render paired operator previews
+        run: |
+          set -euo pipefail
+          for variant in original revised; do
+            blender -b --factory-startup --python-exit-code 1 --python art/render_operator_preview.py -- "$variant"
+          done
+      - name: Validate actual preview and build visual comparison
+        run: |
+          python3 -m venv /tmp/operator-preview
+          /tmp/operator-preview/bin/pip install Pillow==11.3.0
+          /tmp/operator-preview/bin/python tools/check_operator_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: operator-military-preview
+          path: build/operator-preview/
+          if-no-files-found: error
