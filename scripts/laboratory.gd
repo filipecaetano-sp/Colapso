@@ -105,7 +105,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB 0.0.10  •  combate articulado"
+	subtitle.text = "LAB %s  •  combate articulado" % str(ProjectSettings.get_setting("application/config/version"))
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -13,6 +13,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: colapso-rebuild-android
   cancel-in-progress: false
@@ -25,48 +26,54 @@ jobs:
       BLENDER_VERSION: 4.5.3
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
       - name: Validate source and build configuration before expensive tasks
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p 'test_*.py' -v
           python3 tools/preflight.py
-          bash -n tools/retry_network.sh tools/emulator_test.sh
+          python3 tools/build_config.py --github-env >> "$GITHUB_ENV"
+          for script in tools/*.sh; do bash -n "$script"; done
           df -h .
+      - name: Run visual gate regression tests and obtain immutable baseline
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/visual-venv
+          /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
+          curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 240 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.9-48630762565-1/before-after.png -o /tmp/baseline-panel.png
+          echo "1c2ee3d2f3e437f1664f197ead9623f8786d96fe9a44a4ef389665b2636e4028  /tmp/baseline-panel.png" | sha256sum -c -
+          /tmp/visual-venv/bin/python -c 'from PIL import Image; im=Image.open("/tmp/baseline-panel.png"); assert im.size==(3200,1040), im.size; im.crop((0,0,1600,1040)).save("/tmp/baseline.png")'
       - name: Restore validated generated art
         id: art_cache
         uses: actions/cache/restore@v5
         with:
           path: art/generated
           key: colapso-art-v10-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
-      - name: Install pinned Blender from verified mirrors
-        if: steps.art_cache.outputs.cache-hit != 'true'
+      - name: Recover previously validated art if exact inputs are unchanged
+        id: art_recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          mkdir -p /tmp/blender-download
-          cd /tmp/blender-download
-          verified=false
-          for base in https://mirror.blender.org/release/Blender4.5 https://download.blender.org/release/Blender4.5 https://mirror.clarkson.edu/blender/release/Blender4.5 https://mirrors.zju.edu.cn/blender/release/Blender4.5; do
-            echo "Trying Blender mirror: $base"
-            rm -f "$archive" checksums.txt linux.sha256
-            if curl -fsSL --retry 2 --retry-all-errors --retry-max-time 180 --connect-timeout 15 --max-time 90 "$base/blender-${BLENDER_VERSION}.sha256" -o checksums.txt &&
-               grep -E "[[:space:]]\\*?$archive$" checksums.txt > linux.sha256 &&
-               curl -fL --retry 2 --retry-all-errors --retry-max-time 420 --connect-timeout 15 --max-time 300 "$base/$archive" -o "$archive" &&
-               sha256sum -c linux.sha256; then
-              verified=true
-              break
-            fi
-            echo "::warning::Blender mirror failed or checksum did not match: $base"
-          done
-          if [ "$verified" != true ]; then
-            echo "::error::All Blender mirrors failed; refusing an unverified binary."
-            exit 1
+          if [ "${{ steps.art_cache.outputs.cache-hit }}" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          sudo tar -xJf "$archive" -C /opt
-          sudo ln -sf "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender
-          blender --version > /tmp/blender-version.log
-          grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
-          rm -f "$archive"
+          # Only reuse the saved render from a known commit if every input matches.
+          prior=0d1a9d9a44d3a9112e4488602d058a2782d6b800
+          if git fetch --no-tags --depth=1 origin "$prior" &&
+             git diff --quiet "$prior" HEAD -- art/render_lab.py art/library tools/asset_library.py tools/pack_operator.py tools/check_render.py; then
+            mkdir -p art/generated
+            if gh run download 48732589733 --name COLAPSO-0.0.10-art-preview --dir art/generated &&
+               python3 tools/check_render.py && test -s art/generated/asset_provenance.json; then
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            rm -rf art/generated
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -83,81 +90,10 @@ jobs:
           godot --headless --editor --path . --import 2>&1 | tee /tmp/early-import.log
           # Run the source checks individually to surface the originating error,
           # rather than only a downstream preload failure.
-          for script in scripts/operator.gd scripts/twin_stick.gd scripts/room_prop.gd scripts/training_target.gd scripts/lab_audio.gd scripts/lab_combat.gd scripts/laboratory.gd tests/lab_test.gd; do
+          for script in scripts/*.gd tests/*.gd; do
             timeout 60 godot --headless --path . --check-only --script "$script" 2>&1 | tee -a /tmp/script-check.log
           done
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/early-import.log /tmp/script-check.log; then exit 1; fi
-      - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
-          grep -F 'PASS Cycles CPU OpenImageDenoiser' /tmp/cycles-preflight.log
-      - name: Acquire curated CC0 production inputs
-        if: steps.art_cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          python3 tools/asset_library.py production 2>&1 | tee /tmp/assets.log
-      - name: Render original 2.5D laboratory
-        if: steps.art_cache.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          blender -b --factory-startup --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
-          for asset in office_desk waiting_chair wheelchair storage_shelves tool_cart military_crate; do
-            grep -F "PASS imported and normalized $asset" /tmp/blender.log
-          done
-          cp art/source_cache/production_lock.json art/generated/asset_provenance.json
-          rm -rf art/source_cache
-          python3 -m venv /tmp/colapso-art-venv
-          /tmp/colapso-art-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
-          /tmp/colapso-art-venv/bin/python tools/pack_operator.py
-      - name: Verify all generated textures and manifest
-        run: |
-          python3 tools/check_render.py
-          test -s art/generated/asset_provenance.json
-      - name: Compare actual rendered scenery against published 0.0.5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh run download 48489797942 --name COLAPSO-0.0.5-art-preview --dir /tmp/previous-art
-          python3 -m venv /tmp/visual-venv
-          /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 Pillow==11.3.0
-          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
-          /tmp/visual-venv/bin/python tools/visual_gate.py /tmp/previous-art art/generated build/visual-proof
-      - name: Preserve actual before and after render comparison
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLAPSO-0.0.10-visual-comparison
-          path: build/visual-proof/
-          if-no-files-found: error
-      - name: Save validated art immediately, even if Android fails later
-        if: steps.art_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: art/generated
-          key: colapso-art-v10-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
-      - name: Preserve render proof
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLAPSO-0.0.10-art-preview
-          path: art/generated/
-          if-no-files-found: error
-      - name: Import Godot resources and run laboratory test
-        run: |
-          set -euo pipefail
-          grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
-          godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
-          if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
-          timeout 90 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
-          grep -F 'PASS Android texture import configuration' /tmp/test.log
-          grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
-          grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
-          grep -F 'PASS dedicated lateral gait clips, mirrored sides and backward transition' /tmp/test.log
-          grep -F 'PASS layered room, sliding door, anti-crush guard and contact-driven rigid body' /tmp/test.log
-          grep -F 'PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits' /tmp/test.log
-          grep -F 'PASS laboratory load, directional input, movement and solid boundary' /tmp/test.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -233,6 +169,122 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/retry_network.sh /tmp/gradle-preflight.log bash -c 'cd android/build && ./gradlew --no-daemon --max-workers=2 --stacktrace help'
+      - name: Save warmed Gradle dependencies before rendering
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}-preflight
+      - name: Obtain the last published APK for upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add' > /tmp/colapso-releases.json
+          python3 tools/select_previous.py /tmp/colapso-releases.json > /tmp/previous-release.json
+          url="$(jq -er .url /tmp/previous-release.json)"
+          digest="$(jq -er .sha256 /tmp/previous-release.json)"
+          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o /tmp/previous-colapso.apk
+          echo "$digest  /tmp/previous-colapso.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
+          grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
+          python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
+      - name: Install pinned Blender from verified mirrors
+        if: steps.art_recovery.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          mkdir -p /tmp/blender-download
+          cd /tmp/blender-download
+          verified=false
+          for base in https://mirror.blender.org/release/Blender4.5 https://download.blender.org/release/Blender4.5 https://mirror.clarkson.edu/blender/release/Blender4.5 https://mirrors.zju.edu.cn/blender/release/Blender4.5; do
+            echo "Trying Blender mirror: $base"
+            rm -f "$archive" checksums.txt linux.sha256
+            if curl -fsSL --retry 2 --retry-all-errors --retry-max-time 180 --connect-timeout 15 --max-time 90 "$base/blender-${BLENDER_VERSION}.sha256" -o checksums.txt &&
+               grep -E "[[:space:]]\\*?$archive$" checksums.txt > linux.sha256 &&
+               curl -fL --retry 2 --retry-all-errors --retry-max-time 420 --connect-timeout 15 --max-time 300 "$base/$archive" -o "$archive" &&
+               sha256sum -c linux.sha256; then
+              verified=true
+              break
+            fi
+            echo "::warning::Blender mirror failed or checksum did not match: $base"
+          done
+          if [ "$verified" != true ]; then
+            echo "::error::All Blender mirrors failed; refusing an unverified binary."
+            exit 1
+          fi
+          sudo tar -xJf "$archive" -C /opt
+          sudo ln -sf "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender
+          blender --version > /tmp/blender-version.log
+          grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
+          rm -f "$archive"
+      - name: Verify Cycles CPU and OpenImageDenoiser before rendering
+        if: steps.art_recovery.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
+          grep -F 'PASS Cycles CPU OpenImageDenoiser' /tmp/cycles-preflight.log
+      - name: Acquire curated CC0 production inputs
+        if: steps.art_recovery.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          python3 tools/asset_library.py production 2>&1 | tee /tmp/assets.log
+      - name: Render original 2.5D laboratory
+        if: steps.art_recovery.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          blender -b --factory-startup --python-exit-code 1 --python art/render_lab.py 2>&1 | tee /tmp/blender.log
+          for asset in office_desk waiting_chair wheelchair storage_shelves tool_cart military_crate; do
+            grep -F "PASS imported and normalized $asset" /tmp/blender.log
+          done
+          cp art/source_cache/production_lock.json art/generated/asset_provenance.json
+          rm -rf art/source_cache
+          python3 -m venv /tmp/colapso-art-venv
+          /tmp/colapso-art-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
+          /tmp/colapso-art-venv/bin/python tools/pack_operator.py
+      - name: Verify all generated textures and manifest
+        run: |
+          python3 tools/check_render.py
+          test -s art/generated/asset_provenance.json
+      - name: Save validated art immediately, even if Android fails later
+        if: steps.art_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/generated
+          key: colapso-art-v10-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_lab.py','art/library/**','tools/asset_library.py','tools/pack_operator.py','tools/check_render.py') }}
+      - name: Compare actual rendered scenery against immutable 0.0.5 baseline
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/visual_gate.py /tmp/baseline.png art/generated build/visual-proof
+      - name: Preserve actual before and after render comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-visual-comparison
+          path: build/visual-proof/
+          if-no-files-found: error
+      - name: Preserve render proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-art-preview
+          path: art/generated/
+          if-no-files-found: error
+      - name: Import Godot resources and run laboratory test
+        run: |
+          set -euo pipefail
+          grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
+          godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
+          timeout 90 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
+          grep -F 'PASS Android texture import configuration' /tmp/test.log
+          grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
+          grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
+          grep -F 'PASS dedicated lateral gait clips, mirrored sides and backward transition' /tmp/test.log
+          grep -F 'PASS layered room, sliding door, anti-crush guard and contact-driven rigid body' /tmp/test.log
+          grep -F 'PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits' /tmp/test.log
+          grep -F 'PASS laboratory load, directional input, movement and solid boundary' /tmp/test.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |
           set -euo pipefail
@@ -243,16 +295,16 @@ jobs:
           test "$(cat android/.build_version)" = "4.6.stable"
           test -s "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
           "$ANDROID_HOME/platform-tools/adb" start-server
-          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f build/Colapso-0.0.10.apk && godot --headless --verbose --path . --export-debug Android build/Colapso-0.0.10.apk'
-          test -s build/Colapso-0.0.10.apk
+          bash tools/retry_network.sh /tmp/export.log bash -c 'rm -f "$COLAPSO_APK" && godot --headless --verbose --path . --export-debug Android "$COLAPSO_APK"'
+          test -s "$COLAPSO_APK"
           if grep -E 'Cannot export project|Project export for preset .* failed|SCRIPT ERROR|Parse Error' /tmp/export.log; then exit 1; fi
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs build/Colapso-0.0.10.apk | tee /tmp/signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$COLAPSO_APK" | tee /tmp/signature.log
           keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
           fingerprint="$(sha256sum /tmp/colapso-cert.der | cut -d' ' -f1)"
           grep -F "Signer #1 certificate SHA-256 digest: $fingerprint" /tmp/signature.log
-          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 build/Colapso-0.0.10.apk
-          python3 tools/verify_apk.py build/Colapso-0.0.10.apk "$ANDROID_HOME/build-tools/35.0.1/aapt"
-          (cd build && sha256sum Colapso-0.0.10.apk > SHA256SUMS.txt)
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$COLAPSO_APK"
+          python3 tools/verify_apk.py "$COLAPSO_APK" "$ANDROID_HOME/build-tools/35.0.1/aapt"
+          (cd build && sha256sum "$(basename "$COLAPSO_APK")" > SHA256SUMS.txt)
       - name: Save reusable Gradle dependencies before emulator stage
         if: success()
         uses: actions/cache/save@v5
@@ -264,18 +316,11 @@ jobs:
       - name: Store APK candidate before runtime verification
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.10-candidate-not-runtime-approved
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-candidate-not-runtime-approved
           path: |
-            build/Colapso-0.0.10.apk
+            ${{ env.COLAPSO_APK }}
             build/SHA256SUMS.txt
           if-no-files-found: error
-      - name: Obtain the last published APK for upgrade test
-        run: |
-          set -euo pipefail
-          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.9-48630762565-1/Colapso-0.0.9.apk -o /tmp/previous-colapso.apk
-          echo "46da49dc086ed64d77eb5f9c89da98062d8889f6d3ccda9e9248e3406833c26e  /tmp/previous-colapso.apk" | sha256sum -c -
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
-          grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
       - name: Detect emulator acceleration
         id: accel
         run: |
@@ -299,13 +344,13 @@ jobs:
       - name: Validate actual fresh Godot framebuffer against both scene renders
         run: |
           set -euo pipefail
-          /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/visual-proof/before.png build/visual-proof/after.png build/android-preview.png build/android-frame.json
+          /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/visual-proof/before.png build/visual-proof/after.png build/android-preview.png build/android-frame.json art/generated/reception.json
       - name: Upload tested build and capture
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.10-tested
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-tested
           path: |
-            build/Colapso-0.0.10.apk
+            ${{ env.COLAPSO_APK }}
             build/SHA256SUMS.txt
             build/android-preview.png
             build/android-frame.json
@@ -318,25 +363,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="rebuild-0.0.10-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" build/Colapso-0.0.10.apk build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO 0.0.10 — Laboratório 2.5D" --notes "48 direções, disparo e recarga renderizados com braços articulados, carregador móvel, socket do cano por quadro e foley sincronizado. Locomoção e cenário preservados. Instalação e abertura verificadas no emulador; desempenho e estética precisam de avaliação no celular." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/visual-proof/before-after.png build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
-              echo "::warning::GitHub denied release publication (403); verified APK remains in the COLAPSO-0.0.10-tested artifact."
+              echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
-              echo "Download COLAPSO-0.0.10-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
+              echo "Download ${COLAPSO_ARTIFACT_PREFIX}-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             exit 1
           fi
           mkdir -p /tmp/release-check
-          gh release download "$tag" --pattern Colapso-0.0.10.apk --dir /tmp/release-check
-          cmp build/Colapso-0.0.10.apk /tmp/release-check/Colapso-0.0.10.apk
+          gh release download "$tag" --pattern "$(basename "$COLAPSO_APK")" --dir /tmp/release-check
+          cmp "$COLAPSO_APK" "/tmp/release-check/$(basename "$COLAPSO_APK")"
           gh release edit "$tag" --draft=false
       - name: Preserve diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: COLAPSO-0.0.10-diagnostics
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX || 'COLAPSO-preflight' }}-diagnostics
           path: |
             /tmp/assets.log
             /tmp/cycles-preflight.log
@@ -351,6 +396,8 @@ jobs:
             /tmp/gradle-preflight.log
             /tmp/export.log
             /tmp/previous-signature.log
+            /tmp/previous-release.json
+            /tmp/previous-badging.txt
             /tmp/signature.log
             /tmp/android.log
             /tmp/android-clean-install.log

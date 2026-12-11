@@ -3,6 +3,8 @@ import argparse,json,math,os
 from pathlib import Path
 from PIL import Image,ImageChops
 def composite(root):
+    if root.is_file():
+        return Image.open(root).convert("RGB")
     m=json.loads((root/"reception.json").read_text())
     image=Image.open(root/"reception.png").convert("RGBA")
     for prop in sorted(m["objects"],key=lambda p:p["anchor"][1]):
@@ -34,10 +36,11 @@ def project_reference(reference,meta,size):
            -b/det*lw/w,a/det*lh/h,(b*tx-a*ty)/det)
     return reference.transform(size,Image.Transform.AFFINE,coeff,Image.Resampling.BILINEAR)
 
-def verify_runtime(before,after,actual,meta,expected_request):
+def verify_runtime(before,after,actual,meta,expected_request,expected_version,expected_revision,expected_directions):
     assert meta["request"]==expected_request,"Stale capture request"
-    assert meta["version"]=="0.0.9" and meta["revision"]=="quarantine_real_props_v1"
-    assert meta["directions"]==48
+    assert meta["version"]==expected_version, f"Frame version {meta['version']} != expected {expected_version}"
+    assert meta["revision"]==expected_revision, "Unexpected scene revision"
+    assert meta["directions"]==expected_directions, "Unexpected direction count"
     assert meta["props"]>=20 and list(actual.size)==meta["image"]
     w,h=actual.size
     assert w>=640 and h>=360
@@ -70,8 +73,11 @@ def verify_runtime(before,after,actual,meta,expected_request):
 if __name__=="__main__":
     import sys
     if sys.argv[1]=="--runtime":
-        old,new,frame,meta=map(Path,sys.argv[2:6])
-        report=verify_runtime(Image.open(old).convert("RGB"),Image.open(new).convert("RGB"),Image.open(frame).convert("RGB"),json.loads(meta.read_text()),os.environ["GITHUB_RUN_ID"]+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","1"))
+        from build_config import read_config
+        old,new,frame,meta,manifest=map(Path,sys.argv[2:7])
+        config=read_config()
+        scene=json.loads(manifest.read_text())
+        report=verify_runtime(Image.open(old).convert("RGB"),Image.open(new).convert("RGB"),Image.open(frame).convert("RGB"),json.loads(meta.read_text()),os.environ["GITHUB_RUN_ID"]+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","1"),config["COLAPSO_VERSION"],scene["visual_revision"],len(scene["operator"]["directions"]))
         (frame.parent/"runtime-visual-metrics.json").write_text(json.dumps(report,indent=2))
         print("PASS actual Godot Android framebuffer matches new scene")
     elif sys.argv[1]=="--screenshots":
