@@ -42,6 +42,7 @@ jobs:
           python3 -m venv /tmp/visual-venv
           /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
           curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 240 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.9-48630762565-1/before-after.png -o /tmp/baseline-panel.png
           echo "1c2ee3d2f3e437f1664f197ead9623f8786d96fe9a44a4ef389665b2636e4028  /tmp/baseline-panel.png" | sha256sum -c -
           /tmp/visual-venv/bin/python -c 'from PIL import Image; im=Image.open("/tmp/baseline-panel.png"); assert im.size==(3200,1040), im.size; im.crop((0,0,1600,1040)).save("/tmp/baseline.png")'
@@ -92,14 +93,18 @@ jobs:
         with:
           path: art/pharmacy_generated
           key: colapso-pharmacy-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_pharmacy.py','tools/pack_pharmacy.py','tools/check_pharmacy.py') }}
-      - name: Restore security and generator room art
-        id: campaign_room_cache
+      - name: Restore security render cache
+        id: security_cache
         uses: actions/cache/restore@v5
         with:
-          path: |
-            art/security_generated
-            art/generators_generated
-          key: colapso-campaign-rooms-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py','tools/check_campaign_room.py') }}
+          path: art/security_generated
+          key: colapso-room-security-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py') }}
+      - name: Restore generators render cache
+        id: generators_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/generators_generated
+          key: colapso-room-generators-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -218,7 +223,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.campaign_room_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -247,7 +252,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.campaign_room_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -361,30 +366,38 @@ jobs:
             build/pharmacy-preview.png
             art/pharmacy_generated/pharmacy.json
           if-no-files-found: error
-      - name: Render security and generators independently of approved rooms
-        if: steps.campaign_room_cache.outputs.cache-hit != 'true'
+      - name: Render security independently of approved rooms
+        if: steps.security_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          for room in security generators; do
-            rm -rf "art/${room}_generated"
-            blender -b --factory-startup --python-exit-code 1 --python art/render_campaign_rooms.py -- "$room" 2>&1 | tee "/tmp/${room}-render.log"
-            grep -F "PASS original $room room 20 projected objects" "/tmp/${room}-render.log"
-            /tmp/visual-venv/bin/python tools/pack_campaign_room.py "$room"
-          done
-      - name: Validate campaign room assets
-        run: |
-          set -euo pipefail
-          for room in security generators; do
-            /tmp/visual-venv/bin/python tools/check_campaign_room.py "$room"
-          done
-      - name: Cache validated campaign rooms
-        if: steps.campaign_room_cache.outputs.cache-hit != 'true'
+          rm -rf art/security_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_campaign_rooms.py -- security 2>&1 | tee /tmp/security-render.log
+          grep -F 'PASS original security room 20 projected objects' /tmp/security-render.log
+          /tmp/visual-venv/bin/python tools/pack_campaign_room.py security
+      - name: Validate security assets
+        run: /tmp/visual-venv/bin/python tools/check_campaign_room.py security
+      - name: Cache validated security room
+        if: steps.security_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: |
-            art/security_generated
-            art/generators_generated
-          key: colapso-campaign-rooms-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py','tools/check_campaign_room.py') }}
+          path: art/security_generated
+          key: colapso-room-security-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py') }}
+      - name: Render generators independently of approved rooms
+        if: steps.generators_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/generators_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_campaign_rooms.py -- generators 2>&1 | tee /tmp/generators-render.log
+          grep -F 'PASS original generators room 20 projected objects' /tmp/generators-render.log
+          /tmp/visual-venv/bin/python tools/pack_campaign_room.py generators
+      - name: Validate generators assets
+        run: /tmp/visual-venv/bin/python tools/check_campaign_room.py generators
+      - name: Cache validated generators room
+        if: steps.generators_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/generators_generated
+          key: colapso-room-generators-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py') }}
       - name: Preserve security and generator previews
         uses: actions/upload-artifact@v4
         with:

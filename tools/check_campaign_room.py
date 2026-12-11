@@ -10,10 +10,11 @@ m=json.loads((root/(room+".json")).read_text())
 assert m["schema"]==1 and m["room_id"]==room and m["size"]==[1600,1040]
 assert m["visual_revision"]==room+"_original_v1"
 assert len(m["objects"])==20 and len({e["id"] for e in m["objects"]})==20
-with Image.open(root/(room+".png")) as source:
+backdrop=root/(room+".png")
+with Image.open(backdrop) as source:
     assert source.size==(1600,1040)
     source.verify()
-with Image.open(root/"triage.png") as source:
+with Image.open(backdrop) as source:
     preview=source.convert("RGBA")
 assert preview.getchannel("A").getextrema()==(255,255)
 sx,sy=m["spawn"]

@@ -629,7 +629,8 @@ func _choose_route(id: String) -> void:
 
 func _confirm_route() -> void:
 	if route_panel.visible and not route_selected.is_empty():
-		room_manager.request_transition(route_selected)
+		if not room_manager.request_transition(route_selected):
+			route_confirm.text = "TENTE NOVAMENTE — "+str(LabRoomCatalog.definition(route_selected)["title"])
 
 func _cancel_route() -> void:
 	if not route_panel.visible or room_manager.transitioning:

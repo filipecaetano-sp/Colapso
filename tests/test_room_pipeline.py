@@ -57,4 +57,11 @@ class RoomPipelineTests(unittest.TestCase):
         workflow=Path(".github/workflows/android.yml").read_text()
         self.assertLess(workflow.index("art/render_campaign_rooms.py --"),workflow.index("PASS five-room campaign"))
         self.assertLess(workflow.index("PASS five-room campaign"),workflow.index("Export signed APK and validate"))
-        self.assertIn("campaign_room_cache.outputs.cache-hit",workflow)
+        self.assertIn("security_cache.outputs.cache-hit",workflow)
+        self.assertIn("generators_cache.outputs.cache-hit",workflow)
+        self.assertLess(workflow.index("campaign_room_cases.py"),workflow.index("Install pinned Blender"))
+        for room in ("security","generators"):
+            self.assertLess(workflow.index(f"tools/check_campaign_room.py {room}"),workflow.index(f"Cache validated {room} room"))
+        checker=Path("tools/check_campaign_room.py").read_text()
+        self.assertNotIn('root/"triage.png"',checker)
+        self.assertEqual(checker.count("Image.open(backdrop)"),2)
