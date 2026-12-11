@@ -25,6 +25,12 @@ var pending_family := ""
 var warning_left := 0.0
 var marker: Node2D
 var peak_alive := 0
+var spatial := HordeSpatial.new()
+var physics_cost_ms := 0.0
+var physics_peak_ms := 0.0
+var path_queries_tick := 0
+var separation_checks := 0
+var active_limit := LabHordeRules.ACTIVE_CAP
 
 func rebuild() -> void:
 	var obstacles: Array[Rect2] = []
@@ -73,6 +79,10 @@ func start(waves: int = LabHordeRules.TOTAL_WAVES,reset_supply: bool = true) -> 
 	kills = 0
 	wave = 0
 	peak_alive = 0
+	physics_cost_ms = 0.0
+	physics_peak_ms = 0.0
+	path_queries_tick = 0
+	separation_checks = 0
 	path_cursor = 0
 	total_waves = clampi(waves,1,LabHordeRules.TOTAL_WAVES)
 	_begin_wave()
@@ -98,7 +108,7 @@ func _position_clear(point: Vector2,family: String) -> bool:
 	return lab.get_world_2d().direct_space_state.intersect_shape(query,1).is_empty()
 
 func _plan_spawn() -> bool:
-	if wave_spawned>=wave_total or alive_count()>=LabHordeRules.ACTIVE_CAP or not pending_family.is_empty():
+	if wave_spawned>=wave_total or alive_count()>=active_limit or not pending_family.is_empty():
 		return false
 	var family := LabHordeRules.profile(wave,wave_spawned)
 	var grid_nav: LabNavigation = heavy_nav if family=="brute" else nav
@@ -142,7 +152,7 @@ func _finish_spawn() -> bool:
 	var family := pending_family
 	var point := pending_point
 	_clear_marker()
-	if family.is_empty() or not _position_clear(point,family):
+	if family.is_empty() or alive_count()>=active_limit or not _position_clear(point,family):
 		return false
 	var grid_nav: LabNavigation = heavy_nav if family=="brute" else nav
 	if grid_nav.route(point,lab.operator.global_position).is_empty():
@@ -189,23 +199,21 @@ func _clear_corpses(delta: float) -> void:
 func _advance_enemies(delta: float) -> void:
 	var player: LabOperator = lab.operator
 	var budget := LabHordeRules.PATH_BUDGET
+	path_queries_tick = 0
+	var start_us := Time.get_ticks_usec()
 	var size := enemies.size()
+	var points: Array[Vector2] = []
+	var radii: Array[float] = []
+	for enemy in enemies:
+		points.append(enemy.global_position)
+		radii.append(LabInfected.RADIUS*enemy.body_scale if enemy.health>0 else 0.0)
+	spatial.rebuild(points,radii)
 	for offset in range(size):
 		var index := posmod(path_cursor+offset,size)
 		var enemy := enemies[index]
 		if enemy.health<=0:
 			continue
-		# Bounded local separation; active enemy cap is eight.
-		var separation := Vector2.ZERO
-		for other in enemies:
-			if other==enemy or other.health<=0:
-				continue
-			var offset := enemy.global_position-other.global_position
-			var distance := offset.length()
-			var clearance := (enemy.body_scale+other.body_scale)*LabInfected.RADIUS+14.0
-			if distance>0.01 and distance<clearance:
-				separation += offset/distance*(1.0-distance/clearance)
-		enemy.separation = separation.limit_length(1.0)
+		enemy.separation = spatial.separation(index)
 		enemy.repath_left -= delta
 		if enemy.repath_left<=0.0 and budget>0:
 			var grid_nav: LabNavigation = heavy_nav if enemy.family=="brute" else nav
@@ -220,6 +228,7 @@ func _advance_enemies(delta: float) -> void:
 			enemy.waypoint = 0
 			enemy.repath_left = float(enemy.behavior["repath"])+float(index%4)*0.04
 			budget -= 1
+			path_queries_tick += 1
 		while enemy.waypoint<enemy.path.size() and enemy.global_position.distance_to(enemy.path[enemy.waypoint])<12.0:
 			enemy.waypoint += 1
 		var destination := enemy.global_position
@@ -232,6 +241,9 @@ func _advance_enemies(delta: float) -> void:
 			break
 	if size>0:
 		path_cursor = posmod(path_cursor+LabHordeRules.PATH_BUDGET,size)
+	separation_checks = spatial.comparisons
+	physics_cost_ms = float(Time.get_ticks_usec()-start_us)/1000.0
+	physics_peak_ms = maxf(physics_peak_ms,physics_cost_ms)
 
 func advance(delta: float) -> void:
 	_clear_corpses(delta)
@@ -270,6 +282,6 @@ func advance(delta: float) -> void:
 			spawn_left = LabHordeRules.spawn_interval(health,wave) if success else 0.35
 		return
 	spawn_left = maxf(0.0,spawn_left-delta)
-	if spawn_left<=0.0 and wave_spawned<wave_total and alive_count()<LabHordeRules.ACTIVE_CAP:
+	if spawn_left<=0.0 and wave_spawned<wave_total and alive_count()<active_limit:
 		if not _plan_spawn():
 			spawn_left = 0.65

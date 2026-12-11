@@ -741,4 +741,85 @@ func _run() -> void:
 			min_nodes = mini(min_nodes,nodes)
 	assert(max_nodes-min_nodes<=20,"room nodes must not grow with transitions")
 	print("PASS five-room campaign, armor, generator activation and repeated room cleanup")
+	# Navigation connectivity must agree with A* even across a sealed barrier.
+	var stress_nav := LabNavigation.new()
+	var stress_blocks: Array[Rect2] = [Rect2(300,0,24,720)]
+	stress_nav.rebuild(Vector2(720,720),stress_blocks)
+	var revision_before := stress_nav.revision
+	stress_nav.rebuild(Vector2(720,720),stress_blocks)
+	assert(stress_nav.revision==revision_before)
+	var spawn_origin := Vector2(120,360)
+	var query_before := stress_nav.route_queries
+	var candidates := stress_nav.spawn_candidates(spawn_origin)
+	assert(not candidates.is_empty() and stress_nav.route_queries==query_before)
+	for candidate in candidates:
+		assert(candidate.x<300.0 and not stress_nav.route(candidate,spawn_origin).is_empty())
+	stress_blocks.clear()
+	stress_nav.rebuild(Vector2(720,720),stress_blocks)
+	assert(stress_nav.revision==revision_before+1)
+	assert(not stress_nav.route(Vector2(120,360),Vector2(600,360)).is_empty())
+	# Validate spatial buckets against an exhaustive reference, including dead actors
+	# and negative coordinates, then exercise all six enemy families in a live swarm.
+	var crowd := HordeSpatial.new()
+	var crowd_points: Array[Vector2] = []
+	var crowd_radii: Array[float] = []
+	for i in range(64):
+		crowd_points.append(Vector2(float(i%8)*40.0-160.0,float(i/8)*40.0-160.0))
+		crowd_radii.append(19.2 if i%3==0 else (0.0 if i%11==0 else 15.0))
+	crowd.rebuild(crowd_points,crowd_radii)
+	var bucket_results: Array[Vector2] = []
+	for i in range(crowd_points.size()):
+		bucket_results.append(crowd.separation(i))
+	var spatial_checks := crowd.comparisons
+	assert(spatial_checks<64*63/2)
+	for i in range(crowd_points.size()):
+		var exact := Vector2.ZERO
+		if crowd_radii[i]>0.0:
+			for j in range(crowd_points.size()):
+				exact += crowd.contribution(i,j)
+		assert(bucket_results[i].distance_to(exact.limit_length(1.0))<0.0001)
+	var swarm: Array[LabInfected] = []
+	var swarm_target := CharacterBody2D.new()
+	swarm_target.position = Vector2(3500,3500)
+	campaign.add_child(swarm_target)
+	var families := ["common","runner","brute","limper","dragger","crawler"]
+	for i in range(LabHordeRules.STRESS_CAP):
+		var actor := LabInfected.new()
+		actor.configure_family(families[i%families.size()])
+		actor.position = swarm_target.position+Vector2.from_angle(TAU*float(i)/float(LabHordeRules.STRESS_CAP))*240.0
+		campaign.add_child(actor)
+		swarm.append(actor)
+	await physics_frame
+	var started_us := Time.get_ticks_usec()
+	var max_step_us := 0
+	for tick in range(90):
+		var step_us := Time.get_ticks_usec()
+		crowd_points = []
+		crowd_radii = []
+		for actor in swarm:
+			crowd_points.append(actor.global_position)
+			crowd_radii.append(LabInfected.RADIUS*actor.body_scale)
+		crowd.rebuild(crowd_points,crowd_radii)
+		for i in range(swarm.size()):
+			var actor := swarm[i]
+			var before_position := actor.position
+			actor.separation = crowd.separation(i)
+			actor.advance(1.0/60.0,swarm_target,swarm_target.position)
+			assert(actor.position.distance_to(before_position)<12.0,"unexpected displacement in crowd")
+		max_step_us = maxi(max_step_us,Time.get_ticks_usec()-step_us)
+		await physics_frame
+	var approached := 0
+	for actor in swarm:
+		if actor.position.distance_to(swarm_target.position)<220.0:
+			approached += 1
+		actor.queue_free()
+	assert(approached>=18)
+	swarm_target.queue_free()
+	await process_frame
+	await process_frame
+	assert(EnemyAtlasCache.bytes<=EnemyAtlasCache.BUDGET_BYTES)
+	print("Horde stress (headless, not Android FPS): 24 actors, 90 ticks, elapsed_us=",Time.get_ticks_usec()-started_us," max_simulation_step_us=",max_step_us," spatial_checks_64=",spatial_checks)
+	print("PASS horde spatial equivalence, cached connectivity and 24-actor simulation")
+	campaign.queue_free()
+	await process_frame
 	quit(0)

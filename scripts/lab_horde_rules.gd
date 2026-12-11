@@ -3,6 +3,7 @@ class_name LabHordeRules
 
 const TOTAL_WAVES := 5
 const ACTIVE_CAP := 8
+const STRESS_CAP := 24
 const CORPSE_CAP := 8
 const PATH_BUDGET := 2
 const INTERMISSION := 6.0

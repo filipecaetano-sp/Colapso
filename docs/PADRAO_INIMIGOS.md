@@ -21,3 +21,8 @@ Obrigatório para qualquer novo inimigo, infectado ou não. Não adicionar inimi
 - Locomoção bípede por alvo do tornozelo, cinemática inversa de dois elos e sola no plano do solo; distância da passada em jogo deriva da distância de suporte renderizada. Manco e arrastador preservam diferenças de fase, apoio e elevação da perna.
 - Rastejante usa IK dos braços no deslocamento e repouso, alvo de mão baixo e apoio alternado; ataques e queda ainda têm poses autorais. A prova matemática dos alvos não certifica toda a malha nem o contato aparente na projeção; revisar GIF e Android.
 - Gate preliminar verifica duas poses distintas por ação nas quatro direções cardeais, 144 imagens, antes de 5616 frames/864 atlas. Prova animada anexada ao CI. Testes Python verificam alcance, apoio, simetria e continuidade de passada; não substituem teste visual.
+
+## 0.0.25 — Hordas e orçamento de execução
+- Snapshot de posições por tick; separação direta para grupos pequenos e hash espacial de 64 px para grupos maiores. Novas criaturas com raio acima de 25 px exigem rever a vizinhança/buckets.
+- Flood cardinal de conectividade antes do spawn (sem corte diagonal de cantos), A* preservado para trajetórias; grade só muda quando geometria muda. Cap normal de 8; teste headless de 24 e equivalência espacial de 64, sem assumir desempenho de celular.
+- Diagnósticos: custo do loop IA e pico, rotas por tick, comparações de vizinhos, hits/misses/evictions do cache; memória estimada de atlas não é VRAM. Física, animações e resolução mantidas. Revisar FPS, picos, bloqueios e temperatura no aparelho antes de elevar cap.

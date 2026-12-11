@@ -27,5 +27,8 @@ func sample(delta: float) -> bool:
 	window_worst = 0.0
 	return true
 
-func caption(transition_ms: int) -> String:
-	return "%.0f FPS  |  pico %.1f ms\nNós %d  |  %.1f MB estáticos\nDraw calls %d\nAtlas inimigos %.1f MiB (%d)\nÚltima troca %d ms" % [fps,worst_ms,node_count,memory_mb,draw_calls,float(EnemyAtlasCache.bytes)/1048576.0,EnemyAtlasCache.order.size(),transition_ms]
+func caption(transition_ms: int, encounter: LabEncounter = null) -> String:
+	var result := "%.0f FPS  |  pico %.1f ms\nNós %d  |  %.1f MB estáticos\nDraw calls %d\nAtlas inimigos %.1f MiB (%d)\nÚltima troca %d ms" % [fps,worst_ms,node_count,memory_mb,draw_calls,float(EnemyAtlasCache.bytes)/1048576.0,EnemyAtlasCache.order.size(),transition_ms]
+	if is_instance_valid(encounter):
+		result += "\nInimigos %d/%d | IA %.2f ms (pico %.2f)\nRotas/tick %d | vizinhos %d\nAtlas H/M/E %d/%d/%d" % [encounter.alive_count(),encounter.active_limit,encounter.physics_cost_ms,encounter.physics_peak_ms,encounter.path_queries_tick,encounter.separation_checks,EnemyAtlasCache.hits,EnemyAtlasCache.misses,EnemyAtlasCache.evictions]
+	return result

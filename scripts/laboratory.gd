@@ -322,10 +322,10 @@ func _build_hud() -> void:
 	diagnostics_label = Label.new()
 	ui.add_child(diagnostics_label)
 	diagnostics_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	diagnostics_label.offset_left = -250
+	diagnostics_label.offset_left = -330
 	diagnostics_label.offset_right = -18
 	diagnostics_label.offset_top = 124
-	diagnostics_label.offset_bottom = 235
+	diagnostics_label.offset_bottom = 310
 	diagnostics_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	diagnostics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	diagnostics_label.hide()
@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 	if not ready_for_test:
 		return
 	if diagnostics.sample(delta) and diagnostics_visible:
-		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms)
+		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms,encounter)
 
 func _write_checkpoint(payload: Dictionary) -> bool:
 	if not checkpoint_enabled:

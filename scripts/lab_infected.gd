@@ -96,6 +96,10 @@ var animation_frame := 0
 var idle_clock := 0.0
 var displayed_atlas := ""
 var attack_heading := Vector2.DOWN
+var drawn_health := -1
+var drawn_windup := false
+var drawn_heading := Vector2.ZERO
+var drawn_alpha := -1.0
 
 static func warm_art() -> void:
 	if not atlas_rows.is_empty():
@@ -151,7 +155,16 @@ func refresh_visual(delta: float) -> void:
 		displayed_atlas = key
 	if art.frame!=animation_frame:
 		art.frame = animation_frame
-	queue_redraw()
+	# Sprite animation remains full-rate. Only redraw procedural shadow, bar
+	# and telegraph when their actual visual inputs change.
+	var warning := windup>0.0 and health>0
+	var opacity := art.modulate.a
+	if drawn_health!=health or drawn_windup!=warning or (warning and drawn_heading!=facing) or not is_equal_approx(drawn_alpha,opacity):
+		drawn_health = health
+		drawn_windup = warning
+		drawn_heading = facing
+		drawn_alpha = opacity
+		queue_redraw()
 
 
 func _ready() -> void:
