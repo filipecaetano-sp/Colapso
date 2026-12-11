@@ -168,6 +168,8 @@ func _run() -> void:
 	assert(lab.operator.upper_frame==2)
 	assert(not lab.operator.muzzle_global().is_equal_approx(shot_muzzle))
 	assert(weapon.last_collider==dummy and dummy.health==72)
+	assert(dummy.hit_flash_left>0.0 and dummy.art.modulate!=Color.WHITE)
+	assert(str(weapon.effects.back()["material"])=="target")
 	assert(not weapon.fire(aim))
 	assert(weapon.request_reload())
 	assert(lab.operator.upper_clip=="reload" and lab.operator.upper_frame==0)
@@ -196,6 +198,7 @@ func _run() -> void:
 	var old_health := dummy.health
 	assert(weapon.fire(aim))
 	assert(weapon.last_collider==cover and dummy.health==old_health)
+	assert(str(weapon.effects.back()["material"])=="stone")
 	cover.queue_free()
 	await physics_frame
 	await physics_frame
@@ -215,4 +218,16 @@ func _run() -> void:
 	assert(weapon.refill_training_supply())
 	assert(weapon.ammo==30 and weapon.reserve==90)
 	print("PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits")
+	assert(RoomProp.impact_material("Medical crate","movable")=="wood")
+	assert(RoomProp.impact_material("Tool cart","movable")=="metal")
+	assert(RoomProp.impact_material("Wall","fixed")=="stone")
+	assert(LabCombat.material_color("metal")!=LabCombat.material_color("wood"))
+	assert(weapon.audio.sounds.has("impact_metal") and weapon.audio.sounds.has("impact_wood") and weapon.audio.sounds.has("impact_stone"))
+	var impulse_probe := RigidBody2D.new()
+	impulse_probe.mass = 2.0
+	assert(LabCombat.impact_impulse(impulse_probe,Vector2.RIGHT).is_equal_approx(Vector2(65,0)))
+	impulse_probe.linear_velocity = Vector2(LabCombat.MAX_IMPACT_SPEED,0)
+	assert(LabCombat.impact_impulse(impulse_probe,Vector2.RIGHT).is_zero_approx())
+	impulse_probe.free()
+	print("PASS material effects, impact audio, target feedback and capped impulse")
 	quit(0)

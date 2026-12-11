@@ -8,6 +8,8 @@ var art: Sprite2D
 var solid: CollisionShape2D
 var hits := 0
 var destroyed := 0
+var hit_flash_left := 0.0
+const HIT_FLASH_SECONDS := 0.12
 
 func _ready() -> void:
 	collision_layer = 8
@@ -28,6 +30,8 @@ func take_hit(amount: int) -> bool:
 		return false
 	health = maxi(0,health-amount)
 	hits += 1
+	hit_flash_left = HIT_FLASH_SECONDS
+	art.modulate = Color(1.0,0.72,0.43)
 	if health==0:
 		destroyed += 1
 		restore_timer = 2.5
@@ -37,6 +41,9 @@ func take_hit(amount: int) -> bool:
 	return true
 
 func advance(delta: float,actor_position: Vector2) -> void:
+	if health>0 and hit_flash_left>0.0:
+		hit_flash_left = maxf(0.0,hit_flash_left-delta)
+		art.modulate = Color.WHITE.lerp(Color(1.0,0.72,0.43),hit_flash_left/HIT_FLASH_SECONDS)
 	if health<=0:
 		restore_timer = maxf(0.0,restore_timer-delta)
 		if restore_timer<=0.0 and global_position.distance_to(actor_position)>55.0:
@@ -47,6 +54,7 @@ func advance(delta: float,actor_position: Vector2) -> void:
 			query.exclude = [get_rid()]
 			if get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
 				health = MAX_HEALTH
+				hit_flash_left = 0.0
 				art.modulate = Color.WHITE
 				solid.set_deferred("disabled",false)
 				queue_redraw()

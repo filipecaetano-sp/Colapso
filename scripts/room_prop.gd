@@ -12,6 +12,15 @@ var moving := false
 var travel := 0.0
 var target := 0.0
 
+# The projected prop stays rotation-locked to preserve baked lighting.
+static func impact_material(label: String, prop_kind: String) -> String:
+	var name_lower := label.to_lower()
+	if prop_kind=="door" or "metal" in name_lower or "cart" in name_lower or "wheelchair" in name_lower or "shelf" in name_lower or "shelves" in name_lower:
+		return "metal"
+	if "crate" in name_lower or "desk" in name_lower or "chair" in name_lower:
+		return "wood"
+	return "stone"
+
 func point(raw: Array) -> Vector2:
 	return Vector2(float(raw[0]),float(raw[1]))
 
@@ -35,6 +44,7 @@ func configure(entry: Dictionary) -> void:
 		fixed.collision_layer = 1
 		fixed.collision_mask = 0
 		body = fixed
+	body.set_meta("impact_material",impact_material(label_text,kind))
 	body.position = anchor
 	add_child(body)
 	var minimum := point(entry["polygon"][0])
@@ -77,7 +87,7 @@ func can_close() -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape_node.shape
 	query.transform = shape_node.global_transform
-	query.collision_mask = 2|4
+	query.collision_mask = 2|4|8
 	query.margin = 3.0
 	return get_world_2d().direct_space_state.intersect_shape(query,1).is_empty()
 

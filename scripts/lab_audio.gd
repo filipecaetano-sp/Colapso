@@ -10,7 +10,7 @@ var cursor := 0
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 911
-	for name in ["shot","reload_out","reload_in","reload_ready","empty","hit"]:
+	for name in ["shot","reload_out","reload_in","reload_ready","empty","hit","impact_metal","impact_wood","impact_stone"]:
 		var duration := 0.18 if name=="shot" else (0.18 if name.begins_with("reload") else 0.09)
 		var count := int(duration*RATE)
 		var data := PackedByteArray()
@@ -32,6 +32,12 @@ func _ready() -> void:
 					value = (noise*0.45+sin(TAU*1100.0*t)*0.23)*exp(-t*95.0)
 				"hit":
 					value = (last*0.65+sin(TAU*210.0*t)*0.28)*exp(-t*48.0)
+				"impact_metal":
+					value = (noise*0.22+sin(TAU*1470.0*t)*0.28+sin(TAU*2140.0*t)*0.16)*exp(-t*45.0)
+				"impact_wood":
+					value = (last*0.52+sin(TAU*160.0*t)*0.19)*exp(-t*57.0)
+				"impact_stone":
+					value = (noise*0.30+last*0.45)*exp(-t*72.0)
 			var sample := clampi(roundi(value*27000.0),-32768,32767)
 			data.encode_s16(i*2,sample)
 		var wave := AudioStreamWAV.new()
