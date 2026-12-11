@@ -124,3 +124,6 @@ Background loading: https://docs.godotengine.org/pt-br/4.x/tutorials/io/backgrou
 
 ### Registro de implementação — 0.0.16
 Fundação do Room Manager e segunda sala de triagem implementadas no código; apenas recepção e triagem publicadas no catálogo. Gate pendente no CI: render independente, teste de transição, APK assinado, instalação e regressões. Checkpoint em disco e múltiplas rotas reais continuam reservados às versões 0.0.18 e 0.0.17, respectivamente.
+
+### Registro de implementação — 0.0.17
+0.0.16 aprovada (CI #259). Terceira sala farmácia e duas alternativas reais no acesso ao corredor da recepção implementadas, com confirmação, cancelamento e recompensa médica única por run. Não são duas portas físicas separadas nesta etapa; escolha de ramal do corredor pela interface. Triagem e farmácia são terminais temporários do protótipo, não do grafo final. Próximo gate: CI 0.0.17; após aprovação, checkpoint persistente (0.0.18).

@@ -3,8 +3,9 @@ class_name LabRoomCatalog
 
 # Only real implemented rooms are published to the runtime catalog.
 const ROOMS := {
-	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage"],"waves":1},
-	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":[],"waves":1}
+	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage","pharmacy"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
+	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":[],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
+	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":[],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"}
 }
 
 static func definition(id: String) -> Dictionary:
@@ -43,3 +44,26 @@ static func read_manifest(id: String) -> Dictionary:
 
 static func next_rooms(id: String) -> Array:
 	return definition(id).get("next",[])
+
+# The current implemented subset is a DAG. Terminal rooms are explicit prototype endpoints.
+static func validate_graph() -> bool:
+	var discovered := {}
+	var active := {}
+	if not _visit("reception",discovered,active):
+		return false
+	return discovered.size()==ROOMS.size()
+
+static func _visit(id: String,discovered: Dictionary,active: Dictionary) -> bool:
+	if active.has(id) or not ROOMS.has(id):
+		return false
+	if discovered.has(id):
+		return true
+	active[id] = true
+	var unique := {}
+	for destination in next_rooms(id):
+		if not destination is String or unique.has(destination) or not _visit(str(destination),discovered,active):
+			return false
+		unique[destination] = true
+	active.erase(id)
+	discovered[id] = true
+	return true

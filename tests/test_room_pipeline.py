@@ -24,3 +24,17 @@ class RoomPipelineTests(unittest.TestCase):
         self.assertLess(render,check)
         self.assertLess(check,test)
         self.assertLess(test,export)
+
+    def test_pharmacy_is_independent_and_checked_before_export(self):
+        source=Path("art/render_pharmacy.py").read_text()
+        for token in ("blender_library","source_cache","production_lock.json","material_profile(","place_model("):
+            self.assertNotIn(token,source)
+        self.assertIn("pharmacy_generated",source)
+        workflow=Path(".github/workflows/android.yml").read_text()
+        render=workflow.index("art/render_pharmacy.py 2>&1")
+        check=workflow.index("tools/check_pharmacy.py",render)
+        gate=workflow.index("PASS two selectable routes",check)
+        export=workflow.index("Export signed APK and validate",gate)
+        self.assertLess(render,check)
+        self.assertLess(check,gate)
+        self.assertLess(gate,export)

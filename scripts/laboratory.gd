@@ -28,9 +28,15 @@ var room_label: Label
 var room_root: Node2D
 var room_manager: LabRoomManager
 var loading_label: Label
-var exit_confirmed := false
+var route_panel: PanelContainer
+var route_options: VBoxContainer
+var route_confirm: Button
+var route_selected := ""
+var route_buttons: Dictionary = {}
+var route_cancel: Button
 
 func _ready() -> void:
+	assert(LabRoomCatalog.validate_graph())
 	var data := LabRoomCatalog.read_manifest("reception")
 	if data.is_empty():
 		push_error("Missing Blender spatial manifest")
@@ -105,6 +111,8 @@ func _create_encounter(life: int) -> void:
 	room_root.add_child(encounter)
 
 func _freeze_for_transition() -> void:
+	route_panel.hide()
+	route_selected = ""
 	sticks.reset()
 	sticks.set_process_input(false)
 	operator.velocity = Vector2.ZERO
@@ -141,14 +149,12 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	camera.reset_physics_interpolation()
 	_create_targets()
 	_create_encounter(life)
-	exit_confirmed = false
 	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
 
 func _resume_after_transition() -> void:
 	sticks.reset()
 	sticks.set_process_input(true)
 	loading_label.visible = false
-	exit_confirmed = false
 
 func _build_hud() -> void:
 	var ui := CanvasLayer.new()
@@ -225,9 +231,10 @@ func _build_hud() -> void:
 	loading_label.add_theme_font_size_override("font_size",20)
 	loading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loading_label.visible = false
+	_build_route_panel(ui)
 
 func _physics_process(delta: float) -> void:
-	if not ready_for_test or room_manager.transitioning:
+	if not ready_for_test or room_manager.transitioning or route_panel.visible:
 		return
 	if encounter_pending:
 		encounter_pending = false
@@ -260,13 +267,14 @@ func _physics_process(delta: float) -> void:
 		reload_pending = false
 	combat.advance(delta,trigger and encounter.state!="lost",aim)
 	encounter.advance(delta)
+	_apply_room_reward()
 	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
 	encounter_button.disabled = encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
 	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
 	match encounter.state:
 		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
 		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
-		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else "PROTÓTIPO CONCLUÍDO — REINICIAR"
+		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else ("PROTÓTIPO CONCLUÍDO  |  VIDA %d" % encounter.health)
 		"idle": encounter_label.text = "VIDA %d  |  Inicie o combate" % encounter.health
 		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
@@ -281,20 +289,15 @@ func _physics_process(delta: float) -> void:
 	if door!=null:
 		var near_exit := door.distance_to_actor(operator.global_position)<145.0
 		var can_exit := near_exit and encounter.state=="won" and has_next
-		if not near_exit:
-			exit_confirmed = false
 		if interaction_pending and near_exit:
 			if can_exit and door.open and not door.moving:
-				if exit_confirmed:
-					room_manager.request_transition(str(LabRoomCatalog.next_rooms(room_manager.run.current_id)[0]))
-				else:
-					exit_confirmed = true
+				_show_route_choice()
 			else:
 				door.toggle_door()
 		door.advance(delta)
 		var caption := "FECHAR" if door.open else "ABRIR"
 		if can_exit and door.open and not door.moving:
-			caption = "CONFIRMAR SAÍDA" if exit_confirmed else "AVANÇAR"
+			caption = "ESCOLHER ROTA"
 		sticks.set_interaction(near_exit,caption)
 	else:
 		sticks.set_interaction(false,"")
@@ -303,11 +306,128 @@ func _physics_process(delta: float) -> void:
 	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
 	camera.position = camera_lead
 
+func _apply_room_reward() -> void:
+	if encounter.state!="won":
+		return
+	encounter.health = room_manager.run.claim_health_reward(encounter.health)
+
+func _build_route_panel(ui: CanvasLayer) -> void:
+	route_panel = PanelContainer.new()
+	ui.add_child(route_panel)
+	route_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	route_panel.offset_left = -240
+	route_panel.offset_right = 240
+	route_panel.offset_top = -170
+	route_panel.offset_bottom = 170
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color(0.025,0.05,0.05,0.98)
+	skin.border_color = Color(0.48,0.66,0.58)
+	skin.set_border_width_all(2)
+	skin.set_corner_radius_all(6)
+	skin.content_margin_left = 18
+	skin.content_margin_right = 18
+	skin.content_margin_top = 16
+	skin.content_margin_bottom = 16
+	route_panel.add_theme_stylebox_override("panel",skin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",10)
+	route_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "CORREDOR — ESCOLHA SEU DESTINO"
+	heading.add_theme_font_size_override("font_size",20)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var note := Label.new()
+	note.text = "Após confirmar, não será possível retornar."
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(note)
+	route_options = VBoxContainer.new()
+	route_options.add_theme_constant_override("separation",8)
+	column.add_child(route_options)
+	route_confirm = Button.new()
+	route_confirm.text = "CONFIRMAR ROTA"
+	route_confirm.custom_minimum_size.y = 50
+	route_confirm.disabled = true
+	route_confirm.pressed.connect(_confirm_route)
+	column.add_child(route_confirm)
+	route_cancel = Button.new()
+	route_cancel.text = "VOLTAR À RECEPÇÃO (CANCELAR)"
+	route_cancel.custom_minimum_size.y = 42
+	route_cancel.pressed.connect(_cancel_route)
+	column.add_child(route_cancel)
+	route_panel.hide()
+
+func _show_route_choice() -> bool:
+	if room_manager.transitioning or route_panel.visible or encounter.state!="won" or door==null or not door.open or door.moving:
+		return false
+	if door.distance_to_actor(operator.global_position)>=145.0:
+		return false
+	var options := LabRoomCatalog.next_rooms(room_manager.run.current_id)
+	if options.is_empty():
+		return false
+	route_selected = ""
+	route_confirm.disabled = true
+	route_confirm.text = "CONFIRMAR ROTA"
+	for child in route_options.get_children():
+		route_options.remove_child(child)
+		child.queue_free()
+	route_buttons.clear()
+	for destination in options:
+		var id := str(destination)
+		if not room_manager.run.can_visit(id):
+			continue
+		var spec := LabRoomCatalog.definition(id)
+		var button := Button.new()
+		button.text = str(spec["title"])+"  |  "+str(spec["risk"])+"\n"+str(spec["description"])
+		button.custom_minimum_size.y = 62
+		button.toggle_mode = true
+		button.pressed.connect(_choose_route.bind(id))
+		route_options.add_child(button)
+		route_buttons[id] = button
+	if route_buttons.is_empty():
+		return false
+	sticks.reset()
+	sticks.set_process_input(false)
+	operator.velocity = Vector2.ZERO
+	switch_pending = false
+	reload_pending = false
+	grenade_pending = false
+	encounter_pending = false
+	interaction_pending = false
+	route_panel.show()
+	return true
+
+func _choose_route(id: String) -> void:
+	if not route_panel.visible or not route_buttons.has(id) or not room_manager.run.can_visit(id):
+		return
+	route_selected = id
+	for key in route_buttons:
+		var button: Button = route_buttons[key]
+		button.set_pressed_no_signal(key==id)
+	route_confirm.text = "AVANÇAR: "+str(LabRoomCatalog.definition(id)["title"])
+	route_confirm.disabled = false
+
+func _confirm_route() -> void:
+	if route_panel.visible and not route_selected.is_empty():
+		room_manager.request_transition(route_selected)
+
+func _cancel_route() -> void:
+	if not route_panel.visible or room_manager.transitioning:
+		return
+	route_panel.hide()
+	route_selected = ""
+	sticks.reset()
+	sticks.set_process_input(true)
+
 func _interact() -> void:
-	if not room_manager.transitioning:
+	if not room_manager.transitioning and not route_panel.visible:
 		interaction_pending = true
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if route_panel.visible:
+		if event is InputEventKey and event.pressed and event.physical_keycode==KEY_ESCAPE:
+			_cancel_route()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
 		_interact()
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:
@@ -320,19 +440,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_grenade()
 
 func _switch_weapon() -> void:
-	if not room_manager.transitioning:
+	if not room_manager.transitioning and not route_panel.visible:
 		switch_pending = true
 
 func _grenade() -> void:
-	if not room_manager.transitioning:
+	if not room_manager.transitioning and not route_panel.visible:
 		grenade_pending = true
 
 func _request_encounter() -> void:
-	if not room_manager.transitioning:
+	if not room_manager.transitioning and not route_panel.visible:
 		encounter_pending = true
 
 func _reload() -> void:
-	if not room_manager.transitioning:
+	if not room_manager.transitioning and not route_panel.visible:
 		reload_pending = true
 
 # Opt-in, one-shot private framebuffer readback for CI only. Normal players

@@ -52,6 +52,14 @@ with zipfile.ZipFile(apk) as z:
     for prop in triage["objects"]:
         filename=Path(prop["path"]).name
         assert any(filename in n and n.endswith(".ctex") for n in names),filename
+    pharmacy_path="art/pharmacy_generated/pharmacy.json"
+    pharmacy=json.loads(z.read("assets/"+pharmacy_path))
+    assert pharmacy==json.loads(Path(pharmacy_path).read_text())
+    assert pharmacy["room_id"]=="pharmacy" and len(pharmacy["objects"])==20
+    assert any("pharmacy.png" in n and n.endswith(".ctex") for n in names)
+    for prop in pharmacy["objects"]:
+        filename=Path(prop["path"]).name
+        assert any(filename in n and n.endswith(".ctex") for n in names),filename
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

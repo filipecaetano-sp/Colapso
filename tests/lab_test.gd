@@ -398,6 +398,8 @@ func _run() -> void:
 	# First real room transition, shared actor and ammunition preservation.
 	var manager: LabRoomManager = lab.room_manager
 	assert(manager.run.current_id=="reception")
+	assert(LabRoomCatalog.validate_graph())
+	assert(LabRoomCatalog.next_rooms("reception")==["triage","pharmacy"])
 	assert(not manager.request_transition("triage"),"active combat cannot be skipped")
 	assert(not manager.request_transition("missing"))
 	lab.encounter.state = "won"
@@ -410,8 +412,23 @@ func _run() -> void:
 	var previous_room: WeakRef = weakref(lab.room_root) as WeakRef
 	assert(previous_room!=null and previous_room.get_ref()==lab.room_root)
 	var old_operator: LabOperator = lab.operator
-	assert(manager.request_transition("triage"))
+	lab.operator.position = lab.door.body.position+Vector2(0,70)
+	lab.operator.reset_physics_interpolation()
+	assert(lab.door.toggle_door())
+	lab.door.advance(0.6)
+	await physics_frame
+	assert(lab._show_route_choice())
+	assert(lab.route_buttons.size()==2 and lab.route_confirm.disabled)
+	lab._choose_route("pharmacy")
+	assert(lab.route_selected=="pharmacy" and not lab.route_confirm.disabled)
+	lab._cancel_route()
+	assert(not lab.route_panel.visible and lab.sticks.is_processing_input())
+	assert(lab._show_route_choice())
+	lab._choose_route("triage")
+	lab._confirm_route()
+	assert(manager.transitioning)
 	assert(not manager.request_transition("triage"))
+	assert(not manager.request_transition("pharmacy"))
 	assert(not lab.sticks.is_processing_input() and lab.loading_label.visible)
 	var deadline: int = Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
 	while manager.transitioning and Time.get_ticks_msec()<deadline:
@@ -435,4 +452,47 @@ func _run() -> void:
 	assert(lab.room_root.is_ancestor_of(lab.encounter.enemies[0]))
 	assert(not manager.request_transition("reception"))
 	print("PASS real room transition, previous room freed, actor and supply preserved, no return")
+	assert(not manager.run.can_visit("pharmacy"))
+	lab.queue_free()
+	await process_frame
+	await process_frame
+	# Independent fresh run chooses the other actual destination through the same UI.
+	var second_lab = scene.instantiate()
+	root.add_child(second_lab)
+	await process_frame
+	second_lab.set_physics_process(false)
+	var second_manager: LabRoomManager = second_lab.room_manager
+	var second_weapon: LabCombat = second_lab.combat
+	second_lab.encounter.state = "won"
+	second_lab.encounter.health = 48
+	second_weapon.ammo = 13
+	second_weapon.reserve = 17
+	var second_snapshot: Dictionary = second_weapon.snapshot_supply()
+	second_lab.operator.position = second_lab.door.body.position+Vector2(0,70)
+	second_lab.operator.reset_physics_interpolation()
+	assert(second_lab.door.toggle_door())
+	second_lab.door.advance(0.6)
+	await physics_frame
+	assert(second_lab._show_route_choice())
+	second_lab._choose_route("pharmacy")
+	second_lab._confirm_route()
+	assert(second_manager.transitioning)
+	var second_deadline: int = Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
+	while second_manager.transitioning and Time.get_ticks_msec()<second_deadline:
+		await process_frame
+	assert(not second_manager.transitioning and second_manager.error_text.is_empty())
+	await process_frame
+	await physics_frame
+	assert(second_manager.run.current_id=="pharmacy" and second_manager.run.visited==["reception","pharmacy"])
+	assert(second_lab.collider_count==20 and second_weapon.snapshot_supply()==second_snapshot)
+	assert(second_lab.encounter.health==48 and not second_manager.run.can_visit("triage"))
+	assert(second_lab.encounter.start(1,false))
+	assert(second_lab.encounter._plan_spawn() and second_lab.encounter._finish_spawn())
+	second_lab.encounter.state = "won"
+	second_lab._apply_room_reward()
+	assert(second_lab.encounter.health==73)
+	second_lab._apply_room_reward()
+	assert(second_lab.encounter.health==73 and second_manager.run.claimed_rewards==["pharmacy"])
+	assert(not second_manager.request_transition("reception"))
+	print("PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward")
 	quit(0)
