@@ -107,7 +107,7 @@ func _ready() -> void:
 	LabInfected.warm_art()
 	_create_encounter(room_manager.run.health)
 	encounter.state = initial_status
-	power_activated = initial_status=="won" and id=="generators"
+	power_activated = initial_status=="won" and bool(LabRoomCatalog.definition(id).get("console_required",false))
 	_build_hud()
 	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
 	ready_for_test = true
@@ -141,9 +141,9 @@ func _create_room(id: String,data: Dictionary) -> void:
 			service_exit = prop
 			if not LabRoomCatalog.next_rooms(id).is_empty():
 				exit_marker = _make_world_marker(prop,"SAÍDA")
-		if prop.label_text=="Generator control console":
+		if prop.label_text in ["Generator control console","Evidence terminal"]:
 			power_console = prop
-			console_marker = _make_world_marker(prop,"PAINEL DE ENERGIA")
+			console_marker = _make_world_marker(prop,"TERMINAL DE EVIDÊNCIAS" if id=="laboratory" else "PAINEL DE ENERGIA")
 		collider_count += 1
 
 func _make_world_marker(prop: RoomProp,caption: String) -> Label:
@@ -374,7 +374,7 @@ func _physics_process(delta: float) -> void:
 	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
 	var needs_power := power_console!=null and not power_activated and encounter.state=="idle"
 	encounter_button.disabled = needs_power or encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
-	encounter_button.text = "ATIVE O PAINEL" if needs_power else "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
+	encounter_button.text = ("RECUPERE DADOS" if room_manager.run.current_id=="laboratory" else "ATIVE O PAINEL") if needs_power else "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
 	match encounter.state:
 		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
 		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
@@ -411,7 +411,7 @@ func _physics_process(delta: float) -> void:
 		var near_console := power_console.distance_to_actor(operator.global_position)<145.0
 		if near_console and interaction_pending:
 			_activate_power()
-		sticks.set_interaction(near_console,"ATIVAR ENERGIA")
+		sticks.set_interaction(near_console,"RECUPERAR DADOS" if room_manager.run.current_id=="laboratory" else "ATIVAR ENERGIA")
 	elif service_exit!=null and has_next:
 		var near_service := service_exit.distance_to_actor(operator.global_position)<145.0
 		if interaction_pending and near_service and encounter.state=="won":
@@ -451,11 +451,13 @@ func _update_objective(has_next: bool,needs_power: bool) -> void:
 	if encounter.state=="lost":
 		text = "MISSÃO INTERROMPIDA"
 	elif needs_power:
-		text = "OBJETIVO: localize o painel de energia"
+		text = "OBJETIVO: localize o terminal de evidências" if room_manager.run.current_id=="laboratory" else "OBJETIVO: localize o painel de energia"
+	elif room_manager.run.current_id=="laboratory" and encounter.state in ["active","rest"]:
+		text = "OBJETIVO: proteja a transferência de dados"
 	elif room_manager.run.current_id=="generators" and encounter.state in ["active","rest"]:
 		text = "OBJETIVO: defenda os geradores"
 	elif encounter.state=="won":
-		text = "OBJETIVO: encontre a saída" if has_next else "ENERGIA RESTABELECIDA"
+		text = "OBJETIVO: encontre a saída" if has_next else ("EVIDÊNCIAS RECUPERADAS" if room_manager.run.current_id=="laboratory" else "SETOR CONCLUÍDO")
 	elif encounter.state=="idle":
 		text = "OBJETIVO: inicie a operação"
 	else:

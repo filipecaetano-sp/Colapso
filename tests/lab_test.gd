@@ -581,6 +581,39 @@ func _run() -> void:
 	assert(second_lab.encounter.health==73 and second_manager.run.claimed_rewards==["pharmacy"])
 	assert(not second_manager.request_transition("reception"))
 	print("PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward")
+	# Pharmacy alternative: ward has its own props and preserves the current run.
+	var ward_before: Dictionary = second_weapon.snapshot_supply()
+	assert(second_manager.request_transition("ward"))
+	var ward_deadline := Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
+	while second_manager.transitioning and Time.get_ticks_msec()<ward_deadline:
+		await process_frame
+	assert(not second_manager.transitioning and second_manager.error_text.is_empty())
+	await physics_frame
+	assert(second_manager.run.current_id=="ward" and second_lab.collider_count==20)
+	assert(second_lab.encounter.health==73 and second_weapon.snapshot_supply()==ward_before)
+	assert(second_lab.encounter.start(1,false))
+	assert(second_lab.encounter._plan_spawn() and second_lab.encounter._finish_spawn())
+	second_lab.encounter.state = "won"
+	second_lab._apply_room_reward()
+	second_lab._apply_room_reward()
+	assert(second_lab.encounter.health==88 and second_manager.run.claimed_rewards.has("ward"))
+	assert(second_manager.request_transition("laboratory"))
+	var evidence_deadline := Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
+	while second_manager.transitioning and Time.get_ticks_msec()<evidence_deadline:
+		await process_frame
+	assert(not second_manager.transitioning and second_manager.error_text.is_empty())
+	await physics_frame
+	assert(second_manager.run.current_id=="laboratory" and second_lab.collider_count==20)
+	assert(second_manager.run.visited==["reception","pharmacy","ward","laboratory"])
+	assert(second_lab.encounter.health==88 and second_weapon.snapshot_supply()==ward_before)
+	assert(second_lab.power_console!=null and not second_lab._begin_current_encounter())
+	second_lab.operator.position = second_lab.power_console.body.position+Vector2(0,90)
+	second_lab.operator.reset_physics_interpolation()
+	await physics_frame
+	assert(second_lab._activate_power() and second_lab.encounter.total_waves==2)
+	assert(not second_lab._activate_power() and not second_manager.request_transition("ward"))
+	assert(second_lab.encounter._plan_spawn() and second_lab.encounter._finish_spawn())
+	print("PASS ward alternative, evidence terminal defense, supply preservation and irreversible route")
 	second_lab.queue_free()
 	await process_frame
 	await process_frame
@@ -696,7 +729,7 @@ func _run() -> void:
 	await process_frame
 	campaign.set_physics_process(false)
 	var campaign_manager: LabRoomManager = campaign.room_manager
-	assert(LabRoomCatalog.validate_graph() and LabRoomCatalog.ROOMS.size()==5)
+	assert(LabRoomCatalog.validate_graph() and LabRoomCatalog.ROOMS.size()==7)
 	for destination in ["triage","security","generators"]:
 		campaign.encounter.state = "won"
 		campaign.encounter.health = 70
@@ -767,7 +800,7 @@ func _run() -> void:
 			max_nodes = maxi(max_nodes,nodes)
 			min_nodes = mini(min_nodes,nodes)
 	assert(max_nodes-min_nodes<=20,"room nodes must not grow with transitions")
-	print("PASS five-room campaign, armor, generator activation and repeated room cleanup")
+	print("PASS seven-room campaign, armor, generator activation and repeated room cleanup")
 	# Navigation connectivity must agree with A* even across a sealed barrier.
 	var stress_nav := LabNavigation.new()
 	var stress_blocks: Array[Rect2] = [Rect2(300,0,24,720)]

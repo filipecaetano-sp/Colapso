@@ -105,6 +105,18 @@ jobs:
         with:
           path: art/generators_generated
           key: colapso-room-generators-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py') }}
+      - name: Restore independent ward room
+        id: ward_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/ward_generated
+          key: colapso-ward-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
+      - name: Restore independent laboratory room
+        id: laboratory_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/laboratory_generated
+          key: colapso-laboratory-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -414,6 +426,48 @@ jobs:
             art/security_generated/security.json
             art/generators_generated/generators.json
           if-no-files-found: error
+      - name: Render original ward independently
+        if: steps.ward_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/ward_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_medical_rooms.py -- ward 2>&1 | tee /tmp/ward-render.log
+          grep -F 'PASS original ward room 20 projected objects' /tmp/ward-render.log
+          /tmp/visual-venv/bin/python tools/pack_medical_room.py ward
+      - name: Validate ward art
+        run: /tmp/visual-venv/bin/python tools/check_medical_room.py ward
+      - name: Cache validated ward art
+        if: steps.ward_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/ward_generated
+          key: colapso-ward-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
+      - name: Render original laboratory independently
+        if: steps.laboratory_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/laboratory_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_medical_rooms.py -- laboratory 2>&1 | tee /tmp/laboratory-render.log
+          grep -F 'PASS original laboratory room 20 projected objects' /tmp/laboratory-render.log
+          /tmp/visual-venv/bin/python tools/pack_medical_room.py laboratory
+      - name: Validate laboratory art
+        run: /tmp/visual-venv/bin/python tools/check_medical_room.py laboratory
+      - name: Cache validated laboratory art
+        if: steps.laboratory_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/laboratory_generated
+          key: colapso-laboratory-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
+      - name: Preserve new medical room previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-medical-rooms
+          path: |
+            build/ward-preview.png
+            build/laboratory-preview.png
+            art/ward_generated/ward.json
+            art/laboratory_generated/laboratory.json
+          if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
           set -euo pipefail
@@ -455,7 +509,8 @@ jobs:
           grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log
           grep -F 'PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward' /tmp/test.log
           grep -F 'PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat' /tmp/test.log
-          grep -F 'PASS five-room campaign, armor, generator activation and repeated room cleanup' /tmp/test.log
+          grep -F 'PASS seven-room campaign, armor, generator activation and repeated room cleanup' /tmp/test.log
+          grep -F 'PASS ward alternative, evidence terminal defense, supply preservation and irreversible route' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
@@ -564,6 +619,8 @@ jobs:
             /tmp/pharmacy-render.log
             /tmp/security-render.log
             /tmp/generators-render.log
+            /tmp/ward-render.log
+            /tmp/laboratory-render.log
             build/security-preview.png
             build/generators-preview.png
             build/pharmacy-preview.png
