@@ -11,6 +11,7 @@ var resident: Dictionary = {}
 var pending: Dictionary = {}
 var wanted: Dictionary = {}
 var failed: Dictionary = {}
+var stall_frames := 0
 var peak_resident := 0
 var load_count := 0
 var release_count := 0
@@ -56,6 +57,9 @@ func update_view(center: Vector2,size: Vector2) -> void:
 	var request_area := visible_area.grow(PREFETCH)
 	var retain_area := visible_area.grow(RETAIN)
 	wanted.clear()
+	for path in failed.keys():
+		if Time.get_ticks_msec()>=int(failed[path]):
+			failed.erase(path)
 	var candidates: Array[Dictionary] = []
 	for entry in entries:
 		var path := str(entry["path"])
@@ -79,10 +83,16 @@ func update_view(center: Vector2,size: Vector2) -> void:
 			if texture!=null and wanted.has(path):
 				_install(entry,texture)
 			elif texture==null:
-				failed[path] = true
+				failed[path] = Time.get_ticks_msec()+1500
 		else:
-			failed[path] = true
-	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return rect(a).get_center().distance_squared_to(center)<rect(b).get_center().distance_squared_to(center))
+			failed[path] = Time.get_ticks_msec()+1500
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var a_visible := visible_area.intersects(rect(a))
+		var b_visible := visible_area.intersects(rect(b))
+		if a_visible!=b_visible:
+			return a_visible
+		return rect(a).get_center().distance_squared_to(center)<rect(b).get_center().distance_squared_to(center)
+	)
 	for entry in candidates:
 		if pending.size()>=MAX_PENDING:
 			break
@@ -90,7 +100,7 @@ func update_view(center: Vector2,size: Vector2) -> void:
 		if ResourceLoader.load_threaded_request(path,"Texture2D",false)==OK:
 			pending[path] = entry
 		else:
-			failed[path] = true
+			failed[path] = Time.get_ticks_msec()+1500
 
 func view_ready(center: Vector2,size: Vector2) -> bool:
 	var area := Rect2(center-size*0.5,size)

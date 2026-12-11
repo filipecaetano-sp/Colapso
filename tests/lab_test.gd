@@ -594,6 +594,8 @@ func _run() -> void:
 	assert(second_lab.chunk_stream!=null and second_lab.chunk_stream.entries.size()==24)
 	assert(second_lab.chunk_stream.resident.size()<24 and second_lab.spawn_portals.size()==10)
 	var stream: LabChunkStream = second_lab.chunk_stream
+	# Manual camera traversal must not compete with the real camera's process callback.
+	second_lab.set_process(false)
 	var initial_loads := stream.load_count
 	var stream_deadline := Time.get_ticks_msec()+10000
 	while not stream.view_ready(Vector2(850,650),Vector2(1280,720)) and Time.get_ticks_msec()<stream_deadline:
@@ -601,6 +603,7 @@ func _run() -> void:
 		await process_frame
 	assert(stream.view_ready(Vector2(850,650),Vector2(1280,720)) and stream.load_count>initial_loads and stream.release_count>0)
 	assert(stream.resident.size()<24)
+	second_lab.set_process(true)
 	assert(LabOperator.tactical_speed(Vector2.UP,Vector2.ZERO,"")>LabOperator.tactical_speed(Vector2.UP,Vector2.UP,""))
 	assert(LabOperator.tactical_speed(Vector2.DOWN,Vector2.UP,"")<LabOperator.tactical_speed(Vector2.RIGHT,Vector2.UP,""))
 	assert(LabOperator.tactical_speed(Vector2.UP,Vector2.UP,"reload")<LabOperator.tactical_speed(Vector2.UP,Vector2.UP,""))

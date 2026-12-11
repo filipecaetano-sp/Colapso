@@ -96,10 +96,10 @@ func _prepare_reachable(origin: Vector2i) -> void:
 
 func reachable_portals(origin: Vector2,portals: Array[Dictionary]) -> PackedVector2Array:
 	var result := PackedVector2Array()
-	var from := nearest(origin)
-	if from.x<0:
+	var origin_cell := nearest(origin)
+	if origin_cell.x<0:
 		return result
-	_prepare_reachable(from)
+	_prepare_reachable(origin_cell)
 	for portal in portals:
 		var raw: Array = portal["point"]
 		var point := Vector2(float(raw[0]),float(raw[1]))

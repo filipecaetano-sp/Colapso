@@ -19,3 +19,5 @@ Direção de 11/12/2026. Preservar branch, saves, APK, 48 direções e sistemas 
 - Fontes acima são candidatos verificados, não assets já importados. A 0.0.29 reutiliza modelos originais já existentes e gera o piso no Blender, sem depender de novos downloads externos. 
 ## Critérios de aprovação
 Aprovar fonte, manifestos, caminhos, integridade de 24 PNGs, entradas fisicamente acessíveis, travessia e liberação de blocos, checkpoints e APK. Revisão visual humana e teste em aparelho real continuam obrigatórios. Não prometer FPS.
+
+Revisão de robustez do primeiro setor: priorização de blocos visíveis, tentativa novamente após falha, guarda de movimento se a próxima região visível não está pronta, contador de espera, teste de travessia isolado do callback da câmera e entrada nordeste deslocada para não colidir com leito. Ainda sujeito a CI e inspeção visual.

@@ -361,6 +361,15 @@ func _physics_process(delta: float) -> void:
 	var visual_aim := aim
 	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
 		visual_aim = operator.facing
+	var stream_blocked := false
+	if is_instance_valid(chunk_stream) and not movement.is_zero_approx():
+		var size := get_viewport().get_visible_rect().size/camera.zoom
+		var center := camera.get_screen_center_position()
+		if not chunk_stream.view_ready(center+movement.normalized()*64.0,size):
+			movement = Vector2.ZERO
+			operator.velocity = Vector2.ZERO
+			chunk_stream.stall_frames += 1
+			stream_blocked = true
 	operator.advance(delta,movement,visual_aim)
 	var pointer := get_viewport().get_mouse_position()
 	var over_button := encounter_button.get_global_rect().has_point(pointer) or diagnostics_button.get_global_rect().has_point(pointer)
@@ -402,7 +411,9 @@ func _physics_process(delta: float) -> void:
 	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits+combat.infected_hits,combat.shots])
 	sticks.set_reload_caption("SEM MUNIÇÃO" if not combat.is_melee() and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
 	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
-	if not room_manager.error_text.is_empty():
+	if stream_blocked:
+		status_label.text = "CARREGANDO SETOR..."
+	elif not room_manager.error_text.is_empty():
 		status_label.text = room_manager.error_text+" — tente novamente"
 	elif not save_notice.is_empty() and (save_notice_until==0 or Time.get_ticks_msec()<save_notice_until):
 		status_label.text = save_notice
@@ -491,6 +502,7 @@ func _process(delta: float) -> void:
 		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms,encounter)
 		if is_instance_valid(chunk_stream):
 			diagnostics_label.text += "\nBlocos %d/%d | fila %d | pico %d" % [chunk_stream.resident.size(),chunk_stream.entries.size(),chunk_stream.pending.size(),chunk_stream.peak_resident]
+			diagnostics_label.text += "\nEspera por bloco: %d ticks" % chunk_stream.stall_frames
 
 func _write_checkpoint(payload: Dictionary) -> bool:
 	if not checkpoint_enabled:
