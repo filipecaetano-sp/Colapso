@@ -40,6 +40,14 @@ static func separated_direction(direction: Vector2, separation: Vector2, kind: S
 	var bias := clampf(separation.dot(lateral),-1.0,1.0)*float(BEHAVIOR[kind]["separation"])
 	return (direction+lateral*bias).normalized()
 
+# Authored strike clips end in extension; play them back into the ready pose.
+# Short impact hold, then a smooth return over the remaining recovery lock.
+static func recovery_phase(remaining: float, duration: float, hold: float) -> float:
+	if hold<=0.0:
+		return 0.0
+	var elapsed := clampf(duration-remaining,0.0,hold)
+	return 1.0-smoothstep(hold*0.22,hold,elapsed)
+
 static func validate_manifest(manifest: Dictionary) -> bool:
 	if BEHAVIOR.size()!=PROFILES.size() or int(manifest.get("schema",0))!=2 or manifest.get("directions",[]).size()!=48:
 		return false

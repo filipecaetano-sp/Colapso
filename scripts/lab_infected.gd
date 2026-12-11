@@ -26,6 +26,9 @@ var locomotion: Dictionary = EnemyProfiles.PROFILES["common"]
 var moving := false
 var behavior: Dictionary = EnemyProfiles.BEHAVIOR["common"]
 var approach_side := 1.0
+var direct_route_left := 0.0
+var routed_to_flank := false
+var route_revision := -1
 var separation := Vector2.ZERO
 var blocked_time := 0.0
 var stuck_replans := 0
@@ -135,9 +138,9 @@ func refresh_visual(delta: float) -> void:
 	elif windup>0.0:
 		animation_clip = "attack"
 		phase = 1.0-windup/attack_windup
-	elif recovery>attack_recovery-0.12:
+	elif recovery>attack_recovery-float(behavior["hold"]):
 		animation_clip = "attack"
-		phase = 1.0
+		phase = EnemyProfiles.recovery_phase(recovery,attack_recovery,float(behavior["hold"]))
 	elif moving:
 		animation_clip = str(locomotion["clip"])
 		phase = gait
@@ -191,6 +194,8 @@ func take_hit(amount: int, direction: Vector2) -> bool:
 	if health<=0 or amount<=0:
 		return false
 	health = maxi(0,health-amount)
+	if windup>0.0:
+		recovery = maxf(recovery,attack_recovery*0.45)
 	windup = 0.0
 	stun = hit_stun
 	knockback = direction.normalized()*stagger_force
@@ -210,7 +215,7 @@ func can_attack(player: CharacterBody2D) -> bool:
 	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()
 
 func pursuit_goal(player: CharacterBody2D) -> Vector2:
-	if approach_side==0.0:
+	if direct_route_left>0.0:
 		return player.global_position
 	return EnemyProfiles.pursuit_goal(family,global_position,player.global_position,player.get_real_velocity(),approach_side)
 
@@ -224,6 +229,7 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 			refresh_visual(delta)
 		return
 	recovery = maxf(0.0,recovery-delta)
+	direct_route_left = maxf(0.0,direct_route_left-delta)
 	var pursuing := false
 	if stun>0.0:
 		stun = maxf(0.0,stun-delta)
@@ -260,15 +266,25 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 		blocked_time += delta
 		if blocked_time>=0.48:
 			repath_left = 0.0
-			approach_side = -approach_side if approach_side!=0.0 else 1.0
+			approach_side = -approach_side
+			direct_route_left = 0.65
 			stuck_replans += 1
 			blocked_time = 0.0
 	else:
 		blocked_time = maxf(0.0,blocked_time-delta*2.0)
 	moving = speed>5.0 if moving else speed>9.0
-	if stun<=0.0 and windup<=0.0 and recovery<=attack_recovery-0.12 and moving:
+	if stun<=0.0 and windup<=0.0 and recovery<=attack_recovery-float(behavior["hold"]) and moving:
 		facing = ActorMotion.turn(facing,actual,delta,float(locomotion["turn"]))
 		gait = ActorMotion.stride_phase(gait,speed,delta,float(locomotion["stride"])*body_scale)
+	refresh_visual(delta)
+
+func freeze_after_defeat(delta: float) -> void:
+	velocity = Vector2.ZERO
+	moving = false
+	windup = 0.0
+	recovery = 0.0
+	stun = 0.0
+	knockback = Vector2.ZERO
 	refresh_visual(delta)
 
 # Only contact shadow and gameplay indicators remain procedural.

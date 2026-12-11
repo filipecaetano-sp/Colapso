@@ -11,6 +11,7 @@ var revision := 0
 var route_queries := 0
 var reachable_origin := Vector2i(-1,-1)
 var reachable := PackedByteArray()
+var flood_runs := 0
 
 func rebuild(size: Vector2, obstacles: Array[Rect2],margin: float = CLEARANCE) -> void:
 	if revision>0 and previous_size==size and previous_obstacles==obstacles and clearance==margin:
@@ -69,9 +70,11 @@ func _cell_index(id: Vector2i) -> int:
 	return id.y*grid.region.size.x+id.x
 
 func _prepare_reachable(origin: Vector2i) -> void:
-	if origin==reachable_origin and not reachable.is_empty():
+	# Every cell in the same connected component has the same reachable set.
+	if not reachable.is_empty() and grid.region.has_point(origin) and reachable[_cell_index(origin)]!=0:
 		return
 	reachable_origin = origin
+	flood_runs += 1
 	reachable.resize(grid.region.size.x*grid.region.size.y)
 	reachable.fill(0)
 	if not grid.region.has_point(origin) or grid.is_point_solid(origin):

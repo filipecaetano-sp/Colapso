@@ -26,3 +26,7 @@ Obrigatório para qualquer novo inimigo, infectado ou não. Não adicionar inimi
 - Snapshot de posições por tick; separação direta para grupos pequenos e hash espacial de 64 px para grupos maiores. Novas criaturas com raio acima de 25 px exigem rever a vizinhança/buckets.
 - Flood cardinal de conectividade antes do spawn (sem corte diagonal de cantos), A* preservado para trajetórias; grade só muda quando geometria muda. Cap normal de 8; teste headless de 24 e equivalência espacial de 64, sem assumir desempenho de celular.
 - Diagnósticos: custo do loop IA e pico, rotas por tick, comparações de vizinhos, hits/misses/evictions do cache; memória estimada de atlas não é VRAM. Física, animações e resolução mantidas. Revisar FPS, picos, bloqueios e temperatura no aparelho antes de elevar cap.
+
+## 0.0.26 — Transições e rotas
+- Retorno suave da pose de ataque usando os quadros existentes, com duração conforme perfil; não é um novo clipe renderizado. Verificar visualmente transição em cada família. Interrupção por impacto impõe recuperação parcial.
+- Flanco indisponível ativa fallback direto temporário; não perde o perfil tático. Rota antiga é invalidada quando grade muda; destino interceptado pede nova rota. Conectividade é reutilizada na mesma componente conexa. Na derrota, movimento e preparação de ataque param.

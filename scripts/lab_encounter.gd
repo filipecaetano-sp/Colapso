@@ -215,18 +215,26 @@ func _advance_enemies(delta: float) -> void:
 			continue
 		enemy.separation = spatial.separation(index)
 		enemy.repath_left -= delta
+		var grid_nav: LabNavigation = heavy_nav if enemy.family=="brute" else nav
+		if enemy.route_revision!=grid_nav.revision:
+			enemy.repath_left = 0.0
+			# Never continue along geometry from a previous grid revision.
+			enemy.path.clear()
+			enemy.waypoint = 0
 		if enemy.repath_left<=0.0 and budget>0:
-			var grid_nav: LabNavigation = heavy_nav if enemy.family=="brute" else nav
 			var goal := enemy.pursuit_goal(player)
 			var target_cell := Vector2i(floori(goal.x/LabNavigation.CELL),floori(goal.y/LabNavigation.CELL))
 			if not grid_nav.grid.region.has_point(target_cell) or grid_nav.grid.is_point_solid(target_cell):
 				goal = player.global_position
 			enemy.path = grid_nav.route(enemy.global_position,goal)
-			if enemy.path.is_empty() and goal!=player.global_position:
-				# Retry the exact target on the next budgeted slot.
-				enemy.approach_side = 0.0
+			enemy.route_revision = grid_nav.revision
+			enemy.routed_to_flank = not goal.is_equal_approx(player.global_position)
 			enemy.waypoint = 0
 			enemy.repath_left = float(enemy.behavior["repath"])+float(index%4)*0.04
+			if enemy.path.is_empty() and enemy.routed_to_flank:
+				# A disconnected projection is temporary, not a permanent loss of tactics.
+				enemy.direct_route_left = 0.85
+				enemy.repath_left = 0.0
 			budget -= 1
 			path_queries_tick += 1
 		while enemy.waypoint<enemy.path.size() and enemy.global_position.distance_to(enemy.path[enemy.waypoint])<12.0:
@@ -235,7 +243,12 @@ func _advance_enemies(delta: float) -> void:
 		if enemy.waypoint<enemy.path.size():
 			destination = enemy.path[enemy.waypoint]
 		elif not enemy.path.is_empty():
-			destination = player.global_position
+			if enemy.routed_to_flank:
+				# After interception, request a new route instead of cutting through walls.
+				enemy.direct_route_left = maxf(enemy.direct_route_left,0.65)
+				enemy.repath_left = 0.0
+			else:
+				destination = player.global_position
 		enemy.advance(delta,player,destination)
 		if state!="active":
 			break
@@ -253,11 +266,13 @@ func advance(delta: float) -> void:
 			_begin_wave()
 		return
 	if state!="active":
+		physics_cost_ms = 0.0
+		path_queries_tick = 0
+		separation_checks = 0
 		if state=="lost":
 			for enemy in enemies:
-				enemy.velocity = Vector2.ZERO
 				if enemy.health>0:
-					enemy.refresh_visual(delta)
+					enemy.freeze_after_defeat(delta)
 		return
 	refresh_left -= delta
 	if refresh_left<=0.0:

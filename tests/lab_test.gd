@@ -334,6 +334,32 @@ func _run() -> void:
 	dodge_enemy.free()
 	dodge_player.free()
 	print("PASS individual enemy tactics, flank convergence, bounded steering and dodgeable attacks")
+	for family in EnemyProfiles.PROFILES:
+		var lock := float(EnemyProfiles.BEHAVIOR[family]["hold"])
+		assert(is_equal_approx(EnemyProfiles.recovery_phase(1.0,1.0,lock),1.0))
+		assert(EnemyProfiles.recovery_phase(1.0-lock*0.65,1.0,lock)<0.8)
+		assert(is_zero_approx(EnemyProfiles.recovery_phase(1.0-lock,1.0,lock)))
+	var recovery_probe := LabInfected.new()
+	recovery_probe.configure_family("runner")
+	recovery_probe.position = Vector2(2400,2400)
+	lab.add_child(recovery_probe)
+	recovery_probe.recovery = recovery_probe.attack_recovery
+	recovery_probe.refresh_visual(0.0)
+	assert(recovery_probe.animation_clip=="attack" and recovery_probe.animation_frame==5)
+	recovery_probe.recovery -= float(recovery_probe.behavior["hold"])*0.8
+	recovery_probe.refresh_visual(0.0)
+	assert(recovery_probe.animation_clip=="attack" and recovery_probe.animation_frame<3)
+	recovery_probe.direct_route_left = 0.5
+	recovery_probe.approach_side = -1.0
+	assert(recovery_probe.pursuit_goal(lab.operator)==lab.operator.global_position)
+	recovery_probe.direct_route_left = 0.0
+	assert(recovery_probe.approach_side==-1.0)
+	recovery_probe.windup = recovery_probe.attack_windup
+	recovery_probe.moving = true
+	recovery_probe.freeze_after_defeat(0.01)
+	assert(recovery_probe.animation_clip=="idle" and not recovery_probe.moving and recovery_probe.windup==0.0)
+	recovery_probe.free()
+	print("PASS attack return, temporary tactical fallback and defeat freeze")
 	print("PASS on-demand enemy atlas cache, shared texture and memory limits")
 	await physics_frame
 	assert(enemy.shape_node.disabled)
@@ -752,6 +778,11 @@ func _run() -> void:
 	var query_before := stress_nav.route_queries
 	var candidates := stress_nav.spawn_candidates(spawn_origin)
 	assert(not candidates.is_empty() and stress_nav.route_queries==query_before)
+	var floods_before := stress_nav.flood_runs
+	stress_nav.spawn_candidates(Vector2(144,360))
+	assert(stress_nav.flood_runs==floods_before)
+	stress_nav.spawn_candidates(Vector2(600,360))
+	assert(stress_nav.flood_runs==floods_before+1)
 	for candidate in candidates:
 		assert(candidate.x<300.0 and not stress_nav.route(candidate,spawn_origin).is_empty())
 	stress_blocks.clear()
