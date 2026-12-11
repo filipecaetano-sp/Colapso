@@ -121,3 +121,6 @@ Background loading: https://docs.godotengine.org/pt-br/4.x/tutorials/io/backgrou
 
 ## 9. Registro de decisão
 11/12/2026, revisão 3: Filipe reduziu o escopo para um jogo menor, completo e expansível, com um capítulo de dez salas. A antiga meta de seis capítulos e 260 salas fica revogada; não é backlog de lançamento nem compromisso futuro. Permanecem salas independentes, múltiplas saídas quando viáveis, progressão irreversível, arte 2.5D e arquitetura modular. A base 0.0.15 foi aprovada pelo CI #257. Próximo trabalho: 0.0.16, fundação do Room Manager e primeira transição funcional de recepção para triagem. Grafo, nomes, duração, objetivos, recompensas e versões posteriores são propostas técnicas ajustáveis. Este commit altera somente documentação; nenhum sistema atual foi removido ou APK novo gerado.
+
+### Registro de implementação — 0.0.16
+Fundação do Room Manager e segunda sala de triagem implementadas no código; apenas recepção e triagem publicadas no catálogo. Gate pendente no CI: render independente, teste de transição, APK assinado, instalação e regressões. Checkpoint em disco e múltiplas rotas reais continuam reservados às versões 0.0.18 e 0.0.17, respectivamente.

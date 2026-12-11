@@ -80,6 +80,12 @@ jobs:
         with:
           path: art/infected_generated
           key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
+      - name: Restore independent triage room
+        id: triage_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/triage_generated
+          key: colapso-triage-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_triage.py','tools/pack_triage.py','tools/check_triage.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -198,7 +204,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -227,7 +233,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -289,6 +295,32 @@ jobs:
             build/infected-preview.png
             art/infected_generated/infected_memory_report.json
           if-no-files-found: error
+      - name: Render distinct triage room independently
+        if: steps.triage_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/triage_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_triage.py 2>&1 | tee /tmp/triage-render.log
+          grep -F 'PASS original triage room 20 projected objects' /tmp/triage-render.log
+          /tmp/visual-venv/bin/python tools/pack_triage.py
+      - name: Validate triage art and spawn clearance
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/check_triage.py
+      - name: Cache validated triage art
+        if: steps.triage_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/triage_generated
+          key: colapso-triage-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_triage.py','tools/pack_triage.py','tools/check_triage.py') }}
+      - name: Preserve triage preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-triage-preview
+          path: |
+            build/triage-preview.png
+            art/triage_generated/triage.json
+          if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
           set -euo pipefail
@@ -324,6 +356,7 @@ jobs:
           grep -F 'PASS infected atlas sharing, direction lookup and action animation' /tmp/test.log
           grep -F 'PASS horde profiles, safe spawn, adaptive pacing, wave progression, rewards and restart' /tmp/test.log
           grep -F 'PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset' /tmp/test.log
+          grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |
@@ -427,6 +460,8 @@ jobs:
             /tmp/cycles-preflight.log
             /tmp/blender.log
             /tmp/infected-render.log
+            /tmp/triage-render.log
+            build/triage-preview.png
             /tmp/infected-smoke.log
             /tmp/early-import.log
             /tmp/script-check.log

@@ -68,6 +68,23 @@ func _reset_inventory() -> void:
 func _save_active() -> void:
 	inventory[weapon_id] = {"ammo":ammo,"reserve":reserve}
 
+func snapshot_supply() -> Dictionary:
+	_save_active()
+	return {"weapon_id":weapon_id,"inventory":inventory.duplicate(true),"grenades":grenade_count}
+
+func clear_room_effects() -> void:
+	# Consumables already spent remain spent; no old-room blast can fire in the new room.
+	grenades.clear()
+	explosions.clear()
+	effects.clear()
+	last_collider = null
+	reload_left = 0.0
+	reload_cue = 0
+	flash_left = 0.0
+	if operator!=null:
+		operator.advance_action(10.0)
+	queue_redraw()
+
 func switch_weapon(id: String) -> bool:
 	if id==weapon_id or not LabArsenal.PROFILES.has(id):
 		return false

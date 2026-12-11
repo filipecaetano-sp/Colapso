@@ -44,6 +44,14 @@ with zipfile.ZipFile(apk) as z:
         for clip,path in direction["clips"].items():
             filename=Path(path).name
             assert any(filename in n and n.endswith(".ctex") for n in names),(clip,filename)
+    triage_path="art/triage_generated/triage.json"
+    triage=json.loads(z.read("assets/"+triage_path))
+    assert triage==json.loads(Path(triage_path).read_text())
+    assert triage["room_id"]=="triage" and len(triage["objects"])==20
+    assert any("triage.png" in n and n.endswith(".ctex") for n in names)
+    for prop in triage["objects"]:
+        filename=Path(prop["path"]).name
+        assert any(filename in n and n.endswith(".ctex") for n in names),filename
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

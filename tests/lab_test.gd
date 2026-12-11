@@ -395,4 +395,37 @@ func _run() -> void:
 	assert(weapon.weapon_id=="rifle" and weapon.grenade_count==3 and weapon.ammo==30)
 	assert(weapon.audio.sounds.has("pistol") and weapon.audio.sounds.has("shotgun") and weapon.audio.sounds.has("grenade"))
 	print("PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset")
+	# First real room transition, shared actor and ammunition preservation.
+	var manager: LabRoomManager = lab.room_manager
+	assert(manager.run.current_id=="reception")
+	assert(not manager.request_transition("triage"),"active combat cannot be skipped")
+	assert(not manager.request_transition("missing"))
+	lab.encounter.state = "won"
+	lab.encounter.health = 57
+	assert(weapon.switch_weapon("pistol"))
+	weapon.ammo = 7
+	weapon.reserve = 19
+	weapon.grenade_count = 1
+	var snapshot := weapon.snapshot_supply()
+	var previous_room := weakref(lab.room_root)
+	var old_operator: LabOperator = lab.operator
+	assert(manager.request_transition("triage"))
+	assert(not manager.request_transition("triage"))
+	var deadline := Time.get_ticks_msec()+25000
+	while manager.transitioning and Time.get_ticks_msec()<deadline:
+		await process_frame
+	assert(not manager.transitioning and manager.error_text.is_empty())
+	await process_frame
+	await physics_frame
+	assert(manager.run.current_id=="triage" and manager.run.visited==["reception","triage"])
+	assert(previous_room.get_ref()==null and lab.room_root.name=="Room_triage")
+	assert(lab.operator==old_operator and lab.combat==weapon)
+	assert(lab.encounter.health==57 and weapon.snapshot_supply()==snapshot)
+	assert(lab.collider_count==20 and lab.door==null)
+	assert(weapon.grenades.is_empty() and weapon.explosions.is_empty())
+	assert(not manager.request_transition("reception"))
+	assert(lab.encounter.start(1,false))
+	assert(lab.encounter.health==57 and weapon.snapshot_supply()==snapshot)
+	assert(not manager.request_transition("reception"))
+	print("PASS real room transition, previous room freed, actor and supply preserved, no return")
 	quit(0)

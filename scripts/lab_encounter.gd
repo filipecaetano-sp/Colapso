@@ -56,7 +56,7 @@ func _begin_wave() -> void:
 	state = "active"
 	rebuild()
 
-func start(waves: int = LabHordeRules.TOTAL_WAVES) -> bool:
+func start(waves: int = LabHordeRules.TOTAL_WAVES,reset_supply: bool = true) -> bool:
 	if state=="active" or state=="rest":
 		return false
 	_clear_marker()
@@ -65,13 +65,14 @@ func start(waves: int = LabHordeRules.TOTAL_WAVES) -> bool:
 		enemy.collision_mask = 0
 		enemy.queue_free()
 	enemies.clear()
-	health = MAX_HEALTH
+	if reset_supply:
+		health = MAX_HEALTH
+		lab.combat.reset_encounter_supply()
 	kills = 0
 	wave = 0
 	peak_alive = 0
 	path_cursor = 0
 	total_waves = clampi(waves,1,LabHordeRules.TOTAL_WAVES)
-	lab.combat.reset_encounter_supply()
 	_begin_wave()
 	return true
 
@@ -132,7 +133,7 @@ func _plan_spawn() -> bool:
 	for i in range(33):
 		ring.add_point(Vector2.from_angle(TAU*float(i)/32.0)*24.0)
 	marker.add_child(ring)
-	lab.add_child(marker)
+	lab.room_root.add_child(marker)
 	return true
 
 func _finish_spawn() -> bool:
@@ -150,7 +151,7 @@ func _finish_spawn() -> bool:
 	enemy.repath_left = 0.03*float(wave_spawned%8)
 	enemy.attack_landed.connect(_damage)
 	enemy.defeated.connect(_on_enemy_defeated)
-	lab.add_child(enemy)
+	lab.room_root.add_child(enemy)
 	enemy.reset_physics_interpolation()
 	enemies.append(enemy)
 	wave_spawned += 1

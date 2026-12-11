@@ -24,41 +24,28 @@ var encounter: LabEncounter
 var encounter_pending := false
 var encounter_button: Button
 var encounter_label: Label
+var room_label: Label
+var room_root: Node2D
+var room_manager: LabRoomManager
+var loading_label: Label
+var exit_confirmed := false
 
 func _ready() -> void:
-	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/generated/reception.json"))
-	if not document is Dictionary:
+	var data := LabRoomCatalog.read_manifest("reception")
+	if data.is_empty():
 		push_error("Missing Blender spatial manifest")
 		get_tree().quit(2)
 		return
-	var data: Dictionary = document
-	assert(int(data["schema"])==3)
 	y_sort_enabled = true
-	world_size = Vector2(float(data["size"][0]),float(data["size"][1]))
-	var backdrop := Sprite2D.new()
-	backdrop.texture = load("res://art/generated/reception.png") as Texture2D
-	assert(backdrop.texture != null)
-	backdrop.centered = false
-	backdrop.z_index = -10
-	add_child(backdrop)
-	for entry in data["objects"]:
-		var prop := Prop.new()
-		prop.name = str(entry["id"])
-		add_child(prop)
-		prop.configure(entry)
-		props.append(prop)
-		if prop.kind=="door":
-			door = prop
-		collider_count += 1
+	room_manager = LabRoomManager.new()
+	room_manager.lab = self
+	add_child(room_manager)
+	_create_room("reception",data)
 	operator = Operator.new()
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
 	operator.configure(data["operator"])
 	add_child(operator)
-	for offset in [Vector2(0,-230),Vector2(-180,-45)]:
-		var dummy := LabTarget.new()
-		dummy.position = operator.position+offset
-		add_child(dummy)
-		targets.append(dummy)
+	_create_targets()
 	combat = LabCombat.new()
 	combat.operator = operator
 	add_child(combat)
@@ -75,14 +62,91 @@ func _ready() -> void:
 	camera.reset_smoothing()
 	operator.reset_physics_interpolation()
 	LabInfected.warm_art()
-	encounter = LabEncounter.new()
-	encounter.lab = self
-	add_child(encounter)
+	_create_encounter(100)
 	_build_hud()
 	ready_for_test = true
 	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; layered room and interaction")
 	if OS.has_feature("android") and OS.is_debug_build() and FileAccess.file_exists("user://colapso-ci-capture.request"):
 		_capture_ci_frame(str(data.get("visual_revision","missing")))
+
+func _create_room(id: String,data: Dictionary) -> void:
+	world_size = Vector2(float(data["size"][0]),float(data["size"][1]))
+	room_root = Node2D.new()
+	room_root.name = "Room_"+id
+	room_root.y_sort_enabled = true
+	add_child(room_root)
+	var backdrop := Sprite2D.new()
+	backdrop.texture = load(str(LabRoomCatalog.definition(id)["backdrop"])) as Texture2D
+	assert(backdrop.texture!=null)
+	backdrop.centered = false
+	backdrop.z_index = -10
+	room_root.add_child(backdrop)
+	for entry in data["objects"]:
+		var prop := Prop.new()
+		prop.name = str(entry["id"])
+		room_root.add_child(prop)
+		prop.configure(entry)
+		props.append(prop)
+		if prop.kind=="door":
+			door = prop
+		collider_count += 1
+
+func _create_targets() -> void:
+	for offset in [Vector2(0,-230),Vector2(-180,-45)]:
+		var dummy := LabTarget.new()
+		dummy.position = operator.position+offset
+		room_root.add_child(dummy)
+		targets.append(dummy)
+
+func _create_encounter(life: int) -> void:
+	encounter = LabEncounter.new()
+	encounter.lab = self
+	encounter.health = life
+	room_root.add_child(encounter)
+
+func _freeze_for_transition() -> void:
+	sticks.reset()
+	operator.velocity = Vector2.ZERO
+	interaction_pending = false
+	reload_pending = false
+	switch_pending = false
+	grenade_pending = false
+	encounter_pending = false
+	loading_label.visible = true
+	loading_label.text = "CARREGANDO PRÓXIMO AMBIENTE..."
+
+func _replace_room(id: String,data: Dictionary,life: int) -> void:
+	combat.clear_room_effects()
+	var old := room_root
+	# Remove the whole room at once: bodies, targets, enemies, navigation,
+	# warning markers, texture-owning sprites and their signals.
+	props.clear()
+	targets.clear()
+	door = null
+	encounter = null
+	collider_count = 0
+	remove_child(old)
+	old.queue_free()
+	_create_room(id,data)
+	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
+	operator.velocity = Vector2.ZERO
+	operator.update_animation(0.0,Vector2.ZERO,Vector2.UP)
+	operator.reset_physics_interpolation()
+	camera_lead = Vector2.ZERO
+	camera.position = Vector2.ZERO
+	camera.limit_right = int(world_size.x)
+	camera.limit_bottom = int(world_size.y)
+	camera.reset_smoothing()
+	camera.reset_physics_interpolation()
+	_create_targets()
+	_create_encounter(life)
+	exit_confirmed = false
+	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
+
+func _resume_after_transition() -> void:
+	sticks.reset()
+	loading_label.visible = false
+	exit_confirmed = false
 
 func _build_hud() -> void:
 	var ui := CanvasLayer.new()
@@ -116,12 +180,12 @@ func _build_hud() -> void:
 	title.add_theme_font_size_override("font_size",20)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
-	var subtitle := Label.new()
-	subtitle.text = "LAB %s  •  arsenal e sobrevivência" % str(ProjectSettings.get_setting("application/config/version"))
-	subtitle.add_theme_font_size_override("font_size",14)
-	subtitle.modulate = Color(0.68,0.77,0.74)
-	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(subtitle)
+	room_label = Label.new()
+	room_label.text = "RECEPÇÃO  •  "+str(ProjectSettings.get_setting("application/config/version"))
+	room_label.add_theme_font_size_override("font_size",14)
+	room_label.modulate = Color(0.68,0.77,0.74)
+	room_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(room_label)
 	ammo_label = Label.new()
 	ammo_label.text = "FUZIL  30 / 090"
 	ammo_label.add_theme_font_size_override("font_size",19)
@@ -147,13 +211,29 @@ func _build_hud() -> void:
 	encounter_button.text = "INICIAR HORDAS"
 	encounter_button.focus_mode = Control.FOCUS_NONE
 	encounter_button.pressed.connect(_request_encounter)
+	loading_label = Label.new()
+	ui.add_child(loading_label)
+	loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	loading_label.offset_left = -220
+	loading_label.offset_right = 220
+	loading_label.offset_top = -30
+	loading_label.offset_bottom = 30
+	loading_label.add_theme_font_size_override("font_size",20)
+	loading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_label.visible = false
 
 func _physics_process(delta: float) -> void:
-	if not ready_for_test:
+	if not ready_for_test or room_manager.transitioning:
 		return
 	if encounter_pending:
 		encounter_pending = false
-		encounter.start()
+		if encounter.state=="lost" or (encounter.state=="won" and LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()):
+			get_tree().reload_current_scene.call_deferred()
+			return
+		elif encounter.state=="idle":
+			encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
 	var movement := sticks.movement
 	var aim := sticks.aim
 	if not OS.has_feature("mobile"):
@@ -173,17 +253,19 @@ func _physics_process(delta: float) -> void:
 			combat.throw_grenade(aim if aim.length_squared()>0.25 else operator.facing)
 		grenade_pending = false
 	if reload_pending:
-		if encounter.state!="lost" and (encounter.state in ["active","rest"] or not combat.refill_training_supply()):
+		if encounter.state!="lost":
 			combat.request_reload()
 		reload_pending = false
 	combat.advance(delta,trigger and encounter.state!="lost",aim)
 	encounter.advance(delta)
-	encounter_button.disabled = encounter.state in ["active","rest"]
-	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR HORDAS" if encounter.state=="idle" else "REINICIAR TESTE"))
+	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
+	encounter_button.disabled = encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
+	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
 	match encounter.state:
 		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
 		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
-		"won": encounter_label.text = "VITÓRIA  |  %d abatidos" % encounter.kills
+		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else "PROTÓTIPO CONCLUÍDO — REINICIAR"
+		"idle": encounter_label.text = "VIDA %d  |  Inicie o combate" % encounter.health
 		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
 	for dummy in targets:
@@ -192,18 +274,36 @@ func _physics_process(delta: float) -> void:
 	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits+combat.infected_hits,combat.shots])
 	sticks.set_reload_caption("SEM MUNIÇÃO" if encounter.state in ["active","rest"] and not combat.is_melee() and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
 	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
+	if not room_manager.error_text.is_empty():
+		status_label.text = room_manager.error_text+" — tente novamente"
 	if door!=null:
-		if interaction_pending and door.distance_to_actor(operator.global_position)<145.0:
-			door.toggle_door()
-		interaction_pending = false
+		var near_exit := door.distance_to_actor(operator.global_position)<145.0
+		var can_exit := near_exit and encounter.state=="won" and has_next
+		if not near_exit:
+			exit_confirmed = false
+		if interaction_pending and near_exit:
+			if can_exit and door.open and not door.moving:
+				if exit_confirmed:
+					room_manager.request_transition(str(LabRoomCatalog.next_rooms(room_manager.run.current_id)[0]))
+				else:
+					exit_confirmed = true
+			else:
+				door.toggle_door()
 		door.advance(delta)
-		sticks.set_interaction(door.distance_to_actor(operator.global_position)<145.0, "FECHAR" if door.open else "ABRIR")
+		var caption := "FECHAR" if door.open else "ABRIR"
+		if can_exit and door.open and not door.moving:
+			caption = "CONFIRMAR SAÍDA" if exit_confirmed else "AVANÇAR"
+		sticks.set_interaction(near_exit,caption)
+	else:
+		sticks.set_interaction(false,"")
+	interaction_pending = false
 	var desired_lead := (movement.limit_length()*24.0+aim.limit_length()*28.0).limit_length(42.0)
 	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
 	camera.position = camera_lead
 
 func _interact() -> void:
-	interaction_pending = true
+	if not room_manager.transitioning:
+		interaction_pending = true
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_E:
@@ -218,16 +318,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_grenade()
 
 func _switch_weapon() -> void:
-	switch_pending = true
+	if not room_manager.transitioning:
+		switch_pending = true
 
 func _grenade() -> void:
-	grenade_pending = true
+	if not room_manager.transitioning:
+		grenade_pending = true
 
 func _request_encounter() -> void:
-	encounter_pending = true
+	if not room_manager.transitioning:
+		encounter_pending = true
 
 func _reload() -> void:
-	reload_pending = true
+	if not room_manager.transitioning:
+		reload_pending = true
 
 # Opt-in, one-shot private framebuffer readback for CI only. Normal players
 # incur no readback cost, no automatic screenshots and no new permissions.

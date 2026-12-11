@@ -10,3 +10,5 @@ art/source_cache/*
 !art/source_cache/.gdignore
 
 art/infected_generated/
+
+art/triage_generated/
