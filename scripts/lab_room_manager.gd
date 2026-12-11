@@ -36,9 +36,16 @@ func _load_destination(destination: String) -> void:
 	if data.is_empty():
 		_fail("Ambiente indisponível")
 		return
-	var paths: Array[String] = [str(LabRoomCatalog.definition(destination)["backdrop"])]
+	var paths: Array[String] = []
+	if data.has("chunks"):
+		var spawn := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
+		paths = LabChunkStream.initial_paths(data["chunks"],spawn,lab.get_viewport().get_visible_rect().size)
+	else:
+		paths.append(str(LabRoomCatalog.definition(destination)["backdrop"]))
 	for obj in data["objects"]:
-		paths.append(str(obj["path"]))
+		var path := str(obj["path"])
+		if not paths.has(path):
+			paths.append(path)
 	# Keep references until RoomProp obtains them from the shared ResourceLoader cache.
 	# Do not request unchosen room resources or run two room simulations.
 	for path in paths:

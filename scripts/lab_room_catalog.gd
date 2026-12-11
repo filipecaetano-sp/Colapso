@@ -8,7 +8,7 @@ const ROOMS := {
 	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":["generators","ward"],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"},
 	"security":{"chapter":"quarantine","title":"SEGURANÇA","manifest":"res://art/security_generated/security.json","backdrop":"res://art/security_generated/security.png","schema":1,"next":["generators","laboratory"],"waves":2,"health_reward":0,"armor_reward":60,"description":"Duas ondas; colete e suprimentos","risk":"ALTO"},
 	"generators":{"chapter":"quarantine","title":"GERADORES","manifest":"res://art/generators_generated/generators.json","backdrop":"res://art/generators_generated/generators.png","schema":1,"next":["laboratory"],"waves":2,"health_reward":0,"description":"Ative o painel e defenda a energia","risk":"ALTO","console_required":true},
-	"ward":{"chapter":"quarantine","title":"ENFERMARIA","manifest":"res://art/ward_generated/ward.json","backdrop":"res://art/ward_generated/ward.png","schema":1,"next":["laboratory"],"waves":1,"health_reward":15,"description":"Investigue os leitos e obtenha suprimentos","risk":"MODERADO"},
+	"ward":{"chapter":"quarantine","title":"ENFERMARIA","manifest":"res://art/ward_large_generated/ward.json","backdrop":"res://art/ward_generated/ward.png","schema":1,"next":["laboratory"],"waves":1,"health_reward":15,"description":"Investigue os leitos e obtenha suprimentos","risk":"MODERADO"},
 	"laboratory":{"chapter":"quarantine","title":"LABORATÓRIO","manifest":"res://art/laboratory_generated/laboratory.json","backdrop":"res://art/laboratory_generated/laboratory.png","schema":1,"next":[],"waves":2,"health_reward":0,"description":"Recupere as evidências e sobreviva à defesa","risk":"ALTO","console_required":true}
 }
 
@@ -35,15 +35,24 @@ static func read_manifest(id: String) -> Dictionary:
 	if float(data["size"][0])<=0.0 or float(data["size"][1])<=0.0:
 		return {}
 	var paths := {}
+	var ids := {}
+	var streamed := data.has("chunks")
 	for obj in data["objects"]:
 		if not obj is Dictionary:
 			return {}
 		for key in ["id","name","kind","path","polygon","anchor","crop_origin"]:
 			if not obj.has(key):
 				return {}
-		if paths.has(str(obj["path"])):
+		if ids.has(str(obj["id"])) or (not streamed and paths.has(str(obj["path"]))):
 			return {}
+		ids[str(obj["id"])] = true
 		paths[str(obj["path"])] = true
+	if streamed:
+		if not data["chunks"] is Array or data["chunks"].is_empty() or not data.get("portals",[]) is Array:
+			return {}
+		for chunk in data["chunks"]:
+			if not chunk is Dictionary or not chunk.has("path") or not chunk.get("rect",[]) is Array or chunk["rect"].size()!=4:
+				return {}
 	return data
 
 static func next_rooms(id: String) -> Array:

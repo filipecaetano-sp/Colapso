@@ -589,10 +589,31 @@ func _run() -> void:
 		await process_frame
 	assert(not second_manager.transitioning and second_manager.error_text.is_empty())
 	await physics_frame
-	assert(second_manager.run.current_id=="ward" and second_lab.collider_count==20)
+	assert(second_manager.run.current_id=="ward" and second_lab.collider_count>=60)
+	assert(second_lab.world_size==Vector2(4800,3120))
+	assert(second_lab.chunk_stream!=null and second_lab.chunk_stream.entries.size()==24)
+	assert(second_lab.chunk_stream.resident.size()<24 and second_lab.spawn_portals.size()==10)
+	var stream: LabChunkStream = second_lab.chunk_stream
+	var initial_loads := stream.load_count
+	var stream_deadline := Time.get_ticks_msec()+10000
+	while not stream.view_ready(Vector2(850,650),Vector2(1280,720)) and Time.get_ticks_msec()<stream_deadline:
+		stream.update_view(Vector2(850,650),Vector2(1280,720))
+		await process_frame
+	assert(stream.view_ready(Vector2(850,650),Vector2(1280,720)) and stream.load_count>initial_loads and stream.release_count>0)
+	assert(stream.resident.size()<24)
+	assert(LabOperator.tactical_speed(Vector2.UP,Vector2.ZERO,"")>LabOperator.tactical_speed(Vector2.UP,Vector2.UP,""))
+	assert(LabOperator.tactical_speed(Vector2.DOWN,Vector2.UP,"")<LabOperator.tactical_speed(Vector2.RIGHT,Vector2.UP,""))
+	assert(LabOperator.tactical_speed(Vector2.UP,Vector2.UP,"reload")<LabOperator.tactical_speed(Vector2.UP,Vector2.UP,""))
+	print("PASS large ward chunk streaming, eviction and tactical movement")
 	assert(second_lab.encounter.health==73 and second_weapon.snapshot_supply()==ward_before)
 	assert(second_lab.encounter.start(1,false))
-	assert(second_lab.encounter._plan_spawn() and second_lab.encounter._finish_spawn())
+	assert(second_lab.encounter._plan_spawn() and second_lab.encounter.pending_from_portal)
+	assert(second_lab.encounter._finish_spawn())
+	var emerging: LabInfected = second_lab.encounter.enemies.back()
+	assert(emerging.emerge_left>0.0 and emerging.art.modulate.a<0.1)
+	emerging.advance(LabInfected.EMERGE_DURATION,second_lab.operator,second_lab.operator.position)
+	assert(emerging.emerge_left==0.0 and is_equal_approx(emerging.art.modulate.a,1.0))
+	print("PASS physical entrance spawn and attack lock during emergence")
 	second_lab.encounter.state = "won"
 	second_lab._apply_room_reward()
 	second_lab._apply_room_reward()

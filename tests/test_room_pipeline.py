@@ -55,8 +55,8 @@ class RoomPipelineTests(unittest.TestCase):
         for token in ("blender_library","source_cache","production_lock.json","material_profile(","place_model("):
             self.assertNotIn(token,source)
         workflow=Path(".github/workflows/android.yml").read_text()
-        self.assertLess(workflow.index("art/render_campaign_rooms.py --"),workflow.index("PASS five-room campaign"))
-        self.assertLess(workflow.index("PASS five-room campaign"),workflow.index("Export signed APK and validate"))
+        self.assertLess(workflow.index("art/render_campaign_rooms.py --"),workflow.index("PASS seven-room campaign"))
+        self.assertLess(workflow.index("PASS seven-room campaign"),workflow.index("Export signed APK and validate"))
         self.assertIn("security_cache.outputs.cache-hit",workflow)
         self.assertIn("generators_cache.outputs.cache-hit",workflow)
         self.assertLess(workflow.index("campaign_room_cases.py"),workflow.index("Install pinned Blender"))

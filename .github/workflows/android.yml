@@ -117,6 +117,14 @@ jobs:
         with:
           path: art/laboratory_generated
           key: colapso-laboratory-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
+      - name: Restore large ward native chunk cache
+        id: ward_large_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            art/ward_large_generated
+            build/ward-large-preview.png
+          key: colapso-ward-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_ward_floor.py','art/large_ward_layout.json','tools/expand_ward.py','tools/check_large_ward.py','art/render_medical_rooms.py','tools/pack_medical_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -240,7 +248,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -269,7 +277,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -458,12 +466,32 @@ jobs:
         with:
           path: art/laboratory_generated
           key: colapso-laboratory-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_medical_rooms.py','tools/pack_medical_room.py','tools/check_medical_room.py') }}
+      - name: Bake and partition large ward
+        if: steps.ward_large_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/ward_large_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_large_ward_floor.py 2>&1 | tee /tmp/ward-large-render.log
+          /tmp/visual-venv/bin/python tools/expand_ward.py
+          rm -f build/ward-large-floor.png
+      - name: Validate large ward native chunks
+        run: /tmp/visual-venv/bin/python tools/check_large_ward.py
+      - name: Cache validated large ward
+        if: steps.ward_large_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            art/ward_large_generated
+            build/ward-large-preview.png
+          key: colapso-ward-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_ward_floor.py','art/large_ward_layout.json','tools/expand_ward.py','tools/check_large_ward.py','art/render_medical_rooms.py','tools/pack_medical_room.py') }}
       - name: Preserve new medical room previews
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-medical-rooms
           path: |
             build/ward-preview.png
+            build/ward-large-preview.png
+            art/ward_large_generated/ward.json
             build/laboratory-preview.png
             art/ward_generated/ward.json
             art/laboratory_generated/laboratory.json
@@ -511,6 +539,8 @@ jobs:
           grep -F 'PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat' /tmp/test.log
           grep -F 'PASS seven-room campaign, armor, generator activation and repeated room cleanup' /tmp/test.log
           grep -F 'PASS ward alternative, evidence terminal defense, supply preservation and irreversible route' /tmp/test.log
+          grep -F 'PASS large ward chunk streaming, eviction and tactical movement' /tmp/test.log
+          grep -F 'PASS physical entrance spawn and attack lock during emergence' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
@@ -620,6 +650,7 @@ jobs:
             /tmp/security-render.log
             /tmp/generators-render.log
             /tmp/ward-render.log
+            /tmp/ward-large-render.log
             /tmp/laboratory-render.log
             build/security-preview.png
             build/generators-preview.png

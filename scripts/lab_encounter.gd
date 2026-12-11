@@ -22,6 +22,8 @@ var rest_left := 0.0
 var path_cursor := 0
 var pending_point := Vector2.ZERO
 var pending_family := ""
+var pending_from_portal := false
+var last_portal := Vector2(-1,-1)
 var warning_left := 0.0
 var marker: Node2D
 var peak_alive := 0
@@ -49,6 +51,7 @@ func rebuild() -> void:
 
 func _clear_marker() -> void:
 	pending_family = ""
+	pending_from_portal = false
 	warning_left = 0.0
 	if is_instance_valid(marker):
 		marker.queue_free()
@@ -117,7 +120,9 @@ func _plan_spawn() -> bool:
 	var best := -INF
 	var viewport: Rect2 = lab.get_viewport().get_visible_rect()
 	var canvas: Transform2D = lab.get_viewport().get_canvas_transform()
-	for point in grid_nav.spawn_candidates(origin):
+	var physical := not lab.spawn_portals.is_empty()
+	var candidates: PackedVector2Array = grid_nav.reachable_portals(origin,lab.spawn_portals) if physical else grid_nav.spawn_candidates(origin)
+	for point in candidates:
 		if not _position_clear(point,family):
 			continue
 		var separation := 240.0
@@ -128,6 +133,8 @@ func _plan_spawn() -> bool:
 			continue
 		var offscreen := not viewport.grow(30.0).has_point(canvas*point)
 		var score := origin.distance_to(point)+separation*0.8+(450.0 if offscreen else 0.0)
+		if physical:
+			score = -absf(origin.distance_to(point)-420.0)+separation*0.5+(220.0 if offscreen else 0.0)-(180.0 if point==last_portal else 0.0)
 		if score>best:
 			best = score
 			candidate = point
@@ -135,13 +142,14 @@ func _plan_spawn() -> bool:
 		return false
 	pending_point = candidate
 	pending_family = family
+	pending_from_portal = physical
 	warning_left = LabHordeRules.SPAWN_WARNING
 	marker = Node2D.new()
 	marker.position = candidate
 	marker.z_index = 3
 	var ring := Line2D.new()
 	ring.width = 3.0
-	ring.default_color = Color(0.96,0.55,0.21,0.85)
+	ring.default_color = Color(0.66,0.43,0.17,0.48) if physical else Color(0.96,0.55,0.21,0.85)
 	for i in range(33):
 		ring.add_point(Vector2.from_angle(TAU*float(i)/32.0)*24.0)
 	marker.add_child(ring)
@@ -151,6 +159,7 @@ func _plan_spawn() -> bool:
 func _finish_spawn() -> bool:
 	var family := pending_family
 	var point := pending_point
+	var from_portal := pending_from_portal
 	_clear_marker()
 	if family.is_empty() or alive_count()>=active_limit or not _position_clear(point,family):
 		return false
@@ -159,6 +168,9 @@ func _finish_spawn() -> bool:
 		return false
 	var enemy := LabInfected.new()
 	enemy.configure_family(family)
+	if from_portal:
+		enemy.emerge_left = LabInfected.EMERGE_DURATION
+		last_portal = point
 	enemy.approach_side = -1.0 if (wave_spawned+wave)%2==0 else 1.0
 	enemy.position = point
 	enemy.repath_left = 0.03*float(wave_spawned%8)

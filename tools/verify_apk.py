@@ -69,6 +69,13 @@ with zipfile.ZipFile(apk) as z:
         for prop in entry["objects"]:
             filename=Path(prop["path"]).name
             assert any(filename in n and n.endswith(".ctex") for n in names),filename
+    large_path="art/ward_large_generated/ward.json"
+    large=json.loads(z.read("assets/"+large_path))
+    assert large==json.loads(Path(large_path).read_text())
+    assert large["size"]==[4800,3120] and len(large["chunks"])==24 and len(large["portals"])==10
+    for chunk in large["chunks"]:
+        filename=Path(chunk["path"]).name
+        assert any(filename in n and n.endswith(".ctex") for n in names),filename
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

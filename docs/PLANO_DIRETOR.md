@@ -1,5 +1,7 @@
 # COLAPSO — Plano diretor oficial: Protocolo Zero
-**Revisão 3 | 11/12/2026 | Escopo reduzido e aprovado por Filipe**
+**Revisão 4 | 11/12/2026 | Direção de mapas extensos solicitada por Filipe**
+
+A alteração mais recente substitui a escala de arenas compactas, não a campanha de dez ambientes nem o progresso já existente. A expansão de novos ambientes fica suspensa durante a migração de escala, streaming e direção artística militar realista. Ver `docs/MAPAS_EXTENSOS.md` para prioridades e critérios. As referências históricas da revisão 3 abaixo permanecem válidas onde compatíveis.
 Base: 0.0.15, commit 05dea5a3563b75663b4f69e21b551172665307b6, CI #257 concluído com sucesso. Este documento substitui integralmente o escopo da revisão 2: o lançamento 1.0 será um jogo completo e compacto, com exatamente um capítulo e dez ambientes únicos. A antiga meta de seis capítulos e 260 salas foi cancelada, não adiada como obrigação. Expansões somente mediante nova decisão após a aprovação do jogo base. Também substitui as prioridades de mapa contínuo, cópia de estrutura SAS4 e ordem anterior de expansão. O histórico técnico continua válido. Nenhuma reinicialização do projeto.
 
 ## 1. Visão e decisões

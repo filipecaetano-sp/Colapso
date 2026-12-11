@@ -37,6 +37,8 @@ var encounter_button: Button
 var encounter_label: Label
 var room_label: Label
 var room_root: Node2D
+var chunk_stream: LabChunkStream
+var spawn_portals: Array[Dictionary] = []
 var room_manager: LabRoomManager
 var loading_label: Label
 var route_panel: PanelContainer
@@ -123,12 +125,20 @@ func _create_room(id: String,data: Dictionary) -> void:
 	room_root.name = "Room_"+id
 	room_root.y_sort_enabled = true
 	add_child(room_root)
-	var backdrop := Sprite2D.new()
-	backdrop.texture = load(str(LabRoomCatalog.definition(id)["backdrop"])) as Texture2D
-	assert(backdrop.texture!=null)
-	backdrop.centered = false
-	backdrop.z_index = -10
-	room_root.add_child(backdrop)
+	spawn_portals.assign(data.get("portals",[]))
+	if data.has("chunks"):
+		chunk_stream = LabChunkStream.new()
+		chunk_stream.z_index = -10
+		room_root.add_child(chunk_stream)
+		var arrival := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
+		chunk_stream.configure(data["chunks"],arrival,get_viewport().get_visible_rect().size)
+	else:
+		var backdrop := Sprite2D.new()
+		backdrop.texture = load(str(LabRoomCatalog.definition(id)["backdrop"])) as Texture2D
+		assert(backdrop.texture!=null)
+		backdrop.centered = false
+		backdrop.z_index = -10
+		room_root.add_child(backdrop)
 	for entry in data["objects"]:
 		var prop := Prop.new()
 		prop.name = str(entry["id"])
@@ -197,6 +207,8 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	# warning markers, texture-owning sprites and their signals.
 	props.clear()
 	targets.clear()
+	chunk_stream = null
+	spawn_portals.clear()
 	door = null
 	service_exit = null
 	power_console = null
@@ -471,8 +483,14 @@ func _toggle_diagnostics() -> void:
 func _process(delta: float) -> void:
 	if not ready_for_test:
 		return
+	LabChunkStream.drain_orphans()
+	if is_instance_valid(chunk_stream) and not room_manager.transitioning:
+		var size := get_viewport().get_visible_rect().size/camera.zoom
+		chunk_stream.update_view(camera.get_screen_center_position(),size)
 	if diagnostics.sample(delta) and diagnostics_visible:
 		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms,encounter)
+		if is_instance_valid(chunk_stream):
+			diagnostics_label.text += "\nBlocos %d/%d | fila %d | pico %d" % [chunk_stream.resident.size(),chunk_stream.entries.size(),chunk_stream.pending.size(),chunk_stream.peak_resident]
 
 func _write_checkpoint(payload: Dictionary) -> bool:
 	if not checkpoint_enabled:

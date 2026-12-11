@@ -98,6 +98,8 @@ var animation_clip := "idle"
 var animation_frame := 0
 var idle_clock := 0.0
 var displayed_atlas := ""
+const EMERGE_DURATION := 0.72
+var emerge_left := 0.0
 var attack_heading := Vector2.DOWN
 var drawn_health := -1
 var drawn_windup := false
@@ -132,6 +134,11 @@ func refresh_visual(delta: float) -> void:
 		phase = clampf((CORPSE_DURATION-corpse_time)/FALL_DURATION,0.0,1.0)
 		art.visible = corpse_time>0.0
 		art.modulate.a = clampf(corpse_time/0.65,0.0,1.0)
+	elif emerge_left>0.0:
+		var progress := 1.0-emerge_left/EMERGE_DURATION
+		animation_clip = "idle"
+		art.position.y = 26.0*(1.0-progress)
+		art.modulate.a = smoothstep(0.0,0.65,progress)
 	elif stun>0.0:
 		animation_clip = "hit"
 		phase = 1.0-stun/hit_stun
@@ -194,6 +201,10 @@ func take_hit(amount: int, direction: Vector2) -> bool:
 	if health<=0 or amount<=0:
 		return false
 	health = maxi(0,health-amount)
+	if emerge_left>0.0:
+		emerge_left = 0.0
+		art.position.y = 0.0
+		art.modulate.a = 1.0
 	if windup>0.0:
 		recovery = maxf(recovery,attack_recovery*0.45)
 	windup = 0.0
@@ -227,6 +238,15 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 		if corpse_time>0.0:
 			corpse_time = maxf(0.0,corpse_time-delta)
 			refresh_visual(delta)
+		return
+	if emerge_left>0.0:
+		emerge_left = maxf(0.0,emerge_left-delta)
+		velocity = Vector2.ZERO
+		moving = false
+		if emerge_left<=0.0:
+			art.position.y = 0.0
+			art.modulate.a = 1.0
+		refresh_visual(delta)
 		return
 	recovery = maxf(0.0,recovery-delta)
 	direct_route_left = maxf(0.0,direct_route_left-delta)
@@ -279,6 +299,9 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 	refresh_visual(delta)
 
 func freeze_after_defeat(delta: float) -> void:
+	emerge_left = 0.0
+	art.position.y = 0.0
+	art.modulate.a = 1.0
 	velocity = Vector2.ZERO
 	moving = false
 	windup = 0.0

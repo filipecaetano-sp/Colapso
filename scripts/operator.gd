@@ -134,10 +134,23 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 	set_layer(lower,"lower",gait_index,lower_clip,leg_frame)
 	_refresh_upper()
 
+# Military locomotion: sprint only when not tracking a target, controlled
+# lateral and backward steps, slower movement while firing or reloading.
+static func tactical_speed(movement: Vector2,aim: Vector2,action: String) -> float:
+	var strength := movement.limit_length().length()
+	var cap := lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,strength))
+	if aim.length_squared()>0.000625:
+		var alignment := movement.normalized().dot(aim.normalized())
+		cap = lerpf(118.0,148.0,alignment+1.0) if alignment<0.0 else lerpf(148.0,178.0,alignment)
+	if action=="reload":
+		cap = minf(cap,132.0)
+	elif action=="fire":
+		cap = minf(cap,150.0)
+	return cap*strength
+
 func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var input := movement.limit_length()
-	var input_strength: float = input.length()
-	var speed: float = lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,input_strength))*input_strength
+	var speed := tactical_speed(input,aim,action_clip)
 	var desired := input.normalized()*speed
 	# Faster braking on a deliberate reversal; regular acceleration remains analog.
 	velocity = ActorMotion.approach(velocity,desired,delta,ACCELERATION,DECELERATION,TURN_ACCELERATION)

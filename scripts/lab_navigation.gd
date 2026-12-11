@@ -94,6 +94,20 @@ func _prepare_reachable(origin: Vector2i) -> void:
 				reachable[index] = 1
 				queue.append(neighbor)
 
+func reachable_portals(origin: Vector2,portals: Array[Dictionary]) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	var from := nearest(origin)
+	if from.x<0:
+		return result
+	_prepare_reachable(from)
+	for portal in portals:
+		var raw: Array = portal["point"]
+		var point := Vector2(float(raw[0]),float(raw[1]))
+		var cell := Vector2i(floori(point.x/CELL),floori(point.y/CELL))
+		if grid.region.has_point(cell) and not grid.is_point_solid(cell) and reachable[_cell_index(cell)]!=0:
+			result.append(point)
+	return result
+
 func spawn_candidates(origin: Vector2) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	var origin_cell := nearest(origin)

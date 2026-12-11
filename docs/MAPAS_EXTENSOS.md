@@ -1,0 +1,21 @@
+# COLAPSO — Operação mapas extensos, realismo e desempenho
+Direção de 11/12/2026. Preservar branch, saves, APK, 48 direções e sistemas validados. Não trocar engine nem retornar a assets antigos. Campanha continua com um capítulo e dez áreas autorais, agora macrofases conectadas irreversivelmente, com subáreas internas navegáveis.
+## 0.0.29 — Primeiro setor migrado (candidato)
+- Enfermaria 4800×3120, 9 vezes a área de 1600×1040; 24 blocos de 800×780 nativos; piso contínuo renderizado offline, biblioteca original de leitos, carrinhos, armários e paredes, novas divisões e corredores.
+- Carregamento assíncrono de texturas de fundo por proximidade de câmera, duas requisições simultâneas, prefetch 300px, retenção 460px, liberação de sprites distantes. Entrada carrega somente blocos próximos; props e colisões ainda persistentes, não simular que todo o streaming de mundo está pronto.
+- Dez entradas fixas (esgoto e dutos de piso) visíveis e testadas quanto a rota e colisão; infectados emergem por deslocamento/alpha durante 0,72s antes de atacar. Sem render novo de escalada nesta etapa. Demais salas preservam spawn anterior até migração. Cap de oito preservado.
+- Movimento militar inicial: sprint sem mira, marcha visando alvo, lateral e recuo mais lentos, recarga e disparo limitam velocidade. Arte existente, nova captura/rig tático fica para etapa seguinte.
+- Corrigida verificação de CI da 0.0.28 que procurava texto antigo de cinco salas; Blender instalado também se caches dos novos ambientes estiverem ausentes.
+## Próximas fases
+1. Gate visual e Android; medir 60 FPS alvo (16,67ms), p95/p99, memória de textura real, tempo de frame em deslocamento; se faltar bloco, priorizar visível e impedir avanço para região indisponível sem teleporte. Render apenas área visível com prefetch/histerese.
+2. Streaming de props estáticos por setor, colisões locais com margem segura, estado de objetos móveis e inimigos preservado; LOD de simulação, navegação hierárquica por portais e orçamento de queries; evitar flood global em mapas maiores; teste de caminhada contínua, travessia, recuo e memória.
+3. Direção de arte adulta: geometria industrial e hospitalar plausível, texturas PBR com sujeira, desgaste, metal, iluminação motivada, paleta cinza/oliva, sinais industriais; sem aspecto cartoon. Criar catálogo de materiais e assets licenciados. Cada asset com origem, licença, hash, escala e prova de render. Nenhum download durante jogo.
+4. Operador: rig militar, postura de prontidão, rifle, passo pesado, giro, mira independente, marcha lateral e recuo, parada e transição de ação; revisar captura por 48 direções, âncora, apoio, muzzle e hitbox. Infectados: postura irregular, peso, manqueira e rastejo próprios; animações de entrada por duto e esgoto, sem teleporte; manter seis famílias até decisão explícita diferente.
+5. Migrar recepção, triagem, farmácia, segurança, geradores e laboratório sobre arquitetura aprovada; depois isolamento, antecâmara e boss. Não produzir todos antes de testar uma macrofase.
+## Pesquisa verificada
+- Godot 4.6 ResourceLoader: https://docs.godotengine.org/en/4.6/classes/class_resourceloader.html ; carregar em background e consultar status antes de get; SceneTree somente na thread principal: https://docs.godotengine.org/en/4.6/tutorials/performance/thread_safe_apis.html
+- Poly Haven CC0: https://polyhaven.com/a/concrete_floor_worn_001 (concreto usado), https://polyhaven.com/a/metal_grate_rusty (grade metálica). ambientCG CC0: https://ambientcg.com/view?id=Concrete033 (concreto bunker), https://ambientcg.com/view?id=Tiles142 (cerâmica envelhecida).
+- Adobe Mixamo: https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html — animações e personagens humanoides para uso comercial royalty-free mediante Adobe ID; confirmar termos de redistribuição, não commitar fontes brutas sem licença. Priorizar captura/retarget de marcha com rifle e reações.
+- Fontes acima são candidatos verificados, não assets já importados. A 0.0.29 reutiliza modelos originais já existentes e gera o piso no Blender, sem depender de novos downloads externos. 
+## Critérios de aprovação
+Aprovar fonte, manifestos, caminhos, integridade de 24 PNGs, entradas fisicamente acessíveis, travessia e liberação de blocos, checkpoints e APK. Revisão visual humana e teste em aparelho real continuam obrigatórios. Não prometer FPS.
