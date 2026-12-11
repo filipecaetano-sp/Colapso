@@ -7,10 +7,11 @@ var run := LabRunState.new()
 var transitioning := false
 var error_text := ""
 var request_serial := 0
+var draining_path := ""
 const LOAD_TIMEOUT_MS := 20000
 
 func request_transition(destination: String) -> bool:
-	if transitioning or not run.can_visit(destination):
+	if transitioning or not draining_path.is_empty() or not run.can_visit(destination):
 		return false
 	if lab.encounter.state!="won" or lab.encounter.health<=0:
 		return false
@@ -32,19 +33,25 @@ func _load_destination(destination: String) -> void:
 		paths.append(str(obj["path"]))
 	# Keep references until RoomProp obtains them from the shared ResourceLoader cache.
 	# Do not request unchosen room resources or run two room simulations.
-	var retained: Array[Texture2D] = []
 	for path in paths:
 		if not ResourceLoader.exists(path,"Texture2D"):
 			_fail("Recurso ausente")
+			return
+	var retained: Array[Texture2D] = []
+	var start: int = Time.get_ticks_msec()
+	for path in paths:
+		if Time.get_ticks_msec()-start>LOAD_TIMEOUT_MS:
+			_fail("Tempo de carregamento excedido")
 			return
 		var error := ResourceLoader.load_threaded_request(path,"Texture2D")
 		if error!=OK:
 			_fail("Falha ao iniciar carregamento")
 			return
-		var start := Time.get_ticks_msec()
 		while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			if Time.get_ticks_msec()-start>LOAD_TIMEOUT_MS:
-				_fail("Tempo de carregamento excedido")
+				draining_path = path
+				_fail("Carregamento excedido; aguarde recuperação")
+				_drain_request.call_deferred(path)
 				return
 			await get_tree().process_frame
 		if ResourceLoader.load_threaded_get_status(path)!=ResourceLoader.THREAD_LOAD_LOADED:
@@ -68,6 +75,17 @@ func _load_destination(destination: String) -> void:
 	lab._resume_after_transition()
 	transition_finished.emit(true)
 	print("PASS room transition ",destination)
+
+# ResourceLoader has no public cancellation API. Drain late completion without
+# blocking the main thread, then allow retry from the unchanged old room.
+func _drain_request(path: String) -> void:
+	while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_LOADED:
+		var discarded: Resource = ResourceLoader.load_threaded_get(path)
+		discarded = null
+	draining_path = ""
+	error_text = "Carregamento excedido"
 
 func _fail(reason: String) -> void:
 	error_text = reason

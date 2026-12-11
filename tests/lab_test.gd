@@ -407,11 +407,13 @@ func _run() -> void:
 	weapon.reserve = 19
 	weapon.grenade_count = 1
 	var snapshot := weapon.snapshot_supply()
-	var previous_room := weakref(lab.room_root)
+	var previous_room: WeakRef = weakref(lab.room_root) as WeakRef
+	assert(previous_room!=null and previous_room.get_ref()==lab.room_root)
 	var old_operator: LabOperator = lab.operator
 	assert(manager.request_transition("triage"))
 	assert(not manager.request_transition("triage"))
-	var deadline := Time.get_ticks_msec()+25000
+	assert(not lab.sticks.is_processing_input() and lab.loading_label.visible)
+	var deadline: int = Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
 	while manager.transitioning and Time.get_ticks_msec()<deadline:
 		await process_frame
 	assert(not manager.transitioning and manager.error_text.is_empty())
@@ -422,10 +424,15 @@ func _run() -> void:
 	assert(lab.operator==old_operator and lab.combat==weapon)
 	assert(lab.encounter.health==57 and weapon.snapshot_supply()==snapshot)
 	assert(lab.collider_count==20 and lab.door==null)
+	assert(lab.sticks.is_processing_input() and not lab.loading_label.visible)
+	assert(lab.camera.limit_right==int(lab.world_size.x) and lab.camera.limit_bottom==int(lab.world_size.y))
 	assert(weapon.grenades.is_empty() and weapon.explosions.is_empty())
 	assert(not manager.request_transition("reception"))
 	assert(lab.encounter.start(1,false))
 	assert(lab.encounter.health==57 and weapon.snapshot_supply()==snapshot)
+	assert(lab.encounter._plan_spawn(),"triage must provide a reachable spawn")
+	assert(lab.encounter._finish_spawn() and lab.encounter.alive_count()==1)
+	assert(lab.room_root.is_ancestor_of(lab.encounter.enemies[0]))
 	assert(not manager.request_transition("reception"))
 	print("PASS real room transition, previous room freed, actor and supply preserved, no return")
 	quit(0)

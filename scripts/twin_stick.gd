@@ -160,8 +160,11 @@ func _draw() -> void:
 		draw_rect(r,Color(0.65,0.79,0.72,0.85),false,2.0)
 		var font := ThemeDB.fallback_font
 		var caption := interaction_text if OS.has_feature("mobile") else "E  "+interaction_text
-		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
-		draw_string(font,r.position+Vector2((r.size.x-width)*0.5,36),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color(0.92,0.95,0.90))
+		var caption_size := 19
+		while caption_size>12 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size).x>r.size.x-16.0:
+			caption_size -= 1
+		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size).x
+		draw_string(font,r.position+Vector2((r.size.x-width)*0.5,36),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size,Color(0.92,0.95,0.90))
 	if not OS.has_feature("mobile") and left_id<0 and right_id<0:
 		return
 	var radius := stick_radius()

@@ -106,6 +106,7 @@ func _create_encounter(life: int) -> void:
 
 func _freeze_for_transition() -> void:
 	sticks.reset()
+	sticks.set_process_input(false)
 	operator.velocity = Vector2.ZERO
 	interaction_pending = false
 	reload_pending = false
@@ -145,6 +146,7 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 
 func _resume_after_transition() -> void:
 	sticks.reset()
+	sticks.set_process_input(true)
 	loading_label.visible = false
 	exit_confirmed = false
 
@@ -272,7 +274,7 @@ func _physics_process(delta: float) -> void:
 		dummy.advance(delta,operator.global_position)
 	ammo_label.text = combat.weapon_caption()+"  "+combat.ammo_caption()
 	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits+combat.infected_hits,combat.shots])
-	sticks.set_reload_caption("SEM MUNIÇÃO" if encounter.state in ["active","rest"] and not combat.is_melee() and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
+	sticks.set_reload_caption("SEM MUNIÇÃO" if not combat.is_melee() and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
 	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
 	if not room_manager.error_text.is_empty():
 		status_label.text = room_manager.error_text+" — tente novamente"
