@@ -375,7 +375,7 @@ jobs:
           grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
           godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
-          timeout 90 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
+          timeout 150 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
           grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
@@ -390,6 +390,7 @@ jobs:
           grep -F 'PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset' /tmp/test.log
           grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log
           grep -F 'PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward' /tmp/test.log
+          grep -F 'PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |

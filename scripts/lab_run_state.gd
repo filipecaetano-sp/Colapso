@@ -1,7 +1,7 @@
 extends RefCounted
 class_name LabRunState
 
-# In-memory run state. Persistent checkpoint storage is a later milestone.
+# Serializable run state; world nodes and transient combat effects stay local.
 var chapter_id := "quarantine"
 var current_id := "reception"
 var visited: Array[String] = ["reception"]
@@ -28,3 +28,25 @@ func claim_health_reward(life: int) -> int:
 		return life
 	claimed_rewards.append(current_id)
 	return mini(100,life+int(LabRoomCatalog.definition(current_id).get("health_reward",0)))
+
+func serialize(status: String) -> Dictionary:
+	return {"chapter_id":chapter_id,"current_id":current_id,"visited":visited.duplicate(),"health":health,"arsenal":arsenal.duplicate(true),"claimed_rewards":claimed_rewards.duplicate(),"status":status}
+
+func restore(data: Dictionary) -> bool:
+	if not LabCheckpoint.valid_payload(data):
+		return false
+	chapter_id = str(data["chapter_id"])
+	current_id = str(data["current_id"])
+	visited.assign(data["visited"])
+	health = int(data["health"])
+	arsenal = data["arsenal"].duplicate(true)
+	claimed_rewards.assign(data["claimed_rewards"])
+	return true
+
+func destination_payload(destination: String) -> Dictionary:
+	if not can_visit(destination):
+		return {}
+	var data := serialize("idle")
+	data["current_id"] = destination
+	data["visited"].append(destination)
+	return data

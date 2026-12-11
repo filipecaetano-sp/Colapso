@@ -38,3 +38,14 @@ class RoomPipelineTests(unittest.TestCase):
         self.assertLess(render,check)
         self.assertLess(check,gate)
         self.assertLess(gate,export)
+
+    def test_checkpoint_gate_and_write_order(self):
+        workflow=Path(".github/workflows/android.yml").read_text()
+        self.assertLess(workflow.index("PASS durable checkpoints"),workflow.index("Export signed APK and validate"))
+        manager=Path("scripts/lab_room_manager.gd").read_text()
+        self.assertLess(manager.index('lab._save_boundary("won")'),manager.index("_load_destination.call_deferred"))
+        self.assertLess(manager.index("lab._write_checkpoint(checkpoint)"),manager.index("lab._replace_room(destination"))
+        source=Path("scripts/lab_checkpoint.gd").read_text()
+        self.assertLess(source.index("file.flush()"),source.index("DirAccess.rename_absolute"))
+        self.assertLess(source.index("_read(temporary)"),source.index("DirAccess.remove_absolute"))
+        self.assertIn('signed_text.sha256_text()',source)

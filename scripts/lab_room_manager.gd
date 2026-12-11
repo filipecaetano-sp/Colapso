@@ -15,6 +15,10 @@ func request_transition(destination: String) -> bool:
 		return false
 	if lab.encounter.state!="won" or lab.encounter.health<=0:
 		return false
+	# Persist the cleared source before beginning a potentially interrupted load.
+	if not lab._save_boundary("won"):
+		error_text = "Não foi possível salvar a saída"
+		return false
 	transitioning = true
 	error_text = ""
 	request_serial += 1
@@ -68,8 +72,15 @@ func _load_destination(destination: String) -> void:
 	if not run.can_visit(destination):
 		_fail("Rota inválida")
 		return
+	# Commit destination durably before discarding the old room. If interrupted
+	# after this write, startup restores the destination rather than the source.
+	var checkpoint := run.destination_payload(destination)
+	if checkpoint.is_empty() or not lab._write_checkpoint(checkpoint):
+		_fail("Não foi possível salvar o destino")
+		return
 	lab._replace_room(destination,data,run.health)
 	assert(run.commit_visit(destination))
+	lab.saved_boundary = "idle"
 	retained.clear()
 	transitioning = false
 	lab._resume_after_transition()

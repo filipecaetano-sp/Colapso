@@ -34,11 +34,17 @@ var route_confirm: Button
 var route_selected := ""
 var route_buttons: Dictionary = {}
 var route_cancel: Button
+var checkpoint_enabled := true
+var checkpoint_path := "user://quarantine_checkpoint"
+var checkpoint: LabCheckpoint
+var saved_boundary := ""
+var save_notice := ""
+var save_retry_at := 0
 
 func _ready() -> void:
 	assert(LabRoomCatalog.validate_graph())
-	var data := LabRoomCatalog.read_manifest("reception")
-	if data.is_empty():
+	var reception_data := LabRoomCatalog.read_manifest("reception")
+	if reception_data.is_empty():
 		push_error("Missing Blender spatial manifest")
 		get_tree().quit(2)
 		return
@@ -46,15 +52,33 @@ func _ready() -> void:
 	room_manager = LabRoomManager.new()
 	room_manager.lab = self
 	add_child(room_manager)
-	_create_room("reception",data)
+	checkpoint = LabCheckpoint.new(checkpoint_path)
+	var restored: Dictionary = checkpoint.read_latest() if checkpoint_enabled else {}
+	var initial_status := "idle"
+	if not restored.is_empty():
+		assert(room_manager.run.restore(restored))
+		initial_status = str(restored["status"])
+		saved_boundary = initial_status
+		save_notice = "Backup recuperado" if checkpoint.recovered else "Checkpoint recuperado"
+	elif not checkpoint.last_error.is_empty():
+		save_notice = checkpoint.last_error
+	var id := room_manager.run.current_id
+	var data: Dictionary = reception_data if id=="reception" else LabRoomCatalog.read_manifest(id)
+	if data.is_empty():
+		push_error("Saved room manifest unavailable; checkpoint preserved")
+		get_tree().quit(2)
+		return
+	_create_room(id,data)
 	operator = Operator.new()
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
-	operator.configure(data["operator"])
+	operator.configure(reception_data["operator"])
 	add_child(operator)
 	_create_targets()
 	combat = LabCombat.new()
 	combat.operator = operator
 	add_child(combat)
+	if not restored.is_empty():
+		assert(combat.restore_supply(room_manager.run.arsenal))
 	camera = Camera2D.new()
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	camera.position_smoothing_enabled = true
@@ -68,9 +92,13 @@ func _ready() -> void:
 	camera.reset_smoothing()
 	operator.reset_physics_interpolation()
 	LabInfected.warm_art()
-	_create_encounter(100)
+	_create_encounter(room_manager.run.health)
+	encounter.state = initial_status
 	_build_hud()
+	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
 	ready_for_test = true
+	if restored.is_empty() and checkpoint_enabled and not checkpoint.had_files:
+		_save_boundary("idle")
 	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; layered room and interaction")
 	if OS.has_feature("android") and OS.is_debug_build() and FileAccess.file_exists("user://colapso-ci-capture.request"):
 		_capture_ci_frame(str(data.get("visual_revision","missing")))
@@ -239,10 +267,12 @@ func _physics_process(delta: float) -> void:
 	if encounter_pending:
 		encounter_pending = false
 		if encounter.state=="lost" or (encounter.state=="won" and LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()):
-			get_tree().reload_current_scene.call_deferred()
+			if _prepare_new_run():
+				get_tree().reload_current_scene.call_deferred()
 			return
 		elif encounter.state=="idle":
-			encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
+			if _save_boundary("idle"):
+				encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
 	var movement := sticks.movement
 	var aim := sticks.aim
 	if not OS.has_feature("mobile"):
@@ -268,6 +298,9 @@ func _physics_process(delta: float) -> void:
 	combat.advance(delta,trigger and encounter.state!="lost",aim)
 	encounter.advance(delta)
 	_apply_room_reward()
+	# Save terminal boundaries once, retry failures at most once per second.
+	if encounter.state in ["won","lost"] and saved_boundary!=encounter.state and Time.get_ticks_msec()>=save_retry_at:
+		_save_boundary(encounter.state)
 	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
 	encounter_button.disabled = encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
 	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
@@ -286,6 +319,8 @@ func _physics_process(delta: float) -> void:
 	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
 	if not room_manager.error_text.is_empty():
 		status_label.text = room_manager.error_text+" — tente novamente"
+	elif not save_notice.is_empty():
+		status_label.text = save_notice
 	if door!=null:
 		var near_exit := door.distance_to_actor(operator.global_position)<145.0
 		var can_exit := near_exit and encounter.state=="won" and has_next
@@ -305,6 +340,49 @@ func _physics_process(delta: float) -> void:
 	var desired_lead := (movement.limit_length()*24.0+aim.limit_length()*28.0).limit_length(42.0)
 	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
 	camera.position = camera_lead
+
+func _write_checkpoint(payload: Dictionary) -> bool:
+	if not checkpoint_enabled:
+		return true
+	if not checkpoint.write(payload):
+		save_notice = checkpoint.last_error
+		save_retry_at = Time.get_ticks_msec()+1000
+		return false
+	save_notice = "CHECKPOINT SALVO"
+	return true
+
+func _save_boundary(status: String) -> bool:
+	if not checkpoint_enabled:
+		return true
+	if not status in ["idle","won","lost"] or encounter.state!=status:
+		return false
+	if status=="won":
+		_apply_room_reward()
+	room_manager.run.capture(encounter.health,combat)
+	if not _write_checkpoint(room_manager.run.serialize(status)):
+		return false
+	saved_boundary = status
+	return true
+
+func _prepare_new_run() -> bool:
+	# Never revive a defeated run by falling back to its previous entry checkpoint
+	# after an intentional restart. Publish a new initial state before reloading.
+	if not checkpoint_enabled:
+		return true
+	if encounter.state=="lost" and not _save_boundary("lost"):
+		return false
+	var fresh := LabRunState.new()
+	fresh.arsenal = LabCombat.initial_supply()
+	return _write_checkpoint(fresh.serialize("idle"))
+
+func _notification(what: int) -> void:
+	if not ready_for_test or not checkpoint_enabled:
+		return
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_CLOSE_REQUEST:
+		# Mid-fight state is deliberately not persisted: resume at entry.
+		# During a transition the manager owns the durable transaction.
+		if not room_manager.transitioning and encounter.state in ["idle","won","lost"]:
+			_save_boundary(encounter.state)
 
 func _apply_room_reward() -> void:
 	if encounter.state!="won":
@@ -351,7 +429,7 @@ func _build_route_panel(ui: CanvasLayer) -> void:
 	route_confirm.pressed.connect(_confirm_route)
 	column.add_child(route_confirm)
 	route_cancel = Button.new()
-	route_cancel.text = "VOLTAR À RECEPÇÃO (CANCELAR)"
+	route_cancel.text = "CANCELAR ESCOLHA"
 	route_cancel.custom_minimum_size.y = 42
 	route_cancel.pressed.connect(_cancel_route)
 	column.add_child(route_cancel)

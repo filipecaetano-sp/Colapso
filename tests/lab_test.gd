@@ -9,6 +9,7 @@ func _run() -> void:
 	var scene := load("res://scenes/laboratory.tscn") as PackedScene
 	assert(scene != null)
 	var lab = scene.instantiate()
+	lab.checkpoint_enabled = false
 	root.add_child(lab)
 	await process_frame
 	assert(lab.ready_for_test)
@@ -458,6 +459,7 @@ func _run() -> void:
 	await process_frame
 	# Independent fresh run chooses the other actual destination through the same UI.
 	var second_lab = scene.instantiate()
+	second_lab.checkpoint_enabled = false
 	root.add_child(second_lab)
 	await process_frame
 	second_lab.set_physics_process(false)
@@ -495,4 +497,112 @@ func _run() -> void:
 	assert(second_lab.encounter.health==73 and second_manager.run.claimed_rewards==["pharmacy"])
 	assert(not second_manager.request_transition("reception"))
 	print("PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward")
+	second_lab.queue_free()
+	await process_frame
+	await process_frame
+	# Isolated persistent checkpoint integration; never touches player saves.
+	var save_path: String = "user://checkpoint_test_%d" % Time.get_ticks_msec()
+	var persisted = scene.instantiate()
+	persisted.checkpoint_path = save_path
+	root.add_child(persisted)
+	await process_frame
+	persisted.set_physics_process(false)
+	assert(persisted.checkpoint.generation==1 and persisted.saved_boundary=="idle")
+	var persistent_manager: LabRoomManager = persisted.room_manager
+	var persistent_weapon: LabCombat = persisted.combat
+	persisted.encounter.state = "won"
+	persisted.encounter.health = 46
+	assert(persistent_weapon.switch_weapon("pistol"))
+	persistent_weapon.ammo = 4
+	persistent_weapon.reserve = 9
+	persistent_weapon.grenade_count = 1
+	var expected_supply: Dictionary = persistent_weapon.snapshot_supply()
+	assert(persistent_manager.request_transition("pharmacy"))
+	var persist_deadline: int = Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
+	while persistent_manager.transitioning and Time.get_ticks_msec()<persist_deadline:
+		await process_frame
+	assert(not persistent_manager.transitioning and persistent_manager.error_text.is_empty())
+	assert(persistent_manager.run.current_id=="pharmacy")
+	var saved: Dictionary = persisted.checkpoint.read_latest()
+	assert(saved["current_id"]=="pharmacy" and saved["status"]=="idle" and saved["health"]==46)
+	assert(saved["visited"]==["reception","pharmacy"])
+	assert(not persistent_manager.run.can_visit("reception"))
+	persisted.queue_free()
+	await process_frame
+	await process_frame
+	var restored_lab = scene.instantiate()
+	restored_lab.checkpoint_path = save_path
+	root.add_child(restored_lab)
+	await process_frame
+	restored_lab.set_physics_process(false)
+	assert(restored_lab.room_manager.run.current_id=="pharmacy" and restored_lab.room_root.name=="Room_pharmacy")
+	assert(restored_lab.encounter.health==46 and restored_lab.combat.snapshot_supply()==expected_supply)
+	assert(restored_lab.encounter.state=="idle")
+	restored_lab.encounter.state = "won"
+	restored_lab._apply_room_reward()
+	assert(restored_lab.encounter.health==71 and restored_lab._save_boundary("won"))
+	restored_lab.queue_free()
+	await process_frame
+	await process_frame
+	var completed = scene.instantiate()
+	completed.checkpoint_path = save_path
+	root.add_child(completed)
+	await process_frame
+	completed.set_physics_process(false)
+	assert(completed.encounter.state=="won" and completed.encounter.health==71)
+	completed._apply_room_reward()
+	assert(completed.encounter.health==71 and completed.room_manager.run.claimed_rewards==["reception","pharmacy"])
+	# Invalid paths, ammunition and missing reward markers are rejected.
+	var store: LabCheckpoint = completed.checkpoint
+	var good: Dictionary = store.read_latest()
+	var invalid: Dictionary = good.duplicate(true)
+	invalid["visited"] = ["reception","pharmacy","reception"]
+	assert(not LabCheckpoint.valid_payload(invalid) and not store.write(invalid))
+	invalid = good.duplicate(true)
+	invalid["arsenal"]["inventory"]["pistol"]["ammo"] = 999
+	assert(not store.write(invalid))
+	invalid = good.duplicate(true)
+	invalid["claimed_rewards"] = []
+	assert(not store.write(invalid))
+	# Interrupted temporary write must not shadow a committed save.
+	var interrupted: FileAccess = FileAccess.open(store._slot(posmod(store.generation+1,2))+".tmp",FileAccess.WRITE)
+	assert(interrupted!=null)
+	interrupted.store_string("{partial")
+	interrupted.close()
+	assert(store.read_latest()["status"]=="won")
+	# Keep two valid won snapshots, then corrupt the newest and recover the backup.
+	assert(store.write(good))
+	var corrupt: FileAccess = FileAccess.open(store._slot(posmod(store.generation,2)),FileAccess.WRITE)
+	assert(corrupt!=null)
+	corrupt.store_string("{corrupt")
+	corrupt.close()
+	var fallback: Dictionary = store.read_latest()
+	assert(store.recovered and fallback["status"]=="won" and fallback["health"]==71)
+	# A terminal defeat record survives restart and is not converted into a live run.
+	completed.encounter.state = "lost"
+	completed.encounter.health = 0
+	assert(completed._save_boundary("lost"))
+	assert(store.read_latest()["status"]=="lost")
+	completed.queue_free()
+	await process_frame
+	await process_frame
+	var defeated = scene.instantiate()
+	defeated.checkpoint_path = save_path
+	root.add_child(defeated)
+	await process_frame
+	defeated.set_physics_process(false)
+	assert(defeated.encounter.state=="lost" and defeated.encounter.health==0)
+	assert(defeated._prepare_new_run())
+	var fresh: Dictionary = defeated.checkpoint.read_latest()
+	assert(fresh["current_id"]=="reception" and fresh["health"]==100 and fresh["status"]=="idle")
+	assert(fresh["visited"]==["reception"] and fresh["claimed_rewards"].is_empty())
+	defeated.queue_free()
+	await process_frame
+	for index in range(2):
+		for suffix in ["",".tmp"]:
+			var path: String = save_path+"/slot_%d.json" % index+suffix
+			if FileAccess.file_exists(path):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	print("PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat")
 	quit(0)

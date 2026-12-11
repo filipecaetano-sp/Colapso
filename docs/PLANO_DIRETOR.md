@@ -127,3 +127,6 @@ Fundação do Room Manager e segunda sala de triagem implementadas no código; a
 
 ### Registro de implementação — 0.0.17
 0.0.16 aprovada (CI #259). Terceira sala farmácia e duas alternativas reais no acesso ao corredor da recepção implementadas, com confirmação, cancelamento e recompensa médica única por run. Não são duas portas físicas separadas nesta etapa; escolha de ramal do corredor pela interface. Triagem e farmácia são terminais temporários do protótipo, não do grafo final. Próximo gate: CI 0.0.17; após aprovação, checkpoint persistente (0.0.18).
+
+### Registro de implementação — 0.0.18
+0.0.17 aprovada (CI #260). Checkpoint em disco com duas gerações verificadas, validação de dados, recuperação de partida no último ponto seguro, transição durável, recompensa e derrota persistentes implementados. Interrupção anterior ao commit do destino recupera a origem concluída; posterior recupera o destino. Combate em andamento reinicia no checkpoint, sem snapshot completo de inimigos. Próxima etapa condicionada ao CI: 0.0.19, medição de memória/FPS e transições repetidas.

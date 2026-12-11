@@ -72,6 +72,29 @@ func snapshot_supply() -> Dictionary:
 	_save_active()
 	return {"weapon_id":weapon_id,"inventory":inventory.duplicate(true),"grenades":grenade_count}
 
+static func initial_supply() -> Dictionary:
+	var slots := {}
+	for id in LabArsenal.ORDER:
+		var profile := LabArsenal.profile(id)
+		slots[id] = {"ammo":int(profile["capacity"]),"reserve":int(profile["reserve"])}
+	return {"weapon_id":"rifle","inventory":slots,"grenades":LabArsenal.GRENADE_COUNT}
+
+func restore_supply(data: Dictionary) -> bool:
+	if not LabCheckpoint.valid_supply(data):
+		return false
+	clear_room_effects()
+	inventory = data["inventory"].duplicate(true)
+	# JSON numbers can be floats; normalize before any later snapshot.
+	for id in LabArsenal.ORDER:
+		inventory[id]["ammo"] = int(inventory[id]["ammo"])
+		inventory[id]["reserve"] = int(inventory[id]["reserve"])
+	weapon_id = str(data["weapon_id"])
+	ammo = int(inventory[weapon_id]["ammo"])
+	reserve = int(inventory[weapon_id]["reserve"])
+	grenade_count = int(data["grenades"])
+	cooldown = 0.0
+	return true
+
 func clear_room_effects() -> void:
 	# Consumables already spent remain spent; no old-room blast can fire in the new room.
 	grenades.clear()
