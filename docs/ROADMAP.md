@@ -1,4 +1,8 @@
-# COLAPSO — Roadmap oficial do recomeço (2026-12-09)
+# COLAPSO — Roadmap e histórico técnico
+
+> **DIREÇÃO OFICIAL ATUAL (11/12/2026):** [Plano diretor — Protocolo Zero](PLANO_DIRETOR.md). Aprovada campanha com salas independentes, múltiplas saídas, rotas irreversíveis e seis capítulos (meta de 260 ambientes). A partir da 0.0.16, priorizar Room Manager, grafo e persistência antes de ampliar o arsenal ou produzir conteúdo em massa. As decisões anteriores sobre arquitetura de mapa contínuo, duração da missão e sequência de expansão foram substituídas. O conteúdo abaixo é histórico, não backlog vigente; preservar requisitos técnicos compatíveis e trabalho aprovado na reconstrução atual.
+
+## Histórico do recomeço (09/12/2026)
 
 ## Decisões irrevogáveis para a primeira versão
 - Nome COLAPSO. Recomeço do zero após a limpeza da main. Não reutilizar nenhum código, asset, mapa, sistema, arquivo ou save legado. Não copiar conteúdo proprietário de SAS Zombie Assault 4.
