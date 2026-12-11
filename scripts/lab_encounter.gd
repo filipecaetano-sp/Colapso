@@ -8,8 +8,22 @@ var kills := 0
 var state := "idle"
 var enemies: Array[LabInfected] = []
 var nav := LabNavigation.new()
+var heavy_nav := LabNavigation.new()
 var refresh_left := 0.0
 var lab
+var wave := 0
+var total_waves := LabHordeRules.TOTAL_WAVES
+var wave_spawned := 0
+var wave_kills := 0
+var wave_total := 0
+var spawn_left := 0.0
+var rest_left := 0.0
+var path_cursor := 0
+var pending_point := Vector2.ZERO
+var pending_family := ""
+var warning_left := 0.0
+var marker: Node2D
+var peak_alive := 0
 
 func rebuild() -> void:
 	var obstacles: Array[Rect2] = []
@@ -23,91 +37,215 @@ func rebuild() -> void:
 		if dummy.health>0:
 			obstacles.append(Rect2(dummy.global_position-Vector2.ONE*22.0,Vector2.ONE*44.0))
 	nav.rebuild(lab.world_size,obstacles)
-	refresh_left = 0.9
+	heavy_nav.rebuild(lab.world_size,obstacles,22.0)
+	refresh_left = 1.0
 
-func start() -> bool:
-	if state=="active":
+func _clear_marker() -> void:
+	pending_family = ""
+	warning_left = 0.0
+	if is_instance_valid(marker):
+		marker.queue_free()
+	marker = null
+
+func _begin_wave() -> void:
+	wave += 1
+	wave_total = LabHordeRules.wave_size(wave)
+	wave_spawned = 0
+	wave_kills = 0
+	spawn_left = 0.0
+	state = "active"
+	rebuild()
+
+func start(waves: int = LabHordeRules.TOTAL_WAVES) -> bool:
+	if state=="active" or state=="rest":
 		return false
+	_clear_marker()
 	for enemy in enemies:
+		enemy.collision_layer = 0
+		enemy.collision_mask = 0
 		enemy.queue_free()
 	enemies.clear()
 	health = MAX_HEALTH
 	kills = 0
-	rebuild()
-	var origin: Vector2 = lab.operator.global_position
-	var chosen := PackedVector2Array()
-	var circle := CircleShape2D.new()
-	circle.radius = LabInfected.RADIUS+3.0
-	for point in nav.spawn_candidates(origin):
-		var separated := true
-		for previous in chosen:
-			if previous.distance_to(point)<95.0:
-				separated = false
-		if not separated:
-			continue
-		var query := PhysicsShapeQueryParameters2D.new()
-		query.shape = circle
-		query.transform = Transform2D(0.0,point)
-		query.collision_mask = 1|2|4|8|16
-		if not lab.get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
-			continue
-		chosen.append(point)
-		if chosen.size()==COUNT:
-			break
-	if chosen.is_empty():
-		state = "blocked"
-		return false
-	for point in chosen:
-		var enemy := LabInfected.new()
-		enemy.position = point
-		enemy.attack_landed.connect(_damage)
-		lab.add_child(enemy)
-		enemy.reset_physics_interpolation()
-		enemies.append(enemy)
-	state = "active"
+	wave = 0
+	peak_alive = 0
+	path_cursor = 0
+	total_waves = clampi(waves,1,LabHordeRules.TOTAL_WAVES)
+	lab.combat.reset_encounter_supply()
+	_begin_wave()
 	return true
+
+func alive_count() -> int:
+	var count := 0
+	for enemy in enemies:
+		if enemy.health>0:
+			count += 1
+	return count
+
+func _position_clear(point: Vector2,family: String) -> bool:
+	var origin: Vector2 = lab.operator.global_position
+	if origin.distance_to(point)<LabHordeRules.MIN_DISTANCE:
+		return false
+	var circle := CircleShape2D.new()
+	circle.radius = LabInfected.RADIUS*(1.28 if family=="brute" else 1.0)+4.0
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = circle
+	query.transform = Transform2D(0.0,point)
+	query.collision_mask = 1|2|4|8|16
+	return lab.get_world_2d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func _plan_spawn() -> bool:
+	if wave_spawned>=wave_total or alive_count()>=LabHordeRules.ACTIVE_CAP or not pending_family.is_empty():
+		return false
+	var family := LabHordeRules.profile(wave,wave_spawned)
+	var grid_nav: LabNavigation = heavy_nav if family=="brute" else nav
+	var origin: Vector2 = lab.operator.global_position
+	var candidate := Vector2.ZERO
+	var best := -INF
+	var viewport: Rect2 = lab.get_viewport().get_visible_rect()
+	var canvas: Transform2D = lab.get_viewport().get_canvas_transform()
+	for point in grid_nav.spawn_candidates(origin):
+		if not _position_clear(point,family):
+			continue
+		var separation := 240.0
+		for enemy in enemies:
+			if enemy.health>0:
+				separation = minf(separation,enemy.global_position.distance_to(point))
+		if separation<65.0:
+			continue
+		var offscreen := not viewport.grow(30.0).has_point(canvas*point)
+		var score := origin.distance_to(point)+separation*0.8+(450.0 if offscreen else 0.0)
+		if score>best:
+			best = score
+			candidate = point
+	if best==-INF:
+		return false
+	pending_point = candidate
+	pending_family = family
+	warning_left = LabHordeRules.SPAWN_WARNING
+	marker = Node2D.new()
+	marker.position = candidate
+	marker.z_index = 3
+	var ring := Line2D.new()
+	ring.width = 3.0
+	ring.default_color = Color(0.96,0.55,0.21,0.85)
+	for i in range(33):
+		ring.add_point(Vector2.from_angle(TAU*float(i)/32.0)*24.0)
+	marker.add_child(ring)
+	lab.add_child(marker)
+	return true
+
+func _finish_spawn() -> bool:
+	var family := pending_family
+	var point := pending_point
+	_clear_marker()
+	if family.is_empty() or not _position_clear(point,family):
+		return false
+	var grid_nav: LabNavigation = heavy_nav if family=="brute" else nav
+	if grid_nav.route(point,lab.operator.global_position).is_empty():
+		return false
+	var enemy := LabInfected.new()
+	enemy.configure_family(family)
+	enemy.position = point
+	enemy.repath_left = 0.03*float(wave_spawned%8)
+	enemy.attack_landed.connect(_damage)
+	enemy.defeated.connect(_on_enemy_defeated)
+	lab.add_child(enemy)
+	enemy.reset_physics_interpolation()
+	enemies.append(enemy)
+	wave_spawned += 1
+	peak_alive = maxi(peak_alive,alive_count())
+	return true
+
+func _on_enemy_defeated() -> void:
+	if state=="active":
+		kills += 1
+		wave_kills += 1
 
 func _damage(amount: int) -> void:
 	if state=="active":
 		health = maxi(0,health-amount)
 		if health==0:
 			state = "lost"
+			_clear_marker()
+
+func _clear_corpses(delta: float) -> void:
+	var corpses := 0
+	for i in range(enemies.size()-1,-1,-1):
+		var enemy := enemies[i]
+		if enemy.health<=0:
+			corpses += 1
+			enemy.advance(delta,lab.operator,enemy.global_position)
+			if enemy.corpse_time<=0.0 or corpses>LabHordeRules.CORPSE_CAP:
+				enemy.queue_free()
+				enemies.remove_at(i)
+
+func _advance_enemies(delta: float) -> void:
+	var player: LabOperator = lab.operator
+	var budget := LabHordeRules.PATH_BUDGET
+	var size := enemies.size()
+	for offset in range(size):
+		var index := posmod(path_cursor+offset,size)
+		var enemy := enemies[index]
+		if enemy.health<=0:
+			continue
+		enemy.repath_left -= delta
+		if enemy.repath_left<=0.0 and budget>0:
+			var grid_nav: LabNavigation = heavy_nav if enemy.family=="brute" else nav
+			enemy.path = grid_nav.route(enemy.global_position,player.global_position)
+			enemy.waypoint = 0
+			enemy.repath_left = 0.32+float(index%4)*0.04
+			budget -= 1
+		while enemy.waypoint<enemy.path.size() and enemy.global_position.distance_to(enemy.path[enemy.waypoint])<12.0:
+			enemy.waypoint += 1
+		var destination := enemy.global_position
+		if enemy.waypoint<enemy.path.size():
+			destination = enemy.path[enemy.waypoint]
+		elif not enemy.path.is_empty():
+			destination = player.global_position
+		enemy.advance(delta,player,destination)
+		if state!="active":
+			break
+	if size>0:
+		path_cursor = posmod(path_cursor+LabHordeRules.PATH_BUDGET,size)
 
 func advance(delta: float) -> void:
-	if state=="active":
-		refresh_left -= delta
-		if refresh_left<=0.0:
-			rebuild()
-		var player: LabOperator = lab.operator
-		var alive := 0
-		for enemy in enemies:
-			if enemy.health<=0:
-				enemy.advance(delta,player,enemy.global_position)
-				continue
-			alive += 1
-			if state!="active":
-				break
-			enemy.repath_left -= delta
-			if enemy.repath_left<=0.0:
-				enemy.path = nav.route(enemy.global_position,player.global_position)
-				enemy.waypoint = 0
-				enemy.repath_left = 0.28
-			while enemy.waypoint<enemy.path.size() and enemy.global_position.distance_to(enemy.path[enemy.waypoint])<12.0:
-				enemy.waypoint += 1
-			var destination := enemy.global_position
-			if enemy.waypoint<enemy.path.size():
-				destination = enemy.path[enemy.waypoint]
-			elif not enemy.path.is_empty():
-				destination = player.global_position
-			enemy.advance(delta,player,destination)
-		if state=="active":
-			kills = enemies.size()-alive
-			if alive==0:
-				state = "won"
-	elif state=="won" or state=="lost":
-		for enemy in enemies:
-			if enemy.health<=0:
-				enemy.advance(delta,lab.operator,enemy.global_position)
-			else:
+	_clear_corpses(delta)
+	if state=="rest":
+		rest_left = maxf(0.0,rest_left-delta)
+		if rest_left<=0.0:
+			_begin_wave()
+		return
+	if state!="active":
+		if state=="lost":
+			for enemy in enemies:
 				enemy.velocity = Vector2.ZERO
-				enemy.queue_redraw()
+				if enemy.health>0:
+					enemy.refresh_visual(delta)
+		return
+	refresh_left -= delta
+	if refresh_left<=0.0:
+		rebuild()
+	_advance_enemies(delta)
+	if state!="active":
+		return
+	if wave_spawned==wave_total and wave_kills==wave_total:
+		_clear_marker()
+		if wave>=total_waves:
+			state = "won"
+		else:
+			state = "rest"
+			rest_left = LabHordeRules.INTERMISSION
+			health = LabHordeRules.health_reward(health)
+			lab.combat.reserve = LabHordeRules.reserve_reward(lab.combat.reserve)
+		return
+	if not pending_family.is_empty():
+		warning_left = maxf(0.0,warning_left-delta)
+		if warning_left<=0.0:
+			var success := _finish_spawn()
+			spawn_left = LabHordeRules.spawn_interval(health,wave) if success else 0.35
+		return
+	spawn_left = maxf(0.0,spawn_left-delta)
+	if spawn_left<=0.0 and wave_spawned<wave_total and alive_count()<LabHordeRules.ACTIVE_CAP:
+		if not _plan_spawn():
+			spawn_left = 0.65

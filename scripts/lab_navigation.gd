@@ -3,9 +3,11 @@ class_name LabNavigation
 
 const CELL := 24.0
 const CLEARANCE := 18.0
+var clearance := CLEARANCE
 var grid := AStarGrid2D.new()
 
-func rebuild(size: Vector2, obstacles: Array[Rect2]) -> void:
+func rebuild(size: Vector2, obstacles: Array[Rect2],margin: float = CLEARANCE) -> void:
+	clearance = margin
 	grid.region = Rect2i(Vector2i.ZERO,Vector2i(floori(size.x/CELL),floori(size.y/CELL)))
 	grid.cell_size = Vector2.ONE*CELL
 	grid.offset = Vector2.ONE*CELL*0.5
@@ -13,7 +15,7 @@ func rebuild(size: Vector2, obstacles: Array[Rect2]) -> void:
 	grid.update()
 	grid.fill_solid_region(grid.region,false)
 	for obstacle in obstacles:
-		var expanded := obstacle.grow(CLEARANCE)
+		var expanded := obstacle.grow(clearance)
 		var lo := Vector2i(floori(expanded.position.x/CELL),floori(expanded.position.y/CELL))
 		var hi := Vector2i(floori(expanded.end.x/CELL),floori(expanded.end.y/CELL))
 		for y in range(maxi(0,lo.y),mini(grid.region.end.y,hi.y+1)):
@@ -46,7 +48,7 @@ func route(origin: Vector2,destination: Vector2) -> PackedVector2Array:
 
 func spawn_candidates(origin: Vector2) -> PackedVector2Array:
 	var result := PackedVector2Array()
-	for radius in [240.0,336.0,168.0]:
+	for radius in [336.0,240.0,432.0,192.0]:
 		for i in range(16):
 			var id := nearest(origin+Vector2.from_angle(TAU*i/16.0)*float(radius))
 			if id.x<0:

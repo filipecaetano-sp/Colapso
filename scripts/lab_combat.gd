@@ -57,6 +57,15 @@ func request_reload() -> bool:
 	audio.play_sound("reload_out")
 	return true
 
+func reset_encounter_supply() -> void:
+	ammo = CAPACITY
+	reserve = INITIAL_RESERVE
+	cooldown = 0.0
+	reload_left = 0.0
+	reload_cue = 0
+	if operator!=null:
+		operator.advance_action(10.0)
+
 func refill_training_supply() -> bool:
 	if ammo!=0 or reserve!=0 or reload_left>0.0:
 		return false

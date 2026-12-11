@@ -322,6 +322,7 @@ jobs:
           grep -F 'PASS material effects, impact audio, target feedback and capped impulse' /tmp/test.log
           grep -F 'PASS infected navigation, windup, cooldown, damage, stagger and death' /tmp/test.log
           grep -F 'PASS infected atlas sharing, direction lookup and action animation' /tmp/test.log
+          grep -F 'PASS horde profiles, safe spawn, adaptive pacing, wave progression, rewards and restart' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |

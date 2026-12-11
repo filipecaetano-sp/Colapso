@@ -113,7 +113,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB %s  •  teste de infectados" % str(ProjectSettings.get_setting("application/config/version"))
+	subtitle.text = "LAB %s  •  sobrevivência" % str(ProjectSettings.get_setting("application/config/version"))
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,7 +140,7 @@ func _build_hud() -> void:
 	encounter_button.offset_right = -18
 	encounter_button.offset_top = 18
 	encounter_button.offset_bottom = 68
-	encounter_button.text = "TESTAR INFECTADOS"
+	encounter_button.text = "INICIAR HORDAS"
 	encounter_button.focus_mode = Control.FOCUS_NONE
 	encounter_button.pressed.connect(_request_encounter)
 
@@ -161,23 +161,24 @@ func _physics_process(delta: float) -> void:
 	operator.advance(delta,movement,visual_aim)
 	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not encounter_button.get_global_rect().has_point(get_viewport().get_mouse_position()))
 	if reload_pending:
-		if not combat.refill_training_supply():
+		if encounter.state in ["active","rest"] or not combat.refill_training_supply():
 			combat.request_reload()
 		reload_pending = false
 	combat.advance(delta,trigger and encounter.state!="lost",aim)
 	encounter.advance(delta)
-	encounter_button.disabled = encounter.state=="active"
-	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("TESTAR INFECTADOS" if encounter.state=="idle" else "REINICIAR TESTE")
+	encounter_button.disabled = encounter.state in ["active","rest"]
+	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR HORDAS" if encounter.state=="idle" else "REINICIAR TESTE"))
 	match encounter.state:
-		"active": encounter_label.text = "VIDA %d  |  Infectados %d/%d" % [encounter.health,encounter.kills,encounter.enemies.size()]
-		"won": encounter_label.text = "VIDA %d  |  Área limpa" % encounter.health
+		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
+		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
+		"won": encounter_label.text = "VITÓRIA  |  %d abatidos" % encounter.kills
 		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
 	for dummy in targets:
 		dummy.advance(delta,operator.global_position)
 	ammo_label.text = "FUZIL  "+combat.ammo_caption()
 	status_label.text = ("RECARREGANDO  %.1fs" % combat.reload_left) if combat.reload_left>0.0 else ("Acertos: %d  /  disparos: %d" % [combat.target_hits,combat.shots])
-	sticks.set_reload_caption(combat.reload_caption())
+	sticks.set_reload_caption("SEM MUNIÇÃO" if encounter.state in ["active","rest"] and combat.ammo==0 and combat.reserve==0 else combat.reload_caption())
 	if door!=null:
 		if interaction_pending and door.distance_to_actor(operator.global_position)<145.0:
 			door.toggle_door()
