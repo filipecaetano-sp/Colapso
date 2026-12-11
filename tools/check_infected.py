@@ -4,16 +4,16 @@ from pathlib import Path
 from PIL import Image
 ROOT=Path("art/infected_generated")
 m=json.loads((ROOT/"infected.json").read_text())
-assert m["schema"]==1 and m["actor"]=="orderly" and m["size"]==320
-assert m["clips"]=={"idle":4,"walk":8,"attack":6,"hit":3,"death":6}
-assert len(m["directions"])==16
+assert m["schema"]==2 and m["actor"]=="orderly" and m["size"]==320
+assert m["clips"]=={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,"attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6}
+assert len(m["directions"])==48
 x,y=m["crop"]["origin"]
 w,h=m["crop"]["size"]
 assert 0<=x and 0<=y and 0<w<=320-x and 0<h<=320-y
 assert all(0<=v<=320 for v in m["anchor"])
 assert abs(m["scale"]-(1600/15.8)/(320/3.45))<.00001
 angles=sorted(d["angle"]%(2*math.pi) for d in m["directions"])
-assert all(abs(b-a-2*math.pi/16)<.002 for a,b in zip(angles,angles[1:]+[angles[0]+2*math.pi]))
+assert all(abs(b-a-2*math.pi/48)<.002 for a,b in zip(angles,angles[1:]+[angles[0]+2*math.pi]))
 paths=set()
 idle_signatures=set()
 for d in m["directions"]:
@@ -38,17 +38,23 @@ for d in m["directions"]:
             assert len(signatures)>=2,(file,"static clip")
             if clip=="idle":
                 idle_signatures.update(signatures)
-assert len(paths)==80 and len(idle_signatures)>=16
-report={"directions":16,"frames":432,"atlases":80,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
-        "png_bytes":sum(p.stat().st_size for p in paths)}
+assert len(paths)==624 and len(idle_signatures)>=48
+report={"directions":48,"frames":4224,"atlases":624,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
+        "png_bytes":sum((ROOT/Path(p).name).stat().st_size for p in paths)}
 (ROOT/"infected_memory_report.json").write_text(json.dumps(report,indent=2))
 # Reviewable contact sheet, outside the game export.
-preview=Image.new("RGB",(4*200,4*200),(38,45,43))
-for i,d in enumerate(m["directions"]):
-    with Image.open(ROOT/Path(d["clips"]["walk"]).name) as im:
-        frame=im.convert("RGBA").crop((0,0,w,h))
-        frame.thumbnail((190,190),Image.Resampling.LANCZOS)
-        preview.paste(frame,((i%4)*200+(200-frame.width)//2,(i//4)*200+(200-frame.height)//2),frame)
+# Six columns of gait types and twelve evenly spaced directions.
+gaits=("idle","walk","run","limp","drag","crawl")
+preview=Image.new("RGB",(len(gaits)*200,12*200),(38,45,43))
+for row,d in enumerate(m["directions"][::4]):
+    hashes=set()
+    for col,clip in enumerate(gaits):
+        with Image.open(ROOT/Path(d["clips"][clip]).name) as im:
+            frame=im.convert("RGBA").crop((3*w,0,4*w,h))
+            hashes.add(hashlib.sha256(frame.tobytes()).digest())
+            frame.thumbnail((190,190),Image.Resampling.LANCZOS)
+            preview.paste(frame,(col*200+(200-frame.width)//2,row*200+(200-frame.height)//2),frame)
+    assert len(hashes)==len(gaits),("duplicate gait pose",row)
 Path("build").mkdir(exist_ok=True)
 preview.save("build/infected-preview.png")
 print("PASS infected asset integrity, animation diversity, directional projection and memory report")

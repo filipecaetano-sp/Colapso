@@ -187,8 +187,11 @@ area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.73),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
-clips={"idle":4,"walk":8,"attack":6,"hit":3,"death":6}
-manifest={"schema":1,"actor":"orderly","size":SPRITE_SIZE,"anchor":origin,
+clips={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,
+       "attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6}
+DIRECTIONS=48
+LOOPS={"idle","walk","run","limp","drag","crawl","crawl_idle"}
+manifest={"schema":2,"actor":"orderly","size":SPRITE_SIZE,"anchor":origin,
           "scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),
           "clips":clips,"directions":[]}
 
@@ -196,17 +199,22 @@ def ease(t):
     t=max(0.0,min(1.0,t))
     return t*t*(3-2*t)
 
-def leg_pose(phase,walking):
+def leg_pose(phase,clip):
     for i,(hip,knee,ankle) in enumerate(legs):
         t=(phase+i*.5)%1
-        if walking:
-            if t<.60:
-                dy=-.18+.36*t/.60
+        if clip in {"walk","run","limp","drag"}:
+            span, stance, height = {
+                "walk":(.18,.60,.09), "run":(.26,.52,.16),
+                "limp":((.18 if i==0 else .11),(.66 if i==0 else .72),(.10 if i==0 else .025)),
+                "drag":((.14 if i==0 else .09),(.72 if i==0 else .88),(.075 if i==0 else .008))
+            }[clip]
+            if t<stance:
+                dy=-span+2*span*t/stance
                 lift=0
             else:
-                u=(t-.60)/.40
-                dy=.18-.36*u
-                lift=.09*math.sin(math.pi*u)
+                u=(t-stance)/(1-stance)
+                dy=span-2*span*u
+                lift=height*math.sin(math.pi*u)
         else:
             dy=(-.038 if i==0 else .038)
             lift=0
@@ -225,32 +233,59 @@ def pose(clip,phase):
     pelvis.location.z=.78
     torso.rotation_euler=(-.16,0,0)
     neck.rotation_euler=(.10,0,0)
-    leg_pose(phase,clip=="walk")
+    crawling=clip.startswith("crawl")
+    for hip,knee,ankle in legs:
+        for obj in hip.children_recursive:
+            obj.hide_render=crawling
+    leg_pose(phase,clip)
+    base_clip=clip.removeprefix("crawl_") if clip!="crawl" else "walk"
+    if crawling:
+        pelvis.location.z=.14
+        torso.rotation_euler.x=1.15
+        neck.rotation_euler.x=-.55
     swing=math.sin(phase*math.tau)
-    if clip=="walk":
-        torso.rotation_euler.y=.06*swing
-        neck.rotation_euler.y=-.06*swing
-    elif clip=="idle":
-        torso.rotation_euler.x=-.16+.025*swing
+    if crawling:
+        torso.rotation_euler.y=.055*swing if clip=="crawl" else 0
+        pelvis.location.y=.025*swing if clip=="crawl" else 0
+    else:
+        pelvis.location.y=0
+        if clip in {"walk","run","limp","drag"}:
+            torso.rotation_euler.y={"walk":.06,"run":.09,"limp":.15,"drag":.20}[clip]*swing
+            neck.rotation_euler.y=-.06*swing
+            if clip=="run": torso.rotation_euler.x=.30
+            if clip=="drag": torso.rotation_euler.x=.38
+        elif clip=="idle":
+            torso.rotation_euler.x=-.16+.025*swing
     attack=0.0
     recoil=0.0
-    if clip=="attack":
+    if base_clip=="attack":
         attack=ease(phase/.80)
-        torso.rotation_euler.x=-.16-.20*attack
-    elif clip=="hit":
+        torso.rotation_euler.x=(1.15-.17*attack) if crawling else (-.16-.20*attack)
+    elif base_clip=="hit":
         recoil=1-ease(phase)
-        torso.rotation_euler.x=.35*recoil-.16
-        neck.rotation_euler.x=.30*recoil
-    elif clip=="death":
+        torso.rotation_euler.x=(1.15-.20*recoil) if crawling else (.35*recoil-.16)
+        neck.rotation_euler.x=(-.55+.20*recoil) if crawling else .30*recoil
+    elif base_clip=="death":
         fall=ease(phase)
-        root.rotation_euler.x=-math.pi*.49*fall
-        root.location=(0,-.55*fall,.14*fall)
+        if crawling:
+            torso.rotation_euler.x=1.15+.30*fall
+            torso.rotation_euler.y=.20*fall
+            pelvis.location.z=.14-.045*fall
+        else:
+            root.rotation_euler.x=-math.pi*.49*fall
+            root.location=(0,-.55*fall,.14*fall)
     for shoulder,elbow,side in arms:
-        walk=.34*swing*side if clip=="walk" else .025*swing
-        shoulder.rotation_euler=(-.28+walk-1.05*attack+.25*recoil,side*.14,side*.07)
-        elbow.rotation_euler=(-.28-.32*attack,0,0)
-        if clip=="death":
-            shoulder.rotation_euler.y=side*.46*ease(phase)
+        if crawling:
+            pull=math.sin(phase*math.tau+(math.pi if side>0 else 0)) if clip=="crawl" else 0
+            shoulder.rotation_euler=(.78+.48*pull-.42*attack,side*.42,side*.12)
+            elbow.rotation_euler=(-.82-.35*pull-.22*attack,0,0)
+            if base_clip=="death": shoulder.rotation_euler.y=side*(.42+.24*ease(phase))
+        else:
+            walk={"walk":.34,"run":.65,"limp":.26,"drag":.15}.get(clip,.025)*swing*side
+            shoulder.rotation_euler=(-.28+walk-1.05*attack+.25*recoil,side*.14,side*.07)
+            elbow.rotation_euler=(-.28-.32*attack,0,0)
+            if base_clip=="death":
+                shoulder.rotation_euler.y=side*.46*ease(phase)
 
 # Smoke frames cover the four cardinal orientations, neutral stance and the
 # extreme attack/fall silhouettes. They are reused after independent PNG checks.
@@ -258,12 +293,12 @@ args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 smoke="--smoke" in args
 resume="--resume-smoke" in args
 def smoke_frame(index,clip,frame):
-    return index%4==0 and (clip,frame) in (("idle",0),("attack",5),("death",5))
+    return index%12==0 and (clip,frame) in (("idle",0),("walk",3),("run",3),("limp",3),("drag",3),("crawl",3),("attack",5),("death",5),("crawl_attack",5),("crawl_death",5))
 
-for index in range(16):
-    if smoke and index%4!=0:
+for index in range(DIRECTIONS):
+    if smoke and index%12!=0:
         continue
-    screen_yaw=index*math.tau/16
+    screen_yaw=index*math.tau/DIRECTIONS
     angle=math.atan2(math.sin(screen_yaw),math.cos(screen_yaw)/ANGLE.z)
     yaw.rotation_euler.z=angle
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
@@ -271,7 +306,7 @@ for index in range(16):
     for clip,count in clips.items():
         names=[]
         for frame in range(count):
-            phase=frame/count if clip in ("idle","walk") else frame/(count-1)
+            phase=frame/count if clip in LOOPS else frame/(count-1)
             name=f"infected_{index:02d}_{clip}_{frame:02d}.png"
             selected=smoke_frame(index,clip,frame)
             if smoke and not selected:
@@ -283,7 +318,7 @@ for index in range(16):
         direction["clips"][clip]=names
     manifest["directions"].append(direction)
 if smoke:
-    print("PASS isolated infected smoke render: 12 representative frames")
+    print("PASS isolated infected smoke render: 40 representative frames")
 else:
     (OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
-    print("PASS original infected model: 16 directions, 432 rendered frames")
+    print("PASS original infected locomotion library: 48 directions, 4224 rendered frames")

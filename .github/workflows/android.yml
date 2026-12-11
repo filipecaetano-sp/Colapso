@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       GODOT_VERSION: 4.6-stable
       BLENDER_VERSION: 4.5.3
@@ -80,7 +80,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
+          key: colapso-infected-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Restore independent triage room
         id: triage_cache
         uses: actions/cache/restore@v5
@@ -291,10 +291,10 @@ jobs:
           set -euo pipefail
           rm -rf art/infected_generated
           blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke 2>&1 | tee /tmp/infected-smoke.log
-          grep -F 'PASS isolated infected smoke render: 12 representative frames' /tmp/infected-smoke.log
+          grep -F 'PASS isolated infected smoke render: 40 representative frames' /tmp/infected-smoke.log
           /tmp/visual-venv/bin/python tools/check_infected_smoke.py
           blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke 2>&1 | tee /tmp/infected-render.log
-          grep -F 'PASS original infected model: 16 directions, 432 rendered frames' /tmp/infected-render.log
+          grep -F 'PASS original infected locomotion library: 48 directions, 4224 rendered frames' /tmp/infected-render.log
           /tmp/visual-venv/bin/python tools/pack_infected.py
       - name: Verify infected art independently
         run: |
@@ -305,7 +305,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
+          key: colapso-infected-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Preserve infected art preview and memory report
         uses: actions/upload-artifact@v4
         with:
@@ -441,6 +441,7 @@ jobs:
           grep -F 'PASS material effects, impact audio, target feedback and capped impulse' /tmp/test.log
           grep -F 'PASS infected navigation, windup, cooldown, damage, stagger and death' /tmp/test.log
           grep -F 'PASS infected atlas sharing, direction lookup and action animation' /tmp/test.log
+          grep -F 'PASS shared actor motion and six enemy locomotion contracts' /tmp/test.log
           grep -F 'PASS horde profiles, safe spawn, adaptive pacing, wave progression, rewards and restart' /tmp/test.log
           grep -F 'PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset' /tmp/test.log
           grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log

@@ -22,10 +22,14 @@ var stagger_force := 125.0
 var body_scale := 1.0
 var body_tint := Color.WHITE
 var attack_range := ATTACK_RANGE
+var locomotion: Dictionary = EnemyProfiles.PROFILES["common"]
+var moving := false
 
 func configure_family(kind: String) -> void:
 	assert(not is_inside_tree())
+	assert(EnemyProfiles.PROFILES.has(kind),"Unregistered enemy family")
 	family = kind
+	locomotion = EnemyProfiles.PROFILES.get(kind,EnemyProfiles.PROFILES["common"])
 	match kind:
 		"runner":
 			max_health = 48
@@ -46,8 +50,19 @@ func configure_family(kind: String) -> void:
 			hit_stun = 0.08
 			stagger_force = 55.0
 			attack_range = 54.0
-		_:
-			family = "common"
+		"limper":
+			max_health = 62
+			body_tint = Color(0.90,0.97,0.76)
+		"dragger":
+			max_health = 84
+			attack_damage = 15
+			body_tint = Color(0.85,0.89,0.72)
+		"crawler":
+			max_health = 45
+			attack_damage = 9
+			attack_range = 40.0
+			body_tint = Color(0.90,0.83,0.76)
+	move_speed = float(locomotion["speed"])
 	health = max_health
 
 var facing := Vector2.DOWN
@@ -66,6 +81,7 @@ const FALL_DURATION := 0.40
 const CORPSE_DURATION := 3.0
 static var art_manifest: Dictionary = {}
 static var atlas_rows: Array[Dictionary] = []
+static var angles: Array[float] = []
 var art: Sprite2D
 var direction_index := 0
 var animation_clip := "idle"
@@ -78,9 +94,10 @@ static func warm_art() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(ART_PATH))
 	assert(raw is Dictionary,"Missing generated infected manifest")
 	art_manifest = raw
-	assert(int(art_manifest["schema"])==1 and art_manifest["directions"].size()==16)
+	assert(EnemyProfiles.validate_manifest(art_manifest),"Enemy art contract failed")
 	var size: Array = art_manifest["crop"]["size"]
 	for direction in art_manifest["directions"]:
+		angles.append(float(direction["angle"]))
 		var row: Dictionary = {}
 		for clip in direction["clips"]:
 			var texture := load(str(direction["clips"][clip])) as Texture2D
@@ -90,15 +107,7 @@ static func warm_art() -> void:
 		atlas_rows.append(row)
 
 func nearest_direction(heading: Vector2) -> int:
-	var best := direction_index
-	var error := INF
-	for i in range(atlas_rows.size()):
-		var angle: float = float(art_manifest["directions"][i]["angle"])
-		var distance := absf(angle_difference(heading.angle(),angle))
-		if distance<error:
-			error = distance
-			best = i
-	return best
+	return ActorMotion.direction_index(heading,direction_index,angles)
 
 func refresh_visual(delta: float) -> void:
 	idle_clock = fposmod(idle_clock+delta,1.6)
@@ -118,9 +127,11 @@ func refresh_visual(delta: float) -> void:
 	elif recovery>attack_recovery-0.12:
 		animation_clip = "attack"
 		phase = 1.0
-	elif velocity.length_squared()>25.0:
-		animation_clip = "walk"
+	elif moving:
+		animation_clip = str(locomotion["clip"])
 		phase = gait
+	if bool(locomotion["low"]) and animation_clip in ["idle","attack","hit","death"]:
+		animation_clip = "crawl_"+animation_clip
 	direction_index = nearest_direction(facing)
 	var count := int(art_manifest["clips"][animation_clip])
 	animation_frame = clampi(floori(phase*count),0,count-1)
@@ -194,16 +205,19 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 			recovery = attack_recovery
 	elif can_attack(player):
 		velocity = Vector2.ZERO
-		facing = global_position.direction_to(player.global_position)
+		facing = ActorMotion.turn(facing,global_position.direction_to(player.global_position),delta,float(locomotion["turn"]))
 		if recovery<=0.0:
 			windup = attack_windup
 	else:
 		var direction := global_position.direction_to(destination)
-		if not direction.is_zero_approx():
-			facing = direction
-		velocity = velocity.move_toward(direction*move_speed,delta*720.0)
+		velocity = ActorMotion.approach(velocity,direction*move_speed,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
 	move_and_slide()
-	gait = fposmod(gait+get_real_velocity().length()*delta/(68.0*body_scale),1.0)
+	var actual := get_real_velocity()
+	var speed := actual.length()
+	moving = speed>5.0 if moving else speed>9.0
+	if stun<=0.0 and windup<=0.0 and moving:
+		facing = ActorMotion.turn(facing,actual,delta,float(locomotion["turn"]))
+		gait = ActorMotion.stride_phase(gait,speed,delta,float(locomotion["stride"])*body_scale)
 	refresh_visual(delta)
 
 # Only contact shadow and gameplay indicators remain procedural.
@@ -216,7 +230,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if health<=0:
 		return
-	draw_rect(Rect2(-19,-88*body_scale,38,4),Color(0.07,0.10,0.09))
-	draw_rect(Rect2(-19,-88*body_scale,38.0*health/max_health,4),body_tint.lerp(Color(0.82,0.45,0.22),0.55))
+	var bar_y := -35.0 if bool(locomotion["low"]) else -88.0*body_scale
+	draw_rect(Rect2(-19,bar_y,38,4),Color(0.07,0.10,0.09))
+	draw_rect(Rect2(-19,bar_y,38.0*health/max_health,4),body_tint.lerp(Color(0.82,0.45,0.22),0.55))
 	if windup>0.0:
 		draw_arc(Vector2(0,-4),25.0,facing.angle()-0.65,facing.angle()+0.65,12,Color(0.93,0.57,0.25,0.85),2.0,true)

@@ -1,5 +1,7 @@
 # COLAPSO — Roadmap e histórico técnico
 
+> Prioridade imediata 0.0.21: [contrato de qualidade de inimigos](PADRAO_INIMIGOS.md). Suspender novas salas até validar locomoção e arte de inimigos. Preservar o plano de dez salas e saves.
+
 > **DIREÇÃO OFICIAL ATUAL — revisão 3 (11/12/2026):** [Plano diretor — Protocolo Zero](PLANO_DIRETOR.md). Lançamento 1.0 com **um capítulo (Quarentena), dez salas únicas e um chefe final**, jogo completo e expansível. Múltiplas saídas, rotas irreversíveis, uma sala ativa por vez. A meta anterior de seis capítulos/260 ambientes foi cancelada. A partir da 0.0.16 priorizar Room Manager e primeira transição real, depois rotas, persistência, desempenho e produção incremental das dez salas. Capítulos adicionais e sistemas avançados são opcionais após aprovação, sem metas fixadas. O conteúdo abaixo é histórico, não backlog vigente; preservar requisitos técnicos compatíveis e trabalho aprovado na reconstrução atual.
 
 ## Histórico do recomeço (09/12/2026)

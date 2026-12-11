@@ -15,6 +15,12 @@ static func wave_size(wave: int) -> int:
 static func profile(wave: int,index: int) -> String:
 	if wave>=3 and index%5==4:
 		return "brute"
+	if wave>=4 and index%5==2:
+		return "crawler"
+	if wave>=3 and index%5==3:
+		return "dragger"
+	if wave>=2 and index%5==0:
+		return "limper"
 	if wave>=2 and index%3==1:
 		return "runner"
 	return "common"

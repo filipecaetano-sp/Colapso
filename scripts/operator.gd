@@ -86,17 +86,7 @@ func configure(spec: Dictionary) -> void:
 	update_animation(0.0,Vector2.ZERO,Vector2.DOWN)
 
 func nearest_direction(direction: Vector2, previous: int) -> int:
-	if direction.length_squared()<0.0001:
-		return previous
-	# Blender manifest has uniformly spaced screen angles in circular order (either handedness).
-	# Constant-time lookup instead of scanning every direction each physics tick.
-	var angle: float = direction.angle()
-	var step: float = TAU/float(directions.size())
-	var handedness: float = signf(angle_difference(directions[0],directions[1]))
-	var candidate: int = posmod(roundi(fposmod((angle-directions[0])*handedness,TAU)/step),directions.size())
-	var prior_error: float = absf(angle_difference(directions[previous],angle))
-	var candidate_error: float = absf(angle_difference(directions[candidate],angle))
-	return candidate if prior_error-candidate_error>DIRECTION_MARGIN else previous
+	return ActorMotion.direction_index(direction,previous,directions)
 
 func set_layer(sprite: Sprite2D,layer: String,index: int,clip: String,frame: int) -> void:
 	var texture: Texture2D = frames[index][layer][clip]
@@ -150,10 +140,7 @@ func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
 	var speed: float = lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,input_strength))*input_strength
 	var desired := input.normalized()*speed
 	# Faster braking on a deliberate reversal; regular acceleration remains analog.
-	var rate: float = DECELERATION if desired.length_squared()<=0.01 else ACCELERATION
-	if velocity.length_squared()>25.0 and desired.length_squared()>25.0 and velocity.normalized().dot(desired.normalized())<0.0:
-		rate = TURN_ACCELERATION
-	velocity = velocity.move_toward(desired,delta*rate)
+	velocity = ActorMotion.approach(velocity,desired,delta,ACCELERATION,DECELERATION,TURN_ACCELERATION)
 	move_and_slide()
 	for i in range(get_slide_collision_count()):
 		var contact := get_slide_collision(i)
