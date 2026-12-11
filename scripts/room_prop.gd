@@ -87,7 +87,7 @@ func can_close() -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape_node.shape
 	query.transform = shape_node.global_transform
-	query.collision_mask = 2|4|8
+	query.collision_mask = 2|4|8|16
 	query.margin = 3.0
 	return get_world_2d().direct_space_state.intersect_shape(query,1).is_empty()
 

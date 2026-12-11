@@ -50,7 +50,7 @@ func advance(delta: float,actor_position: Vector2) -> void:
 			var query := PhysicsShapeQueryParameters2D.new()
 			query.shape = solid.shape
 			query.transform = solid.global_transform
-			query.collision_mask = 1|2|4|8
+			query.collision_mask = 1|2|4|8|16
 			query.exclude = [get_rid()]
 			if get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():
 				health = MAX_HEALTH

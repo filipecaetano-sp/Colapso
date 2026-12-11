@@ -230,4 +230,54 @@ func _run() -> void:
 	assert(LabCombat.impact_impulse(impulse_probe,Vector2.RIGHT).is_zero_approx())
 	impulse_probe.free()
 	print("PASS material effects, impact audio, target feedback and capped impulse")
+	# Standalone routing and enemy combat regression, independent of art layout.
+	var navigation := LabNavigation.new()
+	var blocks: Array[Rect2] = [Rect2(96,0,24,96)]
+	navigation.rebuild(Vector2(240,240),blocks)
+	var route := navigation.route(Vector2(36,36),Vector2(204,36))
+	assert(route.size()>4)
+	for point in route:
+		assert(not blocks[0].grow(LabNavigation.CLEARANCE).has_point(point))
+	var enemy := LabInfected.new()
+	enemy.position = Vector2(2000,2000)
+	lab.add_child(enemy)
+	var probe_player := CharacterBody2D.new()
+	probe_player.position = enemy.position+Vector2(40,0)
+	lab.add_child(probe_player)
+	var damage_received: Array[int] = [0]
+	enemy.attack_landed.connect(func(amount: int): damage_received[0] += amount)
+	await physics_frame
+	enemy.advance(0.01,probe_player,probe_player.position)
+	assert(enemy.windup>0.0 and damage_received[0]==0)
+	enemy.advance(0.4,probe_player,probe_player.position)
+	assert(damage_received[0]==LabInfected.DAMAGE)
+	enemy.advance(0.1,probe_player,probe_player.position)
+	assert(damage_received[0]==LabInfected.DAMAGE)
+	lab.operator.position = enemy.position-Vector2(110,0)
+	lab.operator.reset_physics_interpolation()
+	await physics_frame
+	await physics_frame
+	assert(weapon.fire(Vector2.RIGHT))
+	assert(weapon.last_collider==enemy and weapon.infected_hits==1)
+	assert(enemy.health==48 and enemy.stun>0.0)
+	assert(enemy.take_hit(48,Vector2.RIGHT) and enemy.health==0)
+	assert(not enemy.take_hit(24,Vector2.RIGHT))
+	await physics_frame
+	assert(enemy.shape_node.disabled)
+	enemy.queue_free()
+	probe_player.queue_free()
+	lab.operator.position = origin
+	lab.operator.reset_physics_interpolation()
+	await physics_frame
+	await physics_frame
+	assert(lab.encounter.start(), "at least one reachable spawn required in laboratory")
+	assert(lab.encounter.enemies.size()>=1 and lab.encounter.enemies.size()<=LabEncounter.COUNT)
+	assert(lab.encounter.state=="active" and lab.encounter.health==100)
+	assert(not lab.encounter.start())
+	for spawned in lab.encounter.enemies:
+		assert(spawned.position.distance_to(origin)>=145.0)
+		spawned.take_hit(100,Vector2.RIGHT)
+	lab.encounter.advance(0.02)
+	assert(lab.encounter.state=="won")
+	print("PASS infected navigation, windup, cooldown, damage, stagger and death")
 	quit(0)

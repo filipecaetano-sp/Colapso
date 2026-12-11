@@ -46,7 +46,7 @@ func configure(spec: Dictionary) -> void:
 	add_child(shape)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 2
-	collision_mask = 1|4|8
+	collision_mask = 1|4|8|16
 	var image := Image.create(96,48,false,Image.FORMAT_RGBA8)
 	for y in range(48):
 		for x in range(96):

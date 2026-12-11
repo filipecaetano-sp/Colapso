@@ -18,6 +18,10 @@ var ready_for_test := false
 var world_size := Vector2.ZERO
 var camera: Camera2D
 var camera_lead := Vector2.ZERO
+var encounter: LabEncounter
+var encounter_pending := false
+var encounter_button: Button
+var encounter_label: Label
 
 func _ready() -> void:
 	var document: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/generated/reception.json"))
@@ -68,6 +72,9 @@ func _ready() -> void:
 	camera.make_current()
 	camera.reset_smoothing()
 	operator.reset_physics_interpolation()
+	encounter = LabEncounter.new()
+	encounter.lab = self
+	add_child(encounter)
 	_build_hud()
 	ready_for_test = true
 	print("PASS laboratory loaded: ",collider_count," footprints; ",operator.frames.size()," directions; layered room and interaction")
@@ -105,7 +112,7 @@ func _build_hud() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "LAB %s  •  física e impactos" % str(ProjectSettings.get_setting("application/config/version"))
+	subtitle.text = "LAB %s  •  teste de infectados" % str(ProjectSettings.get_setting("application/config/version"))
 	subtitle.add_theme_font_size_override("font_size",14)
 	subtitle.modulate = Color(0.68,0.77,0.74)
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,10 +127,28 @@ func _build_hud() -> void:
 	status_label.add_theme_font_size_override("font_size",13)
 	status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(status_label)
+	encounter_label = Label.new()
+	encounter_label.text = "VIDA 100  |  Treino livre"
+	encounter_label.add_theme_font_size_override("font_size",14)
+	encounter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(encounter_label)
+	encounter_button = Button.new()
+	ui.add_child(encounter_button)
+	encounter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	encounter_button.offset_left = -220
+	encounter_button.offset_right = -18
+	encounter_button.offset_top = 18
+	encounter_button.offset_bottom = 68
+	encounter_button.text = "TESTAR INFECTADOS"
+	encounter_button.focus_mode = Control.FOCUS_NONE
+	encounter_button.pressed.connect(_request_encounter)
 
 func _physics_process(delta: float) -> void:
 	if not ready_for_test:
 		return
+	if encounter_pending:
+		encounter_pending = false
+		encounter.start()
 	var movement := sticks.movement
 	var aim := sticks.aim
 	if not OS.has_feature("mobile"):
@@ -133,12 +158,20 @@ func _physics_process(delta: float) -> void:
 	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
 		visual_aim = operator.facing
 	operator.advance(delta,movement,visual_aim)
-	var trigger := sticks.firing if OS.has_feature("mobile") else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not encounter_button.get_global_rect().has_point(get_viewport().get_mouse_position()))
 	if reload_pending:
 		if not combat.refill_training_supply():
 			combat.request_reload()
 		reload_pending = false
-	combat.advance(delta,trigger,aim)
+	combat.advance(delta,trigger and encounter.state!="lost",aim)
+	encounter.advance(delta)
+	encounter_button.disabled = encounter.state=="active"
+	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("TESTAR INFECTADOS" if encounter.state=="idle" else "REINICIAR TESTE")
+	match encounter.state:
+		"active": encounter_label.text = "VIDA %d  |  Infectados %d/%d" % [encounter.health,encounter.kills,encounter.enemies.size()]
+		"won": encounter_label.text = "VIDA %d  |  Área limpa" % encounter.health
+		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
+		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
 	for dummy in targets:
 		dummy.advance(delta,operator.global_position)
 	ammo_label.text = "FUZIL  "+combat.ammo_caption()
@@ -162,6 +195,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_interact()
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R:
 		_reload()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F:
+		_request_encounter()
+
+func _request_encounter() -> void:
+	encounter_pending = true
 
 func _reload() -> void:
 	reload_pending = true

@@ -284,6 +284,8 @@ jobs:
           grep -F 'PASS layered room, sliding door, anti-crush guard and contact-driven rigid body' /tmp/test.log
           grep -F 'PASS rifle cadence, hit damage, solid cover, reload, target reset and ammo limits' /tmp/test.log
           grep -F 'PASS laboratory load, directional input, movement and solid boundary' /tmp/test.log
+          grep -F 'PASS material effects, impact audio, target feedback and capped impulse' /tmp/test.log
+          grep -F 'PASS infected navigation, windup, cooldown, damage, stagger and death' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |

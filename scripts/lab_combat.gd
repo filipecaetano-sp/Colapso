@@ -32,6 +32,7 @@ var cooldown := 0.0
 var reload_left := 0.0
 var shots := 0
 var target_hits := 0
+var infected_hits := 0
 var operator: LabOperator
 var audio: LabAudio
 var effects: Array[Dictionary] = []
@@ -107,7 +108,7 @@ func fire(direction: Vector2) -> bool:
 	# would permit shooting through nearby walls. Visual trace is aligned separately.
 	var start := operator.global_position
 	var finish := start+direction*RANGE
-	var query := PhysicsRayQueryParameters2D.create(start,finish,1|4|8,[operator.get_rid()])
+	var query := PhysicsRayQueryParameters2D.create(start,finish,1|4|8|16,[operator.get_rid()])
 	query.hit_from_inside = true
 	var hit := get_world_2d().direct_space_state.intersect_ray(query)
 	last_collider = null
@@ -124,6 +125,11 @@ func fire(direction: Vector2) -> bool:
 			material = "target"
 			if (last_collider as LabTarget).take_hit(DAMAGE):
 				target_hits += 1
+				audio.play_sound("hit")
+		elif last_collider is LabInfected:
+			material = "target"
+			if (last_collider as LabInfected).take_hit(DAMAGE,direction):
+				infected_hits += 1
 				audio.play_sound("hit")
 		elif last_collider is RigidBody2D:
 			var rigid := last_collider as RigidBody2D
