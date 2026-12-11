@@ -453,7 +453,7 @@ func _run() -> void:
 	assert(lab.room_root.is_ancestor_of(lab.encounter.enemies[0]))
 	assert(not manager.request_transition("reception"))
 	print("PASS real room transition, previous room freed, actor and supply preserved, no return")
-	assert(not manager.run.can_visit("pharmacy"))
+	assert(manager.run.can_visit("pharmacy") and manager.run.can_visit("security") and manager.run.can_visit("generators"))
 	lab.queue_free()
 	await process_frame
 	await process_frame
@@ -605,4 +605,83 @@ func _run() -> void:
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	print("PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat")
+	# Full route from reception through triage, security and generator defense.
+	var campaign = scene.instantiate()
+	campaign.checkpoint_enabled = false
+	root.add_child(campaign)
+	await process_frame
+	campaign.set_physics_process(false)
+	var campaign_manager: LabRoomManager = campaign.room_manager
+	assert(LabRoomCatalog.validate_graph() and LabRoomCatalog.ROOMS.size()==5)
+	for destination in ["triage","security","generators"]:
+		campaign.encounter.state = "won"
+		campaign.encounter.health = 70
+		campaign._apply_room_reward()
+		var old_room: WeakRef = weakref(campaign.room_root) as WeakRef
+		if campaign.door!=null:
+			campaign.operator.position = campaign.door.body.position+Vector2(0,70)
+			assert(campaign.door.toggle_door())
+			campaign.door.advance(0.6)
+		else:
+			campaign.operator.position = campaign.service_exit.body.position+Vector2(110,40)
+		campaign.operator.reset_physics_interpolation()
+		await physics_frame
+		assert(campaign._show_route_choice())
+		assert(campaign.route_buttons.has(destination))
+		campaign._choose_route(destination)
+		campaign._confirm_route()
+		assert(campaign_manager.transitioning)
+		var transition_deadline: int = Time.get_ticks_msec()+LabRoomManager.LOAD_TIMEOUT_MS+5000
+		while campaign_manager.transitioning and Time.get_ticks_msec()<transition_deadline:
+			await process_frame
+		assert(not campaign_manager.transitioning and campaign_manager.error_text.is_empty())
+		await process_frame
+		await physics_frame
+		assert(old_room.get_ref()==null and campaign_manager.run.current_id==destination)
+		assert(campaign.targets.is_empty() and campaign.collider_count==20)
+	assert(campaign_manager.completed_transitions==3)
+	assert(campaign_manager.run.visited==["reception","triage","security","generators"])
+	assert(campaign.encounter.armor==60)
+	assert(campaign.power_console!=null and not campaign.power_activated)
+	assert(not campaign._begin_current_encounter())
+	assert(not campaign._activate_power())
+	campaign.operator.position = campaign.power_console.body.position+Vector2(0,90)
+	campaign.operator.reset_physics_interpolation()
+	await physics_frame
+	assert(campaign._activate_power() and campaign.encounter.total_waves==2)
+	assert(not campaign._activate_power())
+	campaign.encounter._damage(20)
+	assert(campaign.encounter.armor==47 and campaign.encounter.health==63)
+	assert(campaign.encounter._plan_spawn() and campaign.encounter._finish_spawn())
+	assert(not campaign_manager.request_transition("reception"))
+	var armor_state := LabRunState.new()
+	armor_state.arsenal = LabCombat.initial_supply()
+	armor_state.armor = 47
+	var armor_payload := armor_state.serialize("idle")
+	assert(LabCheckpoint.valid_payload(armor_payload))
+	var armor_restored := LabRunState.new()
+	assert(armor_restored.restore(armor_payload) and armor_restored.armor==47)
+	armor_payload.erase("armor")
+	assert(armor_restored.restore(armor_payload) and armor_restored.armor==0,"older checkpoints migrate")
+	var sample := LabDiagnostics.new()
+	assert(sample.sample(1.0) and sample.fps==1.0)
+	assert(not sample.caption(10).is_empty())
+	# Stress local room cleanup independently of irreversible player routes.
+	var max_nodes := 0
+	var min_nodes := 2147483647
+	for i in range(50):
+		var room_id: String = "security" if i%2==0 else "generators"
+		var manifest := LabRoomCatalog.read_manifest(room_id)
+		assert(not manifest.is_empty())
+		var retired: WeakRef = weakref(campaign.room_root) as WeakRef
+		campaign._replace_room(room_id,manifest,70)
+		await process_frame
+		await process_frame
+		assert(retired.get_ref()==null and campaign.collider_count==20 and campaign.room_root.get_child_count()==22)
+		var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		if i>=4:
+			max_nodes = maxi(max_nodes,nodes)
+			min_nodes = mini(min_nodes,nodes)
+	assert(max_nodes-min_nodes<=20,"room nodes must not grow with transitions")
+	print("PASS five-room campaign, armor, generator activation and repeated room cleanup")
 	quit(0)

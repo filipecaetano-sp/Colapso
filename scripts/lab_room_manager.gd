@@ -7,6 +7,9 @@ var run := LabRunState.new()
 var transitioning := false
 var error_text := ""
 var request_serial := 0
+var transition_started := 0
+var last_transition_ms := 0
+var completed_transitions := 0
 var draining_path := ""
 const LOAD_TIMEOUT_MS := 20000
 
@@ -22,6 +25,7 @@ func request_transition(destination: String) -> bool:
 	transitioning = true
 	error_text = ""
 	request_serial += 1
+	transition_started = Time.get_ticks_msec()
 	lab._freeze_for_transition()
 	# Defer tree/physics mutations out of the input or physics callback.
 	_load_destination.call_deferred(destination)
@@ -68,7 +72,7 @@ func _load_destination(destination: String) -> void:
 		retained.append(texture)
 	# Wait until processing rather than physics flushing.
 	await get_tree().process_frame
-	run.capture(int(lab.encounter.health),lab.combat)
+	run.capture(int(lab.encounter.health),lab.combat,int(lab.encounter.armor))
 	if not run.can_visit(destination):
 		_fail("Rota inválida")
 		return
@@ -81,6 +85,8 @@ func _load_destination(destination: String) -> void:
 	lab._replace_room(destination,data,run.health)
 	assert(run.commit_visit(destination))
 	lab.saved_boundary = "idle"
+	last_transition_ms = Time.get_ticks_msec()-transition_started
+	completed_transitions += 1
 	retained.clear()
 	transitioning = false
 	lab._resume_after_transition()

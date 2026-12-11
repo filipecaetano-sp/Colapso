@@ -45,7 +45,7 @@ static func valid_payload(value: Variant) -> bool:
 	var status: Variant = value.get("status")
 	if not status is String or not status in ["idle","won","lost"]:
 		return false
-	if not bounded_integer(value.get("health"),0,100):
+	if not bounded_integer(value.get("health"),0,100) or not bounded_integer(value.get("armor",0),0,100):
 		return false
 	if (int(value["health"])==0)!=(status=="lost"):
 		return false

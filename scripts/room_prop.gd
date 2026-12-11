@@ -11,6 +11,7 @@ var open := false
 var moving := false
 var travel := 0.0
 var target := 0.0
+static var shared_contact_texture: ImageTexture
 
 # The projected prop stays rotation-locked to preserve baked lighting.
 static func impact_material(label: String, prop_kind: String) -> String:
@@ -60,13 +61,15 @@ func configure(entry: Dictionary) -> void:
 	shape_node.position = (minimum+maximum)*0.5-anchor
 	body.add_child(shape_node)
 	if kind=="movable" or kind=="door":
-		var image := Image.create(96,64,false,Image.FORMAT_RGBA8)
-		for y in range(64):
-			for x in range(96):
-				var d := Vector2((x-48.0)/48.0,(y-32.0)/32.0).length()
-				image.set_pixel(x,y,Color(0.012,0.016,0.016,0.46*pow(maxf(0.0,1.0-d),1.5)))
+		if shared_contact_texture==null:
+			var image := Image.create(96,64,false,Image.FORMAT_RGBA8)
+			for y in range(64):
+				for x in range(96):
+					var d := Vector2((x-48.0)/48.0,(y-32.0)/32.0).length()
+					image.set_pixel(x,y,Color(0.012,0.016,0.016,0.46*pow(maxf(0.0,1.0-d),1.5)))
+			shared_contact_texture = ImageTexture.create_from_image(image)
 		var contact := Sprite2D.new()
-		contact.texture = ImageTexture.create_from_image(image)
+		contact.texture = shared_contact_texture
 		contact.scale = (rectangle.size+Vector2(36,30))/Vector2(96,64)
 		body.add_child(contact)
 		if kind=="door":

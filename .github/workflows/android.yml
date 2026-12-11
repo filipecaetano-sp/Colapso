@@ -92,6 +92,14 @@ jobs:
         with:
           path: art/pharmacy_generated
           key: colapso-pharmacy-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_pharmacy.py','tools/pack_pharmacy.py','tools/check_pharmacy.py') }}
+      - name: Restore security and generator room art
+        id: campaign_room_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            art/security_generated
+            art/generators_generated
+          key: colapso-campaign-rooms-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py','tools/check_campaign_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -210,7 +218,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.campaign_room_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -239,7 +247,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.campaign_room_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -353,6 +361,40 @@ jobs:
             build/pharmacy-preview.png
             art/pharmacy_generated/pharmacy.json
           if-no-files-found: error
+      - name: Render security and generators independently of approved rooms
+        if: steps.campaign_room_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          for room in security generators; do
+            rm -rf "art/${room}_generated"
+            blender -b --factory-startup --python-exit-code 1 --python art/render_campaign_rooms.py -- "$room" 2>&1 | tee "/tmp/${room}-render.log"
+            grep -F "PASS original $room room 20 projected objects" "/tmp/${room}-render.log"
+            /tmp/visual-venv/bin/python tools/pack_campaign_room.py "$room"
+          done
+      - name: Validate campaign room assets
+        run: |
+          set -euo pipefail
+          for room in security generators; do
+            /tmp/visual-venv/bin/python tools/check_campaign_room.py "$room"
+          done
+      - name: Cache validated campaign rooms
+        if: steps.campaign_room_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            art/security_generated
+            art/generators_generated
+          key: colapso-campaign-rooms-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_campaign_rooms.py','tools/pack_campaign_room.py','tools/check_campaign_room.py') }}
+      - name: Preserve security and generator previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-campaign-rooms
+          path: |
+            build/security-preview.png
+            build/generators-preview.png
+            art/security_generated/security.json
+            art/generators_generated/generators.json
+          if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
           set -euo pipefail
@@ -375,7 +417,7 @@ jobs:
           grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
           godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
-          timeout 150 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
+          timeout 210 godot --headless --path . --script tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
           grep -F 'PASS 48-direction sweep and analog fire hysteresis' /tmp/test.log
@@ -391,6 +433,7 @@ jobs:
           grep -F 'PASS real room transition, previous room freed, actor and supply preserved, no return' /tmp/test.log
           grep -F 'PASS two selectable routes, both loaded, irreversible choice and one-time pharmacy reward' /tmp/test.log
           grep -F 'PASS durable checkpoints, both slots, restart, reward, corruption recovery and defeat' /tmp/test.log
+          grep -F 'PASS five-room campaign, armor, generator activation and repeated room cleanup' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
         run: |
@@ -496,6 +539,10 @@ jobs:
             /tmp/infected-render.log
             /tmp/triage-render.log
             /tmp/pharmacy-render.log
+            /tmp/security-render.log
+            /tmp/generators-render.log
+            build/security-preview.png
+            build/generators-preview.png
             build/pharmacy-preview.png
             build/triage-preview.png
             /tmp/infected-smoke.log

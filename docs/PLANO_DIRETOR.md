@@ -130,3 +130,6 @@ Fundação do Room Manager e segunda sala de triagem implementadas no código; a
 
 ### Registro de implementação — 0.0.18
 0.0.17 aprovada (CI #260). Checkpoint em disco com duas gerações verificadas, validação de dados, recuperação de partida no último ponto seguro, transição durável, recompensa e derrota persistentes implementados. Interrupção anterior ao commit do destino recupera a origem concluída; posterior recupera o destino. Combate em andamento reinicia no checkpoint, sem snapshot completo de inimigos. Próxima etapa condicionada ao CI: 0.0.19, medição de memória/FPS e transições repetidas.
+
+### Registro de implementação — 0.0.20 (marcos 0.0.19 e 0.0.20 consolidados)
+Entrega maior a pedido de Filipe: cinco salas reais, quatro rotas até geradores, saídas intermediárias, colete persistente, objetivo de energia e diagnóstico local. Teste de 50 substituições locais de ambiente, não benchmark completo de aparelho. Segurança e geradores com render independente. VersionCode 20 (19 consolidada, sem APK separado). CI e revisão visual pendentes; FPS físico permanece não medido. Próximo lote após aprovação: enfermaria e laboratório, mantendo escopo de um capítulo/dez salas.

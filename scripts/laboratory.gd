@@ -5,6 +5,17 @@ const TwinStick = preload("res://scripts/twin_stick.gd")
 const Prop = preload("res://scripts/room_prop.gd")
 var props: Array[RoomProp] = []
 var door: RoomProp
+var service_exit: RoomProp
+var power_console: RoomProp
+var objective_label: Label
+var diagnostics_label: Label
+var diagnostics_button: Button
+var diagnostics := LabDiagnostics.new()
+var diagnostics_visible := false
+var power_activated := false
+var exit_marker: Label
+var console_marker: Label
+var save_notice_until := 0
 var interaction_pending := false
 var reload_pending := false
 var switch_pending := false
@@ -60,6 +71,7 @@ func _ready() -> void:
 		initial_status = str(restored["status"])
 		saved_boundary = initial_status
 		save_notice = "Backup recuperado" if checkpoint.recovered else "Checkpoint recuperado"
+		save_notice_until = Time.get_ticks_msec()+5000
 	elif not checkpoint.last_error.is_empty():
 		save_notice = checkpoint.last_error
 	var id := room_manager.run.current_id
@@ -73,7 +85,8 @@ func _ready() -> void:
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
 	operator.configure(reception_data["operator"])
 	add_child(operator)
-	_create_targets()
+	if id=="reception":
+		_create_targets()
 	combat = LabCombat.new()
 	combat.operator = operator
 	add_child(combat)
@@ -94,6 +107,7 @@ func _ready() -> void:
 	LabInfected.warm_art()
 	_create_encounter(room_manager.run.health)
 	encounter.state = initial_status
+	power_activated = initial_status=="won" and id=="generators"
 	_build_hud()
 	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
 	ready_for_test = true
@@ -123,7 +137,30 @@ func _create_room(id: String,data: Dictionary) -> void:
 		props.append(prop)
 		if prop.kind=="door":
 			door = prop
+		if prop.label_text=="Sealed service door":
+			service_exit = prop
+			if not LabRoomCatalog.next_rooms(id).is_empty():
+				exit_marker = _make_world_marker(prop,"SAÍDA")
+		if prop.label_text=="Generator control console":
+			power_console = prop
+			console_marker = _make_world_marker(prop,"PAINEL DE ENERGIA")
 		collider_count += 1
+
+func _make_world_marker(prop: RoomProp,caption: String) -> Label:
+	var marker := Label.new()
+	marker.text = caption
+	marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	marker.position = Vector2(-110,-112)
+	marker.size = Vector2(220,28)
+	marker.z_index = 12
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marker.add_theme_font_size_override("font_size",15)
+	marker.add_theme_color_override("font_color",Color(0.95,0.85,0.49))
+	marker.add_theme_color_override("font_outline_color",Color(0.02,0.04,0.04))
+	marker.add_theme_constant_override("outline_size",5)
+	prop.body.add_child(marker)
+	marker.hide()
+	return marker
 
 func _create_targets() -> void:
 	for offset in [Vector2(0,-230),Vector2(-180,-45)]:
@@ -136,6 +173,7 @@ func _create_encounter(life: int) -> void:
 	encounter = LabEncounter.new()
 	encounter.lab = self
 	encounter.health = life
+	encounter.armor = room_manager.run.armor
 	room_root.add_child(encounter)
 
 func _freeze_for_transition() -> void:
@@ -160,6 +198,11 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	props.clear()
 	targets.clear()
 	door = null
+	service_exit = null
+	power_console = null
+	exit_marker = null
+	console_marker = null
+	power_activated = false
 	encounter = null
 	collider_count = 0
 	remove_child(old)
@@ -175,7 +218,8 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	camera.limit_bottom = int(world_size.y)
 	camera.reset_smoothing()
 	camera.reset_physics_interpolation()
-	_create_targets()
+	if id=="reception":
+		_create_targets()
 	_create_encounter(life)
 	room_label.text = str(LabRoomCatalog.definition(id)["title"])+"  •  "+str(ProjectSettings.get_setting("application/config/version"))
 
@@ -237,6 +281,11 @@ func _build_hud() -> void:
 	encounter_label.add_theme_font_size_override("font_size",14)
 	encounter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(encounter_label)
+	objective_label = Label.new()
+	objective_label.add_theme_font_size_override("font_size",14)
+	objective_label.modulate = Color(0.95,0.83,0.49)
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_child(objective_label)
 	encounter_button = Button.new()
 	ui.add_child(encounter_button)
 	encounter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -260,6 +309,26 @@ func _build_hud() -> void:
 	loading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loading_label.visible = false
 	_build_route_panel(ui)
+	diagnostics_button = Button.new()
+	ui.add_child(diagnostics_button)
+	diagnostics_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	diagnostics_button.offset_left = -160
+	diagnostics_button.offset_right = -18
+	diagnostics_button.offset_top = 76
+	diagnostics_button.offset_bottom = 116
+	diagnostics_button.text = "DESEMPENHO"
+	diagnostics_button.focus_mode = Control.FOCUS_NONE
+	diagnostics_button.pressed.connect(_toggle_diagnostics)
+	diagnostics_label = Label.new()
+	ui.add_child(diagnostics_label)
+	diagnostics_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	diagnostics_label.offset_left = -250
+	diagnostics_label.offset_right = -18
+	diagnostics_label.offset_top = 124
+	diagnostics_label.offset_bottom = 235
+	diagnostics_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	diagnostics_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diagnostics_label.hide()
 
 func _physics_process(delta: float) -> void:
 	if not ready_for_test or room_manager.transitioning or route_panel.visible:
@@ -271,8 +340,7 @@ func _physics_process(delta: float) -> void:
 				get_tree().reload_current_scene.call_deferred()
 			return
 		elif encounter.state=="idle":
-			if _save_boundary("idle"):
-				encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
+			_begin_current_encounter()
 	var movement := sticks.movement
 	var aim := sticks.aim
 	if not OS.has_feature("mobile"):
@@ -282,7 +350,9 @@ func _physics_process(delta: float) -> void:
 	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
 		visual_aim = operator.facing
 	operator.advance(delta,movement,visual_aim)
-	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not encounter_button.get_global_rect().has_point(get_viewport().get_mouse_position()))
+	var pointer := get_viewport().get_mouse_position()
+	var over_button := encounter_button.get_global_rect().has_point(pointer) or diagnostics_button.get_global_rect().has_point(pointer)
+	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not over_button)
 	if switch_pending:
 		if encounter.state!="lost":
 			combat.cycle_weapon()
@@ -302,15 +372,18 @@ func _physics_process(delta: float) -> void:
 	if encounter.state in ["won","lost"] and saved_boundary!=encounter.state and Time.get_ticks_msec()>=save_retry_at:
 		_save_boundary(encounter.state)
 	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
-	encounter_button.disabled = encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
-	encounter_button.text = "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
+	var needs_power := power_console!=null and not power_activated and encounter.state=="idle"
+	encounter_button.disabled = needs_power or encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
+	encounter_button.text = "ATIVE O PAINEL" if needs_power else "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
 	match encounter.state:
 		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
 		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
-		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else ("PROTÓTIPO CONCLUÍDO  |  VIDA %d" % encounter.health)
+		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else ("SETOR RESTABELECIDO  |  VIDA %d" % encounter.health)
 		"idle": encounter_label.text = "VIDA %d  |  Inicie o combate" % encounter.health
 		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
+	encounter_label.text += "  |  COLETE %d" % encounter.armor
+	_update_objective(has_next,needs_power)
 	for dummy in targets:
 		dummy.advance(delta,operator.global_position)
 	ammo_label.text = combat.weapon_caption()+"  "+combat.ammo_caption()
@@ -319,7 +392,7 @@ func _physics_process(delta: float) -> void:
 	sticks.set_arsenal_caption(combat.weapon_caption(),combat.grenade_count)
 	if not room_manager.error_text.is_empty():
 		status_label.text = room_manager.error_text+" — tente novamente"
-	elif not save_notice.is_empty():
+	elif not save_notice.is_empty() and (save_notice_until==0 or Time.get_ticks_msec()<save_notice_until):
 		status_label.text = save_notice
 	if door!=null:
 		var near_exit := door.distance_to_actor(operator.global_position)<145.0
@@ -334,6 +407,16 @@ func _physics_process(delta: float) -> void:
 		if can_exit and door.open and not door.moving:
 			caption = "ESCOLHER ROTA"
 		sticks.set_interaction(near_exit,caption)
+	elif needs_power and power_console!=null:
+		var near_console := power_console.distance_to_actor(operator.global_position)<145.0
+		if near_console and interaction_pending:
+			_activate_power()
+		sticks.set_interaction(near_console,"ATIVAR ENERGIA")
+	elif service_exit!=null and has_next:
+		var near_service := service_exit.distance_to_actor(operator.global_position)<145.0
+		if interaction_pending and near_service and encounter.state=="won":
+			_show_route_choice()
+		sticks.set_interaction(near_service and encounter.state=="won","ESCOLHER ROTA")
 	else:
 		sticks.set_interaction(false,"")
 	interaction_pending = false
@@ -341,14 +424,64 @@ func _physics_process(delta: float) -> void:
 	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
 	camera.position = camera_lead
 
+func _begin_current_encounter() -> bool:
+	if encounter.state!="idle" or (power_console!=null and not power_activated):
+		return false
+	if not _save_boundary("idle"):
+		return false
+	return encounter.start(int(LabRoomCatalog.definition(room_manager.run.current_id)["waves"]),false)
+
+func _activate_power() -> bool:
+	if power_console==null or power_activated or encounter.state!="idle":
+		return false
+	if power_console.distance_to_actor(operator.global_position)>=145.0:
+		return false
+	power_activated = true
+	if not _begin_current_encounter():
+		power_activated = false
+		return false
+	return true
+
+func _update_objective(has_next: bool,needs_power: bool) -> void:
+	if is_instance_valid(exit_marker):
+		exit_marker.visible = has_next and encounter.state=="won"
+	if is_instance_valid(console_marker):
+		console_marker.visible = needs_power
+	var text := ""
+	if encounter.state=="lost":
+		text = "MISSÃO INTERROMPIDA"
+	elif needs_power:
+		text = "OBJETIVO: localize o painel de energia"
+	elif room_manager.run.current_id=="generators" and encounter.state in ["active","rest"]:
+		text = "OBJETIVO: defenda os geradores"
+	elif encounter.state=="won":
+		text = "OBJETIVO: encontre a saída" if has_next else "ENERGIA RESTABELECIDA"
+	elif encounter.state=="idle":
+		text = "OBJETIVO: inicie a operação"
+	else:
+		text = "OBJETIVO: elimine os infectados"
+	objective_label.text = "%d SALAS  |  %s" % [room_manager.run.visited.size(),text]
+
+func _toggle_diagnostics() -> void:
+	diagnostics_visible = not diagnostics_visible
+	diagnostics_label.visible = diagnostics_visible
+
+func _process(delta: float) -> void:
+	if not ready_for_test:
+		return
+	if diagnostics.sample(delta) and diagnostics_visible:
+		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms)
+
 func _write_checkpoint(payload: Dictionary) -> bool:
 	if not checkpoint_enabled:
 		return true
 	if not checkpoint.write(payload):
 		save_notice = checkpoint.last_error
+		save_notice_until = 0
 		save_retry_at = Time.get_ticks_msec()+1000
 		return false
 	save_notice = "CHECKPOINT SALVO"
+	save_notice_until = Time.get_ticks_msec()+2500
 	return true
 
 func _save_boundary(status: String) -> bool:
@@ -358,7 +491,7 @@ func _save_boundary(status: String) -> bool:
 		return false
 	if status=="won":
 		_apply_room_reward()
-	room_manager.run.capture(encounter.health,combat)
+	room_manager.run.capture(encounter.health,combat,encounter.armor)
 	if not _write_checkpoint(room_manager.run.serialize(status)):
 		return false
 	saved_boundary = status
@@ -387,6 +520,11 @@ func _notification(what: int) -> void:
 func _apply_room_reward() -> void:
 	if encounter.state!="won":
 		return
+	if not room_manager.run.claimed_rewards.has(room_manager.run.current_id):
+		var spec := LabRoomCatalog.definition(room_manager.run.current_id)
+		encounter.armor = mini(100,encounter.armor+int(spec.get("armor_reward",0)))
+		if int(spec.get("armor_reward",0))>0:
+			combat.grenade_count = mini(LabArsenal.GRENADE_COUNT,combat.grenade_count+1)
 	encounter.health = room_manager.run.claim_health_reward(encounter.health)
 
 func _build_route_panel(ui: CanvasLayer) -> void:
@@ -395,8 +533,8 @@ func _build_route_panel(ui: CanvasLayer) -> void:
 	route_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	route_panel.offset_left = -240
 	route_panel.offset_right = 240
-	route_panel.offset_top = -170
-	route_panel.offset_bottom = 170
+	route_panel.offset_top = -220
+	route_panel.offset_bottom = 220
 	var skin := StyleBoxFlat.new()
 	skin.bg_color = Color(0.025,0.05,0.05,0.98)
 	skin.border_color = Color(0.48,0.66,0.58)
@@ -436,9 +574,12 @@ func _build_route_panel(ui: CanvasLayer) -> void:
 	route_panel.hide()
 
 func _show_route_choice() -> bool:
-	if room_manager.transitioning or route_panel.visible or encounter.state!="won" or door==null or not door.open or door.moving:
+	if room_manager.transitioning or route_panel.visible or encounter.state!="won":
 		return false
-	if door.distance_to_actor(operator.global_position)>=145.0:
+	if door!=null:
+		if not door.open or door.moving or door.distance_to_actor(operator.global_position)>=145.0:
+			return false
+	elif service_exit==null or service_exit.distance_to_actor(operator.global_position)>=145.0:
 		return false
 	var options := LabRoomCatalog.next_rooms(room_manager.run.current_id)
 	if options.is_empty():
@@ -460,6 +601,7 @@ func _show_route_choice() -> bool:
 		button.custom_minimum_size.y = 62
 		button.toggle_mode = true
 		button.pressed.connect(_choose_route.bind(id))
+		button.add_theme_font_size_override("font_size",16)
 		route_options.add_child(button)
 		route_buttons[id] = button
 	if route_buttons.is_empty():

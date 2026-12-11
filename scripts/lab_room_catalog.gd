@@ -4,8 +4,10 @@ class_name LabRoomCatalog
 # Only real implemented rooms are published to the runtime catalog.
 const ROOMS := {
 	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage","pharmacy"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
-	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":[],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
-	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":[],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"}
+	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":["pharmacy","security","generators"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
+	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":["generators"],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"},
+	"security":{"chapter":"quarantine","title":"SEGURANÇA","manifest":"res://art/security_generated/security.json","backdrop":"res://art/security_generated/security.png","schema":1,"next":["generators"],"waves":2,"health_reward":0,"armor_reward":60,"description":"Duas ondas; colete e suprimentos","risk":"ALTO"},
+	"generators":{"chapter":"quarantine","title":"GERADORES","manifest":"res://art/generators_generated/generators.json","backdrop":"res://art/generators_generated/generators.png","schema":1,"next":[],"waves":2,"health_reward":0,"description":"Ative o painel e defenda a energia","risk":"ALTO","console_required":true}
 }
 
 static func definition(id: String) -> Dictionary:

@@ -60,6 +60,15 @@ with zipfile.ZipFile(apk) as z:
     for prop in pharmacy["objects"]:
         filename=Path(prop["path"]).name
         assert any(filename in n and n.endswith(".ctex") for n in names),filename
+    for room in ("security","generators"):
+        room_path=f"art/{room}_generated/{room}.json"
+        entry=json.loads(z.read("assets/"+room_path))
+        assert entry==json.loads(Path(room_path).read_text())
+        assert entry["room_id"]==room and len(entry["objects"])==20
+        assert any(f"{room}.png" in n and n.endswith(".ctex") for n in names)
+        for prop in entry["objects"]:
+            filename=Path(prop["path"]).name
+            assert any(filename in n and n.endswith(".ctex") for n in names),filename
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
     assert len({a for o in spatial["objects"] for a in o.get("asset_ids",[])})==6
     for prop in spatial["objects"]:

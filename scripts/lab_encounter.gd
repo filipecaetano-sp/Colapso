@@ -4,6 +4,7 @@ class_name LabEncounter
 const COUNT := 3
 const MAX_HEALTH := 100
 var health := MAX_HEALTH
+var armor := 0
 var kills := 0
 var state := "idle"
 var enemies: Array[LabInfected] = []
@@ -67,6 +68,7 @@ func start(waves: int = LabHordeRules.TOTAL_WAVES,reset_supply: bool = true) -> 
 	enemies.clear()
 	if reset_supply:
 		health = MAX_HEALTH
+		armor = 0
 		lab.combat.reset_encounter_supply()
 	kills = 0
 	wave = 0
@@ -165,7 +167,9 @@ func _on_enemy_defeated() -> void:
 
 func _damage(amount: int) -> void:
 	if state=="active":
-		health = maxi(0,health-amount)
+		var absorbed := mini(armor,ceili(float(maxi(0,amount))*0.65))
+		armor -= absorbed
+		health = maxi(0,health-maxi(0,amount-absorbed))
 		if health==0:
 			state = "lost"
 			_clear_marker()

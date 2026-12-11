@@ -49,3 +49,12 @@ class RoomPipelineTests(unittest.TestCase):
         self.assertLess(source.index("file.flush()"),source.index("DirAccess.rename_absolute"))
         self.assertLess(source.index("_read(temporary)"),source.index("DirAccess.remove_absolute"))
         self.assertIn('signed_text.sha256_text()',source)
+
+    def test_campaign_room_gates_and_cache_independence(self):
+        source=Path("art/render_campaign_rooms.py").read_text()
+        for token in ("blender_library","source_cache","production_lock.json","material_profile(","place_model("):
+            self.assertNotIn(token,source)
+        workflow=Path(".github/workflows/android.yml").read_text()
+        self.assertLess(workflow.index("art/render_campaign_rooms.py --"),workflow.index("PASS five-room campaign"))
+        self.assertLess(workflow.index("PASS five-room campaign"),workflow.index("Export signed APK and validate"))
+        self.assertIn("campaign_room_cache.outputs.cache-hit",workflow)
