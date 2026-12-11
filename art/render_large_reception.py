@@ -1,11 +1,13 @@
-"""Bake the entire authored ward at native world scale; no giant texture is shipped."""
+"""Photographic PBR quarantine opening baked at native world scale."""
 import bpy
-import json, math, random
+import json, math, random, sys
 from pathlib import Path
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 ROOT=Path.cwd()
+sys.path.insert(0,str(ROOT/"art"))
+from macro_pbr import apply, provenance
 layout=json.loads((ROOT/"art/large_reception_layout.json").read_text())
 W,H=layout["size"]
 OUT=ROOT/"build/reception-large-floor.png"
@@ -15,7 +17,7 @@ bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.render.engine="CYCLES"
 scene.cycles.device="CPU"
-scene.cycles.samples=24
+scene.cycles.samples=32
 scene.cycles.use_denoising=True
 scene.cycles.denoiser="OPENIMAGEDENOISE"
 scene.render.resolution_x=W
@@ -92,14 +94,15 @@ seam=material("Dark joints",(.065,.075,.076))
 dark=material("Deep shaft",(.009,.012,.013))
 metal=material("Corroded steel",(.19,.21,.19),.55,.72,True)
 paint=material("Worn ochre safety paint",(.39,.30,.12),noise=True)
+apply(concrete,"macro_concrete",.86,.64,.48)
+apply(utility,"macro_concrete",.78,.50,.52)
+apply(tiles,"macro_tiles",.84,.68,.32)
+apply(metal,"macro_metal",.85,.72,.44)
 box("Continuous floor",(0,0,-.12),(50,38,.2),concrete)
 # Distinct wings and continuous central corridor, no repeated arena texture.
 for x,y,w,h,mat in [(1050,700,1700,1050,tiles),(3750,700,1700,1050,tiles),(1050,2400,1700,1050,tiles),(3750,2400,1700,1050,utility)]:
     box("Wing floor",point((x,y),-.009),(w/px,h/py,.016),mat)
-    for a in range(int(x-w/2)+80,int(x+w/2),104):
-        box("Tile joint",point((a,y),.004),(.012,h/py,.004),seam)
-    for b in range(int(y-h/2)+70,int(y+h/2),95):
-        box("Tile joint",point((x,b),.004),(w/px,.012,.004),seam)
+    # Actual tile texture supplies its own grout; no overlapping artificial grid.
 for x in (2170,2630):
     box("Corridor marking",point((x,1560),.006),(.045,29,.008),paint)
 # Entrance screening lane, painted safety stencils and discarded paperwork.
@@ -141,21 +144,34 @@ for p in layout["portals"]:
     if p["kind"]=="sewer":
         disc("Drain steel ring",loc,.51,.06,metal)
         disc("Open sewer",point((x,y),.065),.40,.035,dark)
-        for dx in (-.39,.39):
-            box("Drain anchor",(loc[0]+dx,loc[1],.09),(.045,.14,.06),metal)
+        for angle in range(0,360,45):
+            a=math.radians(angle)
+            disc("Recessed bolt",(loc[0]+.455*math.cos(a),loc[1]+.455*math.sin(a),.091),.026,.034,metal)
+        lid=disc("Displaced drain cover",point((x+95,y+28),.035),.49,.068,metal)
+        for k in range(-3,4):
+            box("Cover rib",(lid.location.x+k*.10,lid.location.y,.085),(.035,.60,.025),metal)
     else:
         box("Vent frame",loc,(1.05,.92,.08),metal)
         box("Open ventilation shaft",point((x,y),.075),(.81,.69,.035),dark)
         for dy in (-.39,.39):
             box("Vent lip",(loc[0],loc[1]+dy,.11),(.96,.08,.05),metal)
+        for dx in (-.46,.46):
+            for dy in (-.38,.38):
+                disc("Vent fastener",(loc[0]+dx,loc[1]+dy,.13),.035,.025,metal)
+        cover=box("Dislodged vent grille",point((x+100,y-18),.08),(.96,.8,.08),metal)
+        for k in range(-3,4):
+            box("Vent cover rib",(cover.location.x+k*.125,cover.location.y,.135),(.035,.72,.03),metal)
 for i,x in enumerate((-18,-9,0,9,18)):
     for j,y in enumerate((-12,-4,4,12)):
         area("Fluorescent zone",(x,y,7),1400 if (i+j)%3 else 1050,(.80,.90,1.0) if (i+j)%3 else (1.0,.82,.58))
-area("Emergency entrance flood",(0,-12,4),1600,(1.0,.76,.48))
+area("Emergency entrance flood",(0,-12,4),2100,(1.0,.72,.42))
+area("Cold screening light",(-3,-9,5),1100,(.60,.83,1.0))
+area("Sector B contrast",(12,8,5),750,(.54,.76,1.0))
 # Verify mapping against Blender's actual camera.
 for p in layout["portals"]:
     q=world_to_camera_view(scene,cam,Vector(point(p["point"])))
     assert abs(q.x*W-p["point"][0])<.1 and abs((1-q.y)*H-p["point"][1])<.1
 scene.render.filepath=str(OUT)
 bpy.ops.render.render(write_still=True)
+(ROOT/"build/reception-pbr-provenance.json").write_text(json.dumps(provenance(),indent=2))
 print("PASS new reception continuous native scale floor")

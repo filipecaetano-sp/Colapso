@@ -113,6 +113,7 @@ fraction=sum(maximum.histogram()[24:])/(1280*720)
 assert fraction>=.25, f"Opening view insufficiently changed: {fraction}"
 panel=Image.new("RGB",(2560,720));panel.paste(before,(0,0));panel.paste(after,(1280,0))
 panel.save("build/reception-opening-comparison.png")
-manifest={"schema":3,"room_id":"reception","size":[W,H],"spawn":layout["spawn"],"visual_revision":"reception_streamed_quarantine_v1","objects":entries,"chunks":chunks,"portals":layout["portals"],"operator":legacy["operator"]}
+manifest={"schema":3,"room_id":"reception","size":[W,H],"spawn":layout["spawn"],"visual_revision":"reception_streamed_quarantine_pbr_v2","objects":entries,"chunks":chunks,"portals":layout["portals"],"operator":legacy["operator"]}
 (out/"reception.json").write_text(json.dumps(manifest,indent=2))
+(out/"material_provenance.json").write_text(Path("build/reception-pbr-provenance.json").read_text())
 print("PASS new opening map",len(entries),"props",len(chunks),"chunks; visible change",round(fraction*100,2),"%")

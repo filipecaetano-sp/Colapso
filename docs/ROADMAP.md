@@ -167,3 +167,6 @@ Prioridade substituída conforme pedido de Filipe: migração técnica e direç�
 
 ## 0.0.31 — Prioridade visual da abertura (candidata)
 Recepção macrofase 9x, 24 blocos, novo piso Blender e layout autoral, 10 portais reais, sem alvos de treino na campanha; combate inicia por exploração. Prova visual compara abertura anterior e nova e testa APK real. Legado mantido para regressões e arte de ator. Sem apagar saves. Pendente CI.
+
+## 0.0.32 — Materiais fotográficos (candidata)
+Recepção: pipeline CC0 PBR 2K, luz e dutos detalhados, comparação direta com versão publicada imediatamente anterior, exportação da proveniência, preservação da escala, recursos e saves. Próxima prioridade: animações e silhueta do operador e infectados. CI pendente.

@@ -65,3 +65,16 @@ class RoomPipelineTests(unittest.TestCase):
         checker=Path("tools/check_campaign_room.py").read_text()
         self.assertNotIn('root/"triage.png"',checker)
         self.assertEqual(checker.count("Image.open(backdrop)"),2)
+
+    def test_macro_material_pipeline_and_latest_visual_gate(self):
+        import json
+        catalog=json.loads(Path("art/macro_materials.json").read_text())
+        self.assertEqual({e["source_id"] for e in catalog["materials"]},{"Concrete033","Tiles142","PaintedMetal006"})
+        self.assertTrue(all(e["license"]=="CC0-1.0" for e in catalog["materials"]))
+        workflow=Path(".github/workflows/android.yml").read_text()
+        self.assertLess(workflow.index("tools/fetch_macro_materials.py 2>&1"),workflow.index("art/render_large_reception.py 2>&1"))
+        self.assertLess(workflow.index("tools/compare_previous_opening.py"),workflow.index("Export signed APK and validate"))
+        self.assertIn("art/macro_pbr.py",workflow)
+        render=Path("art/render_large_reception.py").read_text()
+        for key in ("macro_concrete","macro_tiles","macro_metal"):
+            self.assertIn(key,render)

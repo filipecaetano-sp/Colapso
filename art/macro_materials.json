@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "materials": [
+    {
+      "id": "macro_concrete",
+      "source_id": "Concrete033",
+      "role": "weathered floor concrete",
+      "scale": 0.62,
+      "provider": "ambientCG",
+      "license": "CC0-1.0",
+      "page": "https://ambientcg.com/view?id=Concrete033",
+      "license_url": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/get?file=Concrete033_2K-JPG.zip"
+    },
+    {
+      "id": "macro_tiles",
+      "source_id": "Tiles142",
+      "role": "hospital ceramic",
+      "scale": 0.78,
+      "provider": "ambientCG",
+      "license": "CC0-1.0",
+      "page": "https://ambientcg.com/view?id=Tiles142",
+      "license_url": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/get?file=Tiles142_2K-JPG.zip"
+    },
+    {
+      "id": "macro_metal",
+      "source_id": "PaintedMetal006",
+      "role": "corroded shaft frames",
+      "scale": 0.88,
+      "provider": "ambientCG",
+      "license": "CC0-1.0",
+      "page": "https://ambientcg.com/view?id=PaintedMetal006",
+      "license_url": "https://docs.ambientcg.com/license/",
+      "url": "https://ambientcg.com/get?file=PaintedMetal006_2K-JPG.zip"
+    }
+  ]
+}

@@ -7,7 +7,13 @@ root=Path("art/reception_large_generated")
 m=json.loads((root/"reception.json").read_text())
 assert m["size"]==[4800,3120] and len(m["chunks"])==24
 assert len(m["objects"])>=70 and len({o["id"] for o in m["objects"]})==len(m["objects"])
-assert m["schema"]==3 and m["visual_revision"]=="reception_streamed_quarantine_v1" and len(m["operator"]["directions"])==48
+assert m["schema"]==3 and m["visual_revision"]=="reception_streamed_quarantine_pbr_v2" and len(m["operator"]["directions"])==48
+provenance=json.loads((root/"material_provenance.json").read_text())
+assert set(provenance["materials"])=={"macro_concrete","macro_tiles","macro_metal"}
+for entry in provenance["materials"].values():
+    assert entry["license"]=="CC0-1.0" and len(entry["archive_sha256"])==64
+    assert {"color","roughness","height"}<=entry["map_sha256"].keys()
+    assert all(len(h)==64 for h in entry["map_sha256"].values())
 assert len(m["portals"])==10 and {p["kind"] for p in m["portals"]}=={"sewer","duct"}
 expected={(x,y,800,780) for x in range(0,4800,800) for y in range(0,3120,780)}
 assert {tuple(c["rect"]) for c in m["chunks"]}==expected

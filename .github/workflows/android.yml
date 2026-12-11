@@ -135,7 +135,7 @@ jobs:
             build/reception-large-preview.png
             build/reception-previous-aligned.png
             build/reception-opening-comparison.png
-          key: colapso-reception-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
+          key: colapso-reception-large-pbr-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/macro_pbr.py','art/macro_materials.json','tools/fetch_macro_materials.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -508,6 +508,12 @@ jobs:
             art/ward_generated/ward.json
             art/laboratory_generated/laboratory.json
           if-no-files-found: error
+      - name: Acquire licensed photographic macro materials
+        if: steps.reception_large_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/fetch_macro_materials.py 2>&1 | tee /tmp/macro-materials.log
+          grep -F 'PASS macro material provenance and image integrity' /tmp/macro-materials.log
       - name: Render new production reception
         if: steps.reception_large_cache.outputs.cache-hit != 'true'
         run: |
@@ -516,6 +522,8 @@ jobs:
           blender -b --factory-startup --python-exit-code 1 --python art/render_large_reception.py 2>&1 | tee /tmp/reception-large-render.log
           /tmp/visual-venv/bin/python tools/expand_reception.py
           rm -f build/reception-large-floor.png
+          rm -rf art/source_cache/macro_concrete art/source_cache/macro_tiles art/source_cache/macro_metal
+          rm -f art/source_cache/macro_materials_lock.json
       - name: Validate new production opening
         run: /tmp/visual-venv/bin/python tools/check_large_reception.py
       - name: Cache new production opening
@@ -528,7 +536,12 @@ jobs:
             build/reception-large-preview.png
             build/reception-previous-aligned.png
             build/reception-opening-comparison.png
-          key: colapso-reception-large-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
+          key: colapso-reception-large-pbr-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/macro_pbr.py','art/macro_materials.json','tools/fetch_macro_materials.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
+      - name: Compare with actual previous release 0.0.31
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 180 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.31-48890032662-1/reception-opening-comparison.png -o /tmp/reception-031-panel.png
+          /tmp/visual-venv/bin/python tools/compare_previous_opening.py
       - name: Preserve production opening visual proof
         uses: actions/upload-artifact@v4
         with:
@@ -537,6 +550,9 @@ jobs:
             build/reception-large-preview.png
             build/reception-opening-comparison.png
             art/reception_large_generated/reception.json
+            art/reception_large_generated/material_provenance.json
+            build/reception-031-vs-current.png
+            build/reception-visual-delta.json
           if-no-files-found: error
       - name: Compare actual rendered scenery against immutable 0.0.5 baseline
         run: |
@@ -667,7 +683,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-large-preview.png build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
@@ -697,6 +713,7 @@ jobs:
             /tmp/ward-render.log
             /tmp/ward-large-render.log
             /tmp/reception-large-render.log
+            /tmp/macro-materials.log
             /tmp/laboratory-render.log
             build/security-preview.png
             build/generators-preview.png

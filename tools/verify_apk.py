@@ -80,6 +80,10 @@ with zipfile.ZipFile(apk) as z:
     production=json.loads(z.read("assets/"+production_path))
     assert production==json.loads(Path(production_path).read_text())
     assert production["size"]==[4800,3120] and len(production["chunks"])==24 and len(production["portals"])==10
+    assert production["visual_revision"]=="reception_streamed_quarantine_pbr_v2"
+    provenance_path="art/reception_large_generated/material_provenance.json"
+    assert json.loads(z.read("assets/"+provenance_path))==json.loads(Path(provenance_path).read_text())
+    assert not any("art/source_cache/macro_" in n for n in names),"Raw source materials must not enter APK"
     for chunk in production["chunks"]:
         assert any(Path(chunk["path"]).name in n and n.endswith(".ctex") for n in names)
     assert spatial["visual_revision"]=="quarantine_real_props_v1"
