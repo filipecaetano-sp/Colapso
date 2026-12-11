@@ -5,8 +5,6 @@ import random
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path.cwd()/"art/library"))
-from blender_library import material_profile,place_model
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -59,7 +57,6 @@ def material(name, color, rough=.75, metallic=0.0, detail=.0):
         bump.inputs["Distance"].default_value = .045
         links.new(noise.outputs["Fac"], bump.inputs["Height"])
         links.new(bump.outputs["Normal"], shader.inputs["Normal"])
-    material_profile(m)
     return m
 
 def box(name, location, size, mat, bevel=.025, parent=None):
@@ -255,7 +252,17 @@ def pose(clip,phase):
         if clip=="death":
             shoulder.rotation_euler.y=side*.46*ease(phase)
 
+# Smoke frames cover the four cardinal orientations, neutral stance and the
+# extreme attack/fall silhouettes. They are reused after independent PNG checks.
+args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+smoke="--smoke" in args
+resume="--resume-smoke" in args
+def smoke_frame(index,clip,frame):
+    return index%4==0 and (clip,frame) in (("idle",0),("attack",5),("death",5))
+
 for index in range(16):
+    if smoke and index%4!=0:
+        continue
     screen_yaw=index*math.tau/16
     angle=math.atan2(math.sin(screen_yaw),math.cos(screen_yaw)/ANGLE.z)
     yaw.rotation_euler.z=angle
@@ -265,11 +272,18 @@ for index in range(16):
         names=[]
         for frame in range(count):
             phase=frame/count if clip in ("idle","walk") else frame/(count-1)
-            pose(clip,phase)
             name=f"infected_{index:02d}_{clip}_{frame:02d}.png"
-            render(scene,name)
+            selected=smoke_frame(index,clip,frame)
+            if smoke and not selected:
+                continue
+            if not (resume and selected and (OUT/name).is_file()):
+                pose(clip,phase)
+                render(scene,name)
             names.append(name)
         direction["clips"][clip]=names
     manifest["directions"].append(direction)
-(OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
-print("PASS original infected model: 16 directions, 432 rendered frames")
+if smoke:
+    print("PASS isolated infected smoke render: 12 representative frames")
+else:
+    (OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
+    print("PASS original infected model: 16 directions, 432 rendered frames")

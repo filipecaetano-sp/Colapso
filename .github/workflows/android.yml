@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/library/**','tools/pack_infected.py','tools/check_infected.py') }}
+          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Install pinned Godot
         run: |
           set -euo pipefail
@@ -265,7 +265,10 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/infected_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py 2>&1 | tee /tmp/infected-render.log
+          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke 2>&1 | tee /tmp/infected-smoke.log
+          grep -F 'PASS isolated infected smoke render: 12 representative frames' /tmp/infected-smoke.log
+          /tmp/visual-venv/bin/python tools/check_infected_smoke.py
+          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke 2>&1 | tee /tmp/infected-render.log
           grep -F 'PASS original infected model: 16 directions, 432 rendered frames' /tmp/infected-render.log
           /tmp/visual-venv/bin/python tools/pack_infected.py
       - name: Verify infected art independently
@@ -277,7 +280,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/library/**','tools/pack_infected.py','tools/check_infected.py') }}
+          key: colapso-infected-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Preserve infected art preview and memory report
         uses: actions/upload-artifact@v4
         with:
@@ -422,6 +425,7 @@ jobs:
             /tmp/cycles-preflight.log
             /tmp/blender.log
             /tmp/infected-render.log
+            /tmp/infected-smoke.log
             /tmp/early-import.log
             /tmp/script-check.log
             /tmp/release-create.log
