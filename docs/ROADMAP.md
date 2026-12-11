@@ -1,6 +1,6 @@
 # COLAPSO — Roadmap e histórico técnico
 
-> **DIREÇÃO OFICIAL ATUAL (11/12/2026):** [Plano diretor — Protocolo Zero](PLANO_DIRETOR.md). Aprovada campanha com salas independentes, múltiplas saídas, rotas irreversíveis e seis capítulos (meta de 260 ambientes). A partir da 0.0.16, priorizar Room Manager, grafo e persistência antes de ampliar o arsenal ou produzir conteúdo em massa. As decisões anteriores sobre arquitetura de mapa contínuo, duração da missão e sequência de expansão foram substituídas. O conteúdo abaixo é histórico, não backlog vigente; preservar requisitos técnicos compatíveis e trabalho aprovado na reconstrução atual.
+> **DIREÇÃO OFICIAL ATUAL — revisão 3 (11/12/2026):** [Plano diretor — Protocolo Zero](PLANO_DIRETOR.md). Lançamento 1.0 com **um capítulo (Quarentena), dez salas únicas e um chefe final**, jogo completo e expansível. Múltiplas saídas, rotas irreversíveis, uma sala ativa por vez. A meta anterior de seis capítulos/260 ambientes foi cancelada. A partir da 0.0.16 priorizar Room Manager e primeira transição real, depois rotas, persistência, desempenho e produção incremental das dez salas. Capítulos adicionais e sistemas avançados são opcionais após aprovação, sem metas fixadas. O conteúdo abaixo é histórico, não backlog vigente; preservar requisitos técnicos compatíveis e trabalho aprovado na reconstrução atual.
 
 ## Histórico do recomeço (09/12/2026)
 
