@@ -132,6 +132,8 @@ func refresh_visual(delta: float) -> void:
 		phase = gait
 	if bool(locomotion["low"]) and animation_clip in ["idle","attack","hit","death"]:
 		animation_clip = "crawl_"+animation_clip
+	elif family=="brute" and animation_clip in ["idle","attack","hit","death"]:
+		animation_clip = "brute_"+animation_clip
 	direction_index = nearest_direction(facing)
 	var count := int(art_manifest["clips"][animation_clip])
 	animation_frame = clampi(floori(phase*count),0,count-1)

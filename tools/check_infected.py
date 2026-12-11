@@ -5,7 +5,7 @@ from PIL import Image
 ROOT=Path("art/infected_generated")
 m=json.loads((ROOT/"infected.json").read_text())
 assert m["schema"]==2 and m["actor"]=="orderly" and m["size"]==320
-assert m["clips"]=={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,"attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6}
+assert m["clips"]=={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,"attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6,"brute_idle":4,"brute_walk":10,"brute_attack":6,"brute_hit":3,"brute_death":6}
 assert len(m["directions"])==48
 x,y=m["crop"]["origin"]
 w,h=m["crop"]["size"]
@@ -38,13 +38,13 @@ for d in m["directions"]:
             assert len(signatures)>=2,(file,"static clip")
             if clip=="idle":
                 idle_signatures.update(signatures)
-assert len(paths)==624 and len(idle_signatures)>=48
-report={"directions":48,"frames":4224,"atlases":624,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
+assert len(paths)==864 and len(idle_signatures)>=48
+report={"directions":48,"frames":5616,"atlases":864,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
         "png_bytes":sum((ROOT/Path(p).name).stat().st_size for p in paths)}
 (ROOT/"infected_memory_report.json").write_text(json.dumps(report,indent=2))
 # Reviewable contact sheet, outside the game export.
 # Six columns of gait types and twelve evenly spaced directions.
-gaits=("idle","walk","run","limp","drag","crawl")
+gaits=("idle","walk","run","brute_walk","limp","drag","crawl")
 preview=Image.new("RGB",(len(gaits)*200,12*200),(38,45,43))
 for row,d in enumerate(m["directions"][::4]):
     hashes=set()
@@ -57,4 +57,18 @@ for row,d in enumerate(m["directions"][::4]):
     assert len(hashes)==len(gaits),("duplicate gait pose",row)
 Path("build").mkdir(exist_ok=True)
 preview.save("build/infected-preview.png")
+# Looping contact sheet with consistent cell placement and unchanged source atlases.
+animated=[]
+for frame in range(10):
+    panel=Image.new("RGB",(len(gaits)*200,2*200),(38,45,43))
+    for row,d in enumerate((m["directions"][0],m["directions"][18])):
+        for col,clip in enumerate(gaits):
+            with Image.open(ROOT/Path(d["clips"][clip]).name) as im:
+                idx=frame*m["clips"][clip]//10
+                cell=im.convert("RGBA").crop((idx*w,0,(idx+1)*w,h))
+                # Do not trim individual frames; preserve the common anchor.
+                cell.thumbnail((190,190),Image.Resampling.LANCZOS)
+                panel.paste(cell,(col*200+(200-cell.width)//2,row*200+(200-cell.height)//2),cell)
+    animated.append(panel)
+animated[0].save("build/infected-motion.gif",save_all=True,append_images=animated[1:],duration=100,loop=0,disposal=2)
 print("PASS infected asset integrity, animation diversity, directional projection and memory report")

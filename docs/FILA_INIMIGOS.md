@@ -8,3 +8,5 @@ Ordem cumulativa. Manter campanha, saves, iluminação, controles e qualidade gr
 | 0.0.24 | Comportamento individual, antecipação, desvio, perseguição, ataque e recuperação específicos | Navegação, colisão, dano, prevenção de bloqueio |
 | 0.0.25 | Horda, carga, FPS, memória, regressão integrada e teste no aparelho | Medições reais; validar no Android |
 Manter o pipeline de render cacheável; não reexecutar milhares de renders por alteração exclusivamente de lógica. Só avançar produção artística após verificar render e desempenho anteriores. Não multiplicar jobs idênticos.
+
+0.0.22 aprovada no CI 48823714732. 0.0.23 implementada: cinemática de membros, cinco clipes do bruto e gate de poses/preview animado; aguardando render, CI e revisão no aparelho. Não aprovar 0.0.24 visualmente por antecipação.

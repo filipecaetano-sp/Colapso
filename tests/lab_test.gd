@@ -298,7 +298,7 @@ func _run() -> void:
 		assert(variant.animation_clip==EnemyProfiles.PROFILES[family]["clip"])
 		assert(variant.art.hframes==10)
 		variant.take_hit(999,Vector2.RIGHT)
-		assert(variant.animation_clip==("crawl_death" if family=="crawler" else "death"))
+		assert(variant.animation_clip==("crawl_death" if family=="crawler" else ("brute_death" if family=="brute" else "death")))
 		variant.free()
 	assert(EnemyAtlasCache.bytes<=EnemyAtlasCache.BUDGET_BYTES and EnemyAtlasCache.order.size()<=EnemyAtlasCache.MAX_ENTRIES)
 	print("PASS shared actor motion and six enemy locomotion contracts")

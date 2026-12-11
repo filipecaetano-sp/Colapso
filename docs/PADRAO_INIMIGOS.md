@@ -15,3 +15,9 @@ Obrigatório para qualquer novo inimigo, infectado ou não. Não adicionar inimi
 - Atlas por demanda, compartilhado por todos os inimigos, LRU de 80 MiB equivalentes RGBA8 e 96 entradas. O limite não inclui referências dos sprites ativos, memória do driver nem texturas do operador; medir no dispositivo. Não reduzir resolução nem número de direções. Carregamento síncrono em cache miss ainda pode gerar picos; pré-aquecimento assíncrono depende de medição.
 - Frenagem antes da antecipação do ataque; orientação acompanha o alvo durante a preparação inicial e converge para direção comprometida durante o golpe.
 - Testar reutilização de textura, limite de cache, estabilidade angular e todos os testes anteriores. As etapas da fila não representam versões aprovadas.
+
+## 0.0.23 — Contato e anatomia
+- Bruto usa cinco clipes próprios (idle, caminhada, ataque, impacto, morte), torso mais largo, passada curta, base baixa e braços mais abertos. O rig humano base permanece compartilhado; não é um modelo completamente independente.
+- Locomoção bípede por alvo do tornozelo, cinemática inversa de dois elos e sola no plano do solo; distância da passada em jogo deriva da distância de suporte renderizada. Manco e arrastador preservam diferenças de fase, apoio e elevação da perna.
+- Rastejante usa IK dos braços no deslocamento e repouso, alvo de mão baixo e apoio alternado; ataques e queda ainda têm poses autorais. A prova matemática dos alvos não certifica toda a malha nem o contato aparente na projeção; revisar GIF e Android.
+- Gate preliminar verifica duas poses distintas por ação nas quatro direções cardeais, 144 imagens, antes de 5616 frames/864 atlas. Prova animada anexada ao CI. Testes Python verificam alcance, apoio, simetria e continuidade de passada; não substituem teste visual.

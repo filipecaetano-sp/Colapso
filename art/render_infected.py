@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from enemy_gait import GAITS, ANKLE_GROUND, foot_target, leg_angles, hand_target
 
 OUT = Path.cwd() / "art" / "infected_generated"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -188,9 +190,10 @@ area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.73),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
 clips={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,
-       "attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6}
+       "attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6,
+       "brute_idle":4,"brute_walk":10,"brute_attack":6,"brute_hit":3,"brute_death":6}
 DIRECTIONS=48
-LOOPS={"idle","walk","run","limp","drag","crawl","crawl_idle"}
+LOOPS={"idle","walk","run","limp","drag","crawl","crawl_idle","brute_idle","brute_walk"}
 manifest={"schema":2,"actor":"orderly","size":SPRITE_SIZE,"anchor":origin,
           "scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),
           "clips":clips,"directions":[]}
@@ -201,44 +204,59 @@ def ease(t):
 
 def leg_pose(phase,clip):
     for i,(hip,knee,ankle) in enumerate(legs):
-        t=(phase+i*.5)%1
-        if clip in {"walk","run","limp","drag"}:
-            span, stance, height = {
-                "walk":(.18,.60,.09), "run":(.26,.52,.16),
-                "limp":((.18 if i==0 else .11),(.66 if i==0 else .72),(.10 if i==0 else .025)),
-                "drag":((.14 if i==0 else .09),(.72 if i==0 else .88),(.075 if i==0 else .008))
-            }[clip]
-            if t<stance:
-                dy=-span+2*span*t/stance
-                lift=0
-            else:
-                u=(t-stance)/(1-stance)
-                dy=span-2*span*u
-                lift=height*math.sin(math.pi*u)
+        if clip in GAITS:
+            y,z,_=foot_target(clip,phase,i)
         else:
-            dy=(-.038 if i==0 else .038)
-            lift=0
-        dz=-(.662-lift)
-        a,b=.345,.335
-        reach=min(a+b-.001,max(.04,math.hypot(dy,dz)))
-        bend=math.acos(max(-1,min(1,(reach*reach-a*a-b*b)/(2*a*b))))
-        hip_angle=math.atan2(dy,-dz)-math.atan2(b*math.sin(bend),a+b*math.cos(bend))
-        hip.rotation_euler=(hip_angle,0,0)
-        knee.rotation_euler=(bend,0,0)
-        ankle.rotation_euler=(-(hip_angle+bend),0,0)
+            y,z=(-.038 if i==0 else .038),ANKLE_GROUND
+        h,k,a=leg_angles(y,z-pelvis.location.z)
+        hip.rotation_euler=(h,0,0)
+        knee.rotation_euler=(k,0,0)
+        ankle.rotation_euler=(a,0,0)
+
+def planted_arm(shoulder,elbow,side,phase,walking):
+    # Solve the two-link arm in world space, then convert back to joint local axes.
+    # Use a fixed root-relative floor plane, not arbitrary Euler oscillation.
+    bpy.context.view_layer.update()
+    base=shoulder.matrix_world.translation
+    local=yaw.matrix_world.inverted() @ base
+    y,z=hand_target(phase,side,walking)
+    target=yaw.matrix_world @ Vector((local.x+side*.12,local.y+y,z))
+    reach=target-base
+    distance=reach.length
+    a,b=.30,.27
+    if distance<.001:
+        return
+    direction=reach.normalized()
+    distance=min(a+b-.002,max(abs(a-b)+.002,distance))
+    target=base+direction*distance
+    pole=yaw.matrix_world.to_quaternion() @ Vector((side,0,.45))
+    pole=(pole-direction*pole.dot(direction)).normalized()
+    along=(a*a-b*b+distance*distance)/(2*distance)
+    height=math.sqrt(max(0,a*a-along*along))
+    joint=base+direction*along+pole*height
+    upper=(joint-base).to_track_quat("-Z","Y")
+    lower=(target-joint).to_track_quat("-Z","Y")
+    shoulder.rotation_mode="QUATERNION"
+    shoulder.rotation_quaternion=shoulder.parent.matrix_world.to_quaternion().inverted() @ upper
+    elbow.rotation_mode="QUATERNION"
+    elbow.rotation_quaternion=upper.inverted() @ lower
 
 def pose(clip,phase):
     root.rotation_euler=(0,0,0)
     root.location=(0,0,0)
-    pelvis.location.z=.78
+    pelvis.location.z=GAITS[clip][3] if clip in GAITS else .75
+    brute=clip.startswith("brute_")
+    root.scale=(1.15,1.0,1.0) if brute else (1.0,1.0,1.0)
+    torso.scale=(1.13,1.08,1.04) if brute else (1.0,1.0,1.0)
     torso.rotation_euler=(-.16,0,0)
     neck.rotation_euler=(.10,0,0)
     crawling=clip.startswith("crawl")
     for hip,knee,ankle in legs:
         for obj in hip.children_recursive:
             obj.hide_render=crawling
-    leg_pose(phase,clip)
-    base_clip=clip.removeprefix("crawl_") if clip!="crawl" else "walk"
+    if not crawling:
+        leg_pose(phase,clip)
+    base_clip=clip.removeprefix("crawl_").removeprefix("brute_") if clip!="crawl" else "walk"
     if crawling:
         pelvis.location.z=.14
         torso.rotation_euler.x=1.15
@@ -252,13 +270,14 @@ def pose(clip,phase):
             neck.rotation_euler.x=-.55+.025*swing
     else:
         pelvis.location.y=0
-        if clip in {"walk","run","limp","drag"}:
-            torso.rotation_euler.y={"walk":.06,"run":.09,"limp":.15,"drag":.20}[clip]*swing
+        if clip in GAITS:
+            torso.rotation_euler.y={"walk":.06,"run":.09,"limp":.15,"drag":.20,"brute_walk":.12}[clip]*swing
             neck.rotation_euler.y=-.06*swing
             if clip=="run": torso.rotation_euler.x=.30
             if clip=="drag": torso.rotation_euler.x=.38
-        elif clip=="idle":
-            torso.rotation_euler.x=-.16+.025*swing
+            if brute: torso.rotation_euler.x=.22+.07*abs(swing)
+        elif base_clip=="idle":
+            torso.rotation_euler.x=(-.06 if brute else -.16)+.025*swing
     attack=0.0
     recoil=0.0
     if base_clip=="attack":
@@ -278,14 +297,18 @@ def pose(clip,phase):
             root.rotation_euler.x=-math.pi*.49*fall
             root.location=(0,-.55*fall,.14*fall)
     for shoulder,elbow,side in arms:
-        if crawling:
+        shoulder.rotation_mode="XYZ"
+        elbow.rotation_mode="XYZ"
+        if clip in {"crawl","crawl_idle"}:
+            planted_arm(shoulder,elbow,side,phase,clip=="crawl")
+        elif crawling:
             pull=math.sin(phase*math.tau+(math.pi if side>0 else 0)) if clip=="crawl" else 0
             shoulder.rotation_euler=(.78+.48*pull-.42*attack,side*.42,side*.12)
             elbow.rotation_euler=(-.82-.35*pull-.22*attack,0,0)
             if base_clip=="death": shoulder.rotation_euler.y=side*(.42+.24*ease(phase))
         else:
-            walk={"walk":.34,"run":.65,"limp":.26,"drag":.15}.get(clip,.025)*swing*side
-            shoulder.rotation_euler=(-.28+walk-1.05*attack+.25*recoil,side*.14,side*.07)
+            walk={"walk":.34,"run":.65,"limp":.26,"drag":.15,"brute_walk":.21}.get(clip,.025)*swing*side
+            shoulder.rotation_euler=(-.28+walk-1.05*attack+.25*recoil,side*(.24 if brute else .14),side*.07)
             elbow.rotation_euler=(-.28-.32*attack,0,0)
             if base_clip=="death":
                 shoulder.rotation_euler.y=side*.46*ease(phase)
@@ -296,7 +319,7 @@ args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 smoke="--smoke" in args
 resume="--resume-smoke" in args
 def smoke_frame(index,clip,frame):
-    return index%12==0 and (clip,frame) in (("idle",0),("walk",3),("run",3),("limp",3),("drag",3),("crawl",3),("attack",5),("death",5),("crawl_attack",5),("crawl_death",5))
+    return index%12==0 and frame in (0, (clips[clip]//2 if clip not in LOOPS else max(1,clips[clip]//4)))
 
 for index in range(DIRECTIONS):
     if smoke and index%12!=0:
@@ -321,7 +344,7 @@ for index in range(DIRECTIONS):
         direction["clips"][clip]=names
     manifest["directions"].append(direction)
 if smoke:
-    print("PASS isolated infected smoke render: 40 representative frames")
+    print("PASS isolated infected smoke render: 144 representative frames")
 else:
     (OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
-    print("PASS original infected locomotion library: 48 directions, 4224 rendered frames")
+    print("PASS original infected locomotion library: 48 directions, 5616 rendered frames")
