@@ -170,3 +170,6 @@ Recepção macrofase 9x, 24 blocos, novo piso Blender e layout autoral, 10 porta
 
 ## 0.0.32 — Materiais fotográficos (candidata)
 Recepção: pipeline CC0 PBR 2K, luz e dutos detalhados, comparação direta com versão publicada imediatamente anterior, exportação da proveniência, preservação da escala, recursos e saves. Próxima prioridade: animações e silhueta do operador e infectados. CI pendente.
+
+## 0.0.33 — Operador militar V2 (candidata)
+Integração da prova renderizada aprovada em produção, 48 direções, 480 atlases, cache independente, validação de manifesto/sockets/Android. Não substituir inimigos nesta etapa; preservar saves e pacote. 0.0.32 segue em CI separado.

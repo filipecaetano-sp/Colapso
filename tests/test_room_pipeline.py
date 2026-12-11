@@ -78,3 +78,10 @@ class RoomPipelineTests(unittest.TestCase):
         render=Path("art/render_large_reception.py").read_text()
         for key in ("macro_concrete","macro_tiles","macro_metal"):
             self.assertIn(key,render)
+
+    def test_military_v2_pipeline(self):
+        workflow=Path(".github/workflows/android.yml").read_text()
+        self.assertLess(workflow.index("art/render_operator_v2.py -- production"),workflow.index("tools/check_operator_v2.py"))
+        self.assertLess(workflow.index("tools/check_operator_v2.py"),workflow.index("PASS production military operator V2"))
+        self.assertLess(workflow.index("PASS production military operator V2"),workflow.index("Export signed APK and validate"))
+        self.assertIn("art/operator_v2_generated/operator.json",Path("scripts/laboratory.gd").read_text())

@@ -75,6 +75,12 @@ jobs:
             rm -rf art/generated
           fi
           echo "ready=false" >> "$GITHUB_OUTPUT"
+      - name: Restore independent military operator V2
+        id: military_v2_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: art/operator_v2_generated
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','tools/pack_operator_v2.py') }}
       - name: Restore independent infected art
         id: infected_cache
         uses: actions/cache/restore@v5
@@ -260,7 +266,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
           python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -289,7 +295,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true'
+        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -570,6 +576,22 @@ jobs:
           name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-art-preview
           path: art/generated/
           if-no-files-found: error
+      - name: Render independent military operator V2
+        if: steps.military_v2_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf art/operator_v2_generated
+          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production 2>&1 | tee /tmp/operator-v2-render.log
+          grep -F 'PASS military V2 production render' /tmp/operator-v2-render.log
+          /tmp/visual-venv/bin/python tools/pack_operator_v2.py
+      - name: Validate military V2 actor contract
+        run: python3 tools/check_operator_v2.py
+      - name: Cache validated military V2 art
+        if: steps.military_v2_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: art/operator_v2_generated
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','tools/pack_operator_v2.py') }}
       - name: Import Godot resources and run laboratory test
         run: |
           set -euo pipefail
@@ -602,6 +624,7 @@ jobs:
           grep -F 'PASS static prop texture streaming, return traversal and persistent collision' /tmp/test.log
           grep -F 'PASS offscreen infected render suspension without gameplay suspension' /tmp/test.log
           grep -F 'PASS real production opening, ninefold scale, no training targets, physical spawn and route selection' /tmp/test.log
+          grep -F 'PASS production military operator V2, all 480 atlases, lateral gait and muzzle' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate
@@ -722,6 +745,7 @@ jobs:
             /tmp/infected-smoke.log
             /tmp/early-import.log
             /tmp/script-check.log
+            /tmp/operator-v2-render.log
             /tmp/enemy-logic.log
             /tmp/release-create.log
             /tmp/import.log

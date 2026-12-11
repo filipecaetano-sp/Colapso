@@ -89,7 +89,13 @@ func _ready() -> void:
 	_create_room(id,data)
 	operator = Operator.new()
 	operator.position = Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
-	operator.configure(reception_data["operator"])
+	var operator_spec: Dictionary = reception_data["operator"]
+	if not compact_fixture:
+		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/operator_v2_generated/operator.json"))
+		assert(raw is Dictionary,"Missing production military operator V2")
+		operator_spec = raw
+		assert(str(operator_spec.get("visual_revision",""))=="military_v2")
+	operator.configure(operator_spec)
 	add_child(operator)
 	mission_arrival = operator.position
 	if id=="reception" and compact_fixture:
