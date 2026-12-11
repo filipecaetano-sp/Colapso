@@ -87,6 +87,8 @@ var direction_index := 0
 var animation_clip := "idle"
 var animation_frame := 0
 var idle_clock := 0.0
+var displayed_atlas := ""
+var attack_heading := Vector2.DOWN
 
 static func warm_art() -> void:
 	if not atlas_rows.is_empty():
@@ -95,16 +97,14 @@ static func warm_art() -> void:
 	assert(raw is Dictionary,"Missing generated infected manifest")
 	art_manifest = raw
 	assert(EnemyProfiles.validate_manifest(art_manifest),"Enemy art contract failed")
-	var size: Array = art_manifest["crop"]["size"]
 	for direction in art_manifest["directions"]:
 		angles.append(float(direction["angle"]))
-		var row: Dictionary = {}
-		for clip in direction["clips"]:
-			var texture := load(str(direction["clips"][clip])) as Texture2D
-			assert(texture!=null)
-			assert(texture.get_width()==int(size[0])*int(art_manifest["clips"][clip]) and texture.get_height()==int(size[1]))
-			row[clip] = texture
-		atlas_rows.append(row)
+		# Keep only atlas paths at startup; the art CI validates every cell.
+		atlas_rows.append(direction["clips"])
+
+static func texture_for(index: int,clip: String) -> Texture2D:
+	var size: Array = art_manifest["crop"]["size"]
+	return EnemyAtlasCache.acquire(str(atlas_rows[index][clip]),Vector2i(int(size[0])*int(art_manifest["clips"][clip]),int(size[1])))
 
 func nearest_direction(heading: Vector2) -> int:
 	return ActorMotion.direction_index(heading,direction_index,angles)
@@ -135,11 +135,13 @@ func refresh_visual(delta: float) -> void:
 	direction_index = nearest_direction(facing)
 	var count := int(art_manifest["clips"][animation_clip])
 	animation_frame = clampi(floori(phase*count),0,count-1)
-	var texture: Texture2D = atlas_rows[direction_index][animation_clip]
-	if art.texture!=texture:
-		art.texture = texture
+	var key := str(atlas_rows[direction_index][animation_clip])
+	if displayed_atlas!=key:
+		art.texture = texture_for(direction_index,animation_clip)
 		art.hframes = count
-	art.frame = animation_frame
+		displayed_atlas = key
+	if art.frame!=animation_frame:
+		art.frame = animation_frame
 	queue_redraw()
 
 
@@ -197,16 +199,18 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 		velocity = knockback
 		knockback = knockback.move_toward(Vector2.ZERO,delta*900.0)
 	elif windup>0.0:
-		velocity = Vector2.ZERO
+		velocity = ActorMotion.approach(velocity,Vector2.ZERO,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
+		facing = ActorMotion.turn(facing,attack_heading,delta,float(locomotion["turn"]))
 		windup = maxf(0.0,windup-delta)
 		if windup<=0.0:
 			if can_attack(player):
 				attack_landed.emit(attack_damage)
 			recovery = attack_recovery
 	elif can_attack(player):
-		velocity = Vector2.ZERO
-		facing = ActorMotion.turn(facing,global_position.direction_to(player.global_position),delta,float(locomotion["turn"]))
-		if recovery<=0.0:
+		velocity = ActorMotion.approach(velocity,Vector2.ZERO,delta,float(locomotion["accel"]),float(locomotion["brake"]),float(locomotion["reverse"]))
+		attack_heading = global_position.direction_to(player.global_position)
+		facing = ActorMotion.turn(facing,attack_heading,delta,float(locomotion["turn"]))
+		if recovery<=0.0 and velocity.length_squared()<81.0:
 			windup = attack_windup
 	else:
 		var direction := global_position.direction_to(destination)
@@ -215,7 +219,7 @@ func advance(delta: float,player: CharacterBody2D,destination: Vector2) -> void:
 	var actual := get_real_velocity()
 	var speed := actual.length()
 	moving = speed>5.0 if moving else speed>9.0
-	if stun<=0.0 and windup<=0.0 and moving:
+	if stun<=0.0 and windup<=0.0 and recovery<=attack_recovery-0.12 and moving:
 		facing = ActorMotion.turn(facing,actual,delta,float(locomotion["turn"]))
 		gait = ActorMotion.stride_phase(gait,speed,delta,float(locomotion["stride"])*body_scale)
 	refresh_visual(delta)

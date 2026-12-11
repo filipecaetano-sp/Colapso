@@ -240,6 +240,11 @@ func _run() -> void:
 	for point in route:
 		assert(not blocks[0].grow(LabNavigation.CLEARANCE).has_point(point))
 	assert(LabInfected.atlas_rows.size()==48)
+	assert(LabInfected.atlas_rows[0]["idle"] is String)
+	var cached_atlas := LabInfected.texture_for(0,"idle")
+	assert(cached_atlas==LabInfected.texture_for(0,"idle"))
+	assert(EnemyAtlasCache.hits>0 and EnemyAtlasCache.bytes<=EnemyAtlasCache.BUDGET_BYTES)
+	assert(EnemyAtlasCache.order.size()<=EnemyAtlasCache.MAX_ENTRIES)
 	var enemy := LabInfected.new()
 	enemy.position = Vector2(2000,2000)
 	lab.add_child(enemy)
@@ -295,7 +300,9 @@ func _run() -> void:
 		variant.take_hit(999,Vector2.RIGHT)
 		assert(variant.animation_clip==("crawl_death" if family=="crawler" else "death"))
 		variant.free()
+	assert(EnemyAtlasCache.bytes<=EnemyAtlasCache.BUDGET_BYTES and EnemyAtlasCache.order.size()<=EnemyAtlasCache.MAX_ENTRIES)
 	print("PASS shared actor motion and six enemy locomotion contracts")
+	print("PASS on-demand enemy atlas cache, shared texture and memory limits")
 	await physics_frame
 	assert(enemy.shape_node.disabled)
 	enemy.queue_free()

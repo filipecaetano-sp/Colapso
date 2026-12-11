@@ -28,4 +28,4 @@ func sample(delta: float) -> bool:
 	return true
 
 func caption(transition_ms: int) -> String:
-	return "%.0f FPS  |  pico %.1f ms\nNós %d  |  %.1f MB estáticos\nDraw calls %d\nÚltima troca %d ms" % [fps,worst_ms,node_count,memory_mb,draw_calls,transition_ms]
+	return "%.0f FPS  |  pico %.1f ms\nNós %d  |  %.1f MB estáticos\nDraw calls %d\nAtlas inimigos %.1f MiB (%d)\nÚltima troca %d ms" % [fps,worst_ms,node_count,memory_mb,draw_calls,float(EnemyAtlasCache.bytes)/1048576.0,EnemyAtlasCache.order.size(),transition_ms]
