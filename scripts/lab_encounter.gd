@@ -120,7 +120,7 @@ func _plan_spawn() -> bool:
 	var best := -INF
 	var viewport: Rect2 = lab.get_viewport().get_visible_rect()
 	var canvas: Transform2D = lab.get_viewport().get_canvas_transform()
-	var physical := not lab.spawn_portals.is_empty()
+	var physical: bool = not lab.spawn_portals.is_empty()
 	var candidates: PackedVector2Array = grid_nav.reachable_portals(origin,lab.spawn_portals) if physical else grid_nav.spawn_candidates(origin)
 	for point in candidates:
 		if not _position_clear(point,family):
