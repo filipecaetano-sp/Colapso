@@ -1,0 +1,24 @@
+name: COLAPSO external zombie qualification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'art/external_zombie_catalog.json'
+      - 'tools/fetch_external_zombies.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download and qualify actual GLB models and animation channels
+        run: python3 tools/fetch_external_zombies.py
+      - name: Preserve source and provenance for independent sprite bake
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualified-external-zombie-source
+          path: art/external_zombie_sources
+          if-no-files-found: error

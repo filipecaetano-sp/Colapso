@@ -5,12 +5,28 @@ class_name LabAudio
 const RATE := 22050
 var sounds: Dictionary = {}
 var voices: Array[AudioStreamPlayer] = []
+var recorded: Dictionary = {}
+var variant_cursor: Dictionary = {}
+const RECORDED_DIR := "res://art/weapon_audio_generated/"
 var cursor := 0
 
 func _ready() -> void:
+	for key in ["shot","pistol","shotgun"]:
+		var variants: Array[AudioStreamWAV] = []
+		for i in range(3):
+			var path := RECORDED_DIR+key+"_"+str(i)+".wav"
+			if ResourceLoader.exists(path,"AudioStreamWAV"):
+				var sample := load(path) as AudioStreamWAV
+				if sample!=null:
+					variants.append(sample)
+		if not variants.is_empty():
+			recorded[key] = variants
+			variant_cursor[key] = 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 911
 	for name in ["shot","reload_out","reload_in","reload_ready","empty","hit","impact_metal","impact_wood","impact_stone","pistol","shotgun","knife","grenade"]:
+		if recorded.has(name):
+			continue
 		var duration := 0.42 if name=="grenade" else (0.24 if name=="shotgun" else (0.18 if name=="shot" or name.begins_with("reload") else 0.12))
 		var count := int(duration*RATE)
 		var data := PackedByteArray()
@@ -61,9 +77,19 @@ func _ready() -> void:
 		voices.append(voice)
 
 func play_sound(name: String) -> void:
-	if not sounds.has(name) or voices.is_empty():
+	if (not sounds.has(name) and not recorded.has(name)) or voices.is_empty():
 		return
 	var voice := voices[cursor]
 	cursor = (cursor+1)%voices.size()
-	voice.stream = sounds[name]
+	if recorded.has(name):
+		var variants: Array = recorded[name]
+		var index := int(variant_cursor[name])
+		voice.stream = variants[index]
+		variant_cursor[name] = (index+1)%variants.size()
+		voice.pitch_scale = 0.97+0.03*float(index%3)
+		voice.volume_db = -7.0
+	else:
+		voice.stream = sounds[name]
+		voice.pitch_scale = 1.0
+		voice.volume_db = -10.0
 	voice.play()

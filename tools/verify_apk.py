@@ -110,6 +110,8 @@ with zipfile.ZipFile(apk) as z:
         for prop in decorated["objects"]:
             filename=Path(prop["path"]).name
             assert any(filename in n and n.endswith(".ctex") for n in names),(room,filename)
+    for key in ("shot","pistol","shotgun"):
+        assert any(key+"_0.wav" in n and n.endswith(".sample") for n in names),key
     assert not any("colapso_hd_props.zip" in n for n in names),"Source archive must not enter APK"
     provenance_path="art/reception_large_generated/material_provenance.json"
     assert json.loads(z.read("assets/"+provenance_path))==json.loads(Path(provenance_path).read_text())

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "revision": "vinish_zombies_ccby4_v1",
+  "author": "vinish.dev",
+  "page": "https://vinish.dev/free-3d-models/zombies",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "models": {
+    "common": {
+      "name": "Zombie Walker",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-walker.glb",
+      "locomotion": "Walk"
+    },
+    "runner": {
+      "name": "Zombie Runner",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-runner.glb",
+      "locomotion": "Run"
+    },
+    "brute": {
+      "name": "Zombie Brute",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-brute.glb",
+      "locomotion": "Walk"
+    },
+    "limper": {
+      "name": "Zombie Nurse",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-nurse.glb",
+      "locomotion": "Walk"
+    },
+    "dragger": {
+      "name": "Zombie Worker",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-worker.glb",
+      "locomotion": "Walk"
+    },
+    "crawler": {
+      "name": "Zombie Crawler",
+      "url": "https://vinish-models.pages.dev/zombies/zombie-crawler.glb",
+      "locomotion": "Crawl"
+    }
+  }
+}

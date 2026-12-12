@@ -1,5 +1,5 @@
 {
-  "version": "0.0.42",
-  "version_code": 42,
-  "reason": "Architecture finish: unified elevated cutaway walls, clipped joints and utility runs, wall-occluded baked light pools and flashlight, graded HD furniture, local wear/wet patches, soft steam/alarm and localized drips."
+  "version": "0.0.43",
+  "version_code": 43,
+  "reason": "Faster movement and mobile sprint toggle with stamina; seven distinct authored floor plans and wall finishes; corrected small HD asset scales; real CC0 recorded gunfire via build-time download. External enemy replacement validated independently before publishing."
 }

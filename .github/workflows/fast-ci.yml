@@ -74,6 +74,8 @@ jobs:
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
           grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
           grep -F 'PASS production operator source revision and stale skin rejection' /tmp/test-policy.log
+          timeout 30 python3 -u tools/run_godot_test.py tests/sprint_state_test.gd 2>&1 | tee /tmp/sprint-state.log
+          grep -F 'PASS stamina drain, exhaustion lock, recovery, sprint speed and aiming safety' /tmp/sprint-state.log
       - name: Preserve source validation logs
         if: always()
         uses: actions/upload-artifact@v4

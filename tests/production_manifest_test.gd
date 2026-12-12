@@ -35,6 +35,8 @@ func _run() -> void:
 	await process_frame
 	opening.set_physics_process(false)
 	assert(opening.ready_for_test,"Production startup did not complete")
+	assert(opening.combat.audio.recorded.size()==3,"Recorded weapon samples missing")
+	print("PASS real recorded rifle, pistol and shotgun audio loaded")
 	assert(opening.operator.stamina.value==100.0)
 	assert(opening.operator.tactical_speed(Vector2.UP,Vector2.ZERO,"",true)==365.0)
 	assert(is_instance_valid(opening.atmosphere) and opening.atmosphere.hotspots.size()==6)

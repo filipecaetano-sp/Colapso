@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    needs: actor_bake
+    needs: [actor_bake, source_gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -196,6 +196,8 @@ jobs:
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
           grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
           grep -F 'PASS production operator source revision and stale skin rejection' /tmp/test-policy.log
+          timeout 30 python3 -u tools/run_godot_test.py tests/sprint_state_test.gd 2>&1 | tee /tmp/sprint-state.log
+          grep -F 'PASS stamina drain, exhaustion lock, recovery, sprint speed and aiming safety' /tmp/sprint-state.log
       - name: Install pinned Blender from verified mirrors
         if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
@@ -530,6 +532,11 @@ jobs:
           /tmp/visual-venv/bin/python tools/check_large_ward.py
           /tmp/visual-venv/bin/python tools/check_macro_sectors.py
           /tmp/visual-venv/bin/python tools/compare_previous_opening.py
+      - name: Restore validated recorded weapon audio
+        uses: actions/download-artifact@v4
+        with:
+          name: recorded-weapon-audio
+          path: art/weapon_audio_generated
       - name: Build authored architecture, curated clusters and sector atmosphere
         run: |
           set -euo pipefail
@@ -624,6 +631,7 @@ jobs:
           grep -F 'PASS real production startup and active Ranger operator' /tmp/production-manifest.log
           grep -F 'PASS authored room atmosphere, bounded effects and positional audio' /tmp/production-manifest.log
           grep -F 'PASS wall-occluded flashlight and bounded wet-surface effects' /tmp/production-manifest.log
+          grep -F 'PASS real recorded rifle, pistol and shotgun audio loaded' /tmp/production-manifest.log
           grep -F 'PASS expanded weapon posture, aim transition, backward gait and bounded atlas cache' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
@@ -851,7 +859,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png art/weapon_audio_generated/provenance.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
@@ -1077,6 +1085,14 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_*.py' -v
           python3 tools/preflight.py
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then python3 tools/release_request.py --validate; fi
+      - name: Download and validate recorded weapon audio before expensive jobs
+        run: python3 tools/recorded_weapon_audio.py
+      - name: Transfer validated recorded audio to Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorded-weapon-audio
+          path: art/weapon_audio_generated
+          if-no-files-found: error
       - name: Restore pinned Godot executable
         id: godot_binary_cache
         uses: actions/cache@v5
