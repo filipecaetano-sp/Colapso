@@ -1,6 +1,7 @@
 """Static verification of Gradle output, including launcher alias and unique providers."""
 import re, subprocess, sys, zipfile
 from build_config import read_config
+from operator_contract import OPERATOR_PATH, expected_identity, validate_embedded_operator
 from pathlib import Path
 apk=Path(sys.argv[1])
 aapt=sys.argv[2]
@@ -36,16 +37,7 @@ with zipfile.ZipFile(apk) as z:
             for clip,path in direction[layer].items():
                 filename=Path(path).name
                 assert any(filename in n and n.endswith(".ctex") for n in names),(layer,index,clip,filename)
-    v2_path="art/operator_v2_generated/operator.json"
-    v2=json.loads(z.read("assets/"+v2_path))
-    assert v2==json.loads(Path(v2_path).read_text()) and v2["visual_revision"]=="military_v2"
-    assert len(v2["directions"])==48 and v2["clips"]==operator["clips"]
-    assert v2["skin_revision"]=="omega_assault_v4" and v2["source_mesh_polygons"]>=10000
-    for direction in v2["directions"]:
-        for layer in ("upper","lower"):
-            for path in direction[layer].values():
-                filename=Path(path).name
-                assert filename.startswith("military_v2_") and any(filename in n and n.endswith(".ctex") for n in names),filename
+    v2=validate_embedded_operator(z,json.loads(Path(OPERATOR_PATH).read_text()),operator,expected_identity())
     infected_path="art/infected_generated/infected.json"
     infected=json.loads(z.read("assets/"+infected_path))
     assert infected==json.loads(Path(infected_path).read_text())

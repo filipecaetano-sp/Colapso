@@ -2,6 +2,7 @@
 from pathlib import Path
 import ast
 from build_config import read_config
+from operator_contract import check_sources
 import re
 import xml.etree.ElementTree as ET
 project = Path("project.godot").read_text()
@@ -20,6 +21,7 @@ for folder in ("art","tools","tests"):
     for path in Path(folder).rglob("*.py"):
         ast.parse(path.read_text(),filename=str(path))
 assert Path("scenes/laboratory.tscn").exists()
+check_sources()
 # Version-sensitive shell/CI consumers must not reintroduce pinned versions.
 for filename in (".github/workflows/android.yml","tools/emulator_test.sh","tools/verify_apk.py","tools/visual_gate.py"):
     contents=Path(filename).read_text()
