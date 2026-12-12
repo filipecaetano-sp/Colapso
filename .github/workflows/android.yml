@@ -184,119 +184,7 @@ jobs:
           grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
           timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Configure supported Android command-line tools
-        uses: android-actions/setup-android@v4
-        with:
-          cmdline-tools-version: 12266719
-          packages: platform-tools
-      - name: Verify Android SDK environment
-        run: |
-          set -euo pipefail
-          test -d "$ANDROID_HOME"
-          command -v sdkmanager
-          sdkmanager --sdk_root="$ANDROID_HOME" --version
-          java -version
-          test -n "$JAVA_HOME"
-      - name: Restore new project's development signing identity
-        id: signing_cache
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.android/colapso-rebuild.keystore
-          key: colapso-rebuild-signing-v1
-      - name: Initialize and validate new development signing identity
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.android"
-          # A published 0.0.1 already exists. Never silently generate a different key.
-          if [ ! -s "$HOME/.android/colapso-rebuild.keystore" ]; then
-            echo "::error::Development signing key unavailable. Restore the existing key; do not generate an incompatible certificate."
-            exit 1
-          fi
-          keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
-          echo "ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb  /tmp/colapso-cert.der" | sha256sum -c -
-      - name: Restore pinned Gradle dependency and wrapper cache
-        id: gradle_cache
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-
-      - name: Restore pinned Android export templates
-        id: android_template_cache
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
-            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
-            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
-            ~/.local/share/godot/export_templates/4.6.stable/version.txt
-          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
-      - name: Configure official Godot Gradle template and SDK
-        run: |
-          set -euo pipefail
-          bash tools/retry_network.sh /tmp/sdk-install.log sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
-          test -x "$ANDROID_HOME/build-tools/35.0.1/aapt"
-          test -x "$ANDROID_HOME/build-tools/35.0.1/apksigner"
-          test -x "$ANDROID_HOME/build-tools/35.0.1/zipalign"
-          test -s "$ANDROID_HOME/platforms/android-35/android.jar"
-          bash tools/install_android_template_ci.sh
-          mkdir -p "$HOME/.config/godot" "$HOME/.android" android/build
-          unzip -q "$HOME/.local/share/godot/export_templates/4.6.stable/android_source.zip" -d android/build
-          printf '4.6.stable\n' > android/.build_version
-          touch android/build/.gdignore
-          chmod +x android/build/gradlew
-          test -s android/build/build.gradle
-          test -s android/build/src/main/AndroidManifest.xml
-          test -s "$HOME/.android/colapso-rebuild.keystore"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME/.android/colapso-rebuild.keystore" > "$HOME/.config/godot/editor_settings-4.6.tres"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/colapso-rebuild.keystore" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
-          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
-          python3 tools/configure_gradle.py android/build
-          bash tools/retry_network.sh /tmp/gradle-runtime.log bash -c 'cd android/build && ./gradlew --version'
-      - name: Cache validated Android export templates
-        if: steps.android_template_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
-            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
-            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
-            ~/.local/share/godot/export_templates/4.6.stable/version.txt
-          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
-      - name: Warm Gradle plugin dependencies using documented Maven mirror
-        run: |
-          set -euo pipefail
-          bash tools/retry_network.sh /tmp/gradle-preflight.log bash -c 'cd android/build && ./gradlew --no-daemon --max-workers=2 --stacktrace help'
-      - name: Save warmed Gradle dependencies before rendering
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper/dists
-          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}-preflight
-      - name: Obtain the last published APK for upgrade test
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add' > /tmp/colapso-releases.json
-          python3 tools/select_previous.py /tmp/colapso-releases.json > /tmp/previous-release.json
-          url="$(jq -er .url /tmp/previous-release.json)"
-          digest="$(jq -er .sha256 /tmp/previous-release.json)"
-          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o /tmp/previous-colapso.apk
-          echo "$digest  /tmp/previous-colapso.apk" | sha256sum -c -
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
-          grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
-          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
-          python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
+          grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
       - name: Install pinned Blender from verified mirrors
         if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
@@ -610,10 +498,12 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/infected_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke 2>&1 | tee /tmp/infected-smoke.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke > /tmp/infected-smoke.log 2>&1; then tail -n 120 /tmp/infected-smoke.log; exit 1; fi
+          tail -n 8 /tmp/infected-smoke.log
           grep -F 'PASS isolated infected smoke render: 240 representative frames' /tmp/infected-smoke.log
           /tmp/visual-venv/bin/python tools/check_infected_smoke.py
-          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke 2>&1 | tee /tmp/infected-render.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke > /tmp/infected-render.log 2>&1; then tail -n 120 /tmp/infected-render.log; exit 1; fi
+          tail -n 8 /tmp/infected-render.log
           grep -F 'PASS original infected locomotion library: 48 directions, 8352 rendered frames' /tmp/infected-render.log
           /tmp/visual-venv/bin/python tools/pack_infected.py
       - name: Verify infected art independently
@@ -640,9 +530,11 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/operator_v2_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --smoke 2>&1 | tee /tmp/operator-v4-smoke.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --smoke > /tmp/operator-v4-smoke.log 2>&1; then tail -n 120 /tmp/operator-v4-smoke.log; exit 1; fi
+          tail -n 8 /tmp/operator-v4-smoke.log
           /tmp/visual-venv/bin/python tools/check_operator_v4_smoke.py
-          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --resume-smoke 2>&1 | tee /tmp/operator-v2-render.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --resume-smoke > /tmp/operator-v2-render.log 2>&1; then tail -n 120 /tmp/operator-v2-render.log; exit 1; fi
+          tail -n 8 /tmp/operator-v2-render.log
           grep -F 'PASS military V2 production render' /tmp/operator-v2-render.log
           /tmp/visual-venv/bin/python tools/pack_operator_v2.py
       - name: Validate military V2 actor contract
@@ -659,6 +551,8 @@ jobs:
           grep -Fx 'textures/vram_compression/import_etc2_astc=true' project.godot
           godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
+          timeout 45 python3 -u tools/run_godot_test.py tests/production_manifest_test.gd 2>&1 | tee /tmp/production-manifest.log
+          grep -F 'PASS actual production catalog, numeric dimensions, all chunks and texture references' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
@@ -691,6 +585,119 @@ jobs:
           grep -F 'PASS all seven production rooms use large streamed sectors' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure supported Android command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+          packages: platform-tools
+      - name: Verify Android SDK environment
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME"
+          command -v sdkmanager
+          sdkmanager --sdk_root="$ANDROID_HOME" --version
+          java -version
+          test -n "$JAVA_HOME"
+      - name: Restore new project's development signing identity
+        id: signing_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.android/colapso-rebuild.keystore
+          key: colapso-rebuild-signing-v1
+      - name: Initialize and validate new development signing identity
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          # A published 0.0.1 already exists. Never silently generate a different key.
+          if [ ! -s "$HOME/.android/colapso-rebuild.keystore" ]; then
+            echo "::error::Development signing key unavailable. Restore the existing key; do not generate an incompatible certificate."
+            exit 1
+          fi
+          keytool -exportcert -keystore "$HOME/.android/colapso-rebuild.keystore" -storepass android -alias androiddebugkey -file /tmp/colapso-cert.der
+          echo "ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb  /tmp/colapso-cert.der" | sha256sum -c -
+      - name: Restore pinned Gradle dependency and wrapper cache
+        id: gradle_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-
+      - name: Restore pinned Android export templates
+        id: android_template_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
+            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
+            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
+            ~/.local/share/godot/export_templates/4.6.stable/version.txt
+          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
+      - name: Configure official Godot Gradle template and SDK
+        run: |
+          set -euo pipefail
+          bash tools/retry_network.sh /tmp/sdk-install.log sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;28.1.13356709" "cmake;3.10.2.4988404"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/aapt"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/zipalign"
+          test -s "$ANDROID_HOME/platforms/android-35/android.jar"
+          bash tools/install_android_template_ci.sh
+          mkdir -p "$HOME/.config/godot" "$HOME/.android" android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/4.6.stable/android_source.zip" -d android/build
+          printf '4.6.stable\n' > android/.build_version
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew
+          test -s android/build/build.gradle
+          test -s android/build/src/main/AndroidManifest.xml
+          test -s "$HOME/.android/colapso-rebuild.keystore"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME/.android/colapso-rebuild.keystore" > "$HOME/.config/godot/editor_settings-4.6.tres"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/colapso-rebuild.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+          python3 tools/configure_gradle.py android/build
+          bash tools/retry_network.sh /tmp/gradle-runtime.log bash -c 'cd android/build && ./gradlew --version'
+      - name: Cache validated Android export templates
+        if: steps.android_template_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
+            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
+            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
+            ~/.local/share/godot/export_templates/4.6.stable/version.txt
+          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
+      - name: Warm Gradle plugin dependencies using documented Maven mirror
+        run: |
+          set -euo pipefail
+          bash tools/retry_network.sh /tmp/gradle-preflight.log bash -c 'cd android/build && ./gradlew --no-daemon --max-workers=2 --stacktrace help'
+      - name: Save warmed Gradle dependencies before export
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}-preflight
+      - name: Obtain the last published APK for upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add' > /tmp/colapso-releases.json
+          python3 tools/select_previous.py /tmp/colapso-releases.json > /tmp/previous-release.json
+          url="$(jq -er .url /tmp/previous-release.json)"
+          digest="$(jq -er .sha256 /tmp/previous-release.json)"
+          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 "$url" -o /tmp/previous-colapso.apk
+          echo "$digest  /tmp/previous-colapso.apk" | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --print-certs /tmp/previous-colapso.apk | tee /tmp/previous-signature.log
+          grep -F 'Signer #1 certificate SHA-256 digest: ea9ab42283c550e8b9fa0ec82cc0f5c1e7cd77a6bab91f6c58dd4074701ec9eb' /tmp/previous-signature.log
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging /tmp/previous-colapso.apk > /tmp/previous-badging.txt
+          python3 tools/select_previous.py --validate /tmp/previous-release.json /tmp/previous-badging.txt
       - name: Export signed APK and validate
         run: |
           set -euo pipefail
@@ -814,6 +821,8 @@ jobs:
             /tmp/release-create.log
             /tmp/import.log
             /tmp/test.log
+            /tmp/production-manifest.log
+            /tmp/test-policy.log
             /tmp/sdk-install.log
             /tmp/gradle-runtime.log
             /tmp/gradle-preflight.log
@@ -832,6 +841,7 @@ jobs:
             build/runtime-visual-metrics.json
           if-no-files-found: warn
   actor_bake:
+    needs: source_gate
     name: Parallel actor bake (${{ matrix.actor }})
     runs-on: ubuntu-24.04
     timeout-minutes: 270
@@ -908,9 +918,11 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/operator_v2_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --smoke 2>&1 | tee /tmp/operator-v4-smoke.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --smoke > /tmp/operator-v4-smoke.log 2>&1; then tail -n 120 /tmp/operator-v4-smoke.log; exit 1; fi
+          tail -n 8 /tmp/operator-v4-smoke.log
           /tmp/visual-venv/bin/python tools/check_operator_v4_smoke.py
-          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --resume-smoke 2>&1 | tee /tmp/operator-v2-render.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --resume-smoke > /tmp/operator-v2-render.log 2>&1; then tail -n 120 /tmp/operator-v2-render.log; exit 1; fi
+          tail -n 8 /tmp/operator-v2-render.log
           grep -F 'PASS military V2 production render' /tmp/operator-v2-render.log
           /tmp/visual-venv/bin/python tools/pack_operator_v2.py
       - name: Validate military V2 actor contract
@@ -927,10 +939,12 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/infected_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke 2>&1 | tee /tmp/infected-smoke.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke > /tmp/infected-smoke.log 2>&1; then tail -n 120 /tmp/infected-smoke.log; exit 1; fi
+          tail -n 8 /tmp/infected-smoke.log
           grep -F 'PASS isolated infected smoke render: 240 representative frames' /tmp/infected-smoke.log
           /tmp/visual-venv/bin/python tools/check_infected_smoke.py
-          blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke 2>&1 | tee /tmp/infected-render.log
+          if ! blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke > /tmp/infected-render.log 2>&1; then tail -n 120 /tmp/infected-render.log; exit 1; fi
+          tail -n 8 /tmp/infected-render.log
           grep -F 'PASS original infected locomotion library: 48 directions, 8352 rendered frames' /tmp/infected-render.log
           /tmp/visual-venv/bin/python tools/pack_infected.py
       - name: Verify infected art independently
@@ -958,4 +972,58 @@ jobs:
             build/operator-v4-preview.png
             build/infected-preview.png
             build/infected-motion.gif
+          if-no-files-found: warn
+
+  source_gate:
+    name: Mandatory source gate before rendering
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: 4.6-stable
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify source and release request
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tools/preflight.py
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then python3 tools/release_request.py --validate; fi
+      - name: Restore pinned Godot executable
+        id: godot_binary_cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/colapso/godot
+          key: colapso-godot-linux-x64-${{ env.GODOT_VERSION }}-v1
+      - name: Install pinned Godot
+        run: bash tools/install_godot_ci.sh
+      - name: Parse all GDScript before expensive rendering
+        run: |
+          set -euo pipefail
+          # Register global classes and import committed assets; generated art is loaded at runtime.
+          godot --headless --editor --path . --import 2>&1 | tee /tmp/early-import.log
+          # Run the source checks individually to surface the originating error,
+          # rather than only a downstream preload failure.
+          for script in scripts/*.gd tests/*.gd; do
+            timeout 60 godot --headless --path . --check-only --script "$script" 2>&1 | tee -a /tmp/script-check.log
+          done
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/early-import.log /tmp/script-check.log; then exit 1; fi
+      - name: Run fast enemy logic regression before Android and rendering
+        run: |
+          set -euo pipefail
+          timeout 45 python3 -u tools/run_godot_test.py tests/enemy_logic_test.gd 2>&1 | tee /tmp/enemy-logic.log
+          grep -F 'PASS early enemy logic, bilateral flanks, recovery, connectivity and spatial equivalence' /tmp/enemy-logic.log
+          grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
+          timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
+          grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
+          grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
+      - name: Save preflight diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mandatory-source-gate-logs
+          path: |
+            /tmp/early-import.log
+            /tmp/script-check.log
+            /tmp/enemy-logic.log
+            /tmp/test-policy.log
           if-no-files-found: warn

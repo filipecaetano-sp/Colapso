@@ -69,6 +69,7 @@ jobs:
           grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
           timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
+          grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
       - name: Preserve source validation logs
         if: always()
         uses: actions/upload-artifact@v4

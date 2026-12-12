@@ -194,3 +194,6 @@ Reconstrução de seis conjuntos de malhas autorais, com silhuetas próprias, ro
 
 ### 0.0.35 — Release deliberada
 CI rápido do lote 48918488767 aprovado. Corrigidas expectativas antigas de recuperação do runner. Jobs independentes de render do operador e infectados em matriz paralela; caches de resultados, smoke e validação em cada worker; build final revalida arte, mapas e APK. O fallback serial permanece caso cache seja expurgado. Sete mapas, 168 chunks, 70 entradas físicas, 4032 quadros do soldado e 8352 dos infectados são contratos esperados, não resultados de render já medidos. Sem publicação intermediária. Requer gates completos e avaliação visual/física.
+
+### Correção 0.0.35 — CI 48918734083
+Render paralelo dos dois atores aprovado; cinco novos setores e validação de recursos aprovados. Falha tardia na asserção de dimensão da recepção após todos os testes prévios. Comparação de arrays JSON substituída por contrato numérico explícito, com regressão round-trip Godot e casos inválidos, catálogo de produção recusa setores incompatíveis, gate com manifestos e texturas reais antes da suíte completa. Android SDK/Gradle somente após os testes Godot. Gate fonte obrigatório antecede o bake. Nenhum input de arte alterado; preservar chaves exatas e reutilizar caches salvos no CI anterior. Não alterar versãoCode: 0.0.35 ainda não publicada.

@@ -58,7 +58,70 @@ static func read_manifest(id: String,compact_fixture: bool = false) -> Dictionar
 		for chunk in data["chunks"]:
 			if not chunk is Dictionary or not chunk.has("path") or not chunk.get("rect",[]) is Array or chunk["rect"].size()!=4:
 				return {}
+	if not compact_fixture:
+		var problem := production_contract_error(data)
+		if not problem.is_empty():
+			push_error("Invalid production sector %s: %s" % [id,problem])
+			return {}
 	return data
+
+# JSON.parse_string represents JSON numbers as floats. Never compare an
+# untyped JSON array against an integer array to validate numeric geometry.
+static func numeric_equals(value: Variant,expected: int) -> bool:
+	return (value is int or value is float) and float(value)==float(expected)
+
+static func production_contract_error(data: Dictionary) -> String:
+	var size: Variant = data.get("size",[])
+	if not size is Array or size.size()!=2 or not numeric_equals(size[0],4800) or not numeric_equals(size[1],3120):
+		return "expected numeric size 4800 x 3120, received "+str(size)
+	var chunks: Variant = data.get("chunks",[])
+	if not chunks is Array or chunks.size()!=24:
+		return "expected exactly 24 native chunks"
+	var positions := {}
+	var paths := {}
+	for entry in chunks:
+		if not entry is Dictionary:
+			return "invalid chunk"
+		var rect: Variant = entry.get("rect",[])
+		if not rect is Array or rect.size()!=4:
+			return "invalid chunk rectangle"
+		if not numeric_equals(rect[2],800) or not numeric_equals(rect[3],780):
+			return "invalid chunk dimensions"
+		if not (rect[0] is int or rect[0] is float) or not (rect[1] is int or rect[1] is float):
+			return "non-numeric chunk coordinate"
+		var x := float(rect[0])
+		var y := float(rect[1])
+		if not is_finite(x) or not is_finite(y) or x<0.0 or y<0.0 or x>=4800.0 or y>=3120.0 or fposmod(x,800.0)!=0.0 or fposmod(y,780.0)!=0.0:
+			return "chunk outside native grid"
+		var pos := Vector2i(int(x),int(y))
+		var path := str(entry.get("path",""))
+		if positions.has(pos) or paths.has(path) or not path.begins_with("res://art/"):
+			return "duplicate chunk or invalid texture path"
+		positions[pos] = true
+		paths[path] = true
+	var portals: Variant = data.get("portals",[])
+	if not portals is Array or portals.size()!=10:
+		return "expected ten entrances"
+	var kinds := {}
+	var points := {}
+	for entry in portals:
+		if not entry is Dictionary:
+			return "invalid entrance"
+		var point: Variant = entry.get("point",[])
+		if not point is Array or point.size()!=2 or not (point[0] is int or point[0] is float) or not (point[1] is int or point[1] is float):
+			return "invalid entrance coordinate"
+		var pos := Vector2(float(point[0]),float(point[1]))
+		var kind := str(entry.get("kind",""))
+		if not pos.is_finite() or not Rect2(0,0,4800,3120).has_point(pos) or points.has(pos) or not kind in ["sewer","duct"]:
+			return "duplicate or invalid entrance"
+		points[pos] = true
+		kinds[kind] = true
+	if kinds.size()!=2:
+		return "both entrance types required"
+	var objects: Variant = data.get("objects",[])
+	if not objects is Array or objects.size()<60:
+		return "expected at least 60 physical objects"
+	return ""
 
 static func next_rooms(id: String) -> Array:
 	return definition(id).get("next",[])

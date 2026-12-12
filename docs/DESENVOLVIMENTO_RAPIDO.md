@@ -22,3 +22,6 @@ Decisão solicitada por Filipe em 11/12/2026. Base estável 0.0.33 (CI 488981911
 
 ## Render paralelo — 0.0.35
 Implementado primeiro bake distribuído por categoria: dois runners simultâneos para operador e infectados, cache validado por hash, build final dependente e revalidação. Não reduzir amostras ou resolução. A duração real depende da fila/cache; não estimar ganho antes da execução.
+
+## Falha tardia de 0.0.35
+A primeira geração dos atores passou; teste final falhou ao comparar arrays de números provenientes de JSON. Corrigir contrato e antecipar testes de JSON, manifestos reais, texturas e lógica antes de Android. CI completo passa pelo gate de fonte antes de renderizar. Logs de Blender no arquivo com cauda limitada no console. Não alterar fontes/chaves de arte quando o problema é somente teste/runtime. Reuso de cache depende de disponibilidade do GitHub.

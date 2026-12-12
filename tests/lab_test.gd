@@ -1006,7 +1006,9 @@ func _run() -> void:
 	print("PASS real production opening, ninefold scale, no training targets, physical spawn and route selection")
 	for id in LabRoomCatalog.ROOMS:
 		var macro: Dictionary = LabRoomCatalog.read_manifest(str(id))
-		assert(not macro.is_empty() and macro["size"]==[4800,3120],id)
-		assert(macro["chunks"].size()==24 and macro["portals"].size()==10 and macro["objects"].size()>=60,id)
+		assert(not macro.is_empty(),"Missing production sector "+str(id))
+		var problem := LabRoomCatalog.production_contract_error(macro)
+		assert(problem.is_empty(),str(id)+": "+problem)
+		print("PASS production sector ",id," dimensions=",macro["size"]," chunks=",macro["chunks"].size()," entrances=",macro["portals"].size())
 	print("PASS all seven production rooms use large streamed sectors")
 	quit(0)
