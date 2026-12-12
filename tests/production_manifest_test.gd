@@ -15,7 +15,7 @@ func _run() -> void:
 		assert(not data.is_empty(),"Missing production manifest: "+str(id))
 		var problem := LabRoomCatalog.production_contract_error(data)
 		assert(problem.is_empty(),str(id)+": "+problem)
-		assert(data.get("scene_revision","")=="authored_atmosphere_v1",str(id)+": old scenery")
+		assert(data.get("scene_revision","")=="authored_atmosphere_v2",str(id)+": old scenery")
 		assert(int(data["scene_report"]["zones"])==6 and int(data["scene_report"]["wall_overlap"])==0)
 		assert(ResourceLoader.exists(str(data["atmosphere"]["audio"]),"AudioStreamWAV"),str(id)+": missing ambience")
 		var checked := {}
@@ -38,6 +38,9 @@ func _run() -> void:
 	assert(is_instance_valid(opening.atmosphere) and opening.atmosphere.hotspots.size()==6)
 	opening.atmosphere.update_view(opening.operator.global_position,Vector2.UP,opening.operator.global_position,Vector2(1600,1000),0.2)
 	assert(opening.atmosphere.active.size()<=3 and opening.atmosphere.lamps.size()<=2)
+	assert(opening.atmosphere.flashlight.shadow_enabled and opening.atmosphere.occluder_count>0)
+	assert(opening.atmosphere.active_wet.size()<=2)
+	print("PASS wall-occluded flashlight and bounded wet-surface effects")
 	print("PASS authored room atmosphere, bounded effects and positional audio")
 	assert(opening.operator.frames.size()==48,"Missing production direction atlases")
 	assert(is_equal_approx(opening.operator.sprite_scale,float(raw["scale"])*LabOperator.PRODUCTION_SCALE),"Production skin scale mismatch")

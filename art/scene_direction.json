@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "authored_atmosphere_v1",
+  "revision": "authored_atmosphere_v2",
   "rooms": {
     "reception": {
       "ambient": 0.54,

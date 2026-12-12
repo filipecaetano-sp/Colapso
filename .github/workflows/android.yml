@@ -623,6 +623,7 @@ jobs:
           grep -F 'PASS actual production catalog, numeric dimensions, all chunks and texture references' /tmp/production-manifest.log
           grep -F 'PASS real production startup and active Ranger operator' /tmp/production-manifest.log
           grep -F 'PASS authored room atmosphere, bounded effects and positional audio' /tmp/production-manifest.log
+          grep -F 'PASS wall-occluded flashlight and bounded wet-surface effects' /tmp/production-manifest.log
           grep -F 'PASS expanded weapon posture, aim transition, backward gait and bounded atlas cache' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log

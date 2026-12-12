@@ -31,3 +31,21 @@ class SceneCompositionCases(unittest.TestCase):
             m["objects"]=entries
             self.assertGreater(validate_layout(m),16900)
             self.assertTrue(all(p["hd_asset"].startswith(room+"_") for p in placed))
+
+    def test_architecture_union_and_light_blocking(self):
+        from tools.architecture_finish import merge_segments,visual_wall,occluded_pool,grade_sprite
+        self.assertEqual(merge_segments([(0,0,100,20),(100,0,200,20)]),[(0,0,200,20)])
+        self.assertEqual(visual_wall((0,30,100,60)),(0,6,100,60))
+        # Sample aligned positions with and without an opaque wall.
+        wall=[(250,0,274,400)]
+        blocked=occluded_pool((640,400),(140,200),(400,190),240,wall)
+        clear=occluded_pool((640,400),(140,200),(400,190),240,[])
+        self.assertGreater(clear.getpixel((45,25)),40)
+        self.assertLess(blocked.getpixel((45,25)),8)
+        self.assertGreater(blocked.getpixel((20,25)),100)
+        image=Image.new("RGBA",(32,32),(180,180,180,190))
+        dark,l0=grade_sprite(image,.4,0)
+        bright,l3=grade_sprite(image,.4,255)
+        self.assertEqual((l0,l3),(0,3))
+        self.assertEqual(dark.getpixel((0,0))[3],190)
+        self.assertGreater(bright.getpixel((0,0))[0],dark.getpixel((0,0))[0])

@@ -10,12 +10,14 @@ try:
     from .hd_prop_contract import PACK,NAMES,ROOMS,validate_pack
     from .environment_foundry import directory,resource,rect,changed_fraction,W,H
     from .hd_prop_pipeline import reachable
+    from .architecture_finish import visual_wall, merge_segments, finish_walls, local_wear, lightmap, grade_sprite
 except ImportError:
     from hd_prop_contract import PACK,NAMES,ROOMS,validate_pack
     from environment_foundry import directory,resource,rect,changed_fraction,W,H
     from hd_prop_pipeline import reachable
+    from architecture_finish import visual_wall, merge_segments, finish_walls, local_wear, lightmap, grade_sprite
 
-REVISION="authored_atmosphere_v1"
+REVISION="authored_atmosphere_v2"
 SPEC=Path("art/scene_direction.json")
 PPM=1600/15.8
 CELL=24
@@ -109,7 +111,7 @@ def protected_rects(m):
 def can_place(ground,visual,bay,wall,occupied,protected):
     if ground[0]<bay[0] or ground[1]<bay[1] or ground[2]>bay[2] or ground[3]>bay[3]:return False
     if visual[0]<bay[0]-10 or visual[1]<bay[1]-10 or visual[2]>bay[2]+10 or visual[3]>bay[3]+10:return False
-    if any(intersects(visual,w,10) or intersects(ground,w,26) for w in wall):return False
+    if any(intersects(visual,visual_wall(w),10) or intersects(ground,w,26) for w in wall):return False
     if any(intersects(ground,p,18) or intersects(visual,p,10) for p in protected):return False
     if any(intersects(ground,g,46) or intersects(visual,v,14) for g,v in occupied):return False
     return True
@@ -178,7 +180,7 @@ def validate_layout(m):
     assert len(props)>=6 and len({p["zone"] for p in props})==6
     assert all(not intersects(a,b) for i,a in enumerate(walls) for b in walls[i+1:])
     for i,p in enumerate(props):
-        assert all(not intersects(sprite_rect(p),w) and not intersects(rect(p),w) for w in walls)
+        assert all(not intersects(sprite_rect(p),visual_wall(w)) and not intersects(rect(p),w) for w in walls)
         assert all(not intersects(sprite_rect(p),sprite_rect(q)) and not intersects(rect(p),rect(q)) for q in props[i+1:])
         assert all(not intersects(rect(p),q) for q in protected_rects(m))
         assert not (1800<p["anchor"][0]<3000)
@@ -216,24 +218,13 @@ def floor_art(room,m,spec,walls,props):
     shadow=Image.new("L",(W,H));sd=ImageDraw.Draw(shadow)
     for a in walls:sd.rectangle((a[0]-8,a[1]-8,a[2]+8,a[3]+14),fill=125)
     for p in props:
+        if p["kind"]!="static":continue # movable shadows belong to runtime
         x,y,r,t=rect(p)
-        sd.ellipse((x-10,y-10,r+10,t+14),fill=115 if p["kind"]=="static" else 55)
+        sd.ellipse((x-10,y-10,r+10,t+14),fill=115)
     im=Image.composite(ImageChops.multiply(im,Image.new("RGB",im.size,(85,89,88))),im,shadow.filter(ImageFilter.GaussianBlur(13)))
-    # One continuous silhouette with internal seams removed.
-    mask=Image.new("L",(W,H));md=ImageDraw.Draw(mask)
-    for a in walls:md.rectangle((math.floor(a[0]),math.floor(a[1]),math.ceil(a[2])-1,math.ceil(a[3])-1),fill=255)
-    walltone=tuple(min(255,int(v*1.35)) for v in color)
-    wall=Image.new("RGB",im.size,walltone)
-    wall=Image.blend(wall,ImageChops.add(wall,noise,offset=-128),.65)
-    edge=ImageChops.subtract(mask,mask.filter(ImageFilter.MinFilter(9)))
-    wall=Image.composite(Image.new("RGB",im.size,tuple(int(v*.48) for v in walltone)),wall,edge)
-    im.paste(wall,(0,0),mask)
-    # Unified cutaway trim, pipe runs and structural posts on the wall surface.
+    im,wet=local_wear(im,room,props,BAYS)
+    structural_details,occluder_count=finish_walls(im,walls,room,color,noise)
     draw=ImageDraw.Draw(im)
-    for x in (100,4700,1890,2910):
-        for y in range(190,2950,240):
-            if mask.getpixel((x,y)):
-                draw.rectangle((x-9,y-7,x+9,y+7),fill=(70,80,79))
     # Entrances are unambiguous and never hidden by props.
     for portal in m["portals"]:
         x,y=map(int,portal["point"])
@@ -244,19 +235,14 @@ def floor_art(room,m,spec,walls,props):
             draw.rounded_rectangle((x-52,y-37,x+52,y+37),radius=5,fill=(56,64,64),outline=(146,152,138),width=4)
             draw.rectangle((x-40,y-25,x+40,y+25),fill=(10,15,16))
             for dy in (-25,25):draw.line((x-40,y+dy,x+40,y+dy),fill=(118,126,119),width=3)
-    # Light pools baked once into chunks and furniture, no per-object dynamic shadows.
-    light=Image.new("L",(W//8,H//8));ld=ImageDraw.Draw(light)
     centers=[]
     for i,(a,b,c,d) in enumerate(BAYS):
         x=(a+c)//2;y=(b+d)//2;centers.append([x,y])
-        ld.ellipse(((x-420)//8,(y-300)//8,(x+420)//8,(y+300)//8),fill=200 if i%2==0 else 130)
-    for x,y in (m["spawn"],[2400,300]):
-        ld.ellipse(((x-330)//8,(y-220)//8,(x+330)//8,(y+220)//8),fill=165)
-    light=light.filter(ImageFilter.GaussianBlur(18)).resize((W,H),Image.Resampling.BILINEAR)
+    light=lightmap((W,H),centers,walls,m["spawn"])
     ambient=spec["ambient"]
     dark=ImageChops.multiply(im,Image.new("RGB",im.size,(round(ambient*255),)*3))
     lit=ImageChops.multiply(im,Image.new("RGB",im.size,tuple(min(255,int(v*.70+78)) for v in spec["light"])))
-    return Image.composite(lit,dark,light).convert("RGBA"),light,centers
+    return Image.composite(lit,dark,light).convert("RGBA"),light,centers,wet,structural_details,occluder_count
 
 def audio_loop(path,kind,room):
     rate=16000;seconds=8;n=rate*seconds
@@ -290,14 +276,19 @@ def apply(room,spec,records,sprites):
     entries,walls,placed,skipped,assets=layout(m,room,spec,records,sprites)
     m["objects"]=entries
     reach=validate_layout(m)
-    floor,light,centers=floor_art(room,m,spec,walls,placed)
+    floor,light,centers,wet,structural_details,occluder_count=floor_art(room,m,spec,walls,placed)
     Image.new("RGBA",(2,2),(0,0,0,0)).save(out/"cutaway_collision.png")
-    for key,(image,pivot,footprint) in assets.items():
-        # Preserve exact original cutouts; use per-family neutral grading, not black silhouettes.
-        rgb=image.convert("RGB")
-        rgb=ImageChops.multiply(rgb,Image.new("RGB",rgb.size,(191,198,200)))
-        rgb=rgb.convert("RGBA");rgb.putalpha(image.getchannel("A"))
-        rgb.save(out/("scene_"+key+".png"),optimize=True)
+    # Reuse textures by asset and quantized local light tier. Mobile-friendly.
+    graded=set()
+    for entry in placed:
+        key=entry["hd_asset"];image,pivot,footprint=assets[key]
+        x,y=map(round,entry["anchor"])
+        sprite,level=grade_sprite(image,spec["ambient"],light.getpixel((x,y)))
+        filename=f"scene_{key}_l{level}.png"
+        if filename not in graded:
+            sprite.save(out/filename,optimize=True)
+            graded.add(filename)
+        entry["path"]="res://"+(out/filename).as_posix()
     for ch in m["chunks"]:
         x,y,w,h=ch["rect"]
         floor.crop((x,y,x+w,y+h)).convert("RGB").save(resource(ch["path"]),compress_level=5)
@@ -310,13 +301,16 @@ def apply(room,spec,records,sprites):
     audio=out/"scene_ambience.wav";audio_loop(audio,spec["sound"],room)
     m["scene_revision"]=REVISION
     m["atmosphere"]={"ambient":spec["ambient"],"effect":spec["effect"],"color":spec["light"],
-                     "hotspots":centers,"audio":"res://"+audio.as_posix()}
+                     "hotspots":centers,"audio":"res://"+audio.as_posix(),
+                     "occluders":[list(w) for w in merge_segments(walls)],"wetspots":wet}
     # Historical reports describe the superseded cached art, never current geometry.
     for key in ("environment_report","model_report","hd_report","hd_revision","model_revision","environment_revision"):
         m.pop(key,None)
     report={"walls":len(walls),"placed":len(placed),"zones":6,"assets":sorted({p["hd_asset"] for p in placed}),
             "omitted_optional":skipped,"reachable_cells":reach,"wall_overlap":0,"prop_visual_overlap":0,
-            "ambient":spec["ambient"]}
+            "ambient":spec["ambient"],"structural_details":structural_details,
+            "occluders":occluder_count,"wetspots":len(wet),"graded_textures":len(graded),
+            "wall_projection_px":24}
     m["scene_report"]=report
     mp.write_text(json.dumps(m,indent=2))
     after=composite_scene(floor,m)
@@ -336,6 +330,7 @@ def apply(room,spec,records,sprites):
         previous.paste(after.crop(box).convert("RGB"),(1280,0))
         previous.save("build/reception-opening-comparison.png")
     else:preview.save("build/"+room+("-large-preview.png" if room=="ward" else "-macro-preview.png"))
+    assert structural_details>0 and 0<occluder_count<=len(walls)
     print("PASS authored scene",room,report,flush=True)
     return report
 
