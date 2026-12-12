@@ -77,6 +77,20 @@ static func valid_payload(value: Variant) -> bool:
 		return false
 	return valid_supply(value.get("arsenal"))
 
+# Explicit, narrow reset of this campaign's two rotating slots and temp files.
+func clear_campaign() -> bool:
+	last_error = ""
+	for index in range(2):
+		for suffix in ["",".tmp"]:
+			var path := _slot(index)+str(suffix)
+			if FileAccess.file_exists(path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path))!=OK:
+				last_error = "Não foi possível limpar o checkpoint de teste"
+				return false
+	generation = 0
+	had_files = false
+	recovered = false
+	return true
+
 func _slot(index: int) -> String:
 	return directory+"/slot_%d.json" % index
 

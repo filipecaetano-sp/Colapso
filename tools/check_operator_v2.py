@@ -5,6 +5,7 @@ root=Path("art/operator_v2_generated")
 operator=json.loads((root/"operator.json").read_text())
 original=json.loads(Path("art/generated/reception.json").read_text())["operator"]
 assert operator["visual_revision"]=="military_v2"
+assert operator["skin_revision"]=="field_soldier_v3" and operator["source_mesh_polygons"]>=10000
 assert operator["size"]==original["size"] and operator["anchor"]==original["anchor"] and operator["scale"]==original["scale"]
 assert operator["clips"]==original["clips"]
 def png_size(path):

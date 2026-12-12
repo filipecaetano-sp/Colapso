@@ -1,0 +1,16 @@
+extends SceneTree
+func _initialize() -> void:
+	assert(LabTestPolicy.should_reset(true,false,"user://quarantine_checkpoint",true,true,false))
+	assert(not LabTestPolicy.should_reset(true,false,"user://quarantine_checkpoint",true,true,true))
+	assert(not LabTestPolicy.should_reset(true,false,"user://quarantine_checkpoint",false,true,false))
+	assert(not LabTestPolicy.should_reset(true,true,"user://quarantine_checkpoint",true,true,false))
+	assert(not LabTestPolicy.should_reset(true,false,"user://other",true,true,false))
+	assert(not LabTestPolicy.automatic_ready(false,"idle",0.0,false))
+	assert(LabTestPolicy.automatic_ready(false,"idle",0.0,true))
+	assert(not LabTestPolicy.automatic_ready(false,"won",0.0,true))
+	assert(not LabTestPolicy.automatic_ready(true,"idle",0.0,true))
+	assert(LabTestPolicy.view_size(Vector2(1280,720),false).x>1900.0)
+	assert(LabTestPolicy.camera_center(Vector2(20,20),Vector2(4800,3120),Vector2(2000,1100))==Vector2(1000,550))
+	assert(LabTestPolicy.camera_center(Vector2(20,20),Vector2(1600,1040),Vector2(2000,1100))==Vector2(800,520))
+	print("PASS test reset scope, automatic encounter readiness and camera geometry")
+	quit(0)

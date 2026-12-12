@@ -71,13 +71,13 @@ def box(name, location, size, mat, bevel=.025, parent=None):
     if bevel:
         mod = o.modifiers.new("Edge wear", "BEVEL")
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 3
         o.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
     if parent: o.parent = parent
     return o
 
 def sphere(name, location, size, mat, parent=None):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=12, location=location)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=24, location=location)
     o=bpy.context.object
     o.name=name
     o.scale=size
@@ -127,11 +127,13 @@ revised=variant!="original"
 if variant=="production":
     OUT=Path.cwd()/"art"/"operator_v2_generated"
     OUT.mkdir(parents=True,exist_ok=True)
-olive=material("Olive woven combat uniform",(.15,.18,.115) if revised else (.12,.17,.105),.87,detail=.20 if revised else .11)
-fabric=material("Reinforced charcoal fabric",(.055,.065,.058) if revised else (.072,.092,.075),.87,detail=.19 if revised else .14)
-armor=material("Dark ballistic plates",(.052,.065,.061) if revised else (.065,.09,.085),.72,detail=.16 if revised else .12)
+olive=material("Olive woven combat uniform",(.31,.27,.18) if revised else (.12,.17,.105),.87,detail=.20 if revised else .11)
+fabric=material("Reinforced charcoal fabric",(.085,.096,.085) if revised else (.072,.092,.075),.87,detail=.19 if revised else .14)
+armor=material("Dark ballistic plates",(.12,.145,.12) if revised else (.065,.09,.085),.72,detail=.16 if revised else .12)
 skin=material("Skin",(.44,.30,.21),.58)
-helmet=material("Helmet",(.10,.13,.10),.54,detail=.1)
+helmet=material("Helmet",(.32,.29,.19),.64,detail=.20)
+camouflage=material("Field camouflage",(.19,.23,.14),.88,detail=.23)
+patch=material("Unit identification",(.48,.40,.23),.80,detail=.08)
 gun=material("Weapon metal",(.05,.06,.06),.36,.72)
 webbing=material("Webbing",(.19,.21,.145),.82,detail=.08)
 visor=material("Smoke visor",(.025,.045,.043),.26,.22)
@@ -184,6 +186,8 @@ for sign in [-1,1]:
             box("Boot tread",(0,-.15+n*.065,-.127),(.174,.042,.022),rubber if "rubber" in globals() else fabric,.005,ankle)
         for z in (-.01,.03):
             box("Boot closure",(0,-.105,z),(.12,.035,.014),webbing,.004,ankle)
+    for j in range(3):
+        box("Reinforced fabric folds",(sign*.068,.083,-.075-j*.067),(.07,.038,.023),camouflage,.009,hip)
     legs.append((hip,knee,ankle))
 # Upper body and articulated arms. The local torso pivot is above the pelvis.
 sphere("Torso",(0,.025,.32),(.263,.177,.326) if revised else (.285,.19,.345),olive,upper)
@@ -194,6 +198,11 @@ if revised:
     for z in (.24,.30,.36):
         box("MOLLE row",(0,-.171,z),(.36,.018,.031),webbing,.006,upper)
 box("Chest plate",(0,-.166,.40),(.33,.045,.21),fabric,.02,upper)
+for x in (-.16,.16):
+    box("Shoulder armor panel",(x,.025,.54),(.12,.25,.072),camouflage,.026,upper)
+box("Unit identification patch",(0,-.204,.456),(.16,.024,.048),patch,.007,upper)
+for j in range(3):
+    box("Chest webbing seam",(0,.132,.22+j*.09),(.31,.022,.024),webbing,.005,upper)
 for x in [-.145,0,.145]:
     box("Magazine pouch",(x,-.191,.25),(.113,.092,.19),webbing,.015,upper)
     box("Pouch flap",(x,-.232,.303),(.112,.016,.066),fabric,.008,upper)
@@ -221,6 +230,9 @@ if revised:
     for sx in (-1,1):
         sphere("Ear protection",(sx*.141,.013,.155),(.039,.061,.073),fabric,head)
     box("Helmet rear strap",(0,.156,.19),(.125,.021,.045),webbing,.008,head)
+    for sx in (-1,1):
+        box("Helmet side panel",(sx*.135,.058,.235),(.049,.105,.065),camouflage,.014,head)
+    box("Helmet top identification",(0,.046,.365),(.082,.090,.018),patch,.009,head)
 # Two arms and a shared weapon mount. Both hands remain on the rifle.
 weapon=pivot("Weapon and hands",(.10,-.12,.35),upper)
 box("Receiver",(.035,-.24,.015),(.087,.31,.105),gun,.014,weapon)
@@ -246,6 +258,8 @@ for sign in [-1,1]:
     forearm=capsule("Forearm",elbow,hand,.075,olive,upper)
     glove=sphere("Glove",hand,(.078,.086,.067),armor,upper)
     arms.append((sign,Vector(shoulder),Vector(elbow),Vector(hand),arm,forearm,glove))
+    # Attached details follow the arm segments via their own parent transform.
+    # Avoid separate stationary elbow pads that would float during action poses.
     sphere("Shoulder pad",(sign*.272,-.007,.444),(.097,.113,.105) if revised else (.118,.13,.115),armor,upper)
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
@@ -409,6 +423,12 @@ def original_pose(clip,phase):
 # native 256px frames and muzzle sockets. Only the new actor is rendered.
 assert variant=="production"
 manifest["operator"]["visual_revision"]="military_v2"
+manifest["operator"]["skin_revision"]="field_soldier_v3"
+bpy.context.view_layer.update()
+mesh_polygons=sum(len(obj.data.polygons) for obj in scene.objects if obj.type=="MESH")
+manifest["operator"]["source_mesh_polygons"]=mesh_polygons
+assert mesh_polygons>=10000,mesh_polygons
+print("Military skin V3 source polygons:",mesh_polygons)
 for index in range(48):
     yaw=index*math.tau/48
     angle=math.atan2(math.sin(yaw),math.cos(yaw)/ANGLE.z)

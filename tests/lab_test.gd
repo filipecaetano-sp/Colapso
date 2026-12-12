@@ -952,7 +952,21 @@ func _run() -> void:
 	assert(opening.ready_for_test and opening.world_size==Vector2(4800,3120))
 	assert(opening.collider_count>=70 and opening.targets.is_empty() and opening.door==null and opening.service_exit!=null)
 	assert(opening.chunk_stream.entries.size()==24 and opening.prop_stream.props.size()>40 and opening.spawn_portals.size()==10)
-	assert(opening._begin_current_encounter() and opening.encounter.total_waves==2)
+	assert(is_equal_approx(opening.camera.zoom.x,LabTestPolicy.VIEW_ZOOM))
+	assert(not opening.encounter_button.visible)
+	# The headless fixture camera may not have settled yet. Explicitly prime
+	# the wider viewport before testing automatic countdown.
+	var wide_view: Vector2 = opening.get_viewport().get_visible_rect().size/opening.camera.zoom
+	var center: Vector2 = opening.camera.get_screen_center_position()
+	var ready_deadline := Time.get_ticks_msec()+10000
+	while (not opening.chunk_stream.view_ready(center,wide_view) or not opening.prop_stream.view_ready(center,wide_view)) and Time.get_ticks_msec()<ready_deadline:
+		opening.chunk_stream.update_view(center,wide_view)
+		opening.prop_stream.update_view(center,wide_view)
+		await process_frame
+	assert(opening.chunk_stream.view_ready(center,wide_view) and opening.prop_stream.view_ready(center,wide_view))
+	opening._advance_automatic_encounter(LabTestPolicy.PREPARATION+0.1)
+	assert(opening.encounter.state=="active" and opening.encounter.total_waves==2)
+	print("PASS automatic encounter and expanded camera with loaded sectors")
 	assert(opening.encounter._plan_spawn() and opening.encounter.pending_from_portal and opening.encounter._finish_spawn())
 	opening.encounter.state = "won"
 	opening._apply_room_reward()
@@ -975,5 +989,19 @@ func _run() -> void:
 	print("PASS production military operator V2, all 480 atlases, lateral gait and muzzle")
 	opening.queue_free()
 	await process_frame
+	# Reset scope: only our isolated campaign slot files, not other local data.
+	var reset_dir := "user://reset_test_%d" % Time.get_ticks_msec()
+	var reset_store := LabCheckpoint.new(reset_dir)
+	var reset_run := LabRunState.new()
+	reset_run.arsenal = LabCombat.initial_supply()
+	assert(reset_store.write(reset_run.serialize("idle")))
+	var unrelated := reset_dir+"/keep.txt"
+	var keep := FileAccess.open(unrelated,FileAccess.WRITE)
+	keep.store_string("keep")
+	keep.close()
+	assert(reset_store.clear_campaign() and reset_store.read_latest().is_empty() and FileAccess.file_exists(unrelated))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(unrelated))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(reset_dir))
+	print("PASS narrow campaign reset preserves unrelated files")
 	print("PASS real production opening, ninefold scale, no training targets, physical spawn and route selection")
 	quit(0)

@@ -52,6 +52,8 @@ var checkpoint_enabled := true
 # Only regression tests opt into the previous compact training fixture.
 var compact_fixture := false
 var mission_arrival := Vector2.ZERO
+var preparation_left := LabTestPolicy.PREPARATION
+var test_reset_applied := false
 var checkpoint_path := "user://quarantine_checkpoint"
 var checkpoint: LabCheckpoint
 var saved_boundary := ""
@@ -70,6 +72,15 @@ func _ready() -> void:
 	room_manager.lab = self
 	add_child(room_manager)
 	checkpoint = LabCheckpoint.new(checkpoint_path)
+	if checkpoint_enabled and LabTestPolicy.should_reset(bool(ProjectSettings.get_setting("colapso/testing/reset_campaign_on_launch",false)),compact_fixture,checkpoint_path,OS.is_debug_build(),OS.has_feature("android"),LabTestPolicy.reset_done):
+		if not checkpoint.clear_campaign():
+			push_error(checkpoint.last_error)
+			get_tree().quit(3)
+			return
+		LabTestPolicy.reset_done = true
+		test_reset_applied = true
+		save_notice = "MODO TESTE • NOVA CAMPANHA"
+		save_notice_until = Time.get_ticks_msec()+3500
 	var restored: Dictionary = checkpoint.read_latest() if checkpoint_enabled else {}
 	var initial_status := "idle"
 	if not restored.is_empty():
@@ -95,9 +106,11 @@ func _ready() -> void:
 		assert(raw is Dictionary,"Missing production military operator V2")
 		operator_spec = raw
 		assert(str(operator_spec.get("visual_revision",""))=="military_v2")
+		assert(str(operator_spec.get("skin_revision",""))=="field_soldier_v3")
 	operator.configure(operator_spec)
 	add_child(operator)
 	mission_arrival = operator.position
+	preparation_left = LabTestPolicy.PREPARATION
 	if id=="reception" and compact_fixture:
 		_create_targets()
 	combat = LabCombat.new()
@@ -106,6 +119,7 @@ func _ready() -> void:
 	if not restored.is_empty():
 		assert(combat.restore_supply(room_manager.run.arsenal))
 	camera = Camera2D.new()
+	camera.zoom = Vector2.ONE if compact_fixture else Vector2.ONE*LabTestPolicy.VIEW_ZOOM
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 9.0
@@ -138,7 +152,8 @@ func _create_room(id: String,data: Dictionary) -> void:
 	add_child(room_root)
 	spawn_portals.assign(data.get("portals",[]))
 	var arrival := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
-	var view_size := get_viewport().get_visible_rect().size
+	var view_size := LabTestPolicy.view_size(get_viewport().get_visible_rect().size,compact_fixture)
+	arrival = LabTestPolicy.camera_center(arrival,world_size,view_size)
 	if data.has("chunks"):
 		chunk_stream = LabChunkStream.new()
 		chunk_stream.z_index = -10
@@ -249,6 +264,7 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	camera.reset_smoothing()
 	camera.reset_physics_interpolation()
 	mission_arrival = operator.position
+	preparation_left = LabTestPolicy.PREPARATION
 	if id=="reception" and compact_fixture:
 		_create_targets()
 	_create_encounter(life)
@@ -322,11 +338,13 @@ func _build_hud() -> void:
 	encounter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	encounter_button.offset_left = -220
 	encounter_button.offset_right = -18
-	encounter_button.offset_top = 18
-	encounter_button.offset_bottom = 68
+	encounter_button.offset_top = 72 if not compact_fixture else 18
+	encounter_button.offset_bottom = 124 if not compact_fixture else 68
 	encounter_button.text = "INICIAR OPERAÇÃO"
+	encounter_button.visible = compact_fixture
 	encounter_button.focus_mode = Control.FOCUS_NONE
 	encounter_button.pressed.connect(_request_encounter)
+	_style_action_button(encounter_button,true)
 	loading_label = Label.new()
 	ui.add_child(loading_label)
 	loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -345,11 +363,12 @@ func _build_hud() -> void:
 	diagnostics_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	diagnostics_button.offset_left = -160
 	diagnostics_button.offset_right = -18
-	diagnostics_button.offset_top = 76
-	diagnostics_button.offset_bottom = 116
+	diagnostics_button.offset_top = 18 if not compact_fixture else 76
+	diagnostics_button.offset_bottom = 60 if not compact_fixture else 116
 	diagnostics_button.text = "DESEMPENHO"
 	diagnostics_button.focus_mode = Control.FOCUS_NONE
 	diagnostics_button.pressed.connect(_toggle_diagnostics)
+	_style_action_button(diagnostics_button,false)
 	diagnostics_label = Label.new()
 	ui.add_child(diagnostics_label)
 	diagnostics_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -370,7 +389,7 @@ func _physics_process(delta: float) -> void:
 			if _prepare_new_run():
 				get_tree().reload_current_scene.call_deferred()
 			return
-		elif encounter.state=="idle":
+		elif encounter.state=="idle" and compact_fixture:
 			_begin_current_encounter()
 	var movement := sticks.movement
 	var aim := sticks.aim
@@ -384,17 +403,16 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(chunk_stream) and not movement.is_zero_approx():
 		var size := get_viewport().get_visible_rect().size/camera.zoom
 		var center := camera.get_screen_center_position()
-		var ahead := center+movement.normalized()*64.0
+		var ahead := LabTestPolicy.camera_center(center+movement.normalized()*64.0,world_size,size)
 		if not chunk_stream.view_ready(ahead,size) or (is_instance_valid(prop_stream) and not prop_stream.view_ready(ahead,size)):
 			movement = Vector2.ZERO
 			operator.velocity = Vector2.ZERO
 			chunk_stream.stall_frames += 1
 			stream_blocked = true
 	operator.advance(delta,movement,visual_aim)
-	if not compact_fixture and room_manager.run.current_id=="reception" and encounter.state=="idle" and operator.position.distance_to(mission_arrival)>100.0:
-		_begin_current_encounter()
+	_advance_automatic_encounter(delta)
 	var pointer := get_viewport().get_mouse_position()
-	var over_button := encounter_button.get_global_rect().has_point(pointer) or diagnostics_button.get_global_rect().has_point(pointer)
+	var over_button := (encounter_button.visible and encounter_button.get_global_rect().has_point(pointer)) or diagnostics_button.get_global_rect().has_point(pointer)
 	var trigger := sticks.firing if OS.has_feature("mobile") else (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not over_button)
 	if switch_pending:
 		if encounter.state!="lost":
@@ -415,14 +433,15 @@ func _physics_process(delta: float) -> void:
 	if encounter.state in ["won","lost"] and saved_boundary!=encounter.state and Time.get_ticks_msec()>=save_retry_at:
 		_save_boundary(encounter.state)
 	var has_next := not LabRoomCatalog.next_rooms(room_manager.run.current_id).is_empty()
-	var needs_power := power_console!=null and not power_activated and encounter.state=="idle"
+	var needs_power := compact_fixture and power_console!=null and not power_activated and encounter.state=="idle"
+	encounter_button.visible = compact_fixture or encounter.state=="lost" or (encounter.state=="won" and not has_next)
 	encounter_button.disabled = needs_power or encounter.state in ["active","rest"] or (encounter.state=="won" and has_next)
-	encounter_button.text = ("RECUPERE DADOS" if room_manager.run.current_id=="laboratory" else "ATIVE O PAINEL") if needs_power else "EM COMBATE" if encounter.state=="active" else ("INTERVALO" if encounter.state=="rest" else ("INICIAR COMBATE" if encounter.state=="idle" else ("ÁREA LIBERADA" if encounter.state=="won" and has_next else "REINICIAR")))
+	encounter_button.text = "INICIAR OPERAÇÃO" if encounter.state=="idle" else ("REINICIAR" if encounter.state in ["won","lost"] else "EM COMBATE")
 	match encounter.state:
 		"active": encounter_label.text = "VIDA %d  |  ONDA %d/%d  |  %d/%d" % [encounter.health,encounter.wave,encounter.total_waves,encounter.wave_kills,encounter.wave_total]
 		"rest": encounter_label.text = "VIDA %d  |  Próxima onda em %.0fs" % [encounter.health,ceilf(encounter.rest_left)]
 		"won": encounter_label.text = ("VIDA %d  |  SAÍDA LIBERADA" % encounter.health) if has_next else ("SETOR RESTABELECIDO  |  VIDA %d" % encounter.health)
-		"idle": encounter_label.text = "VIDA %d  |  Inicie o combate" % encounter.health
+		"idle": encounter_label.text = ("VIDA %d  |  COMBATE EM %ds" % [encounter.health,ceili(preparation_left)]) if not compact_fixture else ("VIDA %d  |  Inicie o combate" % encounter.health)
 		"lost": encounter_label.text = "VIDA 0  |  Derrotado — reinicie"
 		"blocked": encounter_label.text = "Sem espaço — mova-se e tente novamente"
 	encounter_label.text += "  |  COLETE %d" % encounter.armor
@@ -469,6 +488,25 @@ func _physics_process(delta: float) -> void:
 	camera_lead = camera_lead.lerp(desired_lead,1.0-exp(-delta*5.0))
 	camera.position = camera_lead
 
+func _advance_automatic_encounter(delta: float) -> void:
+	if compact_fixture or encounter.state!="idle" or room_manager.transitioning:
+		return
+	var loaded := true
+	if is_instance_valid(chunk_stream):
+		var size := get_viewport().get_visible_rect().size/camera.zoom
+		var center := camera.get_screen_center_position()
+		loaded = chunk_stream.view_ready(center,size) and (not is_instance_valid(prop_stream) or prop_stream.view_ready(center,size))
+	if not loaded:
+		return
+	preparation_left = maxf(0.0,preparation_left-delta)
+	if LabTestPolicy.automatic_ready(compact_fixture,encounter.state,preparation_left,loaded):
+		# Special defense objectives begin on arrival rather than a manual panel.
+		var previous := power_activated
+		power_activated = power_console!=null
+		if not _begin_current_encounter():
+			power_activated = previous
+			preparation_left = 1.0
+
 func _begin_current_encounter() -> bool:
 	if encounter.state!="idle" or (power_console!=null and not power_activated):
 		return false
@@ -504,7 +542,7 @@ func _update_objective(has_next: bool,needs_power: bool) -> void:
 	elif encounter.state=="won":
 		text = ("SAÍDA NORTE  ·  %d px" % ceili(operator.position.distance_to(service_exit.body.position)) if service_exit!=null and is_instance_valid(chunk_stream) else "OBJETIVO: encontre a saída") if has_next else ("EVIDÊNCIAS RECUPERADAS" if room_manager.run.current_id=="laboratory" else "SETOR CONCLUÍDO")
 	elif encounter.state=="idle":
-		text = "OBJETIVO: avance pelo acesso" if not compact_fixture and room_manager.run.current_id=="reception" else "OBJETIVO: inicie a operação"
+		text = "OBJETIVO: prepare-se para a horda" if not compact_fixture else "OBJETIVO: inicie a operação"
 	else:
 		text = "OBJETIVO: elimine os infectados"
 	objective_label.text = "%d SALAS  |  %s" % [room_manager.run.visited.size(),text]
@@ -585,6 +623,25 @@ func _apply_room_reward() -> void:
 			combat.grenade_count = mini(LabArsenal.GRENADE_COUNT,combat.grenade_count+1)
 	encounter.health = room_manager.run.claim_health_reward(encounter.health)
 
+func _style_action_button(button: Button,primary: bool) -> void:
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size",16)
+	for mode in ["normal","hover","pressed","disabled"]:
+		var skin := StyleBoxFlat.new()
+		var base := Color(0.12,0.19,0.16,0.93) if primary else Color(0.035,0.065,0.07,0.88)
+		skin.bg_color = base.lightened(0.12) if mode=="hover" else (base.lightened(0.24) if mode=="pressed" else base)
+		if mode=="disabled":
+			skin.bg_color = Color(0.025,0.04,0.04,0.7)
+		skin.border_color = Color(0.65,0.76,0.58,0.95) if primary else Color(0.36,0.53,0.51,0.88)
+		skin.set_border_width_all(1)
+		skin.border_width_bottom = 3
+		skin.set_corner_radius_all(10)
+		skin.content_margin_left = 12
+		skin.content_margin_right = 12
+		skin.content_margin_top = 8
+		skin.content_margin_bottom = 8
+		button.add_theme_stylebox_override(mode,skin)
+
 func _build_route_panel(ui: CanvasLayer) -> void:
 	route_panel = PanelContainer.new()
 	ui.add_child(route_panel)
@@ -623,11 +680,13 @@ func _build_route_panel(ui: CanvasLayer) -> void:
 	route_confirm.custom_minimum_size.y = 50
 	route_confirm.disabled = true
 	route_confirm.pressed.connect(_confirm_route)
+	_style_action_button(route_confirm,true)
 	column.add_child(route_confirm)
 	route_cancel = Button.new()
 	route_cancel.text = "CANCELAR ESCOLHA"
 	route_cancel.custom_minimum_size.y = 42
 	route_cancel.pressed.connect(_cancel_route)
+	_style_action_button(route_cancel,false)
 	column.add_child(route_cancel)
 	route_panel.hide()
 
@@ -660,6 +719,7 @@ func _show_route_choice() -> bool:
 		button.toggle_mode = true
 		button.pressed.connect(_choose_route.bind(id))
 		button.add_theme_font_size_override("font_size",16)
+		_style_action_button(button,false)
 		route_options.add_child(button)
 		route_buttons[id] = button
 	if route_buttons.is_empty():
@@ -757,7 +817,10 @@ func _capture_ci_frame(revision: String) -> void:
 		"image":[image.get_width(),image.get_height()],
 		"canvas":[transform.x.x,transform.x.y,transform.y.x,transform.y.y,transform.origin.x,transform.origin.y],
 		"props":props.size(),
-		"directions":operator.frames.size()
+		"directions":operator.frames.size(),
+		"zoom":camera.zoom.x,
+		"test_reset":test_reset_applied,
+		"encounter_state":encounter.state
 	}
 	if image.save_png("user://colapso-ci-frame.png")!=OK:
 		push_error("CI frame PNG could not be saved")

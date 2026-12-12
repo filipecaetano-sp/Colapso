@@ -38,7 +38,9 @@ func _load_destination(destination: String) -> void:
 		return
 	var paths: Array[String] = []
 	var spawn := Vector2(float(data["spawn"][0]),float(data["spawn"][1]))
-	var view_size: Vector2 = lab.get_viewport().get_visible_rect().size
+	var view_size := LabTestPolicy.view_size(lab.get_viewport().get_visible_rect().size,bool(lab.compact_fixture))
+	var world := Vector2(float(data["size"][0]),float(data["size"][1]))
+	spawn = LabTestPolicy.camera_center(spawn,world,view_size)
 	var streamed := data.has("chunks")
 	if streamed:
 		paths = LabChunkStream.initial_paths(data["chunks"],spawn,view_size)

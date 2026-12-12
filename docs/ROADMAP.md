@@ -176,3 +176,6 @@ Integração da prova renderizada aprovada em produção, 48 direções, 480 atl
 
 ## Processo de desenvolvimento acelerado
 0.0.32 e 0.0.33 aprovadas e publicadas. A partir desta decisão, commits intermediários executam CI rápido paralelo; APK completo somente com pedido explícito de release no marcador ou execução manual. Caches de ferramentas e arte preservados. Ver docs/DESENVOLVIMENTO_RAPIDO.md. Sem mudança de versão ou novo APK por este commit.
+
+## Próximo lote após 0.0.33 — Campo de teste e combate automático
+A pedido de Filipe: reset de campanha apenas APK debug Android, uma vez por processo, sem apagar arquivos alheios; câmera 0.66 (1.515x largura/altura, 2.30x área) e streaming ciente da escala; dois segundos de preparação e início automático em todos os mapas, inclusive defesa de painéis, sem botão de iniciar. Fixture antiga preserva testes de objetivo manual. HUD/botões vetoriais com zonas de toque maiores, ícones, resposta ao toque e analógicos. Skin field_soldier_v3: geometria mais densa, equipamento, uniforme cáqui/oliva e detalhes; rerender apenas do operador, não dos mapas. O jogo continua 2.5D, não renderiza esses polígonos em runtime. Aprovação rápida não valida render/Android. Avaliar FPS físico e leitura dos personagens com câmera afastada.

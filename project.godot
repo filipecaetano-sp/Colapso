@@ -7,6 +7,9 @@ config/version="0.0.33"
 run/main_scene="res://scenes/laboratory.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
+[colapso]
+testing/reset_campaign_on_launch=true
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720

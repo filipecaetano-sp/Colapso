@@ -165,6 +165,8 @@ jobs:
           timeout 45 python3 -u tools/run_godot_test.py tests/enemy_logic_test.gd 2>&1 | tee /tmp/enemy-logic.log
           grep -F 'PASS early enemy logic, bilateral flanks, recovery, connectivity and spatial equivalence' /tmp/enemy-logic.log
           grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
+          timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
+          grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -638,6 +640,8 @@ jobs:
           grep -F 'PASS offscreen infected render suspension without gameplay suspension' /tmp/test.log
           grep -F 'PASS real production opening, ninefold scale, no training targets, physical spawn and route selection' /tmp/test.log
           grep -F 'PASS production military operator V2, all 480 atlases, lateral gait and muzzle' /tmp/test.log
+          grep -F 'PASS automatic encounter and expanded camera with loaded sectors' /tmp/test.log
+          grep -F 'PASS narrow campaign reset preserves unrelated files' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate

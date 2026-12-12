@@ -138,3 +138,6 @@ Entrega maior a pedido de Filipe: cinco salas reais, quatro rotas até geradores
 
 ### 11/12/2026 — Desenvolvimento em lotes
 Manter main e o último APK aprovado. CI rápido por alteração, release completo apenas por marco deliberado, sem cancelar compilações de release. Ver docs/DESENVOLVIMENTO_RAPIDO.md. Próximo lote de gameplay segue reconstrução dos infectados e migração de mapas; não exigir APK a cada commit.
+
+### 11/12/2026 — Protocolo de teste solicitado
+Sempre iniciar nova campanha ao abrir processo Android debug, limpeza restrita aos dois slots e temporários, sem conta online. Salvamento normal durante sessão e builds futuras sem flag de teste. Hordas automáticas por chegada (2 s após setores carregados), inclusive defesa de energia/evidências; preservar escolhas irreversíveis, recompensa e vida. Câmera 0.66, novos controles e skin militar. Não executar novo APK por commit intermediário.

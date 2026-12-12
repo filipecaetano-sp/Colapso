@@ -14,6 +14,8 @@ var weapon_caption := "TROCAR"
 var grenade_caption := "GRANADA 3"
 var reload_caption := "RECARGA"
 var interaction_available := false
+var pressed_actions: Dictionary = {}
+var action_style_cache: Dictionary = {}
 var interaction_text := "ABRIR"
 var left_id := -1
 var right_id := -1
@@ -33,6 +35,7 @@ func reset() -> void:
 	movement = Vector2.ZERO
 	aim = Vector2.ZERO
 	firing = false
+	pressed_actions.clear()
 	queue_redraw()
 
 func _notification(what: int) -> void:
@@ -60,10 +63,10 @@ func update_aim(value: Vector2) -> void:
 	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
 
 func switch_rect() -> Rect2:
-	return Rect2(Vector2(size.x-260.0,size.y-282.0),Vector2(144.0,54.0))
+	return Rect2(Vector2(size.x-218.0,size.y-294.0),Vector2(192.0,58.0))
 
 func grenade_rect() -> Rect2:
-	return Rect2(Vector2(size.x-260.0,size.y-346.0),Vector2(144.0,54.0))
+	return Rect2(Vector2(size.x-218.0,size.y-362.0),Vector2(192.0,58.0))
 
 func set_arsenal_caption(weapon: String,count: int) -> void:
 	var next_caption := "TROCAR" if weapon.length()>6 else "TROCAR "+weapon
@@ -73,15 +76,48 @@ func set_arsenal_caption(weapon: String,count: int) -> void:
 		grenade_caption = next_grenade
 		queue_redraw()
 
-func _draw_action(r: Rect2,caption: String) -> void:
-	draw_rect(r,Color(0.035,0.065,0.06,0.9),true)
-	draw_rect(r,Color(0.65,0.79,0.72,0.85),false,2.0)
+func _action_style(active: bool,primary: bool) -> StyleBoxFlat:
+	var key := "%s:%s" % [active,primary]
+	if not action_style_cache.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.19,0.27,0.21,0.94) if active else Color(0.035,0.055,0.06,0.86)
+		style.border_color = Color(0.83,0.90,0.66) if active else Color(0.60,0.72,0.63,0.85)
+		if primary and not active:
+			style.border_color = Color(0.85,0.75,0.44,0.94)
+		style.set_corner_radius_all(12)
+		style.set_border_width_all(1)
+		style.border_width_bottom = 3
+		action_style_cache[key] = style
+	return action_style_cache[key] as StyleBoxFlat
+
+func _draw_action(r: Rect2,caption: String,kind: String) -> void:
+	var active := pressed_actions.values().has(kind)
+	draw_style_box(_action_style(active,kind=="interact"),r)
+	var c := r.position+Vector2(25,r.size.y*0.5)
+	var ink := Color(0.86,0.91,0.78)
+	match kind:
+		"switch":
+			draw_line(c+Vector2(-10,-5),c+Vector2(10,-5),ink,2,true)
+			draw_polyline(PackedVector2Array([c+Vector2(5,-10),c+Vector2(10,-5),c+Vector2(5,0)]),ink,2,true)
+			draw_line(c+Vector2(-10,6),c+Vector2(10,6),ink,2,true)
+			draw_polyline(PackedVector2Array([c+Vector2(-5,1),c+Vector2(-10,6),c+Vector2(-5,11)]),ink,2,true)
+		"grenade":
+			draw_circle(c+Vector2(0,4),8,ink,false,2,true)
+			draw_line(c+Vector2(0,-4),c+Vector2(0,-11),ink,2,true)
+			draw_arc(c+Vector2(5,-9),4,0,TAU,12,ink,2,true)
+		"reload":
+			draw_arc(c,9,0.3,5.6,22,ink,2,true)
+			draw_polyline(PackedVector2Array([c+Vector2(4,-11),c+Vector2(10,-5),c+Vector2(2,-3)]),ink,2,true)
+		"interact":
+			draw_polyline(PackedVector2Array([c+Vector2(-7,-10),c+Vector2(4,0),c+Vector2(-7,10)]),ink,3,true)
 	var font := ThemeDB.fallback_font
-	var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
-	draw_string(font,r.position+Vector2((r.size.x-width)*0.5,32),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(0.92,0.95,0.90))
+	var font_size := 18
+	while font_size>12 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>r.size.x-53.0:
+		font_size -= 1
+	draw_string(font,r.position+Vector2(43,r.size.y*0.5+font_size*0.35),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0.93,0.96,0.91))
 
 func reload_rect() -> Rect2:
-	return Rect2(Vector2(size.x-260.0,size.y-218.0),Vector2(144.0,54.0))
+	return Rect2(Vector2(size.x-218.0,size.y-226.0),Vector2(192.0,58.0))
 
 func set_reload_caption(caption: String) -> void:
 	if reload_caption!=caption:
@@ -89,7 +125,7 @@ func set_reload_caption(caption: String) -> void:
 		queue_redraw()
 
 func interaction_rect() -> Rect2:
-	return Rect2(Vector2(size.x*0.5-90.0,size.y-92.0),Vector2(180,58))
+	return Rect2(Vector2(size.x*0.5-116.0,size.y-92.0),Vector2(232,64))
 
 func set_interaction(available: bool,caption: String) -> void:
 	if interaction_available!=available or interaction_text!=caption:
@@ -103,16 +139,28 @@ func _input(event: InputEvent) -> void:
 			if event.index==left_id or event.index==right_id:
 				return
 			if switch_rect().has_point(event.position):
+				pressed_actions[event.index] = "switch"
 				switch_requested.emit()
+				queue_redraw()
+				get_viewport().set_input_as_handled()
 				return
 			if grenade_rect().has_point(event.position):
+				pressed_actions[event.index] = "grenade"
 				grenade_requested.emit()
+				queue_redraw()
+				get_viewport().set_input_as_handled()
 				return
 			if reload_rect().has_point(event.position):
+				pressed_actions[event.index] = "reload"
 				reload_requested.emit()
+				queue_redraw()
+				get_viewport().set_input_as_handled()
 				return
 			if interaction_available and interaction_rect().has_point(event.position):
+				pressed_actions[event.index] = "interact"
 				interact_requested.emit()
+				queue_redraw()
+				get_viewport().set_input_as_handled()
 				return
 			# Upper HUD is excluded from stick acquisition.
 			if event.position.y < 145.0:
@@ -126,6 +174,7 @@ func _input(event: InputEvent) -> void:
 				right_origin = event.position
 				update_aim(Vector2.ZERO)
 		else:
+			pressed_actions.erase(event.index)
 			if event.index == left_id:
 				left_id = -1
 				movement = Vector2.ZERO
@@ -144,27 +193,11 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 
 func _draw() -> void:
-	_draw_action(switch_rect(),weapon_caption if OS.has_feature("mobile") else "Q  "+weapon_caption)
-	_draw_action(grenade_rect(),grenade_caption if OS.has_feature("mobile") else "G  "+grenade_caption)
-	var reload := reload_rect()
-	draw_rect(reload,Color(0.035,0.065,0.06,0.9),true)
-	draw_rect(reload,Color(0.65,0.79,0.72,0.85),false,2.0)
-	var reload_font := ThemeDB.fallback_font
-	var text := reload_caption if OS.has_feature("mobile") else "R  "+reload_caption
-	var font_size := 13 if text.length()>10 else 18
-	var text_width := reload_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
-	draw_string(reload_font,reload.position+Vector2((reload.size.x-text_width)*0.5,32),text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0.92,0.95,0.90))
+	_draw_action(switch_rect(),weapon_caption if OS.has_feature("mobile") else "Q "+weapon_caption,"switch")
+	_draw_action(grenade_rect(),grenade_caption if OS.has_feature("mobile") else "G "+grenade_caption,"grenade")
+	_draw_action(reload_rect(),reload_caption if OS.has_feature("mobile") else "R "+reload_caption,"reload")
 	if interaction_available:
-		var r := interaction_rect()
-		draw_rect(r,Color(0.035,0.065,0.06,0.9),true)
-		draw_rect(r,Color(0.65,0.79,0.72,0.85),false,2.0)
-		var font := ThemeDB.fallback_font
-		var caption := interaction_text if OS.has_feature("mobile") else "E  "+interaction_text
-		var caption_size := 19
-		while caption_size>12 and font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size).x>r.size.x-16.0:
-			caption_size -= 1
-		var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size).x
-		draw_string(font,r.position+Vector2((r.size.x-width)*0.5,36),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,caption_size,Color(0.92,0.95,0.90))
+		_draw_action(interaction_rect(),interaction_text if OS.has_feature("mobile") else "E "+interaction_text,"interact")
 	if not OS.has_feature("mobile") and left_id<0 and right_id<0:
 		return
 	var radius := stick_radius()
@@ -172,7 +205,13 @@ func _draw() -> void:
 	var right := right_origin if right_id>=0 else Vector2(size.x-110,size.y-110)
 	draw_circle(left,radius,Color(0.03,0.05,0.05,0.34))
 	draw_arc(left,radius,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
-	draw_circle(left+movement*radius,23,Color(0.67,0.76,0.71,0.60))
+	draw_arc(left,radius-8.0,0,TAU,64,Color(0.49,0.62,0.54,0.35),1.5,true)
+	draw_circle(left+movement*radius,25,Color(0.67,0.76,0.71,0.65))
+	draw_arc(left+movement*radius,25,0,TAU,32,Color(0.91,0.94,0.86,0.8),2,true)
 	draw_circle(right,radius,Color(0.03,0.05,0.05,0.34))
 	draw_arc(right,radius,0,TAU,64,Color(0.73,0.82,0.78,0.55),2,true)
-	draw_circle(right+aim*radius,23,Color(0.67,0.76,0.71,0.60))
+	draw_arc(right,radius-8.0,0,TAU,64,Color(0.49,0.62,0.54,0.35),1.5,true)
+	draw_circle(right+aim*radius,25,Color(0.87,0.63,0.34,0.85) if firing else Color(0.67,0.76,0.71,0.65))
+	var reticle := right+aim*radius
+	for axis in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		draw_line(reticle+axis*8.0,reticle+axis*17.0,Color(0.96,0.97,0.91,0.85),2,true)
