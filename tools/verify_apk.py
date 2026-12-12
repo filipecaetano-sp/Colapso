@@ -98,6 +98,10 @@ with zipfile.ZipFile(apk) as z:
         assert decorated==json.loads(Path(path).read_text())
         assert decorated["environment_revision"]=="environment_foundry_v1"
         assert decorated["environment_report"]["clutter"]>=35
+        assert decorated["model_revision"]=="environment_mesh_v1"
+        assert decorated["model_report"]["replaced"]>=8
+        assert decorated["model_report"]["geometry_sha256"]==decorated["environment_report"]["geometry_sha256"]
+        assert sum("model_family" in p for p in decorated["objects"])==decorated["model_report"]["replaced"]
         for prop in decorated["objects"]:
             filename=Path(prop["path"]).name
             assert any(filename in n and n.endswith(".ctex") for n in names),(room,filename)

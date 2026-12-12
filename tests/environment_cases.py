@@ -48,3 +48,30 @@ class EnvironmentCases(unittest.TestCase):
         self.assertGreater(changed_fraction(before,after,8),.002)
         self.assertEqual(before.size,after.size)
         self.assertTrue(all(safe_point(p[:2],[],[m["spawn"],[2400,150],[800,600]],30) for p in placements))
+
+    def test_model_families_and_footprint_fit(self):
+        from tools.prop_model_pipeline import fit_model, FAMILIES, PIXELS_PER_METRE, SIZE, family_for
+        self.assertEqual(len(FAMILIES),15)
+        self.assertEqual(family_for("Ward bed 3"),"bed")
+        self.assertEqual(family_for("Industrial generator 2"),"generator")
+        self.assertEqual(family_for("Evidence terminal"),"evidence_terminal")
+        self.assertIsNone(family_for("Sealed service door"))
+        self.assertIsNone(family_for("North wall left"))
+        image=Image.new("RGBA",(SIZE,SIZE))
+        ImageDraw.Draw(image).rectangle((185,180,327,290),fill=(130,135,130,255))
+        record={"family":"bed","footprint":list(FAMILIES["bed"]),"origin":[SIZE/2,SIZE/2]}
+        w,d=record["footprint"]
+        fitted,offset=fit_model(image,record,(w*PIXELS_PER_METRE,d*PIXELS_PER_METRE*22/(8**2+22**2)**.5))
+        self.assertEqual(fitted.size,(147,115))
+        self.assertEqual(offset,[-73.,-78.])
+        self.assertIsNotNone(fitted.getchannel("A").getbbox())
+
+    def test_mesh_visual_metadata_does_not_change_physical_digest(self):
+        m={"size":[W,H],"spawn":[2400,2740],"portals":[],
+           "objects":[{"polygon":[[0,0],[50,0],[50,50],[0,50]],"path":"a","id":"a","anchor":[25,25],"mass":9,"kind":"movable","crop_origin":[0,0],"image_size":[50,50]}],
+           "chunks":[{"rect":[0,0,800,780],"path":"floor"}]}
+        n=copy.deepcopy(m)
+        n["objects"][0].update(path="b",crop_origin=[-5,-10],image_size=[60,70],model_base_path="a",model_family="cart",model_variant=2)
+        self.assertEqual(geometry_digest(m),geometry_digest(n))
+        n["objects"][0]["mass"]=10
+        self.assertNotEqual(geometry_digest(m),geometry_digest(n))

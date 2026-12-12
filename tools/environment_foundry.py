@@ -36,7 +36,7 @@ def safe_point(point,boxes,protected,pad):
 
 def geometry_digest(m):
     data={k:m[k] for k in ("size","spawn","portals")}
-    data["objects"]=[{k:v for k,v in o.items() if k not in ("path","environment_variant","environment_base_path")} for o in m["objects"]]
+    data["objects"]=[{k:v for k,v in o.items() if k not in ("path","environment_variant","environment_base_path","crop_origin","image_size","model_base_path","model_family","model_variant")} for o in m["objects"]]
     data["chunks"]=[c["rect"] for c in m["chunks"]]
     return hashlib.sha256(json.dumps(data,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 

@@ -164,6 +164,12 @@ jobs:
             art/laboratory_macro_generated
             build/laboratory-macro-preview.png
           key: colapso-macro-sectors-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/sector_layouts.json','tools/build_macro_sectors.py','art/render_triage.py','art/render_pharmacy.py','art/render_campaign_rooms.py','art/render_medical_rooms.py','tools/pack_triage.py','tools/pack_pharmacy.py','tools/pack_campaign_room.py','tools/pack_medical_room.py') }}
+      - name: Restore independent detailed environment model library
+        id: model_library_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: build/prop-model-library
+          key: colapso-environment-mesh-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/environment_model_catalog.py','art/render_environment_models.py') }}
       - name: Install pinned Godot
         run: bash tools/install_godot_ci.sh
       - name: Parse all GDScript before expensive rendering
@@ -188,7 +194,7 @@ jobs:
           grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
           grep -F 'PASS production operator source revision and stale skin rejection' /tmp/test-policy.log
       - name: Install pinned Blender from verified mirrors
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
+        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -217,7 +223,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
+        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -497,6 +503,30 @@ jobs:
           /tmp/visual-venv/bin/python tools/check_large_ward.py
           /tmp/visual-venv/bin/python tools/check_macro_sectors.py
           /tmp/visual-venv/bin/python tools/compare_previous_opening.py
+      - name: Render new original furniture mesh library
+        if: steps.model_library_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          rm -rf build/prop-model-library
+          blender -b --factory-startup --python-exit-code 1 --python art/render_environment_models.py > /tmp/environment-models.log 2>&1 || { tail -n 100 /tmp/environment-models.log; exit 1; }
+          tail -n 12 /tmp/environment-models.log
+          grep -F 'PASS original environment mesh library 45' /tmp/environment-models.log
+      - name: Validate independent furniture mesh library
+        run: /tmp/visual-venv/bin/python tools/prop_model_pipeline.py --validate-library
+      - name: Cache validated detailed furniture models
+        if: steps.model_library_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/prop-model-library
+          key: colapso-environment-mesh-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/environment_model_catalog.py','art/render_environment_models.py') }}
+      - name: Replace furniture geometry throughout all seven sectors
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/prop_model_pipeline.py
+          /tmp/visual-venv/bin/python tools/check_large_reception.py
+          /tmp/visual-venv/bin/python tools/check_large_ward.py
+          /tmp/visual-venv/bin/python tools/check_macro_sectors.py
+          /tmp/visual-venv/bin/python tools/compare_previous_opening.py
       - name: Preserve new environmental art and before-after proof
         uses: actions/upload-artifact@v4
         with:
@@ -506,6 +536,10 @@ jobs:
             build/*-environment-comparison.png
             build/environment-library.png
             build/environment-report.json
+            build/*-models-preview.png
+            build/*-models-comparison.png
+            build/prop-model-library.png
+            build/prop-model-report.json
           if-no-files-found: error
       - name: Preserve macro sector previews
         uses: actions/upload-artifact@v4
@@ -801,7 +835,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
