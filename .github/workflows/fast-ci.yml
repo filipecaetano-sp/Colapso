@@ -1,0 +1,79 @@
+name: COLAPSO fast validation
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: colapso-fast-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    name: Python, configuration and art validator tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Python and configuration
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tools/preflight.py
+          for script in tools/*.sh; do bash -n "$script"; done
+          if [ -f .github/release-request.json ]; then
+            python3 tools/release_request.py --check-structure
+          fi
+      - name: Test image and campaign validators with synthetic fixtures
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/visual-venv
+          /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
+  godot:
+    name: GDScript parser and asset-free gameplay tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: 4.6-stable
+    steps:
+      - uses: actions/checkout@v5
+      - name: Restore pinned Godot executable
+        id: godot_binary_cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/colapso/godot
+          key: colapso-godot-linux-x64-${{ env.GODOT_VERSION }}-v1
+      - name: Install pinned Godot
+        run: bash tools/install_godot_ci.sh
+      - name: Parse all GDScript before expensive rendering
+        run: |
+          set -euo pipefail
+          # Register global classes and import committed assets; generated art is loaded at runtime.
+          godot --headless --editor --path . --import 2>&1 | tee /tmp/early-import.log
+          # Run the source checks individually to surface the originating error,
+          # rather than only a downstream preload failure.
+          for script in scripts/*.gd tests/*.gd; do
+            timeout 60 godot --headless --path . --check-only --script "$script" 2>&1 | tee -a /tmp/script-check.log
+          done
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/early-import.log /tmp/script-check.log; then exit 1; fi
+      - name: Run fast enemy logic regression before Android and rendering
+        run: |
+          set -euo pipefail
+          timeout 45 python3 -u tools/run_godot_test.py tests/enemy_logic_test.gd 2>&1 | tee /tmp/enemy-logic.log
+          grep -F 'PASS early enemy logic, bilateral flanks, recovery, connectivity and spatial equivalence' /tmp/enemy-logic.log
+          grep -F 'PASS incremental navigation occupancy, overlaps and stable subcell movement' /tmp/enemy-logic.log
+      - name: Preserve source validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-godot-logs
+          path: |
+            /tmp/early-import.log
+            /tmp/script-check.log
+            /tmp/enemy-logic.log
+          if-no-files-found: warn

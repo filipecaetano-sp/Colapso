@@ -173,3 +173,6 @@ Recepção: pipeline CC0 PBR 2K, luz e dutos detalhados, comparação direta com
 
 ## 0.0.33 — Operador militar V2 (candidata)
 Integração da prova renderizada aprovada em produção, 48 direções, 480 atlases, cache independente, validação de manifesto/sockets/Android. Não substituir inimigos nesta etapa; preservar saves e pacote. 0.0.32 segue em CI separado.
+
+## Processo de desenvolvimento acelerado
+0.0.32 e 0.0.33 aprovadas e publicadas. A partir desta decisão, commits intermediários executam CI rápido paralelo; APK completo somente com pedido explícito de release no marcador ou execução manual. Caches de ferramentas e arte preservados. Ver docs/DESENVOLVIMENTO_RAPIDO.md. Sem mudança de versão ou novo APK por este commit.

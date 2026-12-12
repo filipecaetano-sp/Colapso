@@ -1,15 +1,10 @@
 name: COLAPSO new 2.5D laboratory
 on:
+  # A release request is a deliberate milestone, not every source change.
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - '.github/workflows/asset-library.yml'
-      - 'tools/inventory_kenney.py'
-      - 'tools/preview_library.py'
-      - 'tools/review_contact_sheet.py'
-      - 'tests/test_asset_preview.py'
+    paths:
+      - '.github/release-request.json'
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,6 +23,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 2
+      - name: Validate deliberate release request
+        if: github.event_name == 'push'
+        run: python3 tools/release_request.py --validate
       - name: Validate source and build configuration before expensive tasks
         run: |
           set -euo pipefail
@@ -142,15 +140,14 @@ jobs:
             build/reception-previous-aligned.png
             build/reception-opening-comparison.png
           key: colapso-reception-large-pbr-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_large_reception.py','art/macro_pbr.py','art/macro_materials.json','tools/fetch_macro_materials.py','art/large_reception_layout.json','tools/expand_reception.py','tools/check_large_reception.py','art/render_lab.py','art/library/**','art/render_medical_rooms.py','art/render_campaign_rooms.py','tools/pack_operator.py','tools/pack_medical_room.py','tools/pack_campaign_room.py') }}
+      - name: Restore pinned Godot executable
+        id: godot_binary_cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/colapso/godot
+          key: colapso-godot-linux-x64-${{ env.GODOT_VERSION }}-v1
       - name: Install pinned Godot
-        run: |
-          set -euo pipefail
-          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 240 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
-          unzip -tq /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot-bin
-          sudo install -m 755 "/tmp/godot-bin/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          godot --version
+        run: bash tools/install_godot_ci.sh
       - name: Parse all GDScript before expensive rendering
         run: |
           set -euo pipefail
@@ -212,6 +209,16 @@ jobs:
           key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-
+      - name: Restore pinned Android export templates
+        id: android_template_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
+            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
+            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
+            ~/.local/share/godot/export_templates/4.6.stable/version.txt
+          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
       - name: Configure official Godot Gradle template and SDK
         run: |
           set -euo pipefail
@@ -220,12 +227,8 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.1/apksigner"
           test -x "$ANDROID_HOME/build-tools/35.0.1/zipalign"
           test -s "$ANDROID_HOME/platforms/android-35/android.jar"
-          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl -fL --retry 4 --retry-all-errors --retry-max-time 420 --connect-timeout 20 --max-time 300 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
-          unzip -tq /tmp/templates.tpz
-          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot" "$HOME/.android" android/build
-          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/4.6.stable"
+          bash tools/install_android_template_ci.sh
+          mkdir -p "$HOME/.config/godot" "$HOME/.android" android/build
           unzip -q "$HOME/.local/share/godot/export_templates/4.6.stable/android_source.zip" -d android/build
           printf '4.6.stable\n' > android/.build_version
           touch android/build/.gdignore
@@ -239,6 +242,16 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
           python3 tools/configure_gradle.py android/build
           bash tools/retry_network.sh /tmp/gradle-runtime.log bash -c 'cd android/build && ./gradlew --version'
+      - name: Cache validated Android export templates
+        if: steps.android_template_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.local/share/godot/export_templates/4.6.stable/android_source.zip
+            ~/.local/share/godot/export_templates/4.6.stable/android_debug.apk
+            ~/.local/share/godot/export_templates/4.6.stable/android_release.apk
+            ~/.local/share/godot/export_templates/4.6.stable/version.txt
+          key: colapso-android-template-${{ env.GODOT_VERSION }}-v1
       - name: Warm Gradle plugin dependencies using documented Maven mirror
         run: |
           set -euo pipefail
