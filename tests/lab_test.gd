@@ -479,7 +479,12 @@ func _run() -> void:
 	blast_cover.queue_free()
 	weapon.reset_encounter_supply()
 	assert(weapon.weapon_id=="rifle" and weapon.grenade_count==3 and weapon.ammo==30)
-	assert(weapon.audio.sounds.has("pistol") and weapon.audio.sounds.has("shotgun") and weapon.audio.sounds.has("grenade"))
+	assert(weapon.audio.has_sound("pistol") and weapon.audio.has_sound("shotgun") and weapon.audio.has_sound("grenade"))
+	if weapon.audio.recorded.has("pistol"):
+		assert(not weapon.audio.sounds.has("pistol"),"Recorded gunfire must replace synthetic fallback")
+		var voice_index: int = weapon.audio.cursor
+		weapon.audio.play_sound("pistol")
+		assert(weapon.audio.voices[voice_index].stream in weapon.audio.recorded["pistol"],"Playback must use a recorded sample")
 	print("PASS arsenal slots, reload cancellation, melee, pellets, grenade cover and supply reset")
 	# First real room transition, shared actor and ammunition preservation.
 	var manager: LabRoomManager = lab.room_manager

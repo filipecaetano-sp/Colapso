@@ -1,7 +1,7 @@
 extends Node
 class_name LabAudio
 
-# Original, synthesized test foley. No third-party samples or microphone input.
+# Licensed recorded gunfire; original synthesized foley for other effects and asset-free tests.
 const RATE := 22050
 var sounds: Dictionary = {}
 var voices: Array[AudioStreamPlayer] = []
@@ -76,8 +76,11 @@ func _ready() -> void:
 		add_child(voice)
 		voices.append(voice)
 
+func has_sound(name: String) -> bool:
+	return sounds.has(name) or (recorded.has(name) and not recorded[name].is_empty())
+
 func play_sound(name: String) -> void:
-	if (not sounds.has(name) and not recorded.has(name)) or voices.is_empty():
+	if not has_sound(name) or voices.is_empty():
 		return
 	var voice := voices[cursor]
 	cursor = (cursor+1)%voices.size()

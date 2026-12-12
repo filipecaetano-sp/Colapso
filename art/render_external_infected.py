@@ -95,6 +95,42 @@ def smoke_frame(index,clip,count,frame):
     loop=clip in LOCOMOTION or clip.endswith("idle")
     return index%12==0 and frame in (0,max(1,count//4) if loop else count//2)
 
+def sampled_frame(first,last,clip,count,frame):
+    loop=clip in LOCOMOTION or clip.endswith("idle")
+    end_ratio=.62 if clip.endswith("attack") else 1.
+    return first+(last-first)*(frame/count if loop else frame/(count-1))*end_ratio
+
+def sample_bounds(scene,cam,first,last,clip,count):
+    """Conservative envelope for ALL sampled animation poses and headings."""
+    radius=0.;zmin=0.;zmax=0.
+    meshes=[o for o in scene.objects if o.type=="MESH" and not o.hide_render]
+    assert meshes
+    for frame in range(count):
+        f=sampled_frame(first,last,clip,count,frame)
+        scene.frame_set(math.floor(f),subframe=f-math.floor(f))
+        deps=bpy.context.evaluated_depsgraph_get()
+        for obj in meshes:
+            evaluated=obj.evaluated_get(deps)
+            mesh=evaluated.to_mesh()
+            try:
+                for v in mesh.vertices:
+                    q=evaluated.matrix_world @ v.co
+                    radius=max(radius,math.hypot(q.x,q.y))
+                    zmin=min(zmin,q.z);zmax=max(zmax,q.z)
+            finally:
+                evaluated.to_mesh_clear()
+    origin=screen(scene,cam,(0,0,0))
+    gain=1.
+    for x,y in ((-radius,0),(radius,0),(0,-radius),(0,radius)):
+        for z in (zmin,zmax):
+            p=screen(scene,cam,(x,y,z))
+            for v,o in zip(p,origin):
+                d=v-o
+                if d>0:gain=min(gain,(SIZE-10-o)/d)
+                elif d<0:gain=min(gain,(o-10)/(-d))
+    assert math.isfinite(gain) and gain>.35,(clip,radius,zmin,zmax,gain)
+    return gain
+
 def main():
     args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     family=args[0];smoke="--smoke" in args;resume="--resume-smoke" in args
@@ -105,9 +141,16 @@ def main():
     clips=FAMILY_CLIPS[family]
     rows=[{"angle":0,"clips":{}} for _ in range(48)]
     origin=None
+    # One uniform family scale across idle, locomotion, impact and death.
+    family_gain=1.
+    for clip,count in clips.items():
+        scene,cam,yaw,first,last=setup(data,clip)
+        family_gain=min(family_gain,sample_bounds(scene,cam,first,last,clip,count))
+    print("PASS complete pose envelope",family,"uniform scale",family_gain,flush=True)
     for clip,count in clips.items():
         scene,cam,yaw,first,last=setup(data,clip)
         origin=screen(scene,cam,(0,0,0))
+        yaw.scale=(family_gain,)*3
         loop=clip in LOCOMOTION or clip.endswith("idle")
         # Attack animations are sampled to the strike rather than their full
         # recovery; runtime already has a tested reverse-recovery state.
@@ -125,13 +168,12 @@ def main():
                 if smoke and not selected:continue
                 names.append(name)
                 if resume and selected and (OUT/name).is_file():continue
-                phase=(frame/count if loop else frame/(count-1))*end_ratio
-                f=first+(last-first)*phase
+                f=sampled_frame(first,last,clip,count,frame)
                 scene.frame_set(math.floor(f),subframe=f-math.floor(f))
                 scene.render.filepath=str(OUT/name);bpy.ops.render.render(write_still=True)
             rows[index]["clips"][clip]=names
     if not smoke:
-        manifest={"family":family,"anchor":origin,"clips":clips,"directions":rows,"source":provenance["models"][family]}
+        manifest={"family":family,"anchor":origin,"clips":clips,"directions":rows,"source":provenance["models"][family],"family_gain":family_gain}
         (OUT/("raw_"+family+".json")).write_text(json.dumps(manifest,indent=2))
     print("PASS external zombie render",family,"smoke" if smoke else "full",flush=True)
 if __name__=="__main__":main()

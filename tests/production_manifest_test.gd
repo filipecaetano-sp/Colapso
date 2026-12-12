@@ -36,6 +36,11 @@ func _run() -> void:
 	opening.set_physics_process(false)
 	assert(opening.ready_for_test,"Production startup did not complete")
 	assert(opening.combat.audio.recorded.size()==3,"Recorded weapon samples missing")
+	for key in ["shot","pistol","shotgun"]:
+		assert(opening.combat.audio.has_sound(key) and not opening.combat.audio.sounds.has(key))
+		var voice_index: int = opening.combat.audio.cursor
+		opening.combat.audio.play_sound(key)
+		assert(opening.combat.audio.voices[voice_index].stream in opening.combat.audio.recorded[key])
 	print("PASS real recorded rifle, pistol and shotgun audio loaded")
 	assert(opening.operator.stamina.value==100.0)
 	assert(opening.operator.tactical_speed(Vector2.UP,Vector2.ZERO,"",true)==365.0)

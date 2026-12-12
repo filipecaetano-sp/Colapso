@@ -7,7 +7,7 @@ family=sys.argv[1]
 prefix={"common":("idle","walk","attack","hit","death"),"runner":("runner_idle","run","runner_attack","runner_hit","runner_death"),"brute":("brute_idle","brute_walk","brute_attack","brute_hit","brute_death"),"limper":("limper_idle","limp","limper_attack","limper_hit","limper_death"),"dragger":("dragger_idle","drag","dragger_attack","dragger_hit","dragger_death"),"crawler":("crawl_idle","crawl","crawl_attack","crawl_hit","crawl_death")}[family]
 for angle in range(0,48,12):
     for clip in prefix:
-        files=sorted(ROOT.glob(f"infected_{angle:02d}_{clip}_*.png"))
+        files=sorted(ROOT.glob(f"infected_{angle:02d}_{clip}_[0-9][0-9].png"))
         assert len(files)==2,(family,angle,clip,len(files))
         signatures=set()
         for path in files:
