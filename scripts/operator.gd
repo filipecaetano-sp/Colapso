@@ -57,14 +57,14 @@ func configure(spec: Dictionary) -> void:
 	shadow.scale = Vector2(0.7,0.7)
 	add_child(shadow)
 	var anchor: Array = spec["anchor"]
-	sprite_scale = float(spec["scale"])
+	sprite_scale = float(spec["scale"])*(1.16 if str(spec.get("skin_revision",""))=="omega_assault_v4" else 1.0)
 	for layer in ["lower","upper"]:
 		var sprite := Sprite2D.new()
 		sprite.centered = false
 		var crop: Dictionary = spec["layer_crops"][layer]
 		var crop_origin: Array = crop["origin"]
 		sprite.offset = Vector2(float(crop_origin[0])-float(anchor[0]),float(crop_origin[1])-float(anchor[1]))
-		sprite.scale = Vector2.ONE*float(spec["scale"])
+		sprite.scale = Vector2.ONE*sprite_scale
 		add_child(sprite)
 		if layer=="lower":
 			lower = sprite

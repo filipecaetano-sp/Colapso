@@ -185,3 +185,6 @@ CI rápido 48909525334 aprovado nos dois jobs. Primeiro pedido de release delibe
 
 ## 0.0.35 — Reconstrução visual (lote em desenvolvimento)
 Migração de cinco setores restantes para 4800×3120 com layouts distintos, divisões, dez entradas físicas por setor e 24 chunks nativos. Recepção e enfermaria permanecem grandes. Props 3D pré-renderizados existentes reutilizados em novas plantas; piso procedural novo, não fotografia PBR. Testes compactos isolados. Próximo commit do mesmo lote substitui operador e infectados. Sem APK intermediário.
+
+### 0.0.35 — Operador Omega Assault V4
+Geometria original afunilada nova (não edição do antigo corpo esférico), roupa grafite, armadura rígida, capacete integral, visor âmbar, marcações de identificação, mochila, rifle e pernas refeitos. Rig/contratos de combate e 48 direções preservados. Escala visual +16%, colisões mantidas, botões de ação afastados do analógico de mira. Gate de 80 frames antes do render de 4032; prévias reutilizadas. Qualidade visual e FPS ainda não verificados em aparelho.

@@ -40,7 +40,7 @@ with zipfile.ZipFile(apk) as z:
     v2=json.loads(z.read("assets/"+v2_path))
     assert v2==json.loads(Path(v2_path).read_text()) and v2["visual_revision"]=="military_v2"
     assert len(v2["directions"])==48 and v2["clips"]==operator["clips"]
-    assert v2["skin_revision"]=="field_soldier_v3" and v2["source_mesh_polygons"]>=10000
+    assert v2["skin_revision"]=="omega_assault_v4" and v2["source_mesh_polygons"]>=10000
     for direction in v2["directions"]:
         for layer in ("upper","lower"):
             for path in direction[layer].values():

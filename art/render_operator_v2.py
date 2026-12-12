@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path.cwd()/"art"))
 from operator_pose_v2 import foot, joint_angles, body as tactical_body
+from actor_mesh import shell, limb, TORSO, HEAD, LIMB
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -127,140 +128,92 @@ revised=variant!="original"
 if variant=="production":
     OUT=Path.cwd()/"art"/"operator_v2_generated"
     OUT.mkdir(parents=True,exist_ok=True)
-olive=material("Olive woven combat uniform",(.31,.27,.18) if revised else (.12,.17,.105),.87,detail=.20 if revised else .11)
-fabric=material("Reinforced charcoal fabric",(.085,.096,.085) if revised else (.072,.092,.075),.87,detail=.19 if revised else .14)
-armor=material("Dark ballistic plates",(.12,.145,.12) if revised else (.065,.09,.085),.72,detail=.16 if revised else .12)
-skin=material("Skin",(.44,.30,.21),.58)
-helmet=material("Helmet",(.32,.29,.19),.64,detail=.20)
-camouflage=material("Field camouflage",(.19,.23,.14),.88,detail=.23)
-patch=material("Unit identification",(.48,.40,.23),.80,detail=.08)
-gun=material("Weapon metal",(.05,.06,.06),.36,.72)
-webbing=material("Webbing",(.19,.21,.145),.82,detail=.08)
-visor=material("Smoke visor",(.025,.045,.043),.26,.22)
-steel=material("Gun hardware",(.18,.20,.19),.43,.6)
-def pivot(name, xyz, parent=None):
+# All-new heavy response operator: original tapered mesh topology, separate
+# load-bearing vest, full face shield, angular helmet and tactical carbine.
+olive=material("Charcoal combat textile",(.032,.048,.055),.91,detail=.30)
+fabric=material("Dark slate reinforced textile",(.065,.095,.11),.88,detail=.24)
+armor=material("Ceramic graphite armor",(.105,.12,.13),.63,detail=.16)
+helmet=material("Armored helmet graphite",(.045,.065,.075),.48,detail=.13)
+gun=material("Anodized dark receiver",(.034,.039,.042),.38,.72)
+steel=material("Gun hardware",(.16,.18,.17),.43,.7)
+webbing=material("Muted tactical webbing",(.18,.20,.18),.86,detail=.20)
+visor=material("Smoked amber face shield",(.22,.12,.035),.29,.33)
+mark=material("Safety identification orange",(.52,.16,.028),.76,detail=.12)
+rubber=material("Black sole",(.025,.027,.030),.94,detail=.16)
+def pivot(name,xyz,parent=None):
     node=bpy.data.objects.new(name,None)
     scene.collection.objects.link(node)
     if parent: node.parent=parent
     node.location=xyz
     return node
-
-def capsule(name, a, b, radius, mat, parent, width=1.0):
-    a,b=Vector(a),Vector(b)
-    mid=(a+b)*.5
-    obj=sphere(name,mid,(radius*width,radius,(b-a).length*.5+radius*.45),mat,parent)
-    obj.rotation_euler=(b-a).to_track_quat("Z","Y").to_euler()
-    return obj
-
-root=pivot("Operator ground root",(0,0,0))
-upper=pivot("Torso yaw",(0,0,.86),root)
-lower=pivot("Pelvis yaw",(0,0,0),root)
-# Lower hierarchy: hip -> thigh -> shin -> foot, local coordinates.
-sphere("Pelvis",(0,.015,.81),(.218,.16,.13) if revised else (.235,.175,.16),fabric,lower)
-if revised:
-    box("Load-bearing belt",(0,.015,.83),(.44,.31,.065),webbing,.035,lower)
-    box("Belt buckle",(0,-.15,.83),(.087,.03,.057),steel,.009,lower)
-    for sx in (-1,1):
-        box("Belt pouch",(sx*.205,.025,.77),(.11,.17,.16),fabric,.024,lower)
+root=pivot("Ground anchor",(0,0,0))
+upper=pivot("Independent aim",(0,0,.86),root)
+lower=pivot("Independent gait",(0,0,0),root)
+shell("Armored pelvis",(0,.015,.80),(.245,.172,.16),TORSO,fabric,lower)
+box("Utility harness",(0,.015,.83),(.49,.34,.07),webbing,.023,lower)
+box("Buckle",(0,-.17,.83),(.11,.033,.065),steel,.01,lower)
 legs=[]
-for sign in [-1,1]:
-    x=sign*(.145 if revised else .133)
-    hip=pivot("Hip "+str(sign),(x,.015,.79),lower)
-    capsule("Thigh",(0,0,-.035),(0,0,-.31),.101 if revised else .115,olive,hip,1.06 if revised else 1.1)
-    box("Thigh pocket",(sign*.085,.004,-.15),(.10,.19,.18),fabric,.027,hip)
-    if revised:
-        box("Cargo flap",(sign*.13,-.005,-.095),(.035,.17,.055),webbing,.008,hip)
-        box("Thigh seam",(sign*.079,.087,-.185),(.018,.025,.235),fabric,.005,hip)
+for sign in (-1,1):
+    hip=pivot("Hip "+str(sign),(sign*.158,.015,.79),lower)
+    limb("Tapered combat trousers",(0,0,-.015),(0,0,-.32),.125,olive,hip,1.06)
+    box("Side cargo case",(sign*.118,.008,-.14),(.096,.20,.19),fabric,.022,hip)
+    box("Thigh armor",(0,-.098,-.12),(.19,.065,.23),armor,.024,hip)
     knee=pivot("Knee",(0,0,-.345),hip)
-    capsule("Shin",(0,0,-.035),(0,0,-.28),.092,olive,knee)
-    box("Knee pad",(0,-.095,.004),(.18,.09,.17),armor,.025,knee)
-    if revised:
-        for z in (-.06,.055):
-            box("Knee strap",(0,.015,z),(.19,.19,.035),webbing,.01,knee)
-        box("Knee shell",(0,-.142,.005),(.125,.032,.104),fabric,.025,knee)
+    limb("Boot upper and calf",(0,0,-.025),(0,0,-.29),.105,fabric,knee)
+    box("Angular knee guard",(0,-.11,-.004),(.215,.095,.19),armor,.024,knee)
+    box("Knee stripe",(0,-.164,-.004),(.115,.014,.032),mark,.004,knee)
     ankle=pivot("Ankle",(0,0,-.335),knee)
-    box("Boot",(0,-.055,-.046),(.18,.30,.15),armor,.034,ankle)
-    box("Boot sole",(0,-.055,-.113),(.185,.305,.035),fabric,.012,ankle)
-    if revised:
-        for n in range(4):
-            box("Boot tread",(0,-.15+n*.065,-.127),(.174,.042,.022),rubber if "rubber" in globals() else fabric,.005,ankle)
-        for z in (-.01,.03):
-            box("Boot closure",(0,-.105,z),(.12,.035,.014),webbing,.004,ankle)
-    for j in range(3):
-        box("Reinforced fabric folds",(sign*.068,.083,-.075-j*.067),(.07,.038,.023),camouflage,.009,hip)
+    box("Armored tactical boot",(0,-.074,-.046),(.21,.34,.16),armor,.032,ankle)
+    box("Deep tread sole",(0,-.074,-.113),(.22,.35,.036),rubber,.012,ankle)
+    for j in range(4): box("Sole lug",(0,-.19+j*.075,-.13),(.19,.047,.018),rubber,.004,ankle)
     legs.append((hip,knee,ankle))
-# Upper body and articulated arms. The local torso pivot is above the pelvis.
-sphere("Torso",(0,.025,.32),(.263,.177,.326) if revised else (.285,.19,.345),olive,upper)
-box("Vest",(0,-.064,.33),(.432,.175,.365) if revised else (.455,.19,.385),armor,.046,upper)
-if revised:
-    for sx in (-1,1):
-        box("Cummerbund",(sx*.225,.012,.275),(.105,.29,.15),fabric,.025,upper)
-    for z in (.24,.30,.36):
-        box("MOLLE row",(0,-.171,z),(.36,.018,.031),webbing,.006,upper)
-box("Chest plate",(0,-.166,.40),(.33,.045,.21),fabric,.02,upper)
-for x in (-.16,.16):
-    box("Shoulder armor panel",(x,.025,.54),(.12,.25,.072),camouflage,.026,upper)
-box("Unit identification patch",(0,-.204,.456),(.16,.024,.048),patch,.007,upper)
-for j in range(3):
-    box("Chest webbing seam",(0,.132,.22+j*.09),(.31,.022,.024),webbing,.005,upper)
-for x in [-.145,0,.145]:
-    box("Magazine pouch",(x,-.191,.25),(.113,.092,.19),webbing,.015,upper)
-    box("Pouch flap",(x,-.232,.303),(.112,.016,.066),fabric,.008,upper)
-for x in [-.184,.184]:
-    box("Shoulder webbing",(x,.009,.565),(.073,.23,.05),webbing,.014,upper)
-box("Backpack",(0,.205,.31),(.36,.22,.37),armor,.048,upper)
-box("Backpack compartment",(0,.326,.29),(.27,.07,.23),fabric,.023,upper)
-box("Radio",(-.245,.072,.39),(.09,.10,.19),armor,.015,upper)
-box("Radio aerial",(-.245,.075,.55),(.023,.023,.22),gun,.006,upper)
-if revised:
-    for sx in (-1,1):
-        box("Pack shoulder strap",(sx*.137,.036,.55),(.057,.25,.065),fabric,.016,upper)
-        box("Pack compression strap",(sx*.11,.334,.30),(.037,.026,.27),webbing,.006,upper)
-    box("Trauma pouch",(.14,.28,.15),(.14,.13,.115),webbing,.023,upper)
+shell("Athletic tapered torso",(0,.018,.31),(.30,.184,.33),TORSO,olive,upper)
+box("Rigid front carrier",(0,-.085,.33),(.49,.20,.39),armor,.045,upper)
+box("Upper chest angular plate",(0,-.195,.44),(.39,.063,.16),fabric,.025,upper)
+for x in (-.16,0,.16):
+    box("Magazine carrier",(x,-.225,.24),(.133,.095,.19),webbing,.016,upper)
+    box("Retention strap",(x,-.28,.285),(.12,.02,.033),fabric,.005,upper)
+for sign in (-1,1):
+    box("Shoulder guard",(sign*.29,.005,.46),(.16,.27,.15),armor,.04,upper)
+    box("Shoulder identification",(sign*.30,-.01,.54),(.12,.12,.021),mark,.006,upper)
+    box("Side plate",(sign*.25,.03,.30),(.105,.27,.22),armor,.022,upper)
+    box("Shoulder strap",(sign*.16,.045,.56),(.09,.25,.06),webbing,.015,upper)
+box("Rectangular assault pack",(0,.231,.32),(.43,.25,.44),fabric,.045,upper)
+box("Pack armor panel",(0,.365,.32),(.34,.045,.30),armor,.021,upper)
+for x in (-.13,.13): box("Pack compression rail",(x,.39,.32),(.041,.027,.35),webbing,.006,upper)
+box("Pack identification",(0,.395,.43),(.20,.024,.054),mark,.004,upper)
+box("Radio",(-.265,.13,.39),(.094,.11,.19),armor,.015,upper)
+box("Antenna",(-.265,.13,.56),(.022,.022,.23),gun,.005,upper)
 head=pivot("Neck",(0,-.018,.62),upper)
-sphere("Neck",(0,0,.035),(.083,.084,.10),skin,head)
-sphere("Head",(0,-.005,.17),(.118,.129,.161) if revised else (.144,.151,.18),skin,head)
-sphere("Helmet shell",(0,.012,.247),(.158,.172,.125) if revised else (.181,.192,.135),helmet,head)
-box("Helmet rail left",(-.168,.009,.225),(.047,.16,.054),armor,.012,head)
-box("Helmet rail right",(.168,.009,.225),(.047,.16,.054),armor,.012,head)
-box("Goggles",(0,-.143,.205),(.235,.046,.078),visor,.02,head)
-box("Face covering",(0,-.105,.111),(.18,.085,.105),fabric,.028,head)
-if revised:
-    box("Helmet mount",(0,-.151,.285),(.071,.043,.064),armor,.009,head)
-    for sx in (-1,1):
-        sphere("Ear protection",(sx*.141,.013,.155),(.039,.061,.073),fabric,head)
-    box("Helmet rear strap",(0,.156,.19),(.125,.021,.045),webbing,.008,head)
-    for sx in (-1,1):
-        box("Helmet side panel",(sx*.135,.058,.235),(.049,.105,.065),camouflage,.014,head)
-    box("Helmet top identification",(0,.046,.365),(.082,.090,.018),patch,.009,head)
-# Two arms and a shared weapon mount. Both hands remain on the rifle.
-weapon=pivot("Weapon and hands",(.10,-.12,.35),upper)
-box("Receiver",(.035,-.24,.015),(.087,.31,.105),gun,.014,weapon)
-box("Handguard",(.035,-.465,.014),(.075,.23,.086),armor,.013,weapon)
-box("Barrel",(.035,-.66,.022),(.036,.18,.036),gun,.008,weapon)
-box("Muzzle",(.035,-.755,.022),(.048,.055,.045),steel,.007,weapon)
-box("Stock",(.035,-.018,.012),(.075,.17,.087),armor,.012,weapon)
-magazine=box("Magazine",(.035,-.245,-.086),(.066,.115,.12),gun,.011,weapon)
-box("Sight",(.035,-.18,.092),(.067,.095,.039),steel,.009,weapon)
-if revised:
-    box("Optic housing",(.035,-.205,.132),(.072,.118,.065),armor,.013,weapon)
-    box("Optic glass",(.035,-.269,.132),(.048,.013,.043),visor,.005,weapon)
-    for n in range(7):
-        box("Rail slot",(.035,-.31-n*.045,.067),(.075,.018,.019),steel,.003,weapon)
-    box("Grip",(.035,-.195,-.096),(.062,.085,.135),armor,.012,weapon)
-    box("Stock cheek rest",(.035,.022,.048),(.081,.15,.032),fabric,.007,weapon)
+shell("Neck protection",(0,0,.055),(.10,.095,.10),LIMB,fabric,head)
+shell("Full enclosed helmet",(0,.006,.187),(.168,.183,.19),HEAD,helmet,head)
+box("Helmet brow",(0,-.132,.25),(.27,.13,.085),armor,.024,head)
+box("Wraparound amber visor",(0,-.155,.191),(.255,.073,.105),visor,.026,head)
+box("Respirator chin",(0,-.134,.103),(.19,.12,.089),armor,.024,head)
+for sign in (-1,1):
+    box("Ear shield",(sign*.155,.018,.18),(.072,.16,.122),armor,.025,head)
+    box("Helmet side rail",(sign*.168,.02,.25),(.035,.15,.042),steel,.008,head)
+box("Helmet top stripe",(0,.015,.365),(.069,.13,.023),mark,.006,head)
+weapon=pivot("Carbine and articulated hands",(.10,-.12,.35),upper)
+box("Receiver",(.035,-.24,.015),(.105,.33,.12),gun,.018,weapon)
+box("Ventilated handguard",(.035,-.485,.014),(.098,.25,.103),armor,.012,weapon)
+box("Barrel",(.035,-.665,.022),(.04,.17,.04),gun,.009,weapon)
+box("Muzzle",(.035,-.755,.022),(.065,.055,.053),steel,.008,weapon)
+box("Adjustable stock",(.035,-.013,.012),(.088,.18,.105),armor,.016,weapon)
+magazine=box("Curved magazine",(.035,-.245,-.086),(.078,.125,.14),gun,.017,weapon)
+box("Optic mount",(.035,-.18,.092),(.086,.12,.049),steel,.012,weapon)
+box("Optic body",(.035,-.205,.143),(.092,.132,.075),armor,.019,weapon)
+box("Optic lens",(.035,-.278,.143),(.06,.016,.05),visor,.005,weapon)
+for i in range(6): box("Rail notch",(.035,-.32-i*.041,.075),(.093,.017,.018),steel,.003,weapon)
 arms=[]
-for sign in [-1,1]:
-    shoulder=(sign*.29,-.015,.42)
-    elbow=(sign*.32,-.16,.21)
+for sign in (-1,1):
+    shoulder=(sign*.30,-.015,.42)
+    elbow=(sign*.34,-.16,.21)
     hand=(.135,-.49 if sign<0 else -.26,.35)
-    arm=capsule("Upper arm",shoulder,elbow,.105,olive,upper)
-    forearm=capsule("Forearm",elbow,hand,.075,olive,upper)
-    glove=sphere("Glove",hand,(.078,.086,.067),armor,upper)
+    arm=limb("Articulated upper arm",shoulder,elbow,.12,olive,upper)
+    forearm=limb("Reinforced forearm",elbow,hand,.093,fabric,upper)
+    glove=shell("Armored glove",hand,(.086,.095,.071),HEAD,armor,upper)
     arms.append((sign,Vector(shoulder),Vector(elbow),Vector(hand),arm,forearm,glove))
-    # Attached details follow the arm segments via their own parent transform.
-    # Avoid separate stationary elbow pads that would float during action poses.
-    sphere("Shoulder pad",(sign*.272,-.007,.444),(.097,.113,.105) if revised else (.118,.13,.115),armor,upper)
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
@@ -423,13 +376,17 @@ def original_pose(clip,phase):
 # native 256px frames and muzzle sockets. Only the new actor is rendered.
 assert variant=="production"
 manifest["operator"]["visual_revision"]="military_v2"
-manifest["operator"]["skin_revision"]="field_soldier_v3"
+manifest["operator"]["skin_revision"]="omega_assault_v4"
 bpy.context.view_layer.update()
 mesh_polygons=sum(len(obj.data.polygons) for obj in scene.objects if obj.type=="MESH")
 manifest["operator"]["source_mesh_polygons"]=mesh_polygons
 assert mesh_polygons>=10000,mesh_polygons
-print("Military skin V3 source polygons:",mesh_polygons)
+print("Omega assault V4 source polygons:",mesh_polygons)
+smoke="--smoke" in sys.argv
+resume="--resume-smoke" in sys.argv
 for index in range(48):
+    if smoke and index%12!=0:
+        continue
     yaw=index*math.tau/48
     angle=math.atan2(math.sin(yaw),math.cos(yaw)/ANGLE.z)
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
@@ -444,6 +401,8 @@ for index in range(48):
             if layer=="upper":
                 entry["muzzle"][clip]=[]
             for frame in range(count):
+                if smoke and frame not in (0,count//2):
+                    continue
                 phase=frame/(count-1) if clip in ("fire","reload") else frame/count
                 lower.rotation_euler.z=angle
                 upper.rotation_euler.z=angle
@@ -451,8 +410,12 @@ for index in range(48):
                 if layer=="upper":
                     entry["muzzle"][clip].append(muzzle_offset())
                 filename=f"military_v2_{layer}_{index}_{clip}_{frame}.png"
-                render(scene,filename)
+                if not (resume and index%12==0 and frame in (0,count//2) and (OUT/filename).is_file()):
+                    render(scene,filename)
                 entry[layer][clip].append("res://art/operator_v2_generated/"+filename)
     manifest["operator"]["directions"].append(entry)
-(OUT/"operator.json").write_text(json.dumps(manifest["operator"],indent=2))
-print("PASS military V2 production render, 48 directions and independent combat layers")
+if smoke:
+    print("PASS Omega V4 80 representative upper/lower frames")
+else:
+    (OUT/"operator.json").write_text(json.dumps(manifest["operator"],indent=2))
+    print("PASS military V2 production render, 48 directions and independent combat layers")

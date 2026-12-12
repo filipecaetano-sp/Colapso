@@ -78,7 +78,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
       - name: Restore independent infected art
         id: infected_cache
         uses: actions/cache/restore@v5
@@ -612,7 +612,9 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf art/operator_v2_generated
-          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production 2>&1 | tee /tmp/operator-v2-render.log
+          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --smoke 2>&1 | tee /tmp/operator-v4-smoke.log
+          /tmp/visual-venv/bin/python tools/check_operator_v4_smoke.py
+          blender -b --factory-startup --python-exit-code 1 --python art/render_operator_v2.py -- production --resume-smoke 2>&1 | tee /tmp/operator-v2-render.log
           grep -F 'PASS military V2 production render' /tmp/operator-v2-render.log
           /tmp/visual-venv/bin/python tools/pack_operator_v2.py
       - name: Validate military V2 actor contract
@@ -622,7 +624,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
       - name: Build remaining five native macro sectors
         if: steps.macro_sector_cache.outputs.cache-hit != 'true'
         run: /tmp/visual-venv/bin/python tools/build_macro_sectors.py triage pharmacy security generators laboratory

@@ -63,10 +63,10 @@ func update_aim(value: Vector2) -> void:
 	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
 
 func switch_rect() -> Rect2:
-	return Rect2(Vector2(size.x-218.0,size.y-294.0),Vector2(192.0,58.0))
+	return Rect2(Vector2(size.x-218.0,size.y-320.0),Vector2(192.0,58.0))
 
 func grenade_rect() -> Rect2:
-	return Rect2(Vector2(size.x-218.0,size.y-362.0),Vector2(192.0,58.0))
+	return Rect2(Vector2(size.x-218.0,size.y-388.0),Vector2(192.0,58.0))
 
 func set_arsenal_caption(weapon: String,count: int) -> void:
 	var next_caption := "TROCAR" if weapon.length()>6 else "TROCAR "+weapon
@@ -117,7 +117,7 @@ func _draw_action(r: Rect2,caption: String,kind: String) -> void:
 	draw_string(font,r.position+Vector2(43,r.size.y*0.5+font_size*0.35),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0.93,0.96,0.91))
 
 func reload_rect() -> Rect2:
-	return Rect2(Vector2(size.x-218.0,size.y-226.0),Vector2(192.0,58.0))
+	return Rect2(Vector2(size.x-218.0,size.y-252.0),Vector2(192.0,58.0))
 
 func set_reload_caption(caption: String) -> void:
 	if reload_caption!=caption:

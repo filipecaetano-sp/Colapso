@@ -106,7 +106,7 @@ func _ready() -> void:
 		assert(raw is Dictionary,"Missing production military operator V2")
 		operator_spec = raw
 		assert(str(operator_spec.get("visual_revision",""))=="military_v2")
-		assert(str(operator_spec.get("skin_revision",""))=="field_soldier_v3")
+		assert(str(operator_spec.get("skin_revision",""))=="omega_assault_v4")
 	operator.configure(operator_spec)
 	add_child(operator)
 	mission_arrival = operator.position
