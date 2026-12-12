@@ -46,9 +46,34 @@ class RoomPipelineTests(unittest.TestCase):
         self.assertLess(manager.index('lab._save_boundary("won")'),manager.index("_load_destination.call_deferred"))
         self.assertLess(manager.index("lab._write_checkpoint(checkpoint)"),manager.index("lab._replace_room(destination"))
         source=Path("scripts/lab_checkpoint.gd").read_text()
-        self.assertLess(source.index("file.flush()"),source.index("DirAccess.rename_absolute"))
-        self.assertLess(source.index("_read(temporary)"),source.index("DirAccess.remove_absolute"))
-        self.assertIn('signed_text.sha256_text()',source)
+        # Scope each ordering assertion to the actual atomic write transaction.
+        # The intentionally destructive debug reset is a separate function.
+        write=source.split("func write(payload: Dictionary) -> bool:",1)[1].split("\nfunc ",1)[0]
+        flush=write.index("file.flush()")
+        verify=write.index("_read(temporary)")
+        remove=write.index("DirAccess.remove_absolute")
+        rename=write.index("DirAccess.rename_absolute")
+        reread=write.index("_read(final)")
+        self.assertLess(flush,verify)
+        self.assertLess(verify,remove)
+        self.assertLess(remove,rename)
+        self.assertLess(rename,reread)
+        self.assertIn('signed_text.sha256_text()',write)
+
+    def test_debug_reset_is_separate_and_narrow(self):
+        source=Path("scripts/lab_checkpoint.gd").read_text()
+        reset=source.split("func clear_campaign() -> bool:",1)[1].split("\nfunc ",1)[0]
+        self.assertIn("range(2)",reset)
+        self.assertIn('["",".tmp"]',reset)
+        self.assertIn("_slot(index)+str(suffix)",reset)
+        self.assertEqual(reset.count("DirAccess.remove_absolute"),1)
+        self.assertNotIn("get_files",reset)
+        self.assertNotIn("list_dir",reset)
+        lab=Path("scripts/laboratory.gd").read_text()
+        self.assertLess(lab.index("LabTestPolicy.should_reset("),lab.index("checkpoint.clear_campaign()"))
+        self.assertLess(lab.index("checkpoint.clear_campaign()"),lab.index("checkpoint.read_latest()"))
+        workflow=Path(".github/workflows/android.yml").read_text()
+        self.assertLess(workflow.index("PASS narrow campaign reset preserves unrelated files"),workflow.index("Export signed APK and validate"))
 
     def test_campaign_room_gates_and_cache_independence(self):
         source=Path("art/render_campaign_rooms.py").read_text()
