@@ -1,0 +1,174 @@
+{
+  "schema": 1,
+  "revision": "environment_foundry_v1",
+  "sectors": {
+    "reception": {
+      "accent": [
+        181,
+        147,
+        76
+      ],
+      "palette": "olive",
+      "types": [
+        "clipboard",
+        "radio",
+        "document",
+        "case",
+        "bottle",
+        "bag",
+        "tape",
+        "cone"
+      ],
+      "labels": [
+        "TRIAGEM  /  01",
+        "QUARENTENA",
+        "ACESSO RESTRITO",
+        "CONTROLE DE ACESSO"
+      ]
+    },
+    "triage": {
+      "accent": [
+        121,
+        185,
+        177
+      ],
+      "palette": "medical",
+      "types": [
+        "medkit",
+        "bandage",
+        "clipboard",
+        "bottle",
+        "mask",
+        "case",
+        "document",
+        "tape"
+      ],
+      "labels": [
+        "TRIAGEM",
+        "OBSERVACAO",
+        "EMERGENCIA",
+        "HIGIENIZACAO"
+      ]
+    },
+    "pharmacy": {
+      "accent": [
+        188,
+        169,
+        101
+      ],
+      "palette": "medical",
+      "types": [
+        "medicine",
+        "bottle",
+        "carton",
+        "clipboard",
+        "case",
+        "bandage",
+        "document",
+        "bag"
+      ],
+      "labels": [
+        "FARMACIA",
+        "ESTOQUE",
+        "INSUMOS",
+        "CONTROLE MEDICO"
+      ]
+    },
+    "security": {
+      "accent": [
+        169,
+        154,
+        102
+      ],
+      "palette": "olive",
+      "types": [
+        "radio",
+        "case",
+        "magazine",
+        "helmet",
+        "toolbox",
+        "document",
+        "cable",
+        "cone"
+      ],
+      "labels": [
+        "SEGURANCA",
+        "ARMARIA",
+        "CFTV",
+        "ACESSO RESTRITO"
+      ]
+    },
+    "generators": {
+      "accent": [
+        202,
+        154,
+        67
+      ],
+      "palette": "industrial",
+      "types": [
+        "toolbox",
+        "wrench",
+        "cable",
+        "canister",
+        "fuse",
+        "case",
+        "cone",
+        "tape"
+      ],
+      "labels": [
+        "ALTA TENSAO",
+        "GERADORES",
+        "MANUTENCAO",
+        "ENERGIA"
+      ]
+    },
+    "ward": {
+      "accent": [
+        126,
+        166,
+        158
+      ],
+      "palette": "medical",
+      "types": [
+        "bandage",
+        "mask",
+        "medkit",
+        "bottle",
+        "clipboard",
+        "bag",
+        "document",
+        "medicine"
+      ],
+      "labels": [
+        "ENFERMARIA",
+        "LEITOS",
+        "OBSERVACAO",
+        "ISOLAMENTO"
+      ]
+    },
+    "laboratory": {
+      "accent": [
+        120,
+        177,
+        195
+      ],
+      "palette": "lab",
+      "types": [
+        "sample",
+        "vial",
+        "case",
+        "mask",
+        "clipboard",
+        "bottle",
+        "fuse",
+        "document"
+      ],
+      "labels": [
+        "LABORATORIO",
+        "AMOSTRAS",
+        "BIOSEGURANCA",
+        "CONTENCAO"
+      ]
+    }
+  }
+}

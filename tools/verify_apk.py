@@ -91,6 +91,16 @@ with zipfile.ZipFile(apk) as z:
     assert production==json.loads(Path(production_path).read_text())
     assert production["size"]==[4800,3120] and len(production["chunks"])==24 and len(production["portals"])==10
     assert production["visual_revision"]=="reception_streamed_quarantine_pbr_v2"
+    for room in ("reception","triage","pharmacy","security","generators","ward","laboratory"):
+        folder=room+("_large_generated" if room in ("ward","reception") else "_macro_generated")
+        path=f"art/{folder}/{room}.json"
+        decorated=json.loads(z.read("assets/"+path))
+        assert decorated==json.loads(Path(path).read_text())
+        assert decorated["environment_revision"]=="environment_foundry_v1"
+        assert decorated["environment_report"]["clutter"]>=35
+        for prop in decorated["objects"]:
+            filename=Path(prop["path"]).name
+            assert any(filename in n and n.endswith(".ctex") for n in names),(room,filename)
     provenance_path="art/reception_large_generated/material_provenance.json"
     assert json.loads(z.read("assets/"+provenance_path))==json.loads(Path(provenance_path).read_text())
     assert not any("art/source_cache/macro_" in n for n in names),"Raw source materials must not enter APK"

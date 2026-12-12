@@ -1,5 +1,5 @@
 {
-  "version": "0.0.37",
-  "version_code": 37,
-  "reason": "Expanded Ranger motion: 16-frame locomotion, 8-frame idle, dedicated backward gait, reversible rifle raise/lower, carry poses, smoother direction changes and bounded runtime atlas cache. Correct indentation of expanded motion startup regression before baking."
+  "version": "0.0.38",
+  "version_code": 38,
+  "reason": "Environment Foundry: original projected themed accessories, floor storytelling and material variations throughout all seven streamed sectors; unchanged colliders, validated preview and packaged asset checks; reuse actor and original map caches."
 }

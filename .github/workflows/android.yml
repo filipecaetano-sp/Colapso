@@ -42,6 +42,7 @@ jobs:
           /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'environment_cases.py' -v
           curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 240 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.9-48630762565-1/before-after.png -o /tmp/baseline-panel.png
           echo "1c2ee3d2f3e437f1664f197ead9623f8786d96fe9a44a4ef389665b2636e4028  /tmp/baseline-panel.png" | sha256sum -c -
           /tmp/visual-venv/bin/python -c 'from PIL import Image; im=Image.open("/tmp/baseline-panel.png"); assert im.size==(3200,1040), im.size; im.crop((0,0,1600,1040)).save("/tmp/baseline.png")'
@@ -488,6 +489,24 @@ jobs:
             art/laboratory_macro_generated
             build/laboratory-macro-preview.png
           key: colapso-macro-sectors-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/sector_layouts.json','tools/build_macro_sectors.py','art/render_triage.py','art/render_pharmacy.py','art/render_campaign_rooms.py','art/render_medical_rooms.py','tools/pack_triage.py','tools/pack_pharmacy.py','tools/pack_campaign_room.py','tools/pack_medical_room.py') }}
+      - name: Bake new environmental art into all seven validated cached sectors
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/environment_foundry.py
+          /tmp/visual-venv/bin/python tools/check_large_reception.py
+          /tmp/visual-venv/bin/python tools/check_large_ward.py
+          /tmp/visual-venv/bin/python tools/check_macro_sectors.py
+          /tmp/visual-venv/bin/python tools/compare_previous_opening.py
+      - name: Preserve new environmental art and before-after proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLAPSO-environment-foundry
+          path: |
+            build/*-environment-preview.png
+            build/*-environment-comparison.png
+            build/environment-library.png
+            build/environment-report.json
+          if-no-files-found: error
       - name: Preserve macro sector previews
         uses: actions/upload-artifact@v4
         with:
@@ -782,7 +801,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"

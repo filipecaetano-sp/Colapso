@@ -34,6 +34,7 @@ jobs:
           /tmp/visual-venv/bin/pip install --disable-pip-version-check --retries 5 --timeout 45 Pillow==11.3.0
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'environment_cases.py' -v
   godot:
     name: GDScript parser and asset-free gameplay tests
     runs-on: ubuntu-24.04
