@@ -32,7 +32,7 @@ func request_transition(destination: String) -> bool:
 	return true
 
 func _load_destination(destination: String) -> void:
-	var data := LabRoomCatalog.read_manifest(destination)
+	var data := LabRoomCatalog.read_manifest(destination,bool(lab.compact_fixture))
 	if data.is_empty():
 		_fail("Ambiente indisponível")
 		return

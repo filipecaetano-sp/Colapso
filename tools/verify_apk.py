@@ -86,6 +86,13 @@ with zipfile.ZipFile(apk) as z:
     for chunk in large["chunks"]:
         filename=Path(chunk["path"]).name
         assert any(filename in n and n.endswith(".ctex") for n in names),filename
+    for room in ("triage","pharmacy","security","generators","laboratory"):
+        path=f"art/{room}_macro_generated/{room}.json"
+        macro=json.loads(z.read("assets/"+path))
+        assert macro==json.loads(Path(path).read_text())
+        assert macro["size"]==[4800,3120] and len(macro["chunks"])==24 and len(macro["portals"])==10
+        for chunk in macro["chunks"]:
+            assert any(Path(chunk["path"]).name in n and n.endswith(".ctex") for n in names)
     production_path="art/reception_large_generated/reception.json"
     production=json.loads(z.read("assets/"+production_path))
     assert production==json.loads(Path(production_path).read_text())

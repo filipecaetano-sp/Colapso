@@ -146,6 +146,22 @@ jobs:
         with:
           path: ~/.cache/colapso/godot
           key: colapso-godot-linux-x64-${{ env.GODOT_VERSION }}-v1
+      - name: Restore all new macro sector art
+        id: macro_sector_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            art/triage_macro_generated
+            build/triage-macro-preview.png
+            art/pharmacy_macro_generated
+            build/pharmacy-macro-preview.png
+            art/security_macro_generated
+            build/security-macro-preview.png
+            art/generators_macro_generated
+            build/generators-macro-preview.png
+            art/laboratory_macro_generated
+            build/laboratory-macro-preview.png
+          key: colapso-macro-sectors-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/sector_layouts.json','tools/build_macro_sectors.py','art/render_triage.py','art/render_pharmacy.py','art/render_campaign_rooms.py','art/render_medical_rooms.py','tools/pack_triage.py','tools/pack_pharmacy.py','tools/pack_campaign_room.py','tools/pack_medical_room.py') }}
       - name: Install pinned Godot
         run: bash tools/install_godot_ci.sh
       - name: Parse all GDScript before expensive rendering
@@ -607,6 +623,33 @@ jobs:
         with:
           path: art/operator_v2_generated
           key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','tools/pack_operator_v2.py') }}
+      - name: Build remaining five native macro sectors
+        if: steps.macro_sector_cache.outputs.cache-hit != 'true'
+        run: /tmp/visual-venv/bin/python tools/build_macro_sectors.py triage pharmacy security generators laboratory
+      - name: Validate all five macro sectors
+        run: /tmp/visual-venv/bin/python tools/check_macro_sectors.py
+      - name: Cache validated macro sectors
+        if: steps.macro_sector_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            art/triage_macro_generated
+            build/triage-macro-preview.png
+            art/pharmacy_macro_generated
+            build/pharmacy-macro-preview.png
+            art/security_macro_generated
+            build/security-macro-preview.png
+            art/generators_macro_generated
+            build/generators-macro-preview.png
+            art/laboratory_macro_generated
+            build/laboratory-macro-preview.png
+          key: colapso-macro-sectors-v1-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/sector_layouts.json','tools/build_macro_sectors.py','art/render_triage.py','art/render_pharmacy.py','art/render_campaign_rooms.py','art/render_medical_rooms.py','tools/pack_triage.py','tools/pack_pharmacy.py','tools/pack_campaign_room.py','tools/pack_medical_room.py') }}
+      - name: Preserve macro sector previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: macro-sector-previews
+          path: build/*-macro-preview.png
+          if-no-files-found: error
       - name: Import Godot resources and run laboratory test
         run: |
           set -euo pipefail
@@ -642,6 +685,7 @@ jobs:
           grep -F 'PASS production military operator V2, all 480 atlases, lateral gait and muzzle' /tmp/test.log
           grep -F 'PASS automatic encounter and expanded camera with loaded sectors' /tmp/test.log
           grep -F 'PASS narrow campaign reset preserves unrelated files' /tmp/test.log
+          grep -F 'PASS all seven production rooms use large streamed sectors' /tmp/test.log
           grep -F 'PASS horde spatial equivalence, cached connectivity and 24-actor simulation' /tmp/test.log
           if grep -E 'SCRIPT ERROR|Parse Error|Assertion failed' /tmp/test.log; then exit 1; fi
       - name: Export signed APK and validate

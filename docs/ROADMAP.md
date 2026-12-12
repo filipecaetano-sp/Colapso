@@ -182,3 +182,6 @@ A pedido de Filipe: reset de campanha apenas APK debug Android, uma vez por proc
 
 ## 0.0.34 — Lote de teste (candidata a APK)
 CI rápido 48909525334 aprovado nos dois jobs. Primeiro pedido de release deliberado do novo fluxo: reset local explícito no Android debug, zoom 0.66, carregamento ajustado, hordas automáticas por chegada, botões e skin field_soldier_v3. Versão nativa e marcador sincronizados. A correção 4bdda8a limita a verificação de ordem de escrita à função de gravação e protege o reset restrito. O render novo, a integração runtime, a assinatura, o upgrade e o teste Android ainda precisam passar no CI completo. Não declarar aprovação visual ou FPS físico. A 0.0.33 permanece o último APK aprovado até publicação da 0.0.34.
+
+## 0.0.35 — Reconstrução visual (lote em desenvolvimento)
+Migração de cinco setores restantes para 4800×3120 com layouts distintos, divisões, dez entradas físicas por setor e 24 chunks nativos. Recepção e enfermaria permanecem grandes. Props 3D pré-renderizados existentes reutilizados em novas plantas; piso procedural novo, não fotografia PBR. Testes compactos isolados. Próximo commit do mesmo lote substitui operador e infectados. Sem APK intermediário.

@@ -92,7 +92,7 @@ func _ready() -> void:
 	elif not checkpoint.last_error.is_empty():
 		save_notice = checkpoint.last_error
 	var id := room_manager.run.current_id
-	var data: Dictionary = reception_data if id=="reception" else LabRoomCatalog.read_manifest(id)
+	var data: Dictionary = reception_data if id=="reception" else LabRoomCatalog.read_manifest(id,compact_fixture)
 	if data.is_empty():
 		push_error("Saved room manifest unavailable; checkpoint preserved")
 		get_tree().quit(2)

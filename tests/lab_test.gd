@@ -845,7 +845,7 @@ func _run() -> void:
 	var min_nodes := 2147483647
 	for i in range(50):
 		var room_id: String = "security" if i%2==0 else "generators"
-		var manifest := LabRoomCatalog.read_manifest(room_id)
+		var manifest := LabRoomCatalog.read_manifest(room_id,true)
 		assert(not manifest.is_empty())
 		var retired: WeakRef = weakref(campaign.room_root) as WeakRef
 		campaign._replace_room(room_id,manifest,70)
@@ -1004,4 +1004,9 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(reset_dir))
 	print("PASS narrow campaign reset preserves unrelated files")
 	print("PASS real production opening, ninefold scale, no training targets, physical spawn and route selection")
+	for id in LabRoomCatalog.ROOMS:
+		var macro: Dictionary = LabRoomCatalog.read_manifest(str(id))
+		assert(not macro.is_empty() and macro["size"]==[4800,3120],id)
+		assert(macro["chunks"].size()==24 and macro["portals"].size()==10 and macro["objects"].size()>=60,id)
+	print("PASS all seven production rooms use large streamed sectors")
 	quit(0)

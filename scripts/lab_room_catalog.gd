@@ -4,12 +4,12 @@ class_name LabRoomCatalog
 # Only real implemented rooms are published to the runtime catalog.
 const ROOMS := {
 	"reception":{"chapter":"quarantine","title":"RECEPÇÃO","manifest":"res://art/reception_large_generated/reception.json","backdrop":"res://art/generated/reception.png","schema":3,"next":["triage","pharmacy"],"waves":2,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
-	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":["pharmacy","security","generators"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
-	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":["generators","ward"],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"},
-	"security":{"chapter":"quarantine","title":"SEGURANÇA","manifest":"res://art/security_generated/security.json","backdrop":"res://art/security_generated/security.png","schema":1,"next":["generators","laboratory"],"waves":2,"health_reward":0,"armor_reward":60,"description":"Duas ondas; colete e suprimentos","risk":"ALTO"},
-	"generators":{"chapter":"quarantine","title":"GERADORES","manifest":"res://art/generators_generated/generators.json","backdrop":"res://art/generators_generated/generators.png","schema":1,"next":["laboratory"],"waves":2,"health_reward":0,"description":"Ative o painel e defenda a energia","risk":"ALTO","console_required":true},
+	"triage":{"chapter":"quarantine","title":"TRIAGEM","manifest":"res://art/triage_macro_generated/triage.json","backdrop":"res://art/triage_generated/triage.png","schema":1,"next":["pharmacy","security","generators"],"waves":1,"health_reward":0,"description":"Combate e exploração","risk":"MODERADO"},
+	"pharmacy":{"chapter":"quarantine","title":"FARMÁCIA","manifest":"res://art/pharmacy_macro_generated/pharmacy.json","backdrop":"res://art/pharmacy_generated/pharmacy.png","schema":1,"next":["generators","ward"],"waves":1,"health_reward":25,"description":"Suprimentos médicos após limpar a área","risk":"MODERADO"},
+	"security":{"chapter":"quarantine","title":"SEGURANÇA","manifest":"res://art/security_macro_generated/security.json","backdrop":"res://art/security_generated/security.png","schema":1,"next":["generators","laboratory"],"waves":2,"health_reward":0,"armor_reward":60,"description":"Duas ondas; colete e suprimentos","risk":"ALTO"},
+	"generators":{"chapter":"quarantine","title":"GERADORES","manifest":"res://art/generators_macro_generated/generators.json","backdrop":"res://art/generators_generated/generators.png","schema":1,"next":["laboratory"],"waves":2,"health_reward":0,"description":"Ative o painel e defenda a energia","risk":"ALTO","console_required":true},
 	"ward":{"chapter":"quarantine","title":"ENFERMARIA","manifest":"res://art/ward_large_generated/ward.json","backdrop":"res://art/ward_generated/ward.png","schema":1,"next":["laboratory"],"waves":1,"health_reward":15,"description":"Investigue os leitos e obtenha suprimentos","risk":"MODERADO"},
-	"laboratory":{"chapter":"quarantine","title":"LABORATÓRIO","manifest":"res://art/laboratory_generated/laboratory.json","backdrop":"res://art/laboratory_generated/laboratory.png","schema":1,"next":[],"waves":2,"health_reward":0,"description":"Recupere as evidências e sobreviva à defesa","risk":"ALTO","console_required":true}
+	"laboratory":{"chapter":"quarantine","title":"LABORATÓRIO","manifest":"res://art/laboratory_macro_generated/laboratory.json","backdrop":"res://art/laboratory_generated/laboratory.png","schema":1,"next":[],"waves":2,"health_reward":0,"description":"Recupere as evidências e sobreviva à defesa","risk":"ALTO","console_required":true}
 }
 
 static func definition(id: String) -> Dictionary:
@@ -19,7 +19,12 @@ static func read_manifest(id: String,compact_fixture: bool = false) -> Dictionar
 	var spec := definition(id)
 	if spec.is_empty():
 		return {}
-	var path := "res://art/generated/reception.json" if compact_fixture and id=="reception" else str(spec["manifest"])
+	var path := str(spec["manifest"])
+	if compact_fixture:
+		if id=="reception":
+			path = "res://art/generated/reception.json"
+		elif id!="ward":
+			path = "res://art/"+id+"_generated/"+id+".json"
 	if not FileAccess.file_exists(path):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
