@@ -2,6 +2,7 @@
 import re, subprocess, sys, zipfile
 from build_config import read_config
 from operator_contract import OPERATOR_PATH, expected_identity, validate_embedded_operator
+from external_infected_contract import read_lock,validate_manifest
 from pathlib import Path
 apk=Path(sys.argv[1])
 aapt=sys.argv[2]
@@ -43,6 +44,9 @@ with zipfile.ZipFile(apk) as z:
     assert infected==json.loads(Path(infected_path).read_text())
     assert len(infected["directions"])==48 and infected["schema"]==2 and infected["actor"]=="quarantine_infected_v4"
     assert len(infected["clips"])==30
+    validate_manifest(infected,read_lock())
+    assert z.read("assets/art/infected_generated/credits.txt")==Path("art/infected_generated/credits.txt").read_bytes()
+    assert not any("art/external_zombie_sources/" in n for n in names)
     for direction in infected["directions"]:
         for clip,path in direction["clips"].items():
             filename=Path(path).name

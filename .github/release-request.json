@@ -1,5 +1,5 @@
 {
-  "version": "0.0.43",
-  "version_code": 43,
-  "reason": "Tactical sprint, seven unique sector layouts, larger HD props and licensed recorded gunfire; correct integration tests to assert actual playback from recorded assets."
+  "version": "0.0.44",
+  "version_code": 44,
+  "reason": "Replace all six original infected visual families with licensed external animated models. Require the pinned successful candidate run before Android compilation; preserve 48 directions, all 30 clips and 8352 frames."
 }

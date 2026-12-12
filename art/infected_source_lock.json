@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "revision": "vinish_zombies_ccby4_v1",
+  "repository": "filipecaetano-sp/Colapso",
+  "workflow": ".github/workflows/external-zombies.yml",
+  "run_id": 49039233615,
+  "head_sha": "580c84e5c81c53d97551666f964552168de35a36",
+  "artifact": "validated-external-infected-candidate",
+  "license": "CC-BY-4.0"
+}

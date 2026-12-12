@@ -7,6 +7,10 @@ on:
       - '.github/release-request.json'
       - 'colapso_hd_props.zip'
   workflow_dispatch:
+  workflow_run:
+    workflows: [COLAPSO external zombie qualification and bake]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: write
   actions: read
@@ -84,7 +88,20 @@ jobs:
         with:
           path: art/operator_v2_generated
           key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/operator_geometry.py','art/actor_mesh.py','tools/pack_operator_v2.py','tools/check_operator_v4_smoke.py','tools/check_operator_v2.py') }}
+      - name: Download pinned validated external infected atlas library
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_RUN: ${{ needs.source_gate.outputs.external_run }}
+        run: |
+          set -euo pipefail
+          test -n "$ART_RUN"
+          gh run download "$ART_RUN" --name validated-external-infected-candidate --dir /tmp/external-atlases
+          test -f /tmp/external-atlases/art/infected_generated/infected.json
+          rm -rf art/infected_generated
+          cp -a /tmp/external-atlases/art/infected_generated art/infected_generated
+          python3 tools/external_infected_contract.py --check-art
       - name: Restore independent infected art
+        if: needs.source_gate.outputs.external_run == ''
         id: infected_cache
         uses: actions/cache/restore@v5
         with:
@@ -201,7 +218,7 @@ jobs:
           timeout 30 python3 -u tools/run_godot_test.py tests/sprint_state_test.gd 2>&1 | tee /tmp/sprint-state.log
           grep -F 'PASS stamina drain, exhaustion lock, recovery, sprint speed and aiming safety' /tmp/sprint-state.log
       - name: Install pinned Blender from verified mirrors
-        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
+        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || (needs.source_gate.outputs.external_run == '' && steps.infected_cache.outputs.cache-hit != 'true') || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
@@ -230,7 +247,7 @@ jobs:
           grep -F "Blender $BLENDER_VERSION" /tmp/blender-version.log
           rm -f "$archive"
       - name: Verify Cycles CPU and OpenImageDenoiser before rendering
-        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
+        if: steps.model_library_cache.outputs.cache-hit != 'true' || steps.art_recovery.outputs.ready != 'true' || (needs.source_gate.outputs.external_run == '' && steps.infected_cache.outputs.cache-hit != 'true') || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           blender -b --factory-startup --python-exit-code 1 --python tools/check_cycles.py 2>&1 | tee /tmp/cycles-preflight.log
@@ -571,7 +588,7 @@ jobs:
           path: build/*-macro-preview.png
           if-no-files-found: error
       - name: Render independent original infected atlases
-        if: steps.infected_cache.outputs.cache-hit != 'true'
+        if: (needs.source_gate.outputs.external_run == '' && steps.infected_cache.outputs.cache-hit != 'true')
         run: |
           set -euo pipefail
           rm -rf art/infected_generated
@@ -586,9 +603,10 @@ jobs:
       - name: Verify infected art independently
         run: |
           set -euo pipefail
+          python3 tools/external_infected_contract.py --check-art
           /tmp/visual-venv/bin/python tools/check_infected.py
       - name: Save validated infected art before Android
-        if: steps.infected_cache.outputs.cache-hit != 'true'
+        if: (needs.source_gate.outputs.external_run == '' && steps.infected_cache.outputs.cache-hit != 'true')
         uses: actions/cache/save@v5
         with:
           path: art/infected_generated
@@ -634,6 +652,7 @@ jobs:
           grep -F 'PASS authored room atmosphere, bounded effects and positional audio' /tmp/production-manifest.log
           grep -F 'PASS wall-occluded flashlight and bounded wet-surface effects' /tmp/production-manifest.log
           grep -F 'PASS real recorded rifle, pistol and shotgun audio loaded' /tmp/production-manifest.log
+          grep -F 'PASS six licensed external infected models loaded' /tmp/production-manifest.log
           grep -F 'PASS expanded weapon posture, aim transition, backward gait and bounded atlas cache' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
@@ -861,7 +880,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png art/weapon_audio_generated/provenance.json --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png art/weapon_audio_generated/provenance.json art/infected_generated/credits.txt art/infected_generated/infected_memory_report.json build/infected-preview.png build/infected-motion.gif --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
@@ -933,7 +952,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        actor: [operator, infected]
+        actor: [operator]
     env:
       BLENDER_VERSION: 4.5.3
     steps:
@@ -1061,16 +1080,24 @@ jobs:
           if-no-files-found: warn
 
   source_gate:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: Mandatory source gate before rendering
     outputs:
       hd_ready: ${{ steps.hd_pack.outputs.ready }}
+      external_run: ${{ steps.external_art.outputs.run_id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GODOT_VERSION: 4.6-stable
     steps:
       - uses: actions/checkout@v5
+      - name: Require successful pinned external infected conversion
+        id: external_art
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/external_infected_contract.py --gate "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" "$GITHUB_EVENT_PATH"
       - name: Verify exact HD archive before expensive jobs
+        if: steps.external_art.outputs.ready == 'true'
         id: hd_pack
         run: |
           set -euo pipefail
@@ -1088,8 +1115,10 @@ jobs:
           python3 tools/preflight.py
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then python3 tools/release_request.py --validate; fi
       - name: Download and validate recorded weapon audio before expensive jobs
+        if: steps.hd_pack.outputs.ready == 'true'
         run: python3 tools/recorded_weapon_audio.py
       - name: Transfer validated recorded audio to Android build
+        if: steps.hd_pack.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: recorded-weapon-audio

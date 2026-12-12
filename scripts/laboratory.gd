@@ -579,6 +579,8 @@ func _process(delta: float) -> void:
 			prop_stream.update_view(camera.get_screen_center_position(),size)
 	if diagnostics.sample(delta) and diagnostics_visible:
 		diagnostics_label.text = diagnostics.caption(room_manager.last_transition_ms,encounter)
+		if LabInfected.art_manifest.get("source_revision","")=="vinish_zombies_ccby4_v1":
+			diagnostics_label.text += "\nInfectados: vinish.dev (CC BY 4.0)\nvinish.dev/free-3d-models/zombies"
 		if is_instance_valid(chunk_stream):
 			diagnostics_label.text += "\nBlocos %d/%d | fila %d | pico %d" % [chunk_stream.resident.size(),chunk_stream.entries.size(),chunk_stream.pending.size(),chunk_stream.peak_resident]
 			diagnostics_label.text += "\nEspera por bloco: %d ticks" % chunk_stream.stall_frames
