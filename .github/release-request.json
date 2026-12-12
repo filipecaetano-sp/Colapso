@@ -1,5 +1,5 @@
 {
   "version": "0.0.43",
   "version_code": 43,
-  "reason": "Faster movement and mobile sprint toggle with stamina; seven distinct authored floor plans and wall finishes; corrected small HD asset scales; real CC0 recorded gunfire via build-time download. External enemy replacement validated independently before publishing."
+  "reason": "Faster movement and mobile sprint toggle with stamina; seven distinct authored floor plans and wall finishes; corrected small HD asset scales; real CC0 recorded gunfire via build-time download. External enemy replacement validated independently before publishing.; align fail-fast dependency regression with recorded audio artifact and exercise stamina before rendering."
 }

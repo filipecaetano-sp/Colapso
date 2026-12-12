@@ -20,7 +20,7 @@ class MacroPipelineTests(unittest.TestCase):
     def test_numeric_contract_and_fail_fast_order(self):
         workflow=Path(".github/workflows/android.yml").read_text()
         self.assertIn("actor_bake:\n    needs: source_gate",workflow)
-        self.assertIn("build:\n    needs: actor_bake",workflow)
+        self.assertIn("build:\n    needs: [actor_bake, source_gate]",workflow)
         self.assertLess(workflow.index("tools/run_godot_test.py tests/production_manifest_test.gd"),workflow.index("tools/run_godot_test.py tests/lab_test.gd"))
         self.assertLess(workflow.index("tools/run_godot_test.py tests/lab_test.gd"),workflow.index("actions/setup-java@v5"))
         self.assertIn("PASS production JSON numeric geometry and malformed sector rejection",Path(".github/workflows/fast-ci.yml").read_text())
