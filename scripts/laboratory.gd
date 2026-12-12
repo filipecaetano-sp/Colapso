@@ -412,17 +412,19 @@ func _physics_process(delta: float) -> void:
 		visual_aim = Vector2.ZERO
 	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
 		visual_aim = operator.facing
+	var sprint_requested := sticks.sprint_requested if OS.has_feature("mobile") else Input.is_physical_key_pressed(KEY_SHIFT)
 	var stream_blocked := false
 	if is_instance_valid(chunk_stream) and not movement.is_zero_approx():
 		var size := get_viewport().get_visible_rect().size/camera.zoom
 		var center := camera.get_screen_center_position()
-		var ahead := LabTestPolicy.camera_center(center+movement.normalized()*64.0,world_size,size)
+		var ahead := LabTestPolicy.camera_center(center+movement.normalized()*(104.0 if sprint_requested else 76.0),world_size,size)
 		if not chunk_stream.view_ready(ahead,size) or (is_instance_valid(prop_stream) and not prop_stream.view_ready(ahead,size)):
 			movement = Vector2.ZERO
 			operator.velocity = Vector2.ZERO
 			chunk_stream.stall_frames += 1
 			stream_blocked = true
-	operator.advance(delta,movement,visual_aim)
+	operator.advance(delta,movement,visual_aim,sprint_requested and encounter.state!="lost")
+	sticks.set_stamina(operator.stamina.value,operator.stamina.active,operator.stamina.exhausted)
 	_advance_automatic_encounter(delta)
 	var pointer := get_viewport().get_mouse_position()
 	var over_button := (encounter_button.visible and encounter_button.get_global_rect().has_point(pointer)) or diagnostics_button.get_global_rect().has_point(pointer)

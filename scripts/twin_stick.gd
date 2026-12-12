@@ -6,6 +6,10 @@ const DEADZONE := 0.08
 const FIRE_PRESS := 0.34
 const FIRE_RELEASE := 0.26
 var firing := false
+var sprint_requested := false
+var stamina_fraction := 1.0
+var sprint_active := false
+var sprint_exhausted := false
 signal interact_requested
 signal reload_requested
 signal switch_requested
@@ -35,6 +39,8 @@ func reset() -> void:
 	movement = Vector2.ZERO
 	aim = Vector2.ZERO
 	firing = false
+	sprint_requested = false
+	sprint_active = false
 	pressed_actions.clear()
 	queue_redraw()
 
@@ -61,6 +67,19 @@ func follow_origin(origin: Vector2, finger: Vector2) -> Vector2:
 func update_aim(value: Vector2) -> void:
 	aim = value
 	firing = aim.length() >= (FIRE_RELEASE if firing else FIRE_PRESS)
+
+func sprint_rect() -> Rect2:
+	return Rect2(Vector2(26.0,size.y-252.0),Vector2(192.0,58.0))
+
+func set_stamina(value: float,active: bool,exhausted: bool) -> void:
+	var fraction := clampf(value/100.0,0.0,1.0)
+	if exhausted:
+		sprint_requested = false
+	if absf(fraction-stamina_fraction)>0.007 or active!=sprint_active or exhausted!=sprint_exhausted:
+		stamina_fraction = fraction
+		sprint_active = active
+		sprint_exhausted = exhausted
+		queue_redraw()
 
 func switch_rect() -> Rect2:
 	return Rect2(Vector2(size.x-218.0,size.y-320.0),Vector2(192.0,58.0))
@@ -91,11 +110,15 @@ func _action_style(active: bool,primary: bool) -> StyleBoxFlat:
 	return action_style_cache[key] as StyleBoxFlat
 
 func _draw_action(r: Rect2,caption: String,kind: String) -> void:
-	var active := pressed_actions.values().has(kind)
+	var active := pressed_actions.values().has(kind) or (kind=="sprint" and sprint_requested)
 	draw_style_box(_action_style(active,kind=="interact"),r)
 	var c := r.position+Vector2(25,r.size.y*0.5)
 	var ink := Color(0.86,0.91,0.78)
 	match kind:
+		"sprint":
+			draw_polyline(PackedVector2Array([c+Vector2(-9,8),c+Vector2(1,0),c+Vector2(-5,-7)]),ink,3,true)
+			draw_line(c+Vector2(1,0),c+Vector2(10,8),ink,2,true)
+			draw_circle(c+Vector2(4,-10),4,ink)
 		"switch":
 			draw_line(c+Vector2(-10,-5),c+Vector2(10,-5),ink,2,true)
 			draw_polyline(PackedVector2Array([c+Vector2(5,-10),c+Vector2(10,-5),c+Vector2(5,0)]),ink,2,true)
@@ -137,6 +160,13 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
 			if event.index==left_id or event.index==right_id:
+				return
+			if sprint_rect().has_point(event.position):
+				if not sprint_exhausted:
+					sprint_requested = not sprint_requested
+				pressed_actions[event.index] = "sprint"
+				queue_redraw()
+				get_viewport().set_input_as_handled()
 				return
 			if switch_rect().has_point(event.position):
 				pressed_actions[event.index] = "switch"
@@ -193,6 +223,12 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 
 func _draw() -> void:
+	var sr := sprint_rect()
+	var caption := "CANSADO" if sprint_exhausted else ("CORRENDO" if sprint_active else ("CORRER" if OS.has_feature("mobile") else "SHIFT CORRER"))
+	_draw_action(sr,caption,"sprint")
+	var bar := Rect2(sr.position+Vector2(9,47),Vector2(sr.size.x-18,5))
+	draw_rect(bar,Color(0.12,0.17,0.16,0.9))
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*stamina_fraction,bar.size.y)),Color(0.89,0.56,0.23) if sprint_exhausted else Color(0.53,0.83,0.58))
 	_draw_action(switch_rect(),weapon_caption if OS.has_feature("mobile") else "Q "+weapon_caption,"switch")
 	_draw_action(grenade_rect(),grenade_caption if OS.has_feature("mobile") else "G "+grenade_caption,"grenade")
 	_draw_action(reload_rect(),reload_caption if OS.has_feature("mobile") else "R "+reload_caption,"reload")

@@ -35,6 +35,8 @@ func _run() -> void:
 	await process_frame
 	opening.set_physics_process(false)
 	assert(opening.ready_for_test,"Production startup did not complete")
+	assert(opening.operator.stamina.value==100.0)
+	assert(opening.operator.tactical_speed(Vector2.UP,Vector2.ZERO,"",true)==365.0)
 	assert(is_instance_valid(opening.atmosphere) and opening.atmosphere.hotspots.size()==6)
 	opening.atmosphere.update_view(opening.operator.global_position,Vector2.UP,opening.operator.global_position,Vector2(1600,1000),0.2)
 	assert(opening.atmosphere.active.size()<=3 and opening.atmosphere.lamps.size()<=2)

@@ -18,9 +18,10 @@ static func production_manifest_error(spec: Variant) -> String:
 		return "Unexpected operator boot profile: "+str(spec.get("boot_profile","missing"))
 	return ""
 
-const MAX_SPEED := 170.0
-const RUN_SPEED := 225.0
-const ACCELERATION := 1350.0
+const MAX_SPEED := 245.0
+const RUN_SPEED := 365.0
+const ACCELERATION := 1680.0
+var stamina := SprintState.new()
 const DECELERATION := 1800.0
 const WALK_CYCLE_PIXELS := 92.0
 const RUN_CYCLE_PIXELS := 149.0
@@ -176,7 +177,7 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		gait_facing = facing if strafing else (-travel if backwards else travel)
 		visual_gait = ActorMotion.turn(visual_gait,gait_facing,delta,18.0) if expanded_motion else gait_facing
 		gait_index = aim_index if strafing else nearest_direction(visual_gait,gait_index)
-		running = speed>181.0 if running else speed>195.0
+		running = speed>198.0 if running else speed>215.0
 		current_clip = "run" if running else "walk"
 		lower_clip = ("strafe_right" if facing.cross(travel)>0.0 else "strafe_left") if strafing else ("backpedal" if expanded_motion and backwards else current_clip)
 		var stride: float = STRAFE_CYCLE_PIXELS if strafing else (RUN_CYCLE_PIXELS if running else WALK_CYCLE_PIXELS)
@@ -200,21 +201,23 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 
 # Military locomotion: sprint only when not tracking a target, controlled
 # lateral and backward steps, slower movement while firing or reloading.
-static func tactical_speed(movement: Vector2,aim: Vector2,action: String) -> float:
+static func tactical_speed(movement: Vector2,aim: Vector2,action: String,sprint: bool = false) -> float:
 	var strength := movement.limit_length().length()
-	var cap := lerpf(MAX_SPEED,RUN_SPEED,smoothstep(0.65,1.0,strength))
+	var cap := RUN_SPEED if sprint and aim.length_squared()<=0.000625 and action.is_empty() else MAX_SPEED
 	if aim.length_squared()>0.000625:
 		var alignment := movement.normalized().dot(aim.normalized())
-		cap = lerpf(118.0,148.0,alignment+1.0) if alignment<0.0 else lerpf(148.0,178.0,alignment)
+		cap = lerpf(150.0,185.0,alignment+1.0) if alignment<0.0 else lerpf(185.0,218.0,alignment)
 	if action=="reload":
-		cap = minf(cap,132.0)
+		cap = minf(cap,158.0)
 	elif action=="fire":
-		cap = minf(cap,150.0)
+		cap = minf(cap,182.0)
 	return cap*strength
 
-func advance(delta: float,movement: Vector2,aim: Vector2) -> void:
+func advance(delta: float,movement: Vector2,aim: Vector2,sprint_requested: bool = false) -> void:
 	var input := movement.limit_length()
-	var speed := tactical_speed(input,aim,action_clip)
+	var can_sprint := input.length()>0.65 and aim.length_squared()<=0.000625 and action_clip.is_empty()
+	var sprinting := stamina.advance(delta,sprint_requested,can_sprint)
+	var speed := tactical_speed(input,aim,action_clip,sprinting)
 	var desired := input.normalized()*speed
 	# Faster braking on a deliberate reversal; regular acceleration remains analog.
 	velocity = ActorMotion.approach(velocity,desired,delta,ACCELERATION,DECELERATION,TURN_ACCELERATION)
