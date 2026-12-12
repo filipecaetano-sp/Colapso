@@ -1,5 +1,5 @@
 {
-  "version": "0.0.40",
-  "version_code": 40,
-  "reason": "Integrate 56 exact approved HD transparent sprites across all seven production sectors; deterministic placement, original collider preservation, clearance/navigation validation, source ZIP excluded from APK. Build gated on the prepared archive."
+  "version": "0.0.41",
+  "version_code": 41,
+  "reason": "Authored scene composition overhaul: six functional bays per sector, unified nonoverlapping architecture, protected paths, curated HD furniture, baked material lighting, local flashlight, bounded atmospheric effects and spatial ambient sound."
 }

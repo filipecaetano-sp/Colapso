@@ -1,0 +1,389 @@
+{
+  "schema": 1,
+  "revision": "authored_atmosphere_v1",
+  "rooms": {
+    "reception": {
+      "ambient": 0.54,
+      "color": [
+        91,
+        112,
+        106
+      ],
+      "light": [
+        235,
+        219,
+        170
+      ],
+      "effect": "dust",
+      "sound": "ventilation",
+      "zones": [
+        [
+          "check_in",
+          "desk",
+          "kiosk",
+          "brochures",
+          "waste_bin"
+        ],
+        [
+          "waiting",
+          "bench",
+          "planter",
+          "sign",
+          "bench"
+        ],
+        [
+          "visitor_services",
+          "desk",
+          "brochures",
+          "luggage_cart"
+        ],
+        [
+          "waiting_annex",
+          "bench",
+          "planter",
+          "waste_bin"
+        ],
+        [
+          "entry_reception",
+          "desk",
+          "kiosk",
+          "sign"
+        ],
+        [
+          "baggage",
+          "luggage_cart",
+          "bench",
+          "planter"
+        ]
+      ]
+    },
+    "triage": {
+      "ambient": 0.48,
+      "color": [
+        105,
+        125,
+        119
+      ],
+      "light": [
+        187,
+        224,
+        240
+      ],
+      "effect": "dust",
+      "sound": "ventilation",
+      "zones": [
+        [
+          "assessment",
+          "desk",
+          "cabinet",
+          "monitor"
+        ],
+        [
+          "urgent_care",
+          "stretcher",
+          "iv_stand",
+          "crash_cart",
+          "screen"
+        ],
+        [
+          "treatment_a",
+          "stretcher",
+          "oxygen_cart",
+          "monitor",
+          "screen"
+        ],
+        [
+          "treatment_b",
+          "stretcher",
+          "iv_stand",
+          "crash_cart"
+        ],
+        [
+          "intake",
+          "desk",
+          "cabinet",
+          "screen"
+        ],
+        [
+          "resuscitation",
+          "stretcher",
+          "oxygen_cart",
+          "monitor"
+        ]
+      ]
+    },
+    "pharmacy": {
+      "ambient": 0.45,
+      "color": [
+        123,
+        116,
+        90
+      ],
+      "light": [
+        210,
+        233,
+        190
+      ],
+      "effect": "dust",
+      "sound": "refrigeration",
+      "zones": [
+        [
+          "cold_storage",
+          "fridge",
+          "drug_cabinet",
+          "cart"
+        ],
+        [
+          "stock",
+          "shelves",
+          "shelves",
+          "pallet",
+          "crates"
+        ],
+        [
+          "dispensing",
+          "counter",
+          "cart",
+          "drug_cabinet"
+        ],
+        [
+          "prep",
+          "sink",
+          "shelves",
+          "cart"
+        ],
+        [
+          "receiving",
+          "pallet",
+          "crates",
+          "shelves"
+        ],
+        [
+          "dispensing_annex",
+          "counter",
+          "fridge",
+          "shelves"
+        ]
+      ]
+    },
+    "security": {
+      "ambient": 0.4,
+      "color": [
+        93,
+        102,
+        86
+      ],
+      "light": [
+        159,
+        197,
+        232
+      ],
+      "effect": "alarm",
+      "sound": "electrical",
+      "zones": [
+        [
+          "command",
+          "desk",
+          "surveillance",
+          "inspection"
+        ],
+        [
+          "armory",
+          "locker",
+          "shield_rack",
+          "crate",
+          "cage"
+        ],
+        [
+          "checkpoint",
+          "barricade",
+          "shield_rack",
+          "crate"
+        ],
+        [
+          "evidence",
+          "inspection",
+          "cage",
+          "desk"
+        ],
+        [
+          "guard_post",
+          "desk",
+          "locker",
+          "barricade"
+        ],
+        [
+          "reserve",
+          "cage",
+          "crate",
+          "locker"
+        ]
+      ]
+    },
+    "generators": {
+      "ambient": 0.37,
+      "color": [
+        99,
+        97,
+        83
+      ],
+      "light": [
+        244,
+        178,
+        100
+      ],
+      "effect": "steam",
+      "sound": "generator",
+      "zones": [
+        [
+          "power_control",
+          "console",
+          "breaker",
+          "workbench"
+        ],
+        [
+          "generator_a",
+          "generator",
+          "pump",
+          "spool"
+        ],
+        [
+          "generator_b",
+          "generator",
+          "breaker",
+          "fuel"
+        ],
+        [
+          "maintenance",
+          "workbench",
+          "cart",
+          "spool",
+          "breaker"
+        ],
+        [
+          "fuel_storage",
+          "fuel",
+          "cart",
+          "pump"
+        ],
+        [
+          "backup_power",
+          "generator",
+          "pump",
+          "spool"
+        ]
+      ]
+    },
+    "ward": {
+      "ambient": 0.42,
+      "color": [
+        99,
+        121,
+        119
+      ],
+      "light": [
+        176,
+        213,
+        235
+      ],
+      "effect": "dust",
+      "sound": "ventilation",
+      "zones": [
+        [
+          "patient_a",
+          "bed",
+          "nightstand",
+          "iv_stand",
+          "screen"
+        ],
+        [
+          "patient_b",
+          "bed",
+          "nightstand",
+          "iv_stand",
+          "chair"
+        ],
+        [
+          "patient_c",
+          "bed",
+          "nightstand",
+          "screen",
+          "wheelchair"
+        ],
+        [
+          "patient_d",
+          "bed",
+          "iv_stand",
+          "chair",
+          "nightstand"
+        ],
+        [
+          "supplies",
+          "shelves",
+          "cart",
+          "wheelchair"
+        ],
+        [
+          "patient_e",
+          "bed",
+          "screen",
+          "nightstand",
+          "iv_stand"
+        ]
+      ]
+    },
+    "laboratory": {
+      "ambient": 0.43,
+      "color": [
+        91,
+        119,
+        126
+      ],
+      "light": [
+        132,
+        221,
+        235
+      ],
+      "effect": "alarm",
+      "sound": "refrigeration",
+      "zones": [
+        [
+          "analysis",
+          "analyzer",
+          "workstation",
+          "microscope"
+        ],
+        [
+          "containment",
+          "specimen",
+          "freezer",
+          "autoclave"
+        ],
+        [
+          "research",
+          "workstation",
+          "microscope",
+          "cart"
+        ],
+        [
+          "chemical_storage",
+          "chemicals",
+          "freezer",
+          "specimen"
+        ],
+        [
+          "decontamination",
+          "autoclave",
+          "cart",
+          "chemicals"
+        ],
+        [
+          "sample_processing",
+          "workstation",
+          "specimen",
+          "cart"
+        ]
+      ]
+    }
+  }
+}

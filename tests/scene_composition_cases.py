@@ -1,0 +1,33 @@
+import json,unittest,zipfile,io
+from PIL import Image
+from tools.scene_composition import (wall_union,intersects,split_wall,layout,validate_layout,make_sprite,SPEC,ROOMS,PACK,validate_pack,PIVOT)
+from tools.hd_prop_contract import NAMES
+
+class SceneCompositionCases(unittest.TestCase):
+    def test_union_eliminates_crossing_and_touching_segments(self):
+        raw=[(0,0,100,20),(40,-30,60,60),(60,0,150,20)]
+        out=wall_union(raw)
+        self.assertTrue(all(not intersects(a,b) for i,a in enumerate(out) for b in out[i+1:]))
+        self.assertEqual(sum((r-x)*(t-y) for x,y,r,t in out),4400)
+        self.assertTrue(all(not intersects(a,b) for i,a in enumerate(split_wall((0,0,999,20))) for b in split_wall((0,0,999,20))[i+1:]))
+    def test_every_source_has_explicit_contact_pivot_and_theme(self):
+        specs=json.loads(SPEC.read_text())["rooms"]
+        for room in ROOMS:
+            self.assertEqual(len(specs[room]["zones"]),6)
+            self.assertEqual({x for zone in specs[room]["zones"] for x in zone[1:]},set(NAMES[room]))
+            self.assertTrue(set(NAMES[room])<=set(PIVOT))
+    def test_actual_pack_layout_in_all_seven_sectors(self):
+        if not PACK.exists():self.skipTest("source archive not uploaded")
+        records=validate_pack();sprites={}
+        with zipfile.ZipFile(PACK) as z:
+            for key,rec in records.items():
+                with Image.open(io.BytesIO(z.read(rec["file"]))) as im:sprites[key]=im.copy()
+        specs=json.loads(SPEC.read_text())["rooms"]
+        # Stress representative protected portals near bays and walls.
+        for room in ROOMS:
+            m={"room_id":room,"size":[4800,3120],"spawn":[2400,2740],"portals":[{"point":p} for p in [[850,610],[3800,610],[2400,650],[700,1500],[4150,1550],[2380,1560],[900,2450],[3900,2450],[1900,2200],[2900,2700]]],
+               "objects":[{"id":"exit","name":"Sealed service door","kind":"static","anchor":[2400,150],"polygon":[[2310,134],[2490,134],[2490,166],[2310,166]],"crop_origin":[2310,90],"image_size":[180,90],"path":"res://art/test.png"}]}
+            entries,walls,placed,skipped,assets=layout(m,room,specs[room],records,sprites)
+            m["objects"]=entries
+            self.assertGreater(validate_layout(m),16900)
+            self.assertTrue(all(p["hd_asset"].startswith(room+"_") for p in placed))

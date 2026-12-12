@@ -39,6 +39,8 @@ var room_label: Label
 var room_root: Node2D
 var chunk_stream: LabChunkStream
 var prop_stream: LabPropStream
+const Atmosphere = preload("res://scripts/lab_atmosphere.gd")
+var atmosphere: Atmosphere
 var spawn_portals: Array[Dictionary] = []
 var room_manager: LabRoomManager
 var loading_label: Label
@@ -189,6 +191,10 @@ func _create_room(id: String,data: Dictionary) -> void:
 			power_console = prop
 			console_marker = _make_world_marker(prop,"TERMINAL DE EVIDÊNCIAS" if id=="laboratory" else "PAINEL DE ENERGIA")
 		collider_count += 1
+	if not compact_fixture and data.has("atmosphere"):
+		atmosphere = Atmosphere.new()
+		room_root.add_child(atmosphere)
+		atmosphere.configure(data["atmosphere"])
 
 func _make_world_marker(prop: RoomProp,caption: String) -> Label:
 	var marker := Label.new()
@@ -223,6 +229,8 @@ func _create_encounter(life: int) -> void:
 func _freeze_for_transition() -> void:
 	route_panel.hide()
 	route_selected = ""
+	if is_instance_valid(atmosphere):
+		atmosphere.fade_out()
 	sticks.reset()
 	sticks.set_process_input(false)
 	operator.velocity = Vector2.ZERO
@@ -243,6 +251,7 @@ func _replace_room(id: String,data: Dictionary,life: int) -> void:
 	targets.clear()
 	chunk_stream = null
 	prop_stream = null
+	atmosphere = null
 	spawn_portals.clear()
 	door = null
 	service_exit = null
@@ -559,6 +568,8 @@ func _process(delta: float) -> void:
 	if not ready_for_test:
 		return
 	LabChunkStream.drain_orphans()
+	if is_instance_valid(atmosphere):
+		atmosphere.update_view(operator.global_position,operator.facing,camera.get_screen_center_position(),get_viewport().get_visible_rect().size/camera.zoom,delta)
 	if is_instance_valid(chunk_stream) and not room_manager.transitioning:
 		var size := get_viewport().get_visible_rect().size/camera.zoom
 		chunk_stream.update_view(camera.get_screen_center_position(),size)

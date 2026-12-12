@@ -96,16 +96,14 @@ with zipfile.ZipFile(apk) as z:
         path=f"art/{folder}/{room}.json"
         decorated=json.loads(z.read("assets/"+path))
         assert decorated==json.loads(Path(path).read_text())
-        assert decorated["environment_revision"]=="environment_foundry_v1"
-        assert decorated["environment_report"]["clutter"]>=35
-        assert decorated["model_revision"]=="environment_mesh_v1"
-        assert decorated["model_report"]["replaced"]>=8
-        assert decorated["model_report"]["geometry_sha256"]==decorated["environment_report"]["geometry_sha256"]
-        assert sum("model_family" in p for p in decorated["objects"])==decorated["model_report"]["replaced"]
-        assert decorated["hd_revision"]=="colapso_hd_props_v1"
-        assert len(decorated["hd_report"]["assets"])==8
-        assert set(decorated["hd_report"]["assets"])=={p["hd_asset"] for p in decorated["objects"] if "hd_asset" in p}
-        assert decorated["hd_report"]["original_geometry_sha256"]==decorated["model_report"]["geometry_sha256"]
+        assert decorated["scene_revision"]=="authored_atmosphere_v1"
+        report=decorated["scene_report"]
+        assert report["zones"]==6 and report["wall_overlap"]==0 and report["prop_visual_overlap"]==0
+        assert report["placed"]==sum("hd_asset" in p for p in decorated["objects"])
+        assert report["placed"]>=6
+        assert report["assets"]==sorted({p["hd_asset"] for p in decorated["objects"] if "hd_asset" in p})
+        audio=Path(decorated["atmosphere"]["audio"]).name
+        assert any(audio in n and (n.endswith(".sample") or n.endswith(".wav")) for n in names),(room,audio)
         for prop in decorated["objects"]:
             filename=Path(prop["path"]).name
             assert any(filename in n and n.endswith(".ctex") for n in names),(room,filename)

@@ -15,6 +15,9 @@ func _run() -> void:
 		assert(not data.is_empty(),"Missing production manifest: "+str(id))
 		var problem := LabRoomCatalog.production_contract_error(data)
 		assert(problem.is_empty(),str(id)+": "+problem)
+		assert(data.get("scene_revision","")=="authored_atmosphere_v1",str(id)+": old scenery")
+		assert(int(data["scene_report"]["zones"])==6 and int(data["scene_report"]["wall_overlap"])==0)
+		assert(ResourceLoader.exists(str(data["atmosphere"]["audio"]),"AudioStreamWAV"),str(id)+": missing ambience")
 		var checked := {}
 		for entry in data["chunks"]+data["objects"]:
 			var path := str(entry["path"])
@@ -32,6 +35,10 @@ func _run() -> void:
 	await process_frame
 	opening.set_physics_process(false)
 	assert(opening.ready_for_test,"Production startup did not complete")
+	assert(is_instance_valid(opening.atmosphere) and opening.atmosphere.hotspots.size()==6)
+	opening.atmosphere.update_view(opening.operator.global_position,Vector2.UP,opening.operator.global_position,Vector2(1600,1000),0.2)
+	assert(opening.atmosphere.active.size()<=3 and opening.atmosphere.lamps.size()<=2)
+	print("PASS authored room atmosphere, bounded effects and positional audio")
 	assert(opening.operator.frames.size()==48,"Missing production direction atlases")
 	assert(is_equal_approx(opening.operator.sprite_scale,float(raw["scale"])*LabOperator.PRODUCTION_SCALE),"Production skin scale mismatch")
 	var texture: Texture2D = opening.operator.get_atlas(0,"upper","idle")
