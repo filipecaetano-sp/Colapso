@@ -949,7 +949,8 @@ func _run() -> void:
 	root.add_child(opening)
 	await process_frame
 	opening.set_physics_process(false)
-	assert(opening.ready_for_test and opening.world_size==Vector2(4800,3120))
+	assert(opening.ready_for_test,"Production startup did not complete")
+	assert(opening.world_size==Vector2(4800,3120),"Production map dimensions changed")
 	assert(opening.collider_count>=70 and opening.targets.is_empty() and opening.door==null and opening.service_exit!=null)
 	assert(opening.chunk_stream.entries.size()==24 and opening.prop_stream.props.size()>40 and opening.spawn_portals.size()==10)
 	assert(is_equal_approx(opening.camera.zoom.x,LabTestPolicy.VIEW_ZOOM))

@@ -1,5 +1,5 @@
 {
   "version": "0.0.36",
   "version_code": 36,
-  "reason": "Ranger V5: anatomical curved boots, human military silhouette, olive and khaki field gear, gait smoke and new actor cache. Retry: match executable CI commands rather than cache references; validate shared quarter-cycle gait samples."
+  "reason": "Ranger V5: anatomical curved boots, human military silhouette, olive and khaki field gear, gait smoke and new actor cache. Retry: match executable CI commands rather than cache references; validate shared quarter-cycle gait samples. Retry: align production startup with Ranger V5; run shared revision regression and real production startup before compact integration; preserve rendered cache."
 }

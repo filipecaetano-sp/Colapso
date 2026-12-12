@@ -185,6 +185,7 @@ jobs:
           timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
           grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
+          grep -F 'PASS production operator source revision and stale skin rejection' /tmp/test-policy.log
       - name: Install pinned Blender from verified mirrors
         if: steps.art_recovery.outputs.ready != 'true' || steps.infected_cache.outputs.cache-hit != 'true' || steps.triage_cache.outputs.cache-hit != 'true' || steps.pharmacy_cache.outputs.cache-hit != 'true' || steps.security_cache.outputs.cache-hit != 'true' || steps.generators_cache.outputs.cache-hit != 'true' || steps.ward_cache.outputs.cache-hit != 'true' || steps.laboratory_cache.outputs.cache-hit != 'true' || steps.ward_large_cache.outputs.cache-hit != 'true' || steps.reception_large_cache.outputs.cache-hit != 'true' || steps.military_v2_cache.outputs.cache-hit != 'true'
         run: |
@@ -553,6 +554,7 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error' /tmp/import.log; then exit 1; fi
           timeout 45 python3 -u tools/run_godot_test.py tests/production_manifest_test.gd 2>&1 | tee /tmp/production-manifest.log
           grep -F 'PASS actual production catalog, numeric dimensions, all chunks and texture references' /tmp/production-manifest.log
+          grep -F 'PASS real production startup and active Ranger operator' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
@@ -1017,6 +1019,7 @@ jobs:
           timeout 30 python3 -u tools/run_godot_test.py tests/test_policy_test.gd 2>&1 | tee /tmp/test-policy.log
           grep -F 'PASS test reset scope, automatic encounter readiness and camera geometry' /tmp/test-policy.log
           grep -F 'PASS production JSON numeric geometry and malformed sector rejection' /tmp/test-policy.log
+          grep -F 'PASS production operator source revision and stale skin rejection' /tmp/test-policy.log
       - name: Save preflight diagnostics
         if: always()
         uses: actions/upload-artifact@v4

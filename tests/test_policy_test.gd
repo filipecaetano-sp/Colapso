@@ -40,6 +40,17 @@ func _initialize() -> void:
 	invalid = decoded.duplicate(true)
 	invalid["objects"].resize(59)
 	assert(not LabRoomCatalog.production_contract_error(invalid).is_empty())
+	# Exercise the exact production skin policy without rendered assets.
+	var actor_spec := {"visual_revision":LabOperator.PRODUCTION_VISUAL,"skin_revision":LabOperator.PRODUCTION_SKIN,"boot_profile":LabOperator.PRODUCTION_BOOT}
+	assert(LabOperator.production_manifest_error(JSON.parse_string(JSON.stringify(actor_spec))).is_empty())
+	var stale := actor_spec.duplicate()
+	stale["skin_revision"] = "omega_assault_v4"
+	assert(not LabOperator.production_manifest_error(stale).is_empty())
+	stale = actor_spec.duplicate()
+	stale.erase("boot_profile")
+	assert(not LabOperator.production_manifest_error(stale).is_empty())
+	assert(not LabOperator.production_manifest_error(null).is_empty())
+	print("PASS production operator source revision and stale skin rejection")
 	print("PASS production JSON numeric geometry and malformed sector rejection")
 	print("PASS test reset scope, automatic encounter readiness and camera geometry")
 	quit(0)

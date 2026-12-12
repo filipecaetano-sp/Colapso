@@ -103,10 +103,12 @@ func _ready() -> void:
 	var operator_spec: Dictionary = reception_data["operator"]
 	if not compact_fixture:
 		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/operator_v2_generated/operator.json"))
-		assert(raw is Dictionary,"Missing production military operator V2")
+		var problem := Operator.production_manifest_error(raw)
+		if not problem.is_empty():
+			push_error(problem)
+			get_tree().quit(2)
+			return
 		operator_spec = raw
-		assert(str(operator_spec.get("visual_revision",""))=="military_v2")
-		assert(str(operator_spec.get("skin_revision",""))=="omega_assault_v4")
 	operator.configure(operator_spec)
 	add_child(operator)
 	mission_arrival = operator.position

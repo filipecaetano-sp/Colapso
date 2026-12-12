@@ -1,6 +1,23 @@
 extends CharacterBody2D
 class_name LabOperator
 
+# The production loader, runtime scale and preflight use the same revision.
+const PRODUCTION_SKIN := "ranger_anatomical_v5"
+const PRODUCTION_VISUAL := "military_v2"
+const PRODUCTION_BOOT := "asymmetric_rounded_v1"
+const PRODUCTION_SCALE := 1.24
+
+static func production_manifest_error(spec: Variant) -> String:
+	if not spec is Dictionary:
+		return "Missing production operator manifest"
+	if str(spec.get("visual_revision",""))!=PRODUCTION_VISUAL:
+		return "Unexpected operator visual revision: "+str(spec.get("visual_revision","missing"))
+	if str(spec.get("skin_revision",""))!=PRODUCTION_SKIN:
+		return "Unexpected operator skin: "+str(spec.get("skin_revision","missing"))+"; expected "+PRODUCTION_SKIN
+	if str(spec.get("boot_profile",""))!=PRODUCTION_BOOT:
+		return "Unexpected operator boot profile: "+str(spec.get("boot_profile","missing"))
+	return ""
+
 const MAX_SPEED := 170.0
 const RUN_SPEED := 225.0
 const ACCELERATION := 1350.0
@@ -58,7 +75,7 @@ func configure(spec: Dictionary) -> void:
 	add_child(shadow)
 	var anchor: Array = spec["anchor"]
 	var skin_revision := str(spec.get("skin_revision",""))
-	sprite_scale = float(spec["scale"])*(1.24 if skin_revision=="ranger_anatomical_v5" else (1.16 if skin_revision=="omega_assault_v4" else 1.0))
+	sprite_scale = float(spec["scale"])*(PRODUCTION_SCALE if skin_revision==PRODUCTION_SKIN else (1.16 if skin_revision=="omega_assault_v4" else 1.0))
 	for layer in ["lower","upper"]:
 		var sprite := Sprite2D.new()
 		sprite.centered = false

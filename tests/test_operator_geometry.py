@@ -28,3 +28,19 @@ class BootGeometryTests(unittest.TestCase):
         self.assertIn('ranger_anatomical_v5',Path("scripts/operator.gd").read_text())
         workflow=Path(".github/workflows/android.yml").read_text()
         self.assertEqual(workflow.count("art/operator_geometry.py"),4)
+
+    def test_runtime_revision_matches_renderer_and_validator(self):
+        import re
+        renderer=Path("art/render_operator_v2.py").read_text()
+        checker=Path("tools/check_operator_v2.py").read_text()
+        runtime=Path("scripts/operator.gd").read_text()
+        startup=Path("scripts/laboratory.gd").read_text()
+        for field,constant in (("visual_revision","PRODUCTION_VISUAL"),("skin_revision","PRODUCTION_SKIN"),("boot_profile","PRODUCTION_BOOT")):
+            value=re.search(r'const '+constant+r' := "([^"]+)"',runtime).group(1)
+            self.assertIn(f'manifest["operator"]["{field}"]="{value}"',renderer)
+            self.assertIn(f'operator["{field}"]=="{value}"',checker)
+            self.assertIn(f'spec.get("{field}","")',runtime)
+        self.assertIn("Operator.production_manifest_error(raw)",startup)
+        self.assertNotIn('omega_assault_v4',startup)
+        self.assertIn("LabOperator.production_manifest_error(raw)",Path("tests/production_manifest_test.gd").read_text())
+        self.assertIn("opening.ready_for_test",Path("tests/production_manifest_test.gd").read_text())
