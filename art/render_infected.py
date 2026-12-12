@@ -9,6 +9,7 @@ from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from enemy_gait import GAITS, ANKLE_GROUND, foot_target, leg_angles, hand_target
+from actor_mesh import shell, limb, TORSO, HEAD, LIMB
 
 OUT = Path.cwd() / "art" / "infected_generated"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -118,73 +119,109 @@ def render(scene, filename):
 
 scene=reset()
 scene.render.film_transparent=True
-skin=material("Ashen infected skin",(.32,.36,.27),.79,detail=.19)
-dark_skin=material("Skin discoloration",(.17,.22,.15),.86,detail=.16)
-cloth=material("Faded teal orderly scrubs",(.10,.23,.21),.88,detail=.24)
-seams=material("Worn scrub seams",(.15,.29,.26),.90,detail=.16)
-pants=material("Dirty grey green trousers",(.15,.18,.14),.92,detail=.23)
-shoe=material("Scuffed shoes",(.045,.057,.047),.89,detail=.16)
-hair=material("Sparse dark hair",(.065,.055,.043),.95,detail=.25)
-badge=material("Old hospital ID",(.48,.50,.40),.78,detail=.10)
-eye=material("Cloudy eyes",(.48,.52,.43),.58)
-
+# Six original mesh sets, all rigged to the existing tested joint hierarchy.
 def pivot(name,xyz,parent=None):
     node=bpy.data.objects.new(name,None)
     scene.collection.objects.link(node)
     if parent: node.parent=parent
     node.location=xyz
     return node
-
-def capsule(name,a,b,radius,mat,parent,width=1.0):
-    a,b=Vector(a),Vector(b)
-    obj=sphere(name,(a+b)*.5,(radius*width,radius,(b-a).length*.5+radius*.45),mat,parent)
-    obj.rotation_euler=(b-a).to_track_quat("Z","Y").to_euler()
-    return obj
-
 yaw=pivot("Ground direction",(0,0,0))
 root=pivot("Articulated body",(0,0,0),yaw)
 pelvis=pivot("Pelvis",(0,0,.78),root)
-sphere("Hips",(0,0,0),(.205,.139,.155),pants,pelvis)
 torso=pivot("Hunched torso",(0,.012,.08),pelvis)
-sphere("Scrub shirt torso",(0,0,.29),(.275,.154,.316),cloth,torso)
-sphere("Upper back",(0,.060,.39),(.253,.138,.20),cloth,torso)
-sphere("Collar",(0,-.045,.565),(.122,.104,.045),seams,torso)
-box("Chest pocket",(-.125,-.137,.35),(.113,.025,.106),seams,.012,torso)
-box("Hospital ID",(-.125,-.157,.39),(.064,.012,.085),badge,.005,torso)
-for x in [-.17,.16]:
-    box("Shirt seam",(x,.079,.19),(.018,.028,.21),seams,.008,torso)
 neck=pivot("Forward neck",(0,-.035,.55),torso)
-sphere("Neck",(0,0,.065),(.082,.083,.12),skin,neck)
-sphere("Skull",(0,-.035,.19),(.131,.134,.16),skin,neck)
-sphere("Jaw",(0,-.071,.12),(.107,.103,.095),skin,neck)
-sphere("Scalp",(0,.015,.256),(.122,.118,.075),hair,neck)
-sphere("Nose",(0,-.159,.175),(.034,.044,.046),skin,neck)
-for side in [-1,1]:
-    sphere("Ear",(side*.126,-.026,.18),(.026,.039,.05),skin,neck)
-    sphere("Eye socket",(side*.057,-.145,.205),(.035,.019,.022),dark_skin,neck)
-    sphere("Clouded eye",(side*.057,-.160,.205),(.020,.011,.012),eye,neck)
-sphere("Mouth",(0,-.150,.11),(.051,.017,.016),dark_skin,neck)
-legs=[]
-arms=[]
-for side in [-1,1]:
-    hip=pivot("Hip "+str(side),(side*.115,0,.0),pelvis)
-    capsule("Trouser thigh",(0,0,-.025),(0,0,-.31),.103,pants,hip,1.05)
+legs=[];arms=[]
+for side in (-1,1):
+    hip=pivot("Hip "+str(side),(side*.115,0,0),pelvis)
     knee=pivot("Knee",(0,0,-.345),hip)
-    capsule("Shin",(0,0,-.023),(0,0,-.28),.078,pants,knee)
     ankle=pivot("Ankle",(0,0,-.335),knee)
-    box("Shoe",(0,-.052,-.047),(.154,.267,.128),shoe,.034,ankle)
-    box("Sole",(0,-.052,-.104),(.159,.272,.025),dark_skin,.010,ankle)
     legs.append((hip,knee,ankle))
     shoulder=pivot("Shoulder "+str(side),(side*.258,-.003,.43),torso)
-    sphere("Shoulder cap",(0,0,-.02),(.112,.102,.12),cloth,shoulder)
-    capsule("Sleeve",(0,0,-.04),(0,0,-.13 if side<0 else -.20),.091,cloth,shoulder)
-    capsule("Exposed upper arm",(0,0,-.13 if side<0 else -.20),(0,0,-.29),.073,skin,shoulder)
     elbow=pivot("Elbow",(0,0,-.30),shoulder)
-    capsule("Forearm",(0,0,-.012),(0,0,-.225),.062,skin,elbow)
-    sphere("Hand",(0,-.01,-.27),(.063,.050,.080),skin,elbow)
-    for finger in range(4):
-        capsule("Bent finger",((finger-1.5)*.026,-.025,-.285),((finger-1.5)*.026,-.048,-.343),.013,skin,elbow)
     arms.append((shoulder,elbow,side))
+families={
+ "common":(1.0,1.0,(.20,.14,.09),(.11,.14,.16),(.44,.39,.30),"civilian"),
+ "runner":(.76,.78,(.24,.27,.25),(.10,.11,.12),(.52,.45,.36),"sleeveless"),
+ "brute":(1.23,1.12,(.16,.17,.12),(.18,.15,.10),(.39,.35,.27),"hazmat"),
+ "limper":(.95,1.0,(.12,.22,.31),(.17,.18,.20),(.45,.41,.34),"orderly"),
+ "dragger":(1.08,1.05,(.24,.18,.10),(.11,.12,.10),(.40,.36,.27),"worker"),
+ "crawler":(.87,.88,(.20,.22,.17),(.14,.14,.12),(.50,.44,.35),"patient")
+}
+family_meshes={}; family_legs={}
+for family,(width,depth,shirt_c,pants_c,skin_c,kind) in families.items():
+    before=set(scene.objects)
+    skin=material(family+" mottled skin",skin_c,.87,detail=.27)
+    dark=material(family+" deep features",tuple(c*.45 for c in skin_c),.92,detail=.22)
+    cloth=material(family+" worn garment",shirt_c,.93,detail=.32)
+    pants=material(family+" trousers",pants_c,.92,detail=.26)
+    trim=material(family+" seams",tuple(c*.64 for c in shirt_c),.88,detail=.21)
+    shoe=material(family+" footwear",(.048,.042,.038),.93,detail=.18)
+    eye=material(family+" clouded eye",(.61,.58,.43),.64)
+    hair=material(family+" hair",(.055,.041,.03),.96,detail=.22)
+    highlight=material(family+" identifying fabric",(.54,.34,.11) if family in ("brute","dragger") else (.37,.42,.42),.87,detail=.16)
+    shell("Contoured pelvis",(0,0,0),(.206*width,.146*depth,.145),TORSO,pants,pelvis,32)
+    shell("Individual garment torso",(0,0,.28),(.278*width,.161*depth,.32),TORSO,cloth,torso,40)
+    shell("Shoulder and back silhouette",(0,.061,.39),(.26*width,.15*depth,.20),TORSO,cloth,torso,32)
+    shell("Neck",(0,0,.055),(.075,.081,.12),LIMB,skin,neck,32)
+    shell("Bony skull",(0,-.028,.17),(.123*min(width,1.08),.132,.165),HEAD,skin,neck,40)
+    shell("Jaw",(0,-.070,.105),(.099,.106,.08),HEAD,skin,neck,28)
+    for side in (-1,1):
+        shell("Ear",(side*.118,-.027,.17),(.027,.036,.049),HEAD,skin,neck,20)
+        shell("Sunken eye",(side*.053,-.148,.194),(.033,.022,.023),HEAD,dark,neck,20)
+        shell("Clouded iris",(side*.053,-.167,.194),(.014,.010,.011),HEAD,eye,neck,16)
+    shell("Nose bridge",(0,-.159,.159),(.033,.036,.047),HEAD,skin,neck,20)
+    shell("Mouth",(0,-.151,.098),(.05,.018,.017),HEAD,dark,neck,20)
+    if family in ("common","limper","dragger"):
+        shell("Uneven hair cap",(0,.005,.258),(.122,.123,.074),HEAD,hair,neck,32)
+    if kind=="hazmat":
+        shell("Heavy hood",(0,.029,.18),(.174,.164,.191),HEAD,cloth,neck,36)
+        box("Torn hood rim",(0,-.126,.177),(.22,.04,.19),trim,.021,neck)
+        for side in (-1,1):
+            box("Protective shoulder pad",(side*.27,.013,.42),(.16,.23,.16),highlight,.025,torso)
+        box("Respirator pack",(0,.19,.29),(.29,.15,.32),trim,.03,torso)
+    elif kind=="civilian":
+        for side in (-1,1): box("Open jacket lapel",(side*.09,-.146,.34),(.061,.039,.27),trim,.008,torso)
+        box("Jacket back panel",(0,.143,.29),(.32,.05,.31),trim,.018,torso)
+    elif kind=="sleeveless":
+        for side in (-1,1): box("Tank top shoulder strap",(side*.13,-.025,.53),(.068,.19,.045),trim,.008,torso)
+    elif kind=="orderly":
+        box("Orderly badge",(-.12,-.155,.40),(.068,.018,.085),highlight,.007,torso)
+    elif kind=="worker":
+        for side in (-1,1): box("Utility suspender",(side*.12,-.15,.31),(.07,.02,.29),highlight,.006,torso)
+        box("Heavy utility pouch",(.17,.12,.19),(.16,.12,.18),trim,.025,torso)
+    else:
+        for j in range(3): box("Hospital gown tie",(0,.139,.22+j*.09),(.20,.022,.025),highlight,.005,torso)
+    leg_before=set(scene.objects)
+    for hip,knee,ankle in legs:
+        limb("Shaped thigh",(0,0,-.015),(0,0,-.32),.104*width,pants,hip,1.03,32)
+        limb("Shaped shin",(0,0,-.023),(0,0,-.28),.083*width,pants,knee,segments=32)
+        box("Footwear",(0,-.052,-.047),(.166*width,.28,.132),shoe,.028,ankle)
+        if kind in ("hazmat","worker"):
+            box("Protective knee panel",(0,-.087,0),(.15*width,.065,.14),trim,.018,knee)
+    family_legs[family]=[o for o in scene.objects if o.type=="MESH" and o not in leg_before]
+    for shoulder,elbow,side in arms:
+        limb("Anatomical upper arm",(0,0,-.02),(0,0,-.29),.083*width,skin if kind=="sleeveless" else cloth,shoulder,segments=36)
+        if kind=="civilian" or kind=="worker":
+            limb("Ragged sleeve",(0,0,-.02),(0,0,-.19 if side<0 else -.12),.105*width,cloth,shoulder,segments=32)
+        if kind=="orderly" and side<0:
+            box("Asymmetric sleeve wrap",(0,0,-.15),(.17,.17,.14),trim,.015,shoulder)
+        limb("Tapered forearm",(0,0,-.01),(0,0,-.235),.068*width,skin,elbow,segments=32)
+        shell("Bony hand",(0,-.016,-.265),(.064*width,.048,.081),HEAD,skin,elbow,24)
+        for finger in range(4):
+            limb("Finger",((finger-1.5)*.025,-.025,-.29),((finger-1.5)*.025,-.05,-.345),.012,skin,elbow,segments=16)
+    family_meshes[family]=[o for o in scene.objects if o.type=="MESH" and o not in before]
+def family_for(clip):
+    for prefix,family in (("brute","brute"),("crawl","crawler"),("runner_","runner"),("limper_","limper"),("dragger_","dragger")):
+        if clip.startswith(prefix): return family
+    return {"run":"runner","limp":"limper","drag":"dragger"}.get(clip,"common")
+def select_model(clip):
+    family=family_for(clip)
+    for key,meshes in family_meshes.items():
+        for mesh in meshes: mesh.hide_render=key!=family
+    if family=="crawler":
+        for mesh in family_legs[family]: mesh.hide_render=True
+
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.73),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
@@ -192,9 +229,12 @@ origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
 clips={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,
        "attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6,
        "brute_idle":4,"brute_walk":10,"brute_attack":6,"brute_hit":3,"brute_death":6}
+for family in ("runner","limper","dragger"):
+    for action in ("idle","attack","hit","death"):
+        clips[family+"_"+action]=clips[action]
 DIRECTIONS=48
-LOOPS={"idle","walk","run","limp","drag","crawl","crawl_idle","brute_idle","brute_walk"}
-manifest={"schema":2,"actor":"orderly","size":SPRITE_SIZE,"anchor":origin,
+LOOPS={"idle","walk","run","limp","drag","crawl","crawl_idle","brute_idle","brute_walk","runner_idle","limper_idle","dragger_idle"}
+manifest={"schema":2,"actor":"quarantine_infected_v4","families":list(families),"size":SPRITE_SIZE,"anchor":origin,
           "scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),
           "clips":clips,"directions":[]}
 
@@ -256,7 +296,7 @@ def pose(clip,phase):
             obj.hide_render=crawling
     if not crawling:
         leg_pose(phase,clip)
-    base_clip=clip.removeprefix("crawl_").removeprefix("brute_") if clip!="crawl" else "walk"
+    base_clip=clip.removeprefix("crawl_").removeprefix("brute_").removeprefix("runner_").removeprefix("limper_").removeprefix("dragger_") if clip!="crawl" else "walk"
     if crawling:
         pelvis.location.z=.14
         torso.rotation_euler.x=1.15
@@ -339,12 +379,13 @@ for index in range(DIRECTIONS):
                 continue
             if not (resume and selected and (OUT/name).is_file()):
                 pose(clip,phase)
+                select_model(clip)
                 render(scene,name)
             names.append(name)
         direction["clips"][clip]=names
     manifest["directions"].append(direction)
 if smoke:
-    print("PASS isolated infected smoke render: 144 representative frames")
+    print("PASS isolated infected smoke render: 240 representative frames")
 else:
     (OUT/"raw.json").write_text(json.dumps(manifest,indent=2))
-    print("PASS original infected locomotion library: 48 directions, 5616 rendered frames")
+    print("PASS original infected locomotion library: 48 directions, 8352 rendered frames")

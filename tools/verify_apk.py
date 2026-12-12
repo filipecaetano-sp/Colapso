@@ -49,7 +49,8 @@ with zipfile.ZipFile(apk) as z:
     infected_path="art/infected_generated/infected.json"
     infected=json.loads(z.read("assets/"+infected_path))
     assert infected==json.loads(Path(infected_path).read_text())
-    assert len(infected["directions"])==48 and infected["schema"]==2
+    assert len(infected["directions"])==48 and infected["schema"]==2 and infected["actor"]=="quarantine_infected_v4"
+    assert len(infected["clips"])==30
     for direction in infected["directions"]:
         for clip,path in direction["clips"].items():
             filename=Path(path).name

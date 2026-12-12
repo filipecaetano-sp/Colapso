@@ -141,3 +141,6 @@ Manter main e o último APK aprovado. CI rápido por alteração, release comple
 
 ### 11/12/2026 — Protocolo de teste solicitado
 Sempre iniciar nova campanha ao abrir processo Android debug, limpeza restrita aos dois slots e temporários, sem conta online. Salvamento normal durante sessão e builds futuras sem flag de teste. Hordas automáticas por chegada (2 s após setores carregados), inclusive defesa de energia/evidências; preservar escolhas irreversíveis, recompensa e vida. Câmera 0.66, novos controles e skin militar. Não executar novo APK por commit intermediário.
+
+### Reconstrução visual após 0.0.34
+Todos os sete setores atuais em escala macro; operador Omega V4 e seis infectados com modelos novos, mesmos contratos de combate. Manter lançamento em lote único 0.0.35 após gates de arte e Android. Próximas três salas continuam pendentes.

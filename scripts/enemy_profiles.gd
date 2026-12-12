@@ -50,6 +50,13 @@ static func recovery_phase(remaining: float, duration: float, hold: float) -> fl
 	var elapsed := clampf(duration-remaining,0.0,hold)
 	return 1.0-smoothstep(hold*0.22,hold,elapsed)
 
+static func action_clip(family: String,action: String) -> String:
+	if family=="common":
+		return action
+	if family=="crawler":
+		return "crawl_"+action
+	return family+"_"+action
+
 static func validate_manifest(manifest: Dictionary) -> bool:
 	if BEHAVIOR.size()!=PROFILES.size() or int(manifest.get("schema",0))!=2 or manifest.get("directions",[]).size()!=48:
 		return false
@@ -61,7 +68,7 @@ static func validate_manifest(manifest: Dictionary) -> bool:
 		if float(profile["stride"])<=0.0 or int(clips.get(profile["clip"],0))<10:
 			return false
 		for action in ["idle","attack","hit","death"]:
-			var key: String = ("crawl_"+action) if profile["low"] else (("brute_"+action) if family=="brute" else action)
+			var key: String = action_clip(str(family),action)
 			if int(clips.get(key,0))<3:
 				return false
 	for row in manifest["directions"]:

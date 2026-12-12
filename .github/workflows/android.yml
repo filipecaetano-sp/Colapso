@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v3-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/enemy_gait.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
+          key: colapso-infected-v4-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/enemy_gait.py','art/actor_mesh.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Restore independent triage room
         id: triage_cache
         uses: actions/cache/restore@v5
@@ -365,10 +365,10 @@ jobs:
           set -euo pipefail
           rm -rf art/infected_generated
           blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --smoke 2>&1 | tee /tmp/infected-smoke.log
-          grep -F 'PASS isolated infected smoke render: 144 representative frames' /tmp/infected-smoke.log
+          grep -F 'PASS isolated infected smoke render: 240 representative frames' /tmp/infected-smoke.log
           /tmp/visual-venv/bin/python tools/check_infected_smoke.py
           blender -b --factory-startup --python-exit-code 1 --python art/render_infected.py -- --resume-smoke 2>&1 | tee /tmp/infected-render.log
-          grep -F 'PASS original infected locomotion library: 48 directions, 5616 rendered frames' /tmp/infected-render.log
+          grep -F 'PASS original infected locomotion library: 48 directions, 8352 rendered frames' /tmp/infected-render.log
           /tmp/visual-venv/bin/python tools/pack_infected.py
       - name: Verify infected art independently
         run: |
@@ -379,7 +379,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/infected_generated
-          key: colapso-infected-v3-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/enemy_gait.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
+          key: colapso-infected-v4-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_infected.py','art/enemy_gait.py','art/actor_mesh.py','tools/pack_infected.py','tools/check_infected.py','tools/check_infected_smoke.py') }}
       - name: Preserve infected art preview and memory report
         uses: actions/upload-artifact@v4
         with:

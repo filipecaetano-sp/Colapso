@@ -188,3 +188,6 @@ Migração de cinco setores restantes para 4800×3120 com layouts distintos, div
 
 ### 0.0.35 — Operador Omega Assault V4
 Geometria original afunilada nova (não edição do antigo corpo esférico), roupa grafite, armadura rígida, capacete integral, visor âmbar, marcações de identificação, mochila, rifle e pernas refeitos. Rig/contratos de combate e 48 direções preservados. Escala visual +16%, colisões mantidas, botões de ação afastados do analógico de mira. Gate de 80 frames antes do render de 4032; prévias reutilizadas. Qualidade visual e FPS ainda não verificados em aparelho.
+
+### 0.0.35 — Seis infectados V4
+Reconstrução de seis conjuntos de malhas autorais, com silhuetas próprias, roupas e equipamentos (civil, corredor magro, bruto com proteção, enfermeiro manco, trabalhador arrastado, paciente rastejante). Ações próprias por família, 30 clips/8352 frames/1440 atlas, 48 direções. Sem tint artificial, +12% escala visual. Colisões e comportamento anteriores preservados. Smoke de 240 frames antes do render completo, validação de ações e diversidade parada, APK exige manifestos novos. CI rápido e arte completa pendentes.

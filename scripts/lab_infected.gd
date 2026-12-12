@@ -48,7 +48,7 @@ func configure_family(kind: String) -> void:
 			attack_windup = 0.28
 			attack_recovery = 0.65
 			body_scale = 0.91
-			body_tint = Color(1.0,0.83,0.66)
+			body_tint = Color.WHITE
 		"brute":
 			max_health = 144
 			move_speed = 64.0
@@ -56,22 +56,22 @@ func configure_family(kind: String) -> void:
 			attack_windup = 0.58
 			attack_recovery = 1.30
 			body_scale = 1.28
-			body_tint = Color(0.76,0.85,0.91)
+			body_tint = Color.WHITE
 			hit_stun = 0.08
 			stagger_force = 55.0
 			attack_range = 54.0
 		"limper":
 			max_health = 62
-			body_tint = Color(0.90,0.97,0.76)
+			body_tint = Color.WHITE
 		"dragger":
 			max_health = 84
 			attack_damage = 15
-			body_tint = Color(0.85,0.89,0.72)
+			body_tint = Color.WHITE
 		"crawler":
 			max_health = 45
 			attack_damage = 9
 			attack_range = 40.0
-			body_tint = Color(0.90,0.83,0.76)
+			body_tint = Color.WHITE
 	move_speed = float(locomotion["speed"])
 	health = max_health
 
@@ -169,10 +169,8 @@ func refresh_visual(delta: float) -> void:
 	elif moving:
 		animation_clip = str(locomotion["clip"])
 		phase = gait
-	if bool(locomotion["low"]) and animation_clip in ["idle","attack","hit","death"]:
-		animation_clip = "crawl_"+animation_clip
-	elif family=="brute" and animation_clip in ["idle","attack","hit","death"]:
-		animation_clip = "brute_"+animation_clip
+	if animation_clip in ["idle","attack","hit","death"]:
+		animation_clip = EnemyProfiles.action_clip(family,animation_clip)
 	direction_index = nearest_direction(facing)
 	var count := int(art_manifest["clips"][animation_clip])
 	animation_frame = clampi(floori(phase*count),0,count-1)
@@ -210,7 +208,7 @@ func _ready() -> void:
 	var crop: Array = art_manifest["crop"]["origin"]
 	var anchor: Array = art_manifest["anchor"]
 	art.offset = Vector2(float(crop[0])-float(anchor[0]),float(crop[1])-float(anchor[1]))
-	art.scale = Vector2.ONE*float(art_manifest["scale"])*body_scale
+	art.scale = Vector2.ONE*float(art_manifest["scale"])*body_scale*1.12
 	art.modulate = body_tint
 	add_child(art)
 	refresh_visual(0.0)

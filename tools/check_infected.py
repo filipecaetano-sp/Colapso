@@ -4,8 +4,12 @@ from pathlib import Path
 from PIL import Image
 ROOT=Path("art/infected_generated")
 m=json.loads((ROOT/"infected.json").read_text())
-assert m["schema"]==2 and m["actor"]=="orderly" and m["size"]==320
-assert m["clips"]=={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,"attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6,"brute_idle":4,"brute_walk":10,"brute_attack":6,"brute_hit":3,"brute_death":6}
+assert m["schema"]==2 and m["actor"]=="quarantine_infected_v4" and set(m["families"])=={"common","runner","brute","limper","dragger","crawler"} and m["size"]==320
+expected_clips={"idle":4,"walk":10,"run":10,"limp":10,"drag":10,"crawl":10,"attack":6,"hit":3,"death":6,"crawl_idle":4,"crawl_attack":6,"crawl_hit":3,"crawl_death":6,"brute_idle":4,"brute_walk":10,"brute_attack":6,"brute_hit":3,"brute_death":6}
+for family in ("runner","limper","dragger"):
+    for action in ("idle","attack","hit","death"):
+        expected_clips[family+"_"+action]=expected_clips[action]
+assert m["clips"]==expected_clips
 assert len(m["directions"])==48
 x,y=m["crop"]["origin"]
 w,h=m["crop"]["size"]
@@ -38,8 +42,8 @@ for d in m["directions"]:
             assert len(signatures)>=2,(file,"static clip")
             if clip=="idle":
                 idle_signatures.update(signatures)
-assert len(paths)==864 and len(idle_signatures)>=48
-report={"directions":48,"frames":5616,"atlases":864,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
+assert len(paths)==1440 and len(idle_signatures)>=48
+report={"directions":48,"frames":8352,"atlases":1440,"rgba8_bytes":sum(w*h*m["clips"][c]*4 for d in m["directions"] for c in d["clips"]),
         "png_bytes":sum((ROOT/Path(p).name).stat().st_size for p in paths)}
 (ROOT/"infected_memory_report.json").write_text(json.dumps(report,indent=2))
 # Reviewable contact sheet, outside the game export.
@@ -55,6 +59,13 @@ for row,d in enumerate(m["directions"][::4]):
             frame.thumbnail((190,190),Image.Resampling.LANCZOS)
             preview.paste(frame,(col*200+(200-frame.width)//2,row*200+(200-frame.height)//2),frame)
     assert len(hashes)==len(gaits),("duplicate gait pose",row)
+# Each family must be distinct even when stationary.
+for direction in m["directions"][::12]:
+    signatures=set()
+    for clip in ("idle","runner_idle","brute_idle","limper_idle","dragger_idle","crawl_idle"):
+        with Image.open(ROOT/Path(direction["clips"][clip]).name) as im:
+            signatures.add(hashlib.sha256(im.convert("RGBA").crop((0,0,w,h)).tobytes()).digest())
+    assert len(signatures)==6,"Enemy families share the same stationary image"
 Path("build").mkdir(exist_ok=True)
 preview.save("build/infected-preview.png")
 # Looping contact sheet with consistent cell placement and unchanged source atlases.
