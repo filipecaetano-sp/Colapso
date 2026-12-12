@@ -1,13 +1,15 @@
 """Verify native actor contract, PNG CRC and baseline compatibility."""
-import json, math, struct, zlib
+import json, math, struct, zlib, sys
 from pathlib import Path
 root=Path("art/operator_v2_generated")
 operator=json.loads((root/"operator.json").read_text())
-original=json.loads(Path("art/generated/reception.json").read_text())["operator"]
 assert operator["visual_revision"]=="military_v2"
 assert operator["skin_revision"]=="omega_assault_v4" and operator["source_mesh_polygons"]>=10000
-assert operator["size"]==original["size"] and operator["anchor"]==original["anchor"] and operator["scale"]==original["scale"]
-assert operator["clips"]==original["clips"]
+assert operator["size"]==256 and len(operator["anchor"])==2
+if "--standalone" not in sys.argv:
+    original=json.loads(Path("art/generated/reception.json").read_text())["operator"]
+    assert operator["size"]==original["size"] and operator["anchor"]==original["anchor"] and operator["scale"]==original["scale"]
+    assert operator["clips"]==original["clips"]
 def png_size(path):
     data=path.read_bytes()
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and data[12:16]==b"IHDR",path

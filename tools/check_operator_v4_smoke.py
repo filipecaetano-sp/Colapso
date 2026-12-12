@@ -14,6 +14,18 @@ for index in range(0,48,12):
                     assert im.size==(256,256)
                     box=im.convert("RGBA").getchannel("A").getbbox()
                     assert box and min(box[:2])>0 and max(box[2:])<256,(name,box)
-                    im.verify() if False else None
 assert len(expected)==80 and {p.name for p in root.glob("*.png")}==expected
 print("PASS Omega V4 smoke frames and native framing")
+
+# Combine independently rendered body layers using their original ground anchor.
+preview=Image.new("RGB",(4*256,2*256),(70,78,80))
+for col,index in enumerate(range(0,48,12)):
+    for row,clip in enumerate(("idle","run")):
+        frame=0
+        cell=Image.new("RGBA",(256,256),(0,0,0,0))
+        for layer in ("lower","upper"):
+            with Image.open(root/f"military_v2_{layer}_{index}_{clip}_{frame}.png") as im:
+                cell.alpha_composite(im.convert("RGBA"))
+        preview.paste(cell,(col*256,row*256),cell)
+Path("build").mkdir(exist_ok=True)
+preview.save("build/operator-v4-preview.png")

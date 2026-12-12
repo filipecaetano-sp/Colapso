@@ -1,5 +1,5 @@
 {
-  "version": "0.0.34",
-  "version_code": 34,
-  "reason": "Lote de teste aprovado no CI rápido 48909525334: nova campanha por abertura, câmera 0.66, hordas automáticas, controles revisados e skin de soldado de alta geometria."
+  "version": "0.0.35",
+  "version_code": 35,
+  "reason": "Reconstrução em lote único: sete setores macro, novo operador Omega Assault V4, seis infectados V4, escala visual e HUD; CI rápido 48918488767 aprovado."
 }

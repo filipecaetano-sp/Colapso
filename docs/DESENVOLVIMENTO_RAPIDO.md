@@ -19,3 +19,6 @@ Decisão solicitada por Filipe em 11/12/2026. Base estável 0.0.33 (CI 488981911
 - Caches independentes de mapas, operadores, infectados e Gradle permanecem intactos. Não invalidar arte por alterações de gameplay. Mudança no conteúdo exige reconstrução dos recursos afetados.
 - Render distribuído por direções em runners paralelos será introduzido no próximo rig que realmente precisar de render; não alterar renderizadores aprovados somente para forçar reconstrução. Medir ganho real e custo de concorrência. Ainda não é implementação de renderização distribuída.
 - Não diminuir qualidade, remover regressões de release, mudar pacote ou quebrar saves para obter velocidade.
+
+## Render paralelo — 0.0.35
+Implementado primeiro bake distribuído por categoria: dois runners simultâneos para operador e infectados, cache validado por hash, build final dependente e revalidação. Não reduzir amostras ou resolução. A duração real depende da fila/cache; não estimar ganho antes da execução.

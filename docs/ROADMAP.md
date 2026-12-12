@@ -191,3 +191,6 @@ Geometria original afunilada nova (não edição do antigo corpo esférico), rou
 
 ### 0.0.35 — Seis infectados V4
 Reconstrução de seis conjuntos de malhas autorais, com silhuetas próprias, roupas e equipamentos (civil, corredor magro, bruto com proteção, enfermeiro manco, trabalhador arrastado, paciente rastejante). Ações próprias por família, 30 clips/8352 frames/1440 atlas, 48 direções. Sem tint artificial, +12% escala visual. Colisões e comportamento anteriores preservados. Smoke de 240 frames antes do render completo, validação de ações e diversidade parada, APK exige manifestos novos. CI rápido e arte completa pendentes.
+
+### 0.0.35 — Release deliberada
+CI rápido do lote 48918488767 aprovado. Corrigidas expectativas antigas de recuperação do runner. Jobs independentes de render do operador e infectados em matriz paralela; caches de resultados, smoke e validação em cada worker; build final revalida arte, mapas e APK. O fallback serial permanece caso cache seja expurgado. Sete mapas, 168 chunks, 70 entradas físicas, 4032 quadros do soldado e 8352 dos infectados são contratos esperados, não resultados de render já medidos. Sem publicação intermediária. Requer gates completos e avaliação visual/física.

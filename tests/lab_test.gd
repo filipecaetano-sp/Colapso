@@ -347,10 +347,10 @@ func _run() -> void:
 	lab.add_child(recovery_probe)
 	recovery_probe.recovery = recovery_probe.attack_recovery
 	recovery_probe.refresh_visual(0.0)
-	assert(recovery_probe.animation_clip=="attack" and recovery_probe.animation_frame==5)
+	assert(recovery_probe.animation_clip=="runner_attack" and recovery_probe.animation_frame==5)
 	recovery_probe.recovery -= float(recovery_probe.behavior["hold"])*0.8
 	recovery_probe.refresh_visual(0.0)
-	assert(recovery_probe.animation_clip=="attack" and recovery_probe.animation_frame<3)
+	assert(recovery_probe.animation_clip=="runner_attack" and recovery_probe.animation_frame<3)
 	recovery_probe.direct_route_left = 0.5
 	recovery_probe.approach_side = -1.0
 	assert(recovery_probe.pursuit_goal(lab.operator)==lab.operator.global_position)
@@ -359,7 +359,7 @@ func _run() -> void:
 	recovery_probe.windup = recovery_probe.attack_windup
 	recovery_probe.moving = true
 	recovery_probe.freeze_after_defeat(0.01)
-	assert(recovery_probe.animation_clip=="idle" and not recovery_probe.moving and recovery_probe.windup==0.0)
+	assert(recovery_probe.animation_clip=="runner_idle" and not recovery_probe.moving and recovery_probe.windup==0.0)
 	recovery_probe.free()
 	print("PASS attack return, temporary tactical fallback and defeat freeze")
 	print("PASS on-demand enemy atlas cache, shared texture and memory limits")
