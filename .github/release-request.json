@@ -1,5 +1,5 @@
 {
   "version": "0.0.37",
   "version_code": 37,
-  "reason": "Expanded Ranger motion: 16-frame locomotion, 8-frame idle, dedicated backward gait, reversible rifle raise/lower, carry poses, smoother direction changes and bounded runtime atlas cache."
+  "reason": "Expanded Ranger motion: 16-frame locomotion, 8-frame idle, dedicated backward gait, reversible rifle raise/lower, carry poses, smoother direction changes and bounded runtime atlas cache. Correct indentation of expanded motion startup regression before baking."
 }

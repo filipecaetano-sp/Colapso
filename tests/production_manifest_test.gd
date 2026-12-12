@@ -36,7 +36,7 @@ func _run() -> void:
 	assert(is_equal_approx(opening.operator.sprite_scale,float(raw["scale"])*LabOperator.PRODUCTION_SCALE),"Production skin scale mismatch")
 	var texture: Texture2D = opening.operator.get_atlas(0,"upper","idle")
 	assert(texture!=null and "military_v2_" in texture.resource_path,"Unexpected active production skin texture")
-		assert(opening.operator.expanded_motion and int(opening.operator.clips["walk"])==16)
+	assert(opening.operator.expanded_motion and int(opening.operator.clips["walk"])==16)
 	assert(opening.operator.frames[0]["upper"].size()==9 and opening.operator.frames[0]["lower"].size()==6)
 	opening.operator.update_animation(0.4,Vector2.ZERO,Vector2.ZERO)
 	assert(opening.operator.upper_clip=="carry_idle" and not opening.operator.ready_to_fire())
