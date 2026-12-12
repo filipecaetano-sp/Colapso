@@ -190,7 +190,7 @@ func advance(delta: float,trigger: bool,aim: Vector2) -> void:
 		if float(effects[i]["life"])<=0.0:
 			effects.remove_at(i)
 	_advance_grenades(delta)
-	if trigger and aim.length_squared()>=AIM_THRESHOLD*AIM_THRESHOLD and cooldown<=0.0 and reload_left<=0.0:
+	if trigger and aim.length_squared()>=AIM_THRESHOLD*AIM_THRESHOLD and cooldown<=0.0 and reload_left<=0.0 and (operator==null or operator.ready_to_fire()):
 		if is_melee() or ammo>0:
 			fire(aim.normalized())
 		elif reserve>0:

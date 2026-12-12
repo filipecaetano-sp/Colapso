@@ -1,6 +1,8 @@
 """Verify native actor contract, PNG CRC and baseline compatibility."""
 import json, math, struct, zlib, sys
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"art"))
+from operator_pose_v2 import LAYER_CLIPS, CLIP_COUNTS
 root=Path("art/operator_v2_generated")
 operator=json.loads((root/"operator.json").read_text())
 assert operator["visual_revision"]=="military_v2"
@@ -10,7 +12,7 @@ assert operator["size"]==256 and len(operator["anchor"])==2
 if "--standalone" not in sys.argv:
     original=json.loads(Path("art/generated/reception.json").read_text())["operator"]
     assert operator["size"]==original["size"] and operator["anchor"]==original["anchor"] and operator["scale"]==original["scale"]
-    assert operator["clips"]==original["clips"]
+    assert set(original["clips"]).issubset(operator["clips"])
 def png_size(path):
     data=path.read_bytes()
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and data[12:16]==b"IHDR",path
@@ -30,7 +32,7 @@ def png_size(path):
     assert ended and cursor==len(data),path
     return struct.unpack(">II",data[16:24])
 assert len(operator["directions"])==48
-assert operator["clips"]=={"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12,"fire":4,"reload":8}
+assert operator["clips"]==CLIP_COUNTS
 paths=set()
 assert set(operator["layer_crops"])=={"upper","lower"}
 for crop in operator["layer_crops"].values():
@@ -45,7 +47,7 @@ for entry in operator["directions"]:
     assert entry["muzzle"]["fire"][0]!=entry["muzzle"]["fire"][-1]
     assert entry["muzzle"]["reload"][3]!=entry["muzzle"]["reload"][0]
     for layer in ("upper","lower"):
-        expected={"idle","walk","run","fire","reload"} if layer=="upper" else {"idle","walk","run","strafe_left","strafe_right"}
+        expected=set(LAYER_CLIPS[layer])
         assert set(entry[layer])==expected
         for clip in expected:
             count=operator["clips"][clip]
@@ -55,7 +57,7 @@ for entry in operator["directions"]:
             w,h=operator["layer_crops"][layer]["size"]
             assert png_size(path)==(w*count,h),path
             paths.add(path)
-assert len(paths)==480
+assert len(paths)==48*sum(map(len,LAYER_CLIPS.values()))
 angles=sorted(d["angle"]%(2*math.pi) for d in operator["directions"])
 assert len(set(angles))==48
 for a,b in zip(angles,angles[1:]+[angles[0]+2*math.pi]):
@@ -66,4 +68,4 @@ raw_bytes=sum(math.prod(png_size(path))*4 for path in paths)
 report={"directions":len(angles),"atlases":len(paths),"rgba8_bytes":raw_bytes,"png_bytes":sum(path.stat().st_size for path in paths)}
 (root/"operator_memory_report.json").write_text(json.dumps(report,indent=2))
 print("Operator atlas raw RGBA8 estimate: %.2f MiB; PNG: %.2f MiB"%(raw_bytes/1048576,report["png_bytes"]/1048576))
-print("PASS military V2 480 native atlases, 48 directions and combat sockets")
+print("PASS military V2 native atlases, 48 directions and combat sockets:",len(paths))

@@ -9,3 +9,6 @@ Prova visual aprovada em CI 48896665826. Pipeline de produção separado em rend
 
 ## Ranger V5 — 0.0.36
 Substituição de botas cúbicas por malha anatômica assimétrica, solado separado, calcanhar estreito e biqueira arredondada. Capacete aberto, rosto, óculos, equipamento curvo, uniforme verde-oliva e colete cáqui. Escala visual 1,24 (era 1,16); preserva âncora, colisão, câmera, 48 direções e sockets. Inspeção humana da prévia e teste em celular continuam obrigatórios. Cache de infectados e mapas não muda.
+
+## Ranger — movimento expandido 0.0.37
+720 atlas em 48 direções; ciclos de caminhada, corrida, deslocamento lateral e recuo de 16 quadros; idle de 8, disparo de 6, recarga de 12 e transição reversível de arma de 10 quadros. Controle direito levanta arma, soltá-lo baixa a arma junto ao peito. No PC, botão direito mira e esquerdo dispara. Fase da passada baseada no deslocamento, rotação gradual e cache LRU de 64 atlas para limitar memória de texturas. Validação da postura e transição no jogo de produção; a fluidez efetiva deve ser medida no aparelho. Esta etapa usa o mesmo fuzil visual (não cria modelos separados de pistola ou faca).

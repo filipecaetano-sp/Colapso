@@ -54,6 +54,35 @@ var upper_frame := 0
 var upper_clip := "idle"
 var muzzle_points: Array[Dictionary] = []
 var sprite_scale := 1.0
+var expanded_motion := false
+var weapon_raise := 1.0
+var visual_facing := Vector2.DOWN
+var visual_gait := Vector2.DOWN
+const ATLAS_CACHE_LIMIT := 64
+var atlas_cache: Dictionary = {}
+var atlas_order: Array[String] = []
+
+# Keep only recently used production atlases in memory; compact fixtures retain
+# their existing eager texture behavior. Each sprite holds its current texture.
+func get_atlas(index: int,layer: String,clip: String) -> Texture2D:
+	var source: Variant = frames[index][layer][clip]
+	if source is Texture2D:
+		return source
+	var path := str(source)
+	if atlas_cache.has(path):
+		atlas_order.erase(path)
+		atlas_order.append(path)
+		return atlas_cache[path] as Texture2D
+	var texture := load(path) as Texture2D
+	assert(texture!=null,"Cannot load operator atlas "+path)
+	atlas_cache[path] = texture
+	atlas_order.append(path)
+	while atlas_order.size()>ATLAS_CACHE_LIMIT:
+		atlas_cache.erase(atlas_order.pop_front())
+	return texture
+
+func ready_to_fire() -> bool:
+	return not expanded_motion or weapon_raise>=0.999
 
 func configure(spec: Dictionary) -> void:
 	var shape := CollisionShape2D.new()
@@ -89,25 +118,32 @@ func configure(spec: Dictionary) -> void:
 		else:
 			upper = sprite
 	clips = spec["clips"]
+	expanded_motion = clips.has("raise") and clips.has("carry_idle") and clips.has("backpedal")
+	weapon_raise = 0.0 if expanded_motion else 1.0
 	for entry in spec["directions"]:
 		var row: Dictionary = {"upper":{},"lower":{}}
 		for layer in ["upper","lower"]:
 			for clip in entry[layer]:
-				var texture := load(str(entry[layer][clip])) as Texture2D
-				assert(texture != null)
-				var cell: Array = spec["layer_crops"][layer]["size"]
-				assert(texture.get_width()==int(cell[0])*int(clips[clip]) and texture.get_height()==int(cell[1]))
-				row[layer][clip] = texture
+				var path := str(entry[layer][clip])
+				if expanded_motion:
+					assert(ResourceLoader.exists(path,"Texture2D"),"Missing operator atlas "+path)
+					row[layer][clip] = path
+				else:
+					var texture := load(path) as Texture2D
+					assert(texture != null)
+					var cell: Array = spec["layer_crops"][layer]["size"]
+					assert(texture.get_width()==int(cell[0])*int(clips[clip]) and texture.get_height()==int(cell[1]))
+					row[layer][clip] = texture
 		frames.append(row)
 		muzzle_points.append(entry["muzzle"])
 		directions.append(float(entry["angle"]))
-	update_animation(0.0,Vector2.ZERO,Vector2.DOWN)
+	update_animation(0.0,Vector2.ZERO,Vector2.ZERO if expanded_motion else Vector2.DOWN)
 
 func nearest_direction(direction: Vector2, previous: int) -> int:
 	return ActorMotion.direction_index(direction,previous,directions)
 
 func set_layer(sprite: Sprite2D,layer: String,index: int,clip: String,frame: int) -> void:
-	var texture: Texture2D = frames[index][layer][clip]
+	var texture: Texture2D = get_atlas(index,layer,clip)
 	if sprite.texture!=texture:
 		sprite.texture = texture
 		sprite.hframes = int(clips[clip])
@@ -119,7 +155,13 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		facing = aim.normalized()
 	elif speed>8.0:
 		facing = actual_motion.normalized()
-	aim_index = nearest_direction(facing,aim_index)
+	if expanded_motion:
+		var target_raise := 1.0 if aim.length_squared()>0.000625 or not action_clip.is_empty() else 0.0
+		weapon_raise = move_toward(weapon_raise,target_raise,maxf(delta,0.0)/(0.18 if target_raise>weapon_raise else 0.30))
+		visual_facing = ActorMotion.turn(visual_facing,facing,delta,22.0 if target_raise>0.5 else 14.0)
+		aim_index = nearest_direction(visual_facing,aim_index)
+	else:
+		aim_index = nearest_direction(facing,aim_index)
 	idle_clock = fposmod(idle_clock+delta,1.8)
 	moving = speed>5.0 if moving else speed>9.0
 	if moving:
@@ -132,18 +174,22 @@ func update_animation(delta: float,actual_motion: Vector2,aim: Vector2) -> void:
 		if strafing:
 			backwards = false
 		gait_facing = facing if strafing else (-travel if backwards else travel)
-		gait_index = aim_index if strafing else nearest_direction(gait_facing,gait_index)
+		visual_gait = ActorMotion.turn(visual_gait,gait_facing,delta,18.0) if expanded_motion else gait_facing
+		gait_index = aim_index if strafing else nearest_direction(visual_gait,gait_index)
 		running = speed>181.0 if running else speed>195.0
 		current_clip = "run" if running else "walk"
-		lower_clip = ("strafe_right" if facing.cross(travel)>0.0 else "strafe_left") if strafing else current_clip
+		lower_clip = ("strafe_right" if facing.cross(travel)>0.0 else "strafe_left") if strafing else ("backpedal" if expanded_motion and backwards else current_clip)
 		var stride: float = STRAFE_CYCLE_PIXELS if strafing else (RUN_CYCLE_PIXELS if running else WALK_CYCLE_PIXELS)
-		gait_phase = fposmod(gait_phase+speed*delta/stride*(-1.0 if backwards else 1.0),1.0)
+		if expanded_motion and backwards:
+			stride = 68.0
+		gait_phase = ActorMotion.stride_phase(gait_phase,speed*(-1.0 if backwards and not expanded_motion else 1.0),delta,stride)
 		frame_index = mini(int(clips[current_clip])-1,floori(gait_phase*int(clips[current_clip])))
 	else:
 		running = false
 		backwards = false
 		strafing = false
 		gait_facing = facing
+		visual_gait = visual_facing if expanded_motion else facing
 		gait_index = aim_index
 		current_clip = "idle"
 		lower_clip = "idle"
@@ -190,10 +236,20 @@ func _refresh_upper() -> void:
 	if not action_clip.is_empty():
 		var count: int = int(clips[action_clip])
 		upper_frame = clampi(floori(action_elapsed/maxf(action_duration,0.001)*count),0,count-1)
+	elif expanded_motion:
+		if weapon_raise>0.001 and weapon_raise<0.999:
+			upper_clip = "raise"
+			upper_frame = roundi(weapon_raise*float(int(clips["raise"])-1))
+		else:
+			upper_clip = ("carry_"+current_clip) if weapon_raise<=0.001 else current_clip
+			var phase := gait_phase if moving else idle_clock/1.8
+			var count: int = int(clips[upper_clip])
+			upper_frame = clampi(floori(phase*count),0,count-1)
 	set_layer(upper,"upper",aim_index,upper_clip,upper_frame)
 
 func begin_action(clip: String,duration: float) -> void:
 	assert(clip=="fire" or clip=="reload")
+	weapon_raise = 1.0
 	action_clip = clip
 	action_elapsed = 0.0
 	action_duration = maxf(duration,0.001)
@@ -211,6 +267,7 @@ func advance_action(delta: float) -> void:
 func kick_weapon(direction: Vector2) -> void:
 	if direction.length_squared()>0.0001:
 		facing = direction.normalized()
+		visual_facing = facing
 		aim_index = nearest_direction(facing,aim_index)
 	begin_action("fire",FIRE_POSE_SECONDS)
 

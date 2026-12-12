@@ -3,7 +3,7 @@ import unittest
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"art"))
-from operator_pose_v2 import GAITS,foot,joint_angles,body,smoke_frames
+from operator_pose_v2 import GAITS,foot,joint_angles,body,smoke_frames,LAYER_CLIPS,CLIP_COUNTS,frame_phase,carry_amount
 
 class OperatorPoseV2Tests(unittest.TestCase):
     def test_loop_and_ground_contact(self):
@@ -41,6 +41,22 @@ class OperatorPoseV2Tests(unittest.TestCase):
         self.assertEqual(source.count("frame in smoke_frames(layer,clip,count)"),1)
         self.assertEqual(source.count("frame not in smoke_frames(layer,clip,count)"),1)
         self.assertIn("for frame in smoke_frames(layer,clip,count)",Path("tools/check_operator_v4_smoke.py").read_text())
+
+    def test_expanded_animation_table(self):
+        self.assertEqual(set(CLIP_COUNTS),set().union(*map(set,LAYER_CLIPS.values())))
+        self.assertEqual(sum(map(len,LAYER_CLIPS.values()))*48,720)
+        self.assertEqual(CLIP_COUNTS["walk"],16)
+        self.assertEqual(CLIP_COUNTS["run"],16)
+        self.assertEqual(CLIP_COUNTS["backpedal"],16)
+        for clip in ("raise","fire","reload"):
+            count=CLIP_COUNTS[clip]
+            self.assertEqual(frame_phase(clip,0,count),0.)
+            self.assertEqual(frame_phase(clip,count-1,count),1.)
+        self.assertEqual(carry_amount("raise",0),1.)
+        self.assertEqual(carry_amount("raise",1),0.)
+        self.assertGreater(carry_amount("raise",.25),carry_amount("raise",.75))
+        for clip in ("carry_idle","carry_walk","carry_run"):
+            self.assertEqual(carry_amount(clip,.5),1.)
 
     def test_tactical_motion(self):
         self.assertGreater(body("run",0)[1],body("walk",0)[1])

@@ -399,6 +399,8 @@ func _physics_process(delta: float) -> void:
 		movement = Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 		aim = operator.global_position.direction_to(get_global_mouse_position())
 	var visual_aim := aim
+	if not OS.has_feature("mobile") and not compact_fixture and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		visual_aim = Vector2.ZERO
 	if OS.has_feature("mobile") and sticks.right_id>=0 and aim.is_zero_approx():
 		visual_aim = operator.facing
 	var stream_blocked := false

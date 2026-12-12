@@ -41,7 +41,7 @@ def validate_embedded_operator(archive, source, baseline, expected):
     validate_identity(embedded, expected)
     if embedded != source:
         raise ValueError("APK embedded operator differs from validated source")
-    if len(embedded["directions"]) != 48 or embedded["clips"] != baseline["clips"]:
+    if len(embedded["directions"]) != 48 or not set(baseline["clips"]).issubset(embedded["clips"]):
         raise ValueError("APK operator direction/animation contract differs from baseline")
     textures = {Path(n).name for n in names if n.endswith(".ctex")}
     for direction in embedded["directions"]:

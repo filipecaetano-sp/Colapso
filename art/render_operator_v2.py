@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path.cwd()/"art"))
-from operator_pose_v2 import foot, joint_angles, body as tactical_body, smoke_frames
+from operator_pose_v2 import foot, joint_angles, body as tactical_body, smoke_frames, LAYER_CLIPS, CLIP_COUNTS, frame_phase, carry_amount
 from actor_mesh import shell, limb, TORSO, HEAD, LIMB
 from operator_geometry import boot_geometry
 from mathutils import Vector
@@ -239,7 +239,7 @@ area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
 cam=camera(scene,(0,0,.80),SPRITE_SCALE,SPRITE_SIZE,SPRITE_SIZE)
 origin=screen(scene,cam,(0,0,0),SPRITE_SIZE,SPRITE_SIZE)
 manifest={}
-manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":{"idle":4,"walk":10,"run":10,"strafe_left":12,"strafe_right":12,"fire":4,"reload":8},"stride":{"walk":.91,"run":1.48}}
+manifest["operator"]={"size":SPRITE_SIZE,"anchor":origin,"scale":round((W/ROOM_SCALE)/(SPRITE_SIZE/SPRITE_SCALE),6),"directions":[],"clips":dict(CLIP_COUNTS),"stride":{"walk":.91,"run":1.48}}
 # Separate upper and lower renders use a common anchor. In the engine both are
 # drawn over each other; no screen-space rotation or texture rescaling.
 # Upper overlaps pelvis intentionally; lower contains no torso.
@@ -322,8 +322,10 @@ def action_pose(clip,phase):
         tilt=.28*min(ease(phase/.20),ease((1-phase)/.20))
         release=min(ease(phase/.22),ease((1-phase)/.18))
         pull=min(ease((phase-.18)/.19),ease((.81-phase)/.19))
-    weapon.location=weapon_rest+Vector((0,kick,0))
-    weapon.rotation_euler=(tilt,0,-tilt*.25 if clip=="reload" else 0)
+    carry=carry_amount(clip,phase)
+    sway=math.sin(phase*math.tau) if clip.startswith("carry_") else 0.0
+    weapon.location=weapon_rest+Vector((-.07*carry,.10*carry+kick,-.045*carry))
+    weapon.rotation_euler=(tilt+carry*(.82+.055*sway),.08*carry,-.42*carry-(tilt*.25 if clip=="reload" else 0))
     magazine.location=mag_rest+Vector((-.12*pull,.09*pull,-.19*pull))
     rot=weapon.rotation_euler.to_matrix()
     for sign,shoulder,elbow,hand,arm,forearm,glove in arms:
@@ -343,7 +345,10 @@ def muzzle_offset():
 
 # Revised pose preview: existing projected camera and anchor, true body hierarchy.
 def revised_pose(clip,phase,side=1):
-    action_pose("idle",0.)
+    posture=clip
+    gait=clip.removeprefix("carry_") if clip.startswith("carry_") else ("idle" if clip=="raise" else clip)
+    action_pose(posture,phase)
+    clip=gait
     if clip=="idle":
         standing_pose()
         for hip,knee,ankle in legs:
@@ -413,7 +418,7 @@ for index in range(48):
     tip=screen(scene,cam,(math.sin(angle),-math.cos(angle),0),SPRITE_SIZE,SPRITE_SIZE)
     facing=math.atan2(tip[1]-origin[1],tip[0]-origin[0])
     entry={"angle":round(facing,7),"upper":{},"lower":{},"muzzle":{}}
-    for layer,clips in (("upper",("idle","walk","run","fire","reload")),("lower",("idle","walk","run","strafe_left","strafe_right"))):
+    for layer,clips in LAYER_CLIPS.items():
         set_hidden(lower,layer!="lower")
         set_hidden(upper,layer!="upper")
         for clip in clips:
@@ -424,7 +429,7 @@ for index in range(48):
             for frame in range(count):
                 if smoke and frame not in smoke_frames(layer,clip,count):
                     continue
-                phase=frame/(count-1) if clip in ("fire","reload") else frame/count
+                phase=frame_phase(clip,frame,count)
                 lower.rotation_euler.z=angle
                 upper.rotation_euler.z=angle
                 revised_pose("strafe" if clip.startswith("strafe") else clip,phase,-1 if clip=="strafe_left" else 1)
@@ -436,7 +441,7 @@ for index in range(48):
                 entry[layer][clip].append("res://art/operator_v2_generated/"+filename)
     manifest["operator"]["directions"].append(entry)
 if smoke:
-    print("PASS Omega V4 80 representative upper/lower frames")
+    print("PASS Ranger expanded animation smoke")
 else:
     (OUT/"operator.json").write_text(json.dumps(manifest["operator"],indent=2))
     print("PASS military V2 production render, 48 directions and independent combat layers")

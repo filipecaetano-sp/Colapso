@@ -555,6 +555,7 @@ jobs:
           timeout 45 python3 -u tools/run_godot_test.py tests/production_manifest_test.gd 2>&1 | tee /tmp/production-manifest.log
           grep -F 'PASS actual production catalog, numeric dimensions, all chunks and texture references' /tmp/production-manifest.log
           grep -F 'PASS real production startup and active Ranger operator' /tmp/production-manifest.log
+          grep -F 'PASS expanded weapon posture, aim transition, backward gait and bounded atlas cache' /tmp/production-manifest.log
           timeout 210 python3 -u tools/run_godot_test.py tests/lab_test.gd 2>&1 | tee /tmp/test.log
           grep -F 'PASS Android texture import configuration' /tmp/test.log
           grep -F 'PASS independent aim, stride phase, atlas and backward gait' /tmp/test.log
@@ -581,7 +582,7 @@ jobs:
           grep -F 'PASS static prop texture streaming, return traversal and persistent collision' /tmp/test.log
           grep -F 'PASS offscreen infected render suspension without gameplay suspension' /tmp/test.log
           grep -F 'PASS real production opening, ninefold scale, no training targets, physical spawn and route selection' /tmp/test.log
-          grep -F 'PASS production military operator V2, all 480 atlases, lateral gait and muzzle' /tmp/test.log
+          grep -F 'PASS production military operator V2, expanded atlases, lateral gait and muzzle' /tmp/test.log
           grep -F 'PASS automatic encounter and expanded camera with loaded sectors' /tmp/test.log
           grep -F 'PASS narrow campaign reset preserves unrelated files' /tmp/test.log
           grep -F 'PASS all seven production rooms use large streamed sectors' /tmp/test.log

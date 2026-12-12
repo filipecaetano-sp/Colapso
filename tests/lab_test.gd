@@ -976,18 +976,18 @@ func _run() -> void:
 	await physics_frame
 	assert(opening._show_route_choice() and opening.route_buttons.has("triage") and opening.route_buttons.has("pharmacy"))
 	assert(opening.operator.frames.size()==48)
-	var new_texture: Texture2D = opening.operator.frames[0]["upper"]["idle"]
+	var new_texture: Texture2D = opening.operator.get_atlas(0,"upper","idle")
 	assert("military_v2_" in new_texture.resource_path)
 	for index in range(48):
 		for layer in ["upper","lower"]:
 			for clip in opening.operator.frames[index][layer]:
-				var atlas: Texture2D = opening.operator.frames[index][layer][clip]
-				assert("military_v2_" in atlas.resource_path)
+				var path := str(opening.operator.frames[index][layer][clip])
+				assert("military_v2_" in path and ResourceLoader.exists(path,"Texture2D"))
 	opening.operator.update_animation(0.1,Vector2.RIGHT*120.0,Vector2.UP)
 	assert(opening.operator.strafing and opening.operator.lower_clip=="strafe_right")
 	opening.operator.begin_action("fire",0.12)
 	assert(opening.operator.upper_clip=="fire" and opening.operator.muzzle_global().is_finite())
-	print("PASS production military operator V2, all 480 atlases, lateral gait and muzzle")
+	print("PASS production military operator V2, expanded atlases, lateral gait and muzzle")
 	opening.queue_free()
 	await process_frame
 	# Reset scope: only our isolated campaign slot files, not other local data.
