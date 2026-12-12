@@ -6,7 +6,7 @@ SOURCE="https://lpc.opengameart.org/sites/default/files/sounds.zip"
 PAGE="https://lpc.opengameart.org/comment/60382"
 MIRROR="https://opengameart.org/sites/default/files/sounds.zip"
 OUT=Path("art/weapon_audio_generated")
-CATEGORIES={"pistol":r"cz[ _-]*52|pistol|handgun","shot":r"sks|mosin|nagant|rifle","shotgun":r"shot[ _-]*gun|12[ _-]*ga"}
+CATEGORIES={"pistol":r"^cz$|cz[ _-]*52|pistol|handgun","shot":r"sks|mosin|nagant|rifle","shotgun":r"^shotty$|shot[ _-]*gun|12[ _-]*ga"}
 RATE=44100
 
 def download():

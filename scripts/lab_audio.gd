@@ -14,7 +14,7 @@ func _ready() -> void:
 	for key in ["shot","pistol","shotgun"]:
 		var variants: Array[AudioStreamWAV] = []
 		for i in range(3):
-			var path := RECORDED_DIR+key+"_"+str(i)+".wav"
+			var path: String = RECORDED_DIR+str(key)+"_"+str(i)+".wav"
 			if ResourceLoader.exists(path,"AudioStreamWAV"):
 				var sample := load(path) as AudioStreamWAV
 				if sample!=null:
