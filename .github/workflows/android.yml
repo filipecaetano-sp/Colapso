@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/release-request.json'
+      - 'colapso_hd_props.zip'
   workflow_dispatch:
 permissions:
   contents: write
@@ -43,6 +44,7 @@ jobs:
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'environment_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'hd_prop_cases.py' -v
           curl -fL --retry 4 --retry-all-errors --retry-max-time 300 --connect-timeout 20 --max-time 240 https://github.com/filipecaetano-sp/Colapso/releases/download/rebuild-0.0.9-48630762565-1/before-after.png -o /tmp/baseline-panel.png
           echo "1c2ee3d2f3e437f1664f197ead9623f8786d96fe9a44a4ef389665b2636e4028  /tmp/baseline-panel.png" | sha256sum -c -
           /tmp/visual-venv/bin/python -c 'from PIL import Image; im=Image.open("/tmp/baseline-panel.png"); assert im.size==(3200,1040), im.size; im.crop((0,0,1600,1040)).save("/tmp/baseline.png")'
@@ -527,6 +529,14 @@ jobs:
           /tmp/visual-venv/bin/python tools/check_large_ward.py
           /tmp/visual-venv/bin/python tools/check_macro_sectors.py
           /tmp/visual-venv/bin/python tools/compare_previous_opening.py
+      - name: Place exact user-approved HD sprite art after base map cache validation
+        run: |
+          set -euo pipefail
+          /tmp/visual-venv/bin/python tools/hd_prop_pipeline.py
+          /tmp/visual-venv/bin/python tools/check_large_reception.py
+          /tmp/visual-venv/bin/python tools/check_large_ward.py
+          /tmp/visual-venv/bin/python tools/check_macro_sectors.py
+          /tmp/visual-venv/bin/python tools/compare_previous_opening.py
       - name: Preserve new environmental art and before-after proof
         uses: actions/upload-artifact@v4
         with:
@@ -540,6 +550,9 @@ jobs:
             build/*-models-comparison.png
             build/prop-model-library.png
             build/prop-model-report.json
+            build/*-hd-preview.png
+            build/*-hd-comparison.png
+            build/hd-prop-report.json
           if-no-files-found: error
       - name: Preserve macro sector previews
         uses: actions/upload-artifact@v4
@@ -835,7 +848,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/hd-prop-report.json build/reception-hd-comparison.png --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
             if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
               echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
               echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
@@ -900,6 +913,7 @@ jobs:
           if-no-files-found: warn
   actor_bake:
     needs: source_gate
+    if: needs.source_gate.outputs.hd_ready == 'true'
     name: Parallel actor bake (${{ matrix.actor }})
     runs-on: ubuntu-24.04
     timeout-minutes: 270
@@ -1035,12 +1049,25 @@ jobs:
 
   source_gate:
     name: Mandatory source gate before rendering
+    outputs:
+      hd_ready: ${{ steps.hd_pack.outputs.ready }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GODOT_VERSION: 4.6-stable
     steps:
       - uses: actions/checkout@v5
+      - name: Verify exact HD archive before expensive jobs
+        id: hd_pack
+        run: |
+          set -euo pipefail
+          if [ -f colapso_hd_props.zip ]; then
+            python3 tools/hd_prop_contract.py
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::HD assets are staged; upload the prepared source archive to start the Android build."
+          fi
       - name: Verify source and release request
         run: |
           set -euo pipefail

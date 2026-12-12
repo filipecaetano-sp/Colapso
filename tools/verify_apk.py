@@ -102,9 +102,14 @@ with zipfile.ZipFile(apk) as z:
         assert decorated["model_report"]["replaced"]>=8
         assert decorated["model_report"]["geometry_sha256"]==decorated["environment_report"]["geometry_sha256"]
         assert sum("model_family" in p for p in decorated["objects"])==decorated["model_report"]["replaced"]
+        assert decorated["hd_revision"]=="colapso_hd_props_v1"
+        assert len(decorated["hd_report"]["assets"])==8
+        assert set(decorated["hd_report"]["assets"])=={p["hd_asset"] for p in decorated["objects"] if "hd_asset" in p}
+        assert decorated["hd_report"]["original_geometry_sha256"]==decorated["model_report"]["geometry_sha256"]
         for prop in decorated["objects"]:
             filename=Path(prop["path"]).name
             assert any(filename in n and n.endswith(".ctex") for n in names),(room,filename)
+    assert not any("colapso_hd_props.zip" in n for n in names),"Source archive must not enter APK"
     provenance_path="art/reception_large_generated/material_provenance.json"
     assert json.loads(z.read("assets/"+provenance_path))==json.loads(Path(provenance_path).read_text())
     assert not any("art/source_cache/macro_" in n for n in names),"Raw source materials must not enter APK"

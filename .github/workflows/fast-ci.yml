@@ -35,6 +35,7 @@ jobs:
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'visual_gate_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'campaign_room_cases.py' -v
           /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'environment_cases.py' -v
+          /tmp/visual-venv/bin/python -m unittest discover -s tests -p 'hd_prop_cases.py' -v
   godot:
     name: GDScript parser and asset-free gameplay tests
     runs-on: ubuntu-24.04

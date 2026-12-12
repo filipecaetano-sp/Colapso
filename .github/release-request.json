@@ -1,5 +1,5 @@
 {
-  "version": "0.0.39",
-  "version_code": 39,
-  "reason": "Original detailed 3D furniture library: 15 model families, 3 variants, Blender Cycles orthographic render, all seven production sectors, preserved collision geometry, independent model cache and before-after checks."
+  "version": "0.0.40",
+  "version_code": 40,
+  "reason": "Integrate 56 exact approved HD transparent sprites across all seven production sectors; deterministic placement, original collider preservation, clearance/navigation validation, source ZIP excluded from APK. Build gated on the prepared archive."
 }
