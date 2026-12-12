@@ -6,3 +6,6 @@ Após aprovação: separar rig de produção de render de cenário, renderizar c
 
 ## Integração 0.0.33
 Prova visual aprovada em CI 48896665826. Pipeline de produção separado em render_operator_v2.py, pacote e validação próprios; APK e teste de runtime exigem as texturas novas. Preview permanece referência, não prova de qualidade final.
+
+## Ranger V5 — 0.0.36
+Substituição de botas cúbicas por malha anatômica assimétrica, solado separado, calcanhar estreito e biqueira arredondada. Capacete aberto, rosto, óculos, equipamento curvo, uniforme verde-oliva e colete cáqui. Escala visual 1,24 (era 1,16); preserva âncora, colisão, câmera, 48 direções e sockets. Inspeção humana da prévia e teste em celular continuam obrigatórios. Cache de infectados e mapas não muda.

@@ -57,7 +57,8 @@ func configure(spec: Dictionary) -> void:
 	shadow.scale = Vector2(0.7,0.7)
 	add_child(shadow)
 	var anchor: Array = spec["anchor"]
-	sprite_scale = float(spec["scale"])*(1.16 if str(spec.get("skin_revision",""))=="omega_assault_v4" else 1.0)
+	var skin_revision := str(spec.get("skin_revision",""))
+	sprite_scale = float(spec["scale"])*(1.24 if skin_revision=="ranger_anatomical_v5" else (1.16 if skin_revision=="omega_assault_v4" else 1.0))
 	for layer in ["lower","upper"]:
 		var sprite := Sprite2D.new()
 		sprite.centered = false

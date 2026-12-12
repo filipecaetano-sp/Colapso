@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path.cwd()/"art"))
 from operator_pose_v2 import foot, joint_angles, body as tactical_body
 from actor_mesh import shell, limb, TORSO, HEAD, LIMB
+from operator_geometry import boot_geometry
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -130,15 +131,17 @@ if variant=="production":
     OUT.mkdir(parents=True,exist_ok=True)
 # All-new heavy response operator: original tapered mesh topology, separate
 # load-bearing vest, full face shield, angular helmet and tactical carbine.
-olive=material("Charcoal combat textile",(.032,.048,.055),.91,detail=.30)
-fabric=material("Dark slate reinforced textile",(.065,.095,.11),.88,detail=.24)
-armor=material("Ceramic graphite armor",(.105,.12,.13),.63,detail=.16)
-helmet=material("Armored helmet graphite",(.045,.065,.075),.48,detail=.13)
+olive=material("Faded field olive cloth",(.135,.185,.085),.94,detail=.26)
+fabric=material("Reinforced ranger green cloth",(.075,.104,.052),.91,detail=.22)
+armor=material("Coyote brown ballistic nylon",(.28,.205,.105),.81,detail=.16)
+helmet=material("Weathered olive helmet",(.20,.235,.12),.69,detail=.17)
+boot_leather=material("Dark brown boot leather",(.075,.049,.029),.83,detail=.16)
+skin=material("Weathered warm skin",(.36,.22,.145),.86,detail=.09)
 gun=material("Anodized dark receiver",(.034,.039,.042),.38,.72)
 steel=material("Gun hardware",(.16,.18,.17),.43,.7)
-webbing=material("Muted tactical webbing",(.18,.20,.18),.86,detail=.20)
-visor=material("Smoked amber face shield",(.22,.12,.035),.29,.33)
-mark=material("Safety identification orange",(.52,.16,.028),.76,detail=.12)
+webbing=material("Worn khaki webbing",(.36,.29,.17),.91,detail=.17)
+visor=material("Smoked protective eyewear",(.042,.063,.067),.29,.18)
+mark=material("Muted sand identification",(.43,.37,.23),.87,detail=.12)
 rubber=material("Black sole",(.025,.027,.030),.94,detail=.16)
 def pivot(name,xyz,parent=None):
     node=bpy.data.objects.new(name,None)
@@ -146,6 +149,19 @@ def pivot(name,xyz,parent=None):
     if parent: node.parent=parent
     node.location=xyz
     return node
+def shaped_boot(name, sign, component, mat, parent):
+    vertices, faces = boot_geometry(sign, component)
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    scene.collection.objects.link(obj)
+    obj.parent=parent
+    obj.data.materials.append(mat)
+    for poly in mesh.polygons:
+        poly.use_smooth=len(poly.vertices)==4
+    return obj
+
 root=pivot("Ground anchor",(0,0,0))
 upper=pivot("Independent aim",(0,0,.86),root)
 lower=pivot("Independent gait",(0,0,0),root)
@@ -155,45 +171,49 @@ box("Buckle",(0,-.17,.83),(.11,.033,.065),steel,.01,lower)
 legs=[]
 for sign in (-1,1):
     hip=pivot("Hip "+str(sign),(sign*.158,.015,.79),lower)
-    limb("Tapered combat trousers",(0,0,-.015),(0,0,-.32),.125,olive,hip,1.06)
-    box("Side cargo case",(sign*.118,.008,-.14),(.096,.20,.19),fabric,.022,hip)
-    box("Thigh armor",(0,-.098,-.12),(.19,.065,.23),armor,.024,hip)
+    limb("Tapered combat trousers",(0,0,-.015),(0,0,-.32),.108,olive,hip,1.04)
+    shell("Rounded cargo pocket",(sign*.093,.008,-.14),(.045,.083,.093),TORSO,fabric,hip,48)
+    shell("Thigh reinforcement",(0,-.080,-.13),(.075,.025,.105),TORSO,fabric,hip,48)
     knee=pivot("Knee",(0,0,-.345),hip)
-    limb("Boot upper and calf",(0,0,-.025),(0,0,-.29),.105,fabric,knee)
-    box("Angular knee guard",(0,-.11,-.004),(.215,.095,.19),armor,.024,knee)
-    box("Knee stripe",(0,-.164,-.004),(.115,.014,.032),mark,.004,knee)
+    limb("Tapered trouser calf",(0,0,-.025),(0,0,-.29),.086,olive,knee)
+    shell("Contoured knee pad",(0,-.078,-.004),(.083,.043,.080),HEAD,fabric,knee,48)
     ankle=pivot("Ankle",(0,0,-.335),knee)
-    box("Armored tactical boot",(0,-.074,-.046),(.21,.34,.16),armor,.032,ankle)
-    box("Deep tread sole",(0,-.074,-.113),(.22,.35,.036),rubber,.012,ankle)
-    for j in range(4): box("Sole lug",(0,-.19+j*.075,-.13),(.19,.047,.018),rubber,.004,ankle)
+    # Rounded asymmetric toe, narrow heel and arch, curved leather vamp.
+    shaped_boot("Anatomical rubber outsole",sign,"sole",rubber,ankle)
+    shaped_boot("Anatomical leather vamp",sign,"upper",boot_leather,ankle)
+    shell("Fitted boot shaft",(0,.005,.049),(.066,.071,.104),LIMB,boot_leather,ankle,48)
+    for j in range(4):
+        y=-.105+j*.022
+        shell("Recessed boot lace",(0,y,-.006+j*.011),(.045,.008,.006),HEAD,webbing,ankle,24)
     legs.append((hip,knee,ankle))
-shell("Athletic tapered torso",(0,.018,.31),(.30,.184,.33),TORSO,olive,upper)
-box("Rigid front carrier",(0,-.085,.33),(.49,.20,.39),armor,.045,upper)
-box("Upper chest angular plate",(0,-.195,.44),(.39,.063,.16),fabric,.025,upper)
+shell("Athletic tapered torso",(0,.018,.31),(.267,.160,.33),TORSO,olive,upper)
+shell("Contoured ballistic carrier",(0,-.074,.335),(.231,.129,.235),TORSO,armor,upper,64)
+shell("Flexible chest panel",(0,-.183,.423),(.175,.030,.084),TORSO,webbing,upper,48)
 for x in (-.16,0,.16):
-    box("Magazine carrier",(x,-.225,.24),(.133,.095,.19),webbing,.016,upper)
-    box("Retention strap",(x,-.28,.285),(.12,.02,.033),fabric,.005,upper)
+    shell("Curved magazine pouch",(x*.87,-.195,.245),(.057,.045,.090),TORSO,webbing,upper,48)
+    box("Retention strap",(x*.87,-.234,.275),(.083,.014,.022),fabric,.006,upper)
 for sign in (-1,1):
-    box("Shoulder guard",(sign*.29,.005,.46),(.16,.27,.15),armor,.04,upper)
-    box("Shoulder identification",(sign*.30,-.01,.54),(.12,.12,.021),mark,.006,upper)
-    box("Side plate",(sign*.25,.03,.30),(.105,.27,.22),armor,.022,upper)
-    box("Shoulder strap",(sign*.16,.045,.56),(.09,.25,.06),webbing,.015,upper)
-box("Rectangular assault pack",(0,.231,.32),(.43,.25,.44),fabric,.045,upper)
-box("Pack armor panel",(0,.365,.32),(.34,.045,.30),armor,.021,upper)
-for x in (-.13,.13): box("Pack compression rail",(x,.39,.32),(.041,.027,.35),webbing,.006,upper)
-box("Pack identification",(0,.395,.43),(.20,.024,.054),mark,.004,upper)
+    shell("Rounded shoulder sleeve",(sign*.257,.005,.455),(.099,.105,.105),HEAD,olive,upper,64)
+    shell("Fabric shoulder patch",(sign*.29,-.006,.520),(.046,.064,.013),HEAD,mark,upper,32)
+    shell("Side carrier pouch",(sign*.204,.026,.30),(.052,.105,.104),TORSO,armor,upper,48)
+    shell("Flexible shoulder strap",(sign*.147,.032,.548),(.049,.121,.031),TORSO,webbing,upper,48)
+shell("Rounded compact patrol pack",(0,.195,.34),(.165,.105,.204),TORSO,fabric,upper,64)
+shell("Curved exterior pack pocket",(0,.282,.285),(.131,.042,.104),TORSO,armor,upper,48)
+for x in (-.095,.095): shell("Pack compression strap",(x,.28,.34),(.020,.027,.156),TORSO,webbing,upper,32)
+shell("Pack identification",(0,.289,.429),(.070,.014,.025),HEAD,mark,upper,32)
 box("Radio",(-.265,.13,.39),(.094,.11,.19),armor,.015,upper)
 box("Antenna",(-.265,.13,.56),(.022,.022,.23),gun,.005,upper)
 head=pivot("Neck",(0,-.018,.62),upper)
 shell("Neck protection",(0,0,.055),(.10,.095,.10),LIMB,fabric,head)
-shell("Full enclosed helmet",(0,.006,.187),(.168,.183,.19),HEAD,helmet,head)
-box("Helmet brow",(0,-.132,.25),(.27,.13,.085),armor,.024,head)
-box("Wraparound amber visor",(0,-.155,.191),(.255,.073,.105),visor,.026,head)
-box("Respirator chin",(0,-.134,.103),(.19,.12,.089),armor,.024,head)
+shell("Human head",(0,-.012,.154),(.112,.121,.150),HEAD,skin,head,64)
+shell("Rounded military helmet dome",(0,.010,.238),(.145,.163,.137),HEAD,helmet,head,96)
+shell("Curved helmet brow",(0,-.099,.226),(.125,.058,.026),HEAD,helmet,head,48)
 for sign in (-1,1):
-    box("Ear shield",(sign*.155,.018,.18),(.072,.16,.122),armor,.025,head)
-    box("Helmet side rail",(sign*.168,.02,.25),(.035,.15,.042),steel,.008,head)
-box("Helmet top stripe",(0,.015,.365),(.069,.13,.023),mark,.006,head)
+    shell("Protective goggle lens",(sign*.052,-.122,.181),(.054,.029,.035),HEAD,visor,head,48)
+    shell("Low profile ear protection",(sign*.116,.022,.157),(.033,.053,.060),HEAD,fabric,head,48)
+    limb("Chin strap",(sign*.108,-.012,.165),(sign*.040,-.085,.055),.012,webbing,head,1.,24)
+shell("Goggle bridge",(0,-.144,.180),(.017,.012,.012),HEAD,fabric,head,32)
+shell("Helmet fabric panel",(0,.019,.344),(.051,.073,.013),HEAD,fabric,head,48)
 weapon=pivot("Carbine and articulated hands",(.10,-.12,.35),upper)
 box("Receiver",(.035,-.24,.015),(.105,.33,.12),gun,.018,weapon)
 box("Ventilated handguard",(.035,-.485,.014),(.098,.25,.103),armor,.012,weapon)
@@ -210,9 +230,9 @@ for sign in (-1,1):
     shoulder=(sign*.30,-.015,.42)
     elbow=(sign*.34,-.16,.21)
     hand=(.135,-.49 if sign<0 else -.26,.35)
-    arm=limb("Articulated upper arm",shoulder,elbow,.12,olive,upper)
-    forearm=limb("Reinforced forearm",elbow,hand,.093,fabric,upper)
-    glove=shell("Armored glove",hand,(.086,.095,.071),HEAD,armor,upper)
+    arm=limb("Articulated upper arm",shoulder,elbow,.094,olive,upper)
+    forearm=limb("Reinforced forearm",elbow,hand,.071,fabric,upper)
+    glove=shell("Fitted tactical glove",hand,(.055,.067,.048),HEAD,boot_leather,upper,48)
     arms.append((sign,Vector(shoulder),Vector(elbow),Vector(hand),arm,forearm,glove))
 area("Actor key",(-4,-3,8),(0,0,1),1450,7,(.82,.90,1))
 area("Actor fill",(3,3,5),(0,0,1),580,4,(1,.83,.64))
@@ -312,8 +332,8 @@ def action_pose(clip,phase):
             mag_grip=weapon.location+rot@(magazine.location+Vector((-.035,0,-.015)))
             grip=grip.lerp(mag_grip,release)
         bend=elbow+(grip-hand)*.38
-        pose_segment(arm,shoulder,bend,.105)
-        pose_segment(forearm,bend,grip,.075)
+        pose_segment(arm,shoulder,bend,.094)
+        pose_segment(forearm,bend,grip,.071)
         glove.location=grip
 def muzzle_offset():
     bpy.context.view_layer.update()
@@ -376,7 +396,8 @@ def original_pose(clip,phase):
 # native 256px frames and muzzle sockets. Only the new actor is rendered.
 assert variant=="production"
 manifest["operator"]["visual_revision"]="military_v2"
-manifest["operator"]["skin_revision"]="omega_assault_v4"
+manifest["operator"]["skin_revision"]="ranger_anatomical_v5"
+manifest["operator"]["boot_profile"]="asymmetric_rounded_v1"
 bpy.context.view_layer.update()
 mesh_polygons=sum(len(obj.data.polygons) for obj in scene.objects if obj.type=="MESH")
 manifest["operator"]["source_mesh_polygons"]=mesh_polygons

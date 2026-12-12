@@ -4,7 +4,8 @@ from pathlib import Path
 root=Path("art/operator_v2_generated")
 operator=json.loads((root/"operator.json").read_text())
 assert operator["visual_revision"]=="military_v2"
-assert operator["skin_revision"]=="omega_assault_v4" and operator["source_mesh_polygons"]>=10000
+assert operator["skin_revision"]=="ranger_anatomical_v5" and operator["source_mesh_polygons"]>=10000
+assert operator["boot_profile"]=="asymmetric_rounded_v1"
 assert operator["size"]==256 and len(operator["anchor"])==2
 if "--standalone" not in sys.argv:
     original=json.loads(Path("art/generated/reception.json").read_text())["operator"]

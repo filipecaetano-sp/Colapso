@@ -79,7 +79,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/operator_geometry.py','art/actor_mesh.py','tools/pack_operator_v2.py','tools/check_operator_v4_smoke.py','tools/check_operator_v2.py') }}
       - name: Restore independent infected art
         id: infected_cache
         uses: actions/cache/restore@v5
@@ -544,7 +544,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/operator_geometry.py','art/actor_mesh.py','tools/pack_operator_v2.py','tools/check_operator_v4_smoke.py','tools/check_operator_v2.py') }}
       - name: Import Godot resources and run laboratory test
         run: |
           set -euo pipefail
@@ -865,7 +865,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/operator_geometry.py','art/actor_mesh.py','tools/pack_operator_v2.py','tools/check_operator_v4_smoke.py','tools/check_operator_v2.py') }}
       - name: Restore independent infected art
         if: matrix.actor == 'infected'
         id: infected_cache
@@ -933,7 +933,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: art/operator_v2_generated
-          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/actor_mesh.py','tools/pack_operator_v2.py') }}
+          key: colapso-operator-military-v2-${{ env.BLENDER_VERSION }}-${{ hashFiles('art/render_operator_v2.py','art/operator_pose_v2.py','art/operator_geometry.py','art/actor_mesh.py','tools/pack_operator_v2.py','tools/check_operator_v4_smoke.py','tools/check_operator_v2.py') }}
       - name: Render independent original infected atlases
         if: matrix.actor == 'infected' && steps.infected_cache.outputs.cache-hit != 'true'
         run: |
@@ -970,6 +970,7 @@ jobs:
             /tmp/infected-smoke.log
             /tmp/infected-render.log
             build/operator-v4-preview.png
+            build/operator-v5-game-scale.png
             build/infected-preview.png
             build/infected-motion.gif
           if-no-files-found: warn
