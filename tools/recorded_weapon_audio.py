@@ -1,5 +1,5 @@
 """Prepare licensed recorded gunshots at build time, not synthesized replacements."""
-import hashlib,json,re,subprocess,tempfile,wave,zipfile,array,io
+import hashlib,json,re,wave,zipfile,array,io,sys,math
 from pathlib import Path
 from urllib.request import urlopen,Request
 SOURCE="https://lpc.opengameart.org/sites/default/files/sounds.zip"
@@ -55,10 +55,41 @@ def write_variants(samples,output,key):
     if not result:raise ValueError("No valid recorded transients")
     return result
 
+def decode_pcm(data):
+    """Decode bounded uncompressed WAV, mix to mono and resample without ffmpeg."""
+    with wave.open(io.BytesIO(data),"rb") as src:
+        channels,width,rate=src.getnchannels(),src.getsampwidth(),src.getframerate()
+        assert 1<=channels<=8 and width in (1,2,3,4) and 8000<=rate<=192000,(channels,width,rate)
+        raw=src.readframes(min(src.getnframes(),rate*90))
+    stride=channels*width
+    if width==2:
+        ints=array.array("h");ints.frombytes(raw)
+        if sys.byteorder!="little":ints.byteswap()
+        if channels==1:mono=ints
+        else:mono=array.array("h",(round(sum(ints[i:i+channels])/channels) for i in range(0,len(ints),channels)))
+    else:
+        mono=array.array("h")
+        for pos in range(0,len(raw)-stride+1,stride):
+            values=[]
+            for ch in range(channels):
+                offset=pos+ch*width
+                value=raw[offset]-128 if width==1 else int.from_bytes(raw[offset:offset+width],"little",signed=True)
+                values.append(value*256 if width==1 else value/(256**(width-2)))
+            mono.append(max(-32768,min(32767,round(sum(values)/channels))))
+    assert len(mono)>0,"Empty WAV data"
+    if rate==RATE:return mono
+    out=array.array("h")
+    ratio=rate/RATE
+    for i in range(round(len(mono)/ratio)):
+        x=i*ratio;j=min(int(x),len(mono)-1);k=min(j+1,len(mono)-1)
+        f=x-j
+        out.append(max(-32768,min(32767,round(mono[j]*(1-f)+mono[k]*f))))
+    return out
+
 def prepare(data,url):
     OUT.mkdir(parents=True,exist_ok=True)
     report={"source":PAGE,"download":url,"author":"Tabasco","license":"CC0-1.0","archive_sha256":hashlib.sha256(data).hexdigest(),"recordings":{}}
-    with zipfile.ZipFile(io.BytesIO(data)) as z, tempfile.TemporaryDirectory() as tmp:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
         assert z.testzip() is None
         groups={key:[] for key in CATEGORIES}
         for info in z.infolist():
@@ -69,10 +100,7 @@ def prepare(data,url):
         assert all(groups.values()),("Unrecognized archive recordings",z.namelist())
         for key,files in groups.items():
             info=max(files,key=lambda a:a.file_size)
-            source=Path(tmp)/("recording"+Path(info.filename).suffix)
-            source.write_bytes(z.read(info))
-            pcm=subprocess.check_output(["ffmpeg","-v","error","-i",str(source),"-t","90","-ac","1","-ar",str(RATE),"-f","s16le","-"],timeout=60)
-            samples=array.array("h");samples.frombytes(pcm)
+            samples=decode_pcm(z.read(info))
             report["recordings"][key]={"member":info.filename,"variants":write_variants(samples,OUT,key)}
     (OUT/"provenance.json").write_text(json.dumps(report,indent=2))
     print("PASS licensed recorded gunshots",json.dumps(report),flush=True)
