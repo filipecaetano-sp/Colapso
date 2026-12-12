@@ -106,7 +106,23 @@ class RoomPipelineTests(unittest.TestCase):
 
     def test_military_v2_pipeline(self):
         workflow=Path(".github/workflows/android.yml").read_text()
-        self.assertLess(workflow.index("art/render_operator_v2.py -- production"),workflow.index("tools/check_operator_v2.py"))
-        self.assertLess(workflow.index("tools/check_operator_v2.py"),workflow.index("PASS production military operator V2"))
-        self.assertLess(workflow.index("PASS production military operator V2"),workflow.index("Export signed APK and validate"))
+        # Cache hashes mention validators before they execute. Match actual commands,
+        # separately in the integration and parallel actor jobs.
+        build = workflow.split("\n  actor_bake:", 1)[0]
+        actor = workflow.split("\n  actor_bake:", 1)[1].split("\n  source_gate:", 1)[0]
+        for job in (build, actor):
+            smoke = job.index("art/render_operator_v2.py -- production --smoke")
+            preview = job.index("python tools/check_operator_v4_smoke.py", smoke)
+            render = job.index("art/render_operator_v2.py -- production --resume-smoke", preview)
+            pack = job.index("python tools/pack_operator_v2.py", render)
+            validate = job.index("run: python3 tools/check_operator_v2.py", pack)
+            self.assertLess(smoke, preview)
+            self.assertLess(preview, render)
+            self.assertLess(render, pack)
+            self.assertLess(pack, validate)
+            self.assertLess(validate, job.index("Cache validated military V2 art", validate))
+        self.assertLess(build.index("run: python3 tools/check_operator_v2.py"),
+                        build.index("PASS production military operator V2"))
+        self.assertLess(build.index("PASS production military operator V2"),
+                        build.index("Export signed APK and validate"))
         self.assertIn("art/operator_v2_generated/operator.json",Path("scripts/laboratory.gd").read_text())

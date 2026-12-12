@@ -53,3 +53,10 @@ def body(clip,phase):
     z=.846-bob*(1+math.cos(phase*math.tau*2))*.5
     roll=.018*math.sin(phase*math.tau)
     return z,lean,roll,bob
+
+
+def smoke_frames(layer, clip, count):
+    """Two reproducible samples; avoid the mirrored half-cycle in lower locomotion."""
+    if count < 2:
+        raise ValueError("animation must have at least two frames")
+    return (0, max(1, count//4) if layer=="lower" and clip!="idle" else count//2)

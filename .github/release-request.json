@@ -1,5 +1,5 @@
 {
   "version": "0.0.36",
   "version_code": 36,
-  "reason": "Ranger V5: anatomical curved boots, human military silhouette, olive and khaki field gear, gait smoke and new actor cache."
+  "reason": "Ranger V5: anatomical curved boots, human military silhouette, olive and khaki field gear, gait smoke and new actor cache. Retry: match executable CI commands rather than cache references; validate shared quarter-cycle gait samples."
 }

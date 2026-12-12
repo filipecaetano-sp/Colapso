@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path.cwd()/"art"))
-from operator_pose_v2 import foot, joint_angles, body as tactical_body
+from operator_pose_v2 import foot, joint_angles, body as tactical_body, smoke_frames
 from actor_mesh import shell, limb, TORSO, HEAD, LIMB
 from operator_geometry import boot_geometry
 from mathutils import Vector
@@ -402,7 +402,7 @@ bpy.context.view_layer.update()
 mesh_polygons=sum(len(obj.data.polygons) for obj in scene.objects if obj.type=="MESH")
 manifest["operator"]["source_mesh_polygons"]=mesh_polygons
 assert mesh_polygons>=10000,mesh_polygons
-print("Omega assault V4 source polygons:",mesh_polygons)
+print("Ranger V5 source polygons:",mesh_polygons)
 smoke="--smoke" in sys.argv
 resume="--resume-smoke" in sys.argv
 for index in range(48):
@@ -422,7 +422,7 @@ for index in range(48):
             if layer=="upper":
                 entry["muzzle"][clip]=[]
             for frame in range(count):
-                if smoke and frame not in (0,count//2):
+                if smoke and frame not in smoke_frames(layer,clip,count):
                     continue
                 phase=frame/(count-1) if clip in ("fire","reload") else frame/count
                 lower.rotation_euler.z=angle
@@ -431,7 +431,7 @@ for index in range(48):
                 if layer=="upper":
                     entry["muzzle"][clip].append(muzzle_offset())
                 filename=f"military_v2_{layer}_{index}_{clip}_{frame}.png"
-                if not (resume and index%12==0 and frame in (0,count//2) and (OUT/filename).is_file()):
+                if not (resume and index%12==0 and frame in smoke_frames(layer,clip,count) and (OUT/filename).is_file()):
                     render(scene,filename)
                 entry[layer][clip].append("res://art/operator_v2_generated/"+filename)
     manifest["operator"]["directions"].append(entry)

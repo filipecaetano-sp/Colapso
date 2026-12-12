@@ -3,7 +3,7 @@ import unittest
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"art"))
-from operator_pose_v2 import GAITS,foot,joint_angles,body
+from operator_pose_v2 import GAITS,foot,joint_angles,body,smoke_frames
 
 class OperatorPoseV2Tests(unittest.TestCase):
     def test_loop_and_ground_contact(self):
@@ -25,6 +25,23 @@ class OperatorPoseV2Tests(unittest.TestCase):
             left=foot(clip,support-1e-7,0)
             right=foot(clip,support+1e-7,0)
             self.assertLess(math.dist(left,right),1e-5)
+    def test_smoke_samples_not_mirrored_and_shared(self):
+        for clip,count in (("walk",10),("run",10),("strafe_left",12),("strafe_right",12)):
+            first,second=smoke_frames("lower",clip,count)
+            self.assertEqual(first,0)
+            self.assertTrue(0<second<count//2)
+            gait="strafe" if clip.startswith("strafe") else clip
+            a=sorted(foot(gait,first/count,i) for i in range(2))
+            b=sorted(foot(gait,second/count,i) for i in range(2))
+            self.assertNotEqual(a,b)
+        for layer in ("upper","lower"):
+            self.assertEqual(smoke_frames(layer,"idle",4),(0,2))
+        self.assertEqual(smoke_frames("upper","reload",8),(0,4))
+        source=Path("art/render_operator_v2.py").read_text()
+        self.assertEqual(source.count("frame in smoke_frames(layer,clip,count)"),1)
+        self.assertEqual(source.count("frame not in smoke_frames(layer,clip,count)"),1)
+        self.assertIn("for frame in smoke_frames(layer,clip,count)",Path("tools/check_operator_v4_smoke.py").read_text())
+
     def test_tactical_motion(self):
         self.assertGreater(body("run",0)[1],body("walk",0)[1])
         self.assertGreater(GAITS["backpedal"][0],GAITS["run"][0])
