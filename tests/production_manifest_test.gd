@@ -15,7 +15,7 @@ func _run() -> void:
 		assert(not data.is_empty(),"Missing production manifest: "+str(id))
 		var problem := LabRoomCatalog.production_contract_error(data)
 		assert(problem.is_empty(),str(id)+": "+problem)
-		assert(data.get("scene_revision","")=="authored_atmosphere_v2",str(id)+": old scenery")
+		assert(data.get("scene_revision","")=="authored_atmosphere_v3",str(id)+": old scenery")
 		assert(int(data["scene_report"]["zones"])==6 and int(data["scene_report"]["wall_overlap"])==0)
 		assert(ResourceLoader.exists(str(data["atmosphere"]["audio"]),"AudioStreamWAV"),str(id)+": missing ambience")
 		var checked := {}

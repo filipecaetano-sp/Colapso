@@ -49,3 +49,13 @@ class SceneCompositionCases(unittest.TestCase):
         self.assertEqual((l0,l3),(0,3))
         self.assertEqual(dark.getpixel((0,0))[3],190)
         self.assertGreater(bright.getpixel((0,0))[0],dark.getpixel((0,0))[0])
+
+    def test_distinct_architecture_materials_and_larger_assets(self):
+        specs=json.loads(SPEC.read_text())["rooms"]
+        self.assertEqual(len({x["layout"] for x in specs.values()}),7)
+        self.assertEqual(len({x["material"] for x in specs.values()}),7)
+        self.assertEqual(len({json.dumps(x["walls"]) for x in specs.values()}),7)
+        sprite=Image.new("RGBA",(230,450),(100,100,100,255))
+        result,pivot,foot=make_sprite(sprite,{"footprint":[.55,.55]},"iv_stand")
+        self.assertGreaterEqual(result.width,90)
+        self.assertAlmostEqual(result.width/result.height,230/450,delta=.01)

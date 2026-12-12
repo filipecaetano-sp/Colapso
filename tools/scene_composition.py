@@ -17,7 +17,7 @@ except ImportError:
     from hd_prop_pipeline import reachable
     from architecture_finish import visual_wall, merge_segments, finish_walls, local_wear, lightmap, grade_sprite
 
-REVISION="authored_atmosphere_v2"
+REVISION="authored_atmosphere_v3"
 SPEC=Path("art/scene_direction.json")
 PPM=1600/15.8
 CELL=24
@@ -60,27 +60,22 @@ def wall_union(rects):
             pending=[piece for p in pending for piece in subtract(p,old)]
         out.extend(pending)
     return out
-def split_wall(a,max_length=220):
+def split_wall(a,max_length=184):
     x,y,r,t=a
     horizontal=r-x>=t-y
     span=(r-x) if horizontal else (t-y)
     n=max(1,math.ceil(span/max_length))
     if horizontal:return [(round(x+(r-x)*i/n,3),y,round(x+(r-x)*(i+1)/n,3),t) for i in range(n)]
     return [(x,round(y+(t-y)*i/n,3),r,round(y+(t-y)*(i+1)/n,3)) for i in range(n)]
-def wall_layout(m,room):
+def wall_layout(m,room,spec):
     exit_prop=next(o for o in m["objects"] if o["name"]=="Sealed service door")
     a,b,c,d=rect(exit_prop)
     outer=[(84,134,116,2986),(4684,134,4716,2986),(84,2954,4716,2986),
            (116,134,a,166),(c,134,4684,166)]
-    # Vary the bay partitions by room; always leave broad entrances from spine.
-    # Interrupt the internal walls where a pre-existing infected entrance sits.
-    ys=(1050,2020) if room in ("ward","triage","reception") else (1100,2040)
     inner=[]
-    for y in ys:
-        inner.extend([(116,y-14,1370,y+14),(3430,y-14,4684,y+14)])
-    for x in (1890,2910):
-        for lo,hi in ((166,375),(855,1320),(1760,2260),(2700,2954)):
-            inner.append((x-14,lo,x+14,hi))
+    for axis,fixed,lo,hi,thickness in spec["walls"]:
+        half=thickness/2
+        inner.append((lo,fixed-half,hi,fixed+half) if axis=="h" else (fixed-half,lo,fixed+half,hi))
     protected=[m["spawn"],[2400,300]]+[p["point"] for p in m["portals"]]
     for px,py in protected:
         inner=[part for a in inner for part in subtract(a,(px-150,py-150,px+150,py+150))]
@@ -91,15 +86,16 @@ def wall_layout(m,room):
 
 def make_sprite(source,record,name):
     w,d=record["footprint"]
-    width=round((.82*w+.40*d)*PPM)
-    width=max(42,min(342,width))
+    size_gain=1.12 if name in ("desk","bench","counter","shelves","bed","stretcher","generator","workstation") else 1.28
+    width=round((.90*w+.52*d)*PPM*size_gain)
+    width=max(68,min(430,width))
     height=round(source.height*width/source.width)
     # No stretching or upscaling beyond the source resolution.
     if width>source.width:
         width=source.width;height=source.height
     image=source.resize((width,height),Image.Resampling.LANCZOS)
     px,py=PIVOT[name]
-    return image,(round(width*px,3),round(height*py,3)),(round(w*PPM*.90),round(d*PPM*.84))
+    return image,(round(width*px,3),round(height*py,3)),(round(w*PPM*.90*size_gain),round(d*PPM*.84*size_gain))
 def sprite_rect(entry):
     x,y=entry["crop_origin"];w,h=entry["image_size"]
     return (x,y,x+w,y+h)
@@ -116,7 +112,7 @@ def can_place(ground,visual,bay,wall,occupied,protected):
     if any(intersects(ground,g,46) or intersects(visual,v,14) for g,v in occupied):return False
     return True
 def layout(m,room,spec,records,sprites):
-    walls,exit_prop=wall_layout(m,room)
+    walls,exit_prop=wall_layout(m,room,spec)
     out=directory(room)
     invisible="res://"+(out/"cutaway_collision.png").as_posix()
     entries=[]
@@ -128,7 +124,7 @@ def layout(m,room,spec,records,sprites):
     protected=protected_rects(m)
     placed=[];skipped=[]
     assets={}
-    for zone,bay in enumerate(BAYS):
+    for zone,bay in enumerate(spec["bays"]):
         label,*names=spec["zones"][zone]
         assert len(names)<=len(SLOTS)
         for index,name in enumerate(names):
@@ -196,7 +192,7 @@ def floor_art(room,m,spec,walls,props):
     color=tuple(spec["color"])
     im=Image.new("RGB",(W,H),(22,26,27));draw=ImageDraw.Draw(im)
     draw.rectangle((100,150,4700,2970),fill=color)
-    for i,(a,b,c,d) in enumerate(BAYS):
+    for i,(a,b,c,d) in enumerate(spec["bays"]):
         tint=tuple(max(0,min(255,v+((-1)**i)*7)) for v in color)
         draw.rectangle((a-70,b-55,c+70,d+55),fill=tint)
         step=96 if room in ("reception","triage","ward","laboratory") else 144
@@ -222,8 +218,8 @@ def floor_art(room,m,spec,walls,props):
         x,y,r,t=rect(p)
         sd.ellipse((x-10,y-10,r+10,t+14),fill=115)
     im=Image.composite(ImageChops.multiply(im,Image.new("RGB",im.size,(85,89,88))),im,shadow.filter(ImageFilter.GaussianBlur(13)))
-    im,wet=local_wear(im,room,props,BAYS)
-    structural_details,occluder_count=finish_walls(im,walls,room,color,noise)
+    im,wet=local_wear(im,room,props,spec["bays"])
+    structural_details,occluder_count=finish_walls(im,walls,room,color,noise,spec["material"])
     draw=ImageDraw.Draw(im)
     # Entrances are unambiguous and never hidden by props.
     for portal in m["portals"]:
@@ -236,7 +232,7 @@ def floor_art(room,m,spec,walls,props):
             draw.rectangle((x-40,y-25,x+40,y+25),fill=(10,15,16))
             for dy in (-25,25):draw.line((x-40,y+dy,x+40,y+dy),fill=(118,126,119),width=3)
     centers=[]
-    for i,(a,b,c,d) in enumerate(BAYS):
+    for i,(a,b,c,d) in enumerate(spec["bays"]):
         x=(a+c)//2;y=(b+d)//2;centers.append([x,y])
     light=lightmap((W,H),centers,walls,m["spawn"])
     ambient=spec["ambient"]
@@ -310,7 +306,9 @@ def apply(room,spec,records,sprites):
             "omitted_optional":skipped,"reachable_cells":reach,"wall_overlap":0,"prop_visual_overlap":0,
             "ambient":spec["ambient"],"structural_details":structural_details,
             "occluders":occluder_count,"wetspots":len(wet),"graded_textures":len(graded),
-            "wall_projection_px":24}
+            "wall_projection_px":24,"layout":spec["layout"],"wall_material":spec["material"],
+            "wall_geometry_sha256":hashlib.sha256(json.dumps(walls,sort_keys=True).encode()).hexdigest(),
+            "sprite_size_min":min(e["image_size"][0] for e in placed)}
     m["scene_report"]=report
     mp.write_text(json.dumps(m,indent=2))
     after=composite_scene(floor,m)
@@ -344,6 +342,8 @@ def main():
                 assert im.mode=="RGBA" and list(im.size)==rec["size"]
                 sprites[key]=im.copy()
     reports={room:apply(room,specs["rooms"][room],records,sprites) for room in ROOMS}
+    assert len({v["wall_geometry_sha256"] for v in reports.values()})==len(ROOMS)
+    assert len({v["wall_material"] for v in reports.values()})==len(ROOMS)
     Path("build/scene-direction-report.json").write_text(json.dumps(reports,indent=2))
     print("PASS seven authored environments, six zones each, wall union, protected routes and local ambiance")
 

@@ -96,11 +96,12 @@ with zipfile.ZipFile(apk) as z:
         path=f"art/{folder}/{room}.json"
         decorated=json.loads(z.read("assets/"+path))
         assert decorated==json.loads(Path(path).read_text())
-        assert decorated["scene_revision"]=="authored_atmosphere_v2"
+        assert decorated["scene_revision"]=="authored_atmosphere_v3"
         report=decorated["scene_report"]
         assert report["zones"]==6 and report["wall_overlap"]==0 and report["prop_visual_overlap"]==0
         assert report["placed"]==sum("hd_asset" in p for p in decorated["objects"])
         assert report["placed"]>=6
+        assert report["sprite_size_min"]>=68 and report["layout"] and report["wall_material"]
         assert report["wall_projection_px"]==24 and report["structural_details"]>0
         assert report["occluders"]==len(decorated["atmosphere"]["occluders"])>0
         assert report["assets"]==sorted({p["hd_asset"] for p in decorated["objects"] if "hd_asset" in p})

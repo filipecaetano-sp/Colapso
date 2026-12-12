@@ -47,7 +47,7 @@ def texture(size,color,noise,strength=.65):
     base=Image.new("RGB",size,color)
     return Image.blend(base,ImageChops.add(base,noise,offset=-128),strength)
 
-def finish_walls(im,walls,room,color,noise):
+def finish_walls(im,walls,room,color,noise,material="plaster"):
     size=im.size
     base=union_mask(size,walls)
     cap=shifted(base,-RISE)
@@ -56,7 +56,8 @@ def finish_walls(im,walls,room,color,noise):
         volume=ImageChops.lighter(volume,shifted(base,dy))
     volume=ImageChops.lighter(volume,cap)
     face=ImageChops.subtract(volume,cap)
-    wall_color=tone(color,1.34)
+    finishes={"plaster":(166,158,143),"ceramic":(154,187,179),"painted_brick":(146,130,102),"reinforced":(101,114,106),"corrugated":(129,124,102),"hospital_tile":(165,184,187),"sealed_panels":(118,149,162)}
+    wall_color=finishes[material]
     # Layer masks derived from a single union: no overlapping wall sprites or
     # double outlines at T-junctions and corners.
     face_art=texture(size,tone(wall_color,.57),noise,.78)
@@ -100,6 +101,19 @@ def finish_walls(im,walls,room,color,noise):
                 pts=[(px,py),(px+4,py+3),(px+2,py+8),(px+9,py+11)]
                 d.line(pts,fill=tone(wall_color,.55),width=1)
                 d.polygon([(px,py),(px+4,py-2),(px+7,py+2),(px+1,py+4)],fill=tone(wall_color,.78))
+    # Material-specific pattern, clipped to the unified wall cap.
+    patterns={"plaster":(180,2),"ceramic":(42,2),"painted_brick":(29,2),"reinforced":(92,3),"corrugated":(12,2),"hospital_tile":(34,2),"sealed_panels":(128,3)}
+    pitch,stroke=patterns[material]
+    for x,y,r,t in merged:
+        x,y,r,t=map(round,(x,y,r,t))
+        if r-x>=t-y:
+            for q in range(x+pitch,r-3,pitch):
+                d.line((q,y-RISE+3,q,t-RISE-3),fill=tone(wall_color,.67),width=stroke)
+            if material in ("ceramic","hospital_tile","painted_brick"):
+                d.line((x+3,(y+t)//2-RISE,r-3,(y+t)//2-RISE),fill=tone(wall_color,.80),width=2)
+        else:
+            for q in range(y+pitch,t-3,pitch):
+                d.line((x+3,q-RISE,r-3,q-RISE),fill=tone(wall_color,.67),width=stroke)
     im.paste(marks,(0,0),cap)
     return count,len(merged)
 
