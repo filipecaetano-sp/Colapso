@@ -829,14 +829,6 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/wrapper/dists
           key: colapso-gradle-linux-java17-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/configure_gradle.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Store APK candidate before runtime verification
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-candidate-not-runtime-approved
-          path: |
-            ${{ env.COLAPSO_APK }}
-            build/SHA256SUMS.txt
-          if-no-files-found: error
       - name: Detect emulator acceleration
         id: accel
         run: |
@@ -861,7 +853,26 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/visual-venv/bin/python tools/visual_gate.py --runtime build/reception-previous-aligned.png build/reception-large-composite.png build/android-preview.png build/android-frame.json art/reception_large_generated/reception.json
-      - name: Upload tested build and capture
+      - name: Publish verified laboratory APK
+        id: publish_verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png art/weapon_audio_generated/provenance.json art/infected_generated/credits.txt art/infected_generated/infected_memory_report.json build/infected-preview.png build/infected-motion.gif --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
+            echo "::error::Release publication failed; attempting to preserve a tested APK as a separate artifact."
+            echo "### APK tested; Release publication failed. Check the fallback artifact upload status." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          mkdir -p /tmp/release-check
+          gh release download "$tag" --pattern "$(basename "$COLAPSO_APK")" --dir /tmp/release-check
+          cmp "$COLAPSO_APK" "/tmp/release-check/$(basename "$COLAPSO_APK")"
+          gh release edit "$tag" --draft=false
+          echo "### Signed, runtime-tested APK published" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve tested APK only if release publication fails
+        if: failure() && steps.publish_verified.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.COLAPSO_ARTIFACT_PREFIX }}-tested
@@ -873,28 +884,11 @@ jobs:
             build/runtime-visual-metrics.json
             art/generated/operator_memory_report.json
             build/android-display.png
+          compression-level: 0
           if-no-files-found: error
-      - name: Publish verified laboratory APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="rebuild-${COLAPSO_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ! gh release create "$tag" "$COLAPSO_APK" build/SHA256SUMS.txt build/android-preview.png build/reception-opening-comparison.png build/reception-031-vs-current.png build/reception-visual-delta.json build/reception-large-preview.png art/reception_large_generated/material_provenance.json build/runtime-visual-metrics.json build/environment-report.json build/environment-library.png build/reception-environment-comparison.png build/prop-model-library.png build/prop-model-report.json build/reception-models-comparison.png build/scene-direction-report.json build/reception-scene-comparison.png art/weapon_audio_generated/provenance.json art/infected_generated/credits.txt art/infected_generated/infected_memory_report.json build/infected-preview.png build/infected-motion.gif --title "COLAPSO $COLAPSO_VERSION — Laboratório 2.5D" --notes "APK assinado com instalação limpa, atualização, preservação de dados e framebuffer validados no CI. Detalhes da versão: docs/ROADMAP.md. Desempenho no celular precisa de avaliação." --draft --prerelease --target "$GITHUB_SHA" 2>&1 | tee /tmp/release-create.log; then
-            if grep -Fq 'HTTP 403: Resource not accessible by integration' /tmp/release-create.log; then
-              echo "::warning::GitHub denied release publication (403); verified APK remains in the ${COLAPSO_ARTIFACT_PREFIX}-tested artifact."
-              echo "### APK tested; Release publication blocked by GitHub permissions (HTTP 403)" >> "$GITHUB_STEP_SUMMARY"
-              echo "Download ${COLAPSO_ARTIFACT_PREFIX}-tested from this run's Artifacts. No Release was published." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            exit 1
-          fi
-          mkdir -p /tmp/release-check
-          gh release download "$tag" --pattern "$(basename "$COLAPSO_APK")" --dir /tmp/release-check
-          cmp "$COLAPSO_APK" "/tmp/release-check/$(basename "$COLAPSO_APK")"
-          gh release edit "$tag" --draft=false
       - name: Preserve diagnostics
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.COLAPSO_ARTIFACT_PREFIX || 'COLAPSO-preflight' }}-diagnostics

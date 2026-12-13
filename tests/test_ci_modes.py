@@ -25,6 +25,18 @@ class CIModesTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false",full)
         for gate in ("Parse all GDScript","Import Godot resources and run laboratory test","Export signed APK and validate","Install and launch actual APK","Publish verified laboratory APK"):
             self.assertIn(gate,full)
+    def test_apk_artifact_transport_does_not_block_runtime_or_release(self):
+        full=(ROOT/".github/workflows/android.yml").read_text()
+        self.assertNotIn("Store APK candidate before runtime verification",full)
+        export=full.index("Export signed APK and validate")
+        runtime=full.index("Install and launch actual APK")
+        framebuffer=full.index("Validate actual fresh Godot framebuffer")
+        publish=full.index("Publish verified laboratory APK")
+        fallback=full.index("Preserve tested APK only if release publication fails")
+        self.assertTrue(export<runtime<framebuffer<publish<fallback)
+        self.assertIn("if: failure() && steps.publish_verified.outcome == 'failure'",full)
+        self.assertIn("continue-on-error: true",full[fallback:full.index("  actor_bake:")])
+        self.assertIn('cmp "$COLAPSO_APK" "/tmp/release-check/$(basename "$COLAPSO_APK")"',full[publish:fallback])
     def test_fast_pipeline_no_apk_or_render(self):
         fast=(ROOT/".github/workflows/fast-ci.yml").read_text()
         self.assertIn("cancel-in-progress: true",fast)

@@ -1,5 +1,5 @@
 {
   "version": "0.0.44",
   "version_code": 44,
-  "reason": "Replace all six original infected visual families with licensed external animated models. Require the pinned successful candidate run before Android compilation; preserve 48 directions, all 30 clips and 8352 frames."
+  "reason": "Replace all six original infected visual families with licensed external animated models. Require the pinned successful candidate run before Android compilation; preserve 48 directions, all 30 clips and 8352 frames.; remove redundant pre-runtime APK artifact upload; publish only after emulator and framebuffer verification, with optional tested artifact on release failure."
 }
